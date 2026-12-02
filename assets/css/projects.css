@@ -804,3 +804,7 @@ html .page-projects .portfolio-headline h1{color:#ecedf0}
 /* 320px phones: the 12px kind line fits on one line. */
 @media (max-width:359px){.page-projects .app-card__kind{letter-spacing:0}
 .page-projects .app-card__icon{width:46px;height:46px}}
+/* Finance's demo is invented (owner, 2 Dec 2026, after a visitor read it as his net worth): the caption leads with it,
+   brighter, outside the phone (no Sample label inside it, owner, 9 Nov 2026); on its own line on desktop. */
+.page-projects .pj-note{font-weight:500;color:#e3e5e8}
+@media (min-width:981px){.page-projects .pj-note{display:block}}

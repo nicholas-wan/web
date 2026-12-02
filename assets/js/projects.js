@@ -744,7 +744,7 @@ ${row('data-tab="spending"', '', 'spending', 'Key spending', ST + ' against typi
 	][s]}</div>`,
 	insurance: s => {
 		const [p, cash, n, past, short, ...g] = INS[s], gap = i => g[i * 2] - g[i * 2 + 1];
-		return T('Insurance') + seg(['Nicholas', 'Alex'], s) + `<div class="f-why">Cover short ${short}</div>
+		return T('Insurance') + seg(['Sam', 'Alex'], s) + `<div class="f-why">Cover short ${short}</div>
 ${tiles([['Total premiums', money(p), `${cash}% cash · ${100 - cash}% CPF`], ['Active policies', n, past]])}<div class="f-card"><span class="f-lbl">Where the cover falls short</span>${['Death', 'TPD', 'Critical illness'].map((b, i) => `<div class="f-gap">${b}<span class="f-${gap(i) > 0 ? 'bad">Short S$' + gap(i) + ',000' : 'good">Covered'}</span><i style="--w:${Math.min(100, g[i * 2 + 1] / g[i * 2] * 100)}%"></i></div>`).join('')}</div>`;
 	},
 	home: s => T('Home') + card('Your home · 5 items', 'S$3,392', 'Recorded home costs · 4 priced · 1 unpriced') +
