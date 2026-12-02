@@ -121,7 +121,7 @@ test('Finance chart, masking, drill-down and the six phone tabs reset independen
   await app.getByRole('button', { name: 'Investments' }).click();
   await expect(app.locator('.f-scroll')).toContainText('numbers tally');
   await app.locator('.f-tab[data-tab="insurance"]').click();
-  await app.getByRole('button', { name: 'Alex' }).click();
+  await app.getByRole('button', { name: 'Partner' }).click();
   await expect(app.locator('.f-scroll .f-why')).toHaveText('Cover short S$40k on death and S$40k on TPD');
   await app.locator('.f-tab[data-tab="home"]').click();
   await app.getByRole('button', { name: /No active cover/ }).click();

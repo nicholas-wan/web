@@ -669,7 +669,7 @@ pjReady(init);
 
 /* Finance demo: the app's phone tabs (app/index.html) and words; data invented. */
 (() => {
-const NW = [177760, 179160, 180480, 179640, 182320, 184120, 185560, 184480, 187480, 191900, 192520, 194480];
+const NW = [112840, 113730, 114570, 114040, 115740, 116880, 117790, 117110, 119010, 121820, 122210, 123456];
 /* Statements run to E, the end of last month. */
 const E = new Date; E.setDate(0);
 const SY = E.getFullYear(), SM = E.getMonth(), mo = (k, y) => { const t = SY * 12 + SM + k; return MO[t % 12] + (y ? ' ' + (t / 12 | 0) : ''); };
@@ -721,7 +721,7 @@ const tiles = t => `<div class="f-stats">${t.map(([l, v, s = '']) => `<span>${l}
 const card = (lbl, fig, note) => `<div class="f-card"><span class="f-lbl">${lbl}</span><span class="f-fig">${fig}</span><span class="f-note">${note}</span></div>`;
 const hero = () => {
 	const line = NW.map((v, i) => (i ? 'L' : 'M') + (i * 300 / 11).toFixed(1) + ' ' + Y(v).toFixed(1)).join('');
-	return `<div class="f-worth"><span class="f-lbl">Net worth</span><span class="f-fig">${money(NW[11])}</span>
+	return `<div class="f-worth"><span class="f-lbl">Your net worth</span><span class="f-fig">${money(NW[11])}</span>
 <span class="f-chg"><span class="f-pill">${money(NW[11] - NW[9], 0, 1)} since your visit on 14 ${mo(-2)}</span><span>${money(NW[11] - NW[0], 0, 1)} <span class="f-good">(+${((NW[11] - NW[0]) / NW[0] * 100).toFixed(1)}%)</span> since 8 ${MONTHS[0]}</span></span>
 <div class="f-spark" tabindex="0" role="slider" aria-label="Net worth by month" aria-valuemin="0" aria-valuemax="11">
 <svg viewBox="0 0 300 56" preserveAspectRatio="none" aria-hidden="true"><path d="${line}L300 56L0 56Z"/><path d="${line}"/><line y1="0" y2="56"/></svg></div>
@@ -738,13 +738,13 @@ ${row('data-tab="spending"', '', 'spending', 'Key spending', ST + ' against typi
 	wealth: s => T('Wealth') + seg(['Income', 'Net worth', 'Investments'], s) + `<div class="f-page f-pv">${[
 		`<div class="f-card"><span class="f-lbl">Income outlook · salary credits through ${ST}</span>${tiles([[SY + ' take-home pay so far', money(2686 * (SM + 1)), '+4.2% vs same period ' + (SY - 1)], [SY + ' take-home forecast', 'S$34,760', 'S$32,240 floor']])}</div>
 <div class="f-card"><span class="f-lbl">Long-range forecast · 5% midpoint</span>${tiles([3, 5, 10].map(y => [y + ' years', money(34760 * 1.05 ** y), 'in ' + (SY + y)]))}</div>`,
-		hero() + `<div class="f-list">${info('up', 'Assets', 'Cash, CPF, investments, property', 'S$324,960')}${info('statements', 'Liabilities', 'Home loan', 'S$130,480')}</div>`,
+		hero() + `<div class="f-list">${info('up', 'Assets', 'Cash, CPF, investments, property', 'S$253,456')}${info('statements', 'Liabilities', 'Home loan', 'S$130,000')}</div>`,
 		card('Portfolio · 2 accounts', 'S$51,360', '<span class="f-pill">+S$3,940 (+8.3%)</span> past year') +
 		`<div class="f-list">${info('wallet', 'Interactive Brokers', `statements to ${LAST} · <span class="f-good">✓ numbers tally</span>`, '+S$3,648')}${info('wallet', 'SRS', 'Phillip Securities (POEMS) · statement to ' + LAST, '+S$292')}</div>`
 	][s]}</div>`,
 	insurance: s => {
 		const [p, cash, n, past, short, ...g] = INS[s], gap = i => g[i * 2] - g[i * 2 + 1];
-		return T('Insurance') + seg(['Sam', 'Alex'], s) + `<div class="f-why">Cover short ${short}</div>
+		return T('Insurance') + seg(['You', 'Partner'], s) + `<div class="f-why">Cover short ${short}</div>
 ${tiles([['Total premiums', money(p), `${cash}% cash · ${100 - cash}% CPF`], ['Active policies', n, past]])}<div class="f-card"><span class="f-lbl">Where the cover falls short</span>${['Death', 'TPD', 'Critical illness'].map((b, i) => `<div class="f-gap">${b}<span class="f-${gap(i) > 0 ? 'bad">Short S$' + gap(i) + ',000' : 'good">Covered'}</span><i style="--w:${Math.min(100, g[i * 2 + 1] / g[i * 2] * 100)}%"></i></div>`).join('')}</div>`;
 	},
 	home: s => T('Home') + card('Your home · 5 items', 'S$3,392', 'Recorded home costs · 4 priced · 1 unpriced') +
