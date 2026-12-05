@@ -335,6 +335,10 @@
   // The original may sit in a hidden presentation, so paint-server IDs must be the clone's own.
   art.querySelectorAll('[id]').forEach(el=>{const old=el.id;el.id='zoom-'+old;art.querySelectorAll('*').forEach(n=>[...n.attributes].forEach(a=>{if(a.value.includes('url(#'+old+')'))n.setAttribute(a.name,a.value.replaceAll('url(#'+old+')','url(#zoom-'+old+')'));else if(a.value==='#'+old)n.setAttribute(a.name,'#zoom-'+old);}));});
   art.classList.add('is-active');box.replaceChildren(art);
+  // Page rules keyed on scene IDs (Chengdu's "#cdg stop", "#cdm path") no longer match the renamed clone, and
+  // its cloud gradient fell back to black stops: carry their results onto the clone inline.
+  const src=scene.querySelectorAll('*');art.querySelectorAll('*').forEach((n,i)=>{if(!src[i]||!n.closest('[id]'))return;const a=getComputedStyle(src[i]),b=getComputedStyle(n);
+   ['fill','stroke','stop-color','stop-opacity','opacity','transform'].forEach(p=>{const v=a.getPropertyValue(p);if(v!==b.getPropertyValue(p))n.style.setProperty(p,v);});});
   name.textContent=trip.querySelector('.chronology-label').textContent;date.textContent=trip.querySelector('.chronology-date').textContent;link.href=trip.getAttribute('href');
   viewer.showModal();
   loop=setInterval(()=>{art.classList.remove('is-active');void art.getBoundingClientRect();art.classList.add('is-active');},(Number(scene.dataset.duration)||6200)+1500);});
