@@ -133,6 +133,7 @@ $svg = [Text.StringBuilder]::new()
 [void]$svg.AppendLine('  <title id="map-title">World map</title>')
 [void]$svg.AppendLine('  <desc id="map-desc">Vector world map with country borders and state or province boundaries for journal destinations.</desc>')
 [void]$svg.AppendLine('  <metadata>Generated from public-domain Natural Earth admin-0 110m and admin-1 50m vector data.</metadata>')
+[void]$svg.AppendLine('  <style>path{vector-effect:non-scaling-stroke}</style>')
 [void]$svg.AppendLine('  <g fill="#17383c" fill-opacity="0.58" stroke="#8fc4c0" stroke-opacity="0.68" stroke-width="0.72" stroke-linejoin="round" vector-effect="non-scaling-stroke" fill-rule="evenodd">')
 foreach ($feature in $admin0.features) {
     $path = Convert-FeatureToPath -Feature $feature

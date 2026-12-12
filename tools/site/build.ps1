@@ -607,12 +607,11 @@ function Add-TravelNavigation([string]$Markup, [string]$Slug) {
 }
 
 function Add-PageNavigation([string]$Markup, [string]$Slug) {
-    $sectionOrder = @('index', 'experience', 'projects', 'skills', 'personal', 'travel')
+    $sectionOrder = @('index', 'experience', 'projects', 'personal', 'travel')
     $sectionLabels = @{
         'index' = 'About'
         'experience' = 'Work'
         'projects' = 'Projects'
-        'skills' = 'Skills'
         'personal' = 'Personal'
         'travel' = 'Travel'
     }
@@ -621,7 +620,8 @@ function Add-PageNavigation([string]$Markup, [string]$Slug) {
         $current = [array]::IndexOf($sectionOrder, $Slug)
         if ($current -gt 0) {
             $previous = $sectionOrder[$current - 1]
-            $links += '<a class="site-pager__link site-pager__link--previous" href="' + $previous + '"><span>Previous section</span><strong>&#8592; ' + $sectionLabels[$previous] + '</strong></a>'
+            $previousHref = if ($previous -eq 'index') { 'index#about-me' } else { $previous }
+            $links += '<a class="site-pager__link site-pager__link--previous" href="' + $previousHref + '"><span>Previous section</span><strong>&#8592; ' + $sectionLabels[$previous] + '</strong></a>'
         }
         if ($current -lt ($sectionOrder.Count - 1)) {
             $next = $sectionOrder[$current + 1]
@@ -650,18 +650,12 @@ function Add-SectionIntro([string]$Markup, [string]$Slug) {
         'projects' {
             # Discard source indentation while preserving whitespace between inline elements.
             $Markup = $Markup -replace '(?m)^[ \t]+', ''
-            $glyphs = @{
-                'squashbot' = '<path stroke="#79c3ff" d="M4 20l6-6m-4 1 3 3M9 14C3 8 14-1 19 4s-4 16-10 10ZM18 18h.01M20 18a2 2 0 1 1-4 0 2 2 0 0 1 4 0"/>'
-                'nag-bot' = '<path stroke="#d4acff" d="M4 17h16l-2-3V9a6 6 0 0 0-12 0v5zM10 20q2 2 4 0M12 2v1"/>'
-                'finance-tracker' = '<path stroke="#70dec3" d="M3 6v12q0 2 2 2h15V7H5a2 2 0 0 1 0-4h12v4M21 11h-5a2 2 0 0 0 0 4h5z"/>'
-                'travel-packing' = '<path stroke="#ffbd7a" d="M5 7h14q2 0 2 2v9q0 2-2 2H5q-2 0-2-2V9q0-2 2-2ZM9 7V4h6v3M8 8v11M16 8v11"/>'
-            }
-            $projects = foreach ($tab in [regex]::Matches($Markup, '(?s)<button class="app-rail__tab"[^>]*aria-controls="(?<id>[^"]+)"[^>]*>.*?</video><span><b>(?<title>[^<]+)</b>')) {
-                '<li><a href="#' + $tab.Groups['id'].Value + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + $glyphs[$tab.Groups['id'].Value] + '</svg>' + $tab.Groups['title'].Value + '<i aria-hidden="true">&#8250;</i></a></li>'
+            $projects = foreach ($tab in [regex]::Matches($Markup, '(?s)<button class="app-rail__tab"[^>]*aria-controls="(?<id>[^"]+)"[^>]*><img [^>]*src="(?<icon>[^"]+)"><span><b>(?<title>[^<]+)</b>')) {
+                '<li><a href="#' + $tab.Groups['id'].Value + '"><img alt="App icon" aria-hidden="true" width="24" height="24" src="' + $tab.Groups['icon'].Value + '">' + $tab.Groups['title'].Value + '<i aria-hidden="true">&#8250;</i></a></li>'
             }
             if (-not $projects) { throw 'Projects picker has no app tabs.' }
             $picker = '<nav class="projects-picker" aria-label="Projects"><ul class="pj-go">' + ($projects -join '') + '</ul></nav>'
-            '<div id="side-projects" class="portfolio-headline"><span class="page-opening-eyebrow">Projects</span><h1 id="portfolio-title">Side projects</h1><p class="projects-intro">Apps I&#8217;ve built in my own time, for my squash group and at home. Each demo is a simplified copy with sample data.</p>' + $picker + '</div>'
+            '<div id="side-projects" class="portfolio-headline"><span class="page-opening-eyebrow projects-intro">Live demos with sample data</span><h1 id="portfolio-title">Side projects</h1>' + $picker + '</div>'
         }
         default { $null }
     }
@@ -898,10 +892,6 @@ $cssSegments = @(
     [pscustomobject]@{ Bundle = 'travel-journal.css'; Name = 'journal-japan' },
     [pscustomobject]@{ Bundle = 'travel-journal.css'; Name = 'journal-polish' },
     [pscustomobject]@{ Bundle = 'personal-page.css'; Name = 'personal-responsive' },
-    [pscustomobject]@{ Bundle = 'skills-page.css'; Name = 'skills-education' },
-    [pscustomobject]@{ Bundle = 'skills-page.css'; Name = 'skills-cards' },
-    [pscustomobject]@{ Bundle = 'skills-page.css'; Name = 'skills-responsive' },
-    [pscustomobject]@{ Bundle = 'skills-page.css'; Name = 'skills-polish' },
     [pscustomobject]@{ Bundle = 'travel-search.css'; Name = 'travel-search' },
     # Masonry tiles, the lightbox and the event pages' context bar: only the
     # pages that load gallery.js (house, prewed and the journals) need them.
@@ -1468,12 +1458,12 @@ foreach ($page in $pages) {
     $projectsScript = if ($slug -eq 'projects') { "<script src=`"$(Get-AssetRef 'assets/js/projects.js')`"></script>" } else { "" }
     $anomalyPeekScript = if ($slug -eq 'experience') { "<script src=`"$(Get-AssetRef 'assets/js/anomaly-peek.js')`"></script><script src=`"$(Get-AssetRef 'assets/js/internship-peek.js')`"></script>" } else { "" }
     $gameScript = if ($slug -eq 'index') { "<script src=`"$(Get-AssetRef 'assets/js/game.js')`"></script>" } else { "" }
-    $listingEffectsScript = if ($slug -in @('skills', 'travel')) { "<script src=`"$(Get-AssetRef 'assets/js/listing-effects.js')`"></script>" } else { "" }
+    $listingEffectsScript = if ($slug -eq 'travel') { "<script src=`"$(Get-AssetRef 'assets/js/listing-effects.js')`"></script>" } else { "" }
     $journalProgressScript = if ($tripOrder -contains $slug) { "<script src=`"$(Get-AssetRef 'assets/js/journal-progress.js')`"></script>" } else { "" }
     $canvasScript = if ($slug -eq 'index') { "<script src=`"$(Get-AssetRef 'assets/js/canvas-background.js')`"></script>" } else { "" }
     $travelNavigationScripts = if ($slug -eq 'travel') { "<script src=`"$(Get-AssetRef 'assets/js/travel-shortcuts.js')`"></script>`n    <script src=`"$(Get-AssetRef 'assets/js/travel-rail.js')`"></script>`n    <script data-effects=`"$(Get-AssetRef 'assets/js/travel-effects.js')`" src=`"$(Get-AssetRef 'assets/js/travel-chronology.js')`"></script>" } else { "" }
     $optionalScripts = (@($gameScript, $listingEffectsScript, $journalProgressScript, $canvasScript, $galleryScript, $travelNavScript, $travelDiscoveryScript, $travelNavigationScripts, $personalTimelineScript, $scrambleRevealScript, $anomalyPeekScript, $projectsScript) | Where-Object { $_ }) -join "`n    "
-    $bodyClass = if ($slug -eq 'index') { 'is-preload page-home' } elseif ($eventPages -contains $slug) { 'is-preload page-personal page-event' } elseif ($tripOrder -contains $slug) { 'is-preload page-travel-journal' } elseif ($slug -eq 'projects') { 'is-preload page-experience page-projects' } elseif ($activePage -in @('experience', 'skills', 'personal')) { "is-preload page-$activePage" } else { 'is-preload' }
+    $bodyClass = if ($slug -eq 'index') { 'is-preload page-home' } elseif ($eventPages -contains $slug) { 'is-preload page-personal page-event' } elseif ($tripOrder -contains $slug) { 'is-preload page-travel-journal' } elseif ($slug -eq 'projects') { 'is-preload page-experience page-projects' } elseif ($activePage -in @('experience', 'personal')) { "is-preload page-$activePage" } else { 'is-preload' }
     $routeStylesheets = @()
     if ($slug -eq 'travel') { $routeStylesheets += "    <link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/travel-map-page.css')`" />" }
     if ($slug -eq 'travel') { $routeStylesheets += "    <link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/travel-search.css')`" />"; $routeStylesheets += "    <link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/travel-navigation.css')`" />" }
@@ -1484,7 +1474,6 @@ foreach ($page in $pages) {
     # Projects speaks the Work page's case-study cards, so it takes Work's bundle and adds its own.
     if ($slug -eq 'projects') { $routeStylesheets += "    <link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/projects.css')`" />" }
     if ($slug -eq 'personal') { $routeStylesheets += "    <link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/personal-page.css')`" />" }
-    if ($slug -eq 'skills') { $routeStylesheets += "    <link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/skills-page.css')`" />" }
     $routeStylesheetMarkup = $routeStylesheets -join "`n"
     # Wider screens show the timeline at the first screen's edge, so they fetch its scenes
     # beside the CSS, as when they were inline; phones fetch them later (travel-chronology.js).
@@ -1495,10 +1484,10 @@ foreach ($page in $pages) {
     # The professional pages opt out of a share-preview image (owner decision,
     # Jul 2026): scrapers show a text-only card rather than the travel default.
     # Projects has its own picture of the four demos instead (owner, 14 Nov 2026: "Yes, add it").
-    $shareImageMeta = if ($slug -in @('experience', 'skills')) { '' } else { "    <meta property=`"og:image`" content=`"__OGIMAGE__`" />`n    <meta name=`"twitter:card`" content=`"summary_large_image`" />" }
+    $shareImageMeta = if ($slug -eq 'experience') { '' } else { "    <meta property=`"og:image`" content=`"__OGIMAGE__`" />`n    <meta name=`"twitter:card`" content=`"summary_large_image`" />" }
     $introLine = if ($intro) { "    $intro" } else { "" }
     $canvasMarkup = if ($slug -eq 'index') { '    <canvas id="nokey" width="800" height="800" aria-hidden="true"></canvas>' } else { '' }
-    $bodyFontPreloadPages = @('experience', 'projects', 'skills', '404')
+    $bodyFontPreloadPages = @('experience', 'projects', '404')
     $preloadMarkup = '    <link rel="preload" href="assets/fonts/source-sans-pro-900-latin.woff2" as="font" type="font/woff2" crossorigin />'
     # Nov 2026: only pages whose first screen is body text preload Merriweather.
     # On the homepage it starts ~1400px down; on the photo-led pages (journals,
@@ -1608,6 +1597,8 @@ Write-Utf8 (Join-Path $out "site.webmanifest") (Read-SourceText (Join-Path $root
 Copy-ReferencedImages $out (Join-Path $root "images") $(if (Test-Path -LiteralPath $webpSource) { $webpSource } else { $null }) $sourceImageIndex
 Write-Utf8 (Join-Path $out "CNAME") (Read-SourceText (Join-Path $root "CNAME"))
 Write-Utf8 (Join-Path $out "robots.txt") (Read-SourceText (Join-Path $root "robots.txt"))
+# Preserve both /skills and /skills.html without publishing the archived page.
+Write-Utf8 (Join-Path $out "skills.html") (Read-SourceText (Join-Path $root "partials/skills-redirect.html"))
 Write-Utf8 (Join-Path $out "sitemap.xml") (Read-SourceText (Join-Path $root "sitemap.xml"))
 # Chromium requests /favicon.ico on every page regardless of the declared PNG icon.
 Copy-Item -LiteralPath (Join-Path $root "favicon.ico") -Destination (Join-Path $out "favicon.ico")

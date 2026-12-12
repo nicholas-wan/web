@@ -57,14 +57,8 @@
   }
 
   function revealListings() {
-    var selectors = ['.education-grid .education-card', '.travel-grid .travel-card'];
-    var items = [];
-    selectors.forEach(function (selector) {
-      Array.prototype.forEach.call(document.querySelectorAll(selector), function (element) {
-        element.setAttribute('data-reveal', '');
-        items.push(element);
-      });
-    });
+    var items = Array.from(document.querySelectorAll('.travel-grid .travel-card'));
+    items.forEach(function (element) { element.setAttribute('data-reveal', ''); });
     if (!items.length) return;
     if (reduce) {
       items.forEach(function (element) {

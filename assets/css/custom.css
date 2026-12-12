@@ -34,273 +34,18 @@
   --ease-emphasized: cubic-bezier(0.22, 0.8, 0.32, 1);
 }
 
-/* Route bundle: skills-education:start */
-.education-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1rem;
-  margin: 0 0 2.5rem;
-}
-
-.education-card {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  padding: 1.35rem;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-card);
-}
-
-.education-logo-column {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 76px;
-  margin-bottom: 1.15rem;
-}
-
-.education-logo,
-#njc,
-#stanford,
-#nus {
-  display: block;
-  width: auto;
-  height: auto;
-  max-width: 100%;
-  max-height: 64px;
-  margin: 0;
-  object-fit: contain;
-}
-
-#stanford {
-  width: 170px;
-  height: 64px;
-}
-
-#nus {
-  width: 148px;
-  height: 52px;
-}
-
-#njc {
-  width: 170px;
-  height: 52px;
-}
-
-.education-details {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  text-align: left;
-}
-
-.education-details p {
-  margin: 0;
-}
-
-/* Text in a row starts at one height, whatever the logo's size. */
-@media screen and (min-width: 981px) {
-  .page-skills .education-details { align-self: start; }
-}
-
-.education-program {
-  min-height: 1.35em;
-  color: var(--color-ink-800);
-  font-family: var(--font-display);
-  font-size: 0.86rem;
-  font-weight: 700;
-  letter-spacing: 0.045em;
-  line-height: 1.35;
-  text-transform: uppercase;
-}
-
-.education-period {
-  margin-top: 0.35rem !important;
-  color: #5c6d73;
-  font-size: 0.82rem;
-  line-height: 1.4;
-}
-
-.education-highlights {
-  min-height: 3.55rem;
-  margin-top: 0.85rem !important;
-  padding-top: 0.8rem;
-  border-top: 1px solid var(--color-border-soft);
-  color: var(--color-ink-600);
-  font-size: 0.88rem;
-  line-height: 1.55;
-}
-
-.education-highlights strong {
-  color: var(--color-ink-800);
-}
-/* Route bundle: skills-education:end */
 @media only screen and (max-width: 600px) {
   .aboutblock {
     text-align: left !important;
   }
 }
 
-/* Route bundle: skills-cards:start */
-.education-heading h2,
-.skills-heading h2 {
-  font-size: 2.8rem !important;
-}
-
-.skills-heading p {
-  max-width: 42rem;
-  margin: 0.85rem auto 0;
-  color: #66767d;
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: 1rem;
-  font-weight: 400;
-  letter-spacing: 0;
-  line-height: 1.65;
-  text-transform: none;
-}
-
-.tech-stack { margin-top: .5rem; }
-
-.tech-stack__heading {
-  margin: 0 0 1.15rem;
-  text-align: center;
-}
-
-.tech-stack__heading h2 {
-  margin: 0;
-  color: var(--color-ink-900);
-  font-size: 1.45rem;
-  letter-spacing: 0;
-  line-height: 1.2;
-  text-transform: none;
-}
-
-.tech-stack__grid {
-  display: grid;
-  grid-template-columns: repeat(9, minmax(0, 1fr));
-  gap: 0.65rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.tech-stack__grid li {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: .65rem;
-  padding: 1.15rem .2rem;
-  background: var(--color-surface-subtle);
-  border-radius: var(--radius-compact);
-  text-align: center;
-}
-.page-skills .education-card {
-  transition: border-color var(--motion-standard) ease, background-color var(--motion-standard) ease;
-}
-.page-skills .education-card:hover {
-  border-color: #c8d2d0;
-  background: #f5f7f5;
-  transform: none;
-}
-.tech-stack__grid li > i {
-  color: var(--color-brand-600);
-  font-size: 1.65rem;
-  line-height: 1;
-}
-
-.tech-stack__grid strong {
-  color: var(--color-ink-600);
-  font-family: var(--font-display);
-  font-size: max(.8rem, 12px);
-  font-weight: 700;
-  line-height: 1.25;
-}
-
-@media screen and (max-width: 1100px) {
-  .tech-stack__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .tech-stack__grid li { flex-direction: row; justify-content: flex-start; padding: .75rem; }
-  .tech-stack__grid li > i { font-size: 1.2rem; width: 1.4rem; }
-}
-
-@media all and (max-width: 736px) {
-  .education-heading h2,
-  .skills-heading h2 {
-    font-size: 2.15rem !important;
-  }
-
-
-}
-
-@media all and (max-width: 600px) {
-  .education-grid {
-    grid-template-columns: 1fr;
-    gap: 1rem;
-  }
-
-  .education-card {
-    padding: 1.15rem 1.2rem;
-  }
-
-  .education-logo-column {
-    min-height: 62px;
-    margin-bottom: 0.9rem;
-  }
-
-  .education-logo,
-  #njc,
-  #stanford,
-  #nus {
-    max-width: 100%;
-    max-height: 60px;
-  }
-
-  #stanford {
-    width: 160px;
-    height: 60px;
-  }
-
-  #nus {
-    width: 140px;
-    height: 49px;
-  }
-
-  #njc {
-    width: 160px;
-    height: 49px;
-  }
-
-  .education-details {
-    padding-top: 0;
-  }
-
-  .education-program {
-    min-height: 0;
-  }
-}
-/* Route bundle: skills-cards:end */
 
 /* iPhone-style swipe intro: JS drives --p from 0 (photo centered, text
    offstage right) to 1 (side-by-side). Default 1 keeps the settled layout
    for no-JS, reduced-motion (.is-static), and small screens. */
-.intro-swipe {
-  height: 132vh;
-  margin: 0 0 0.5rem;
-}
-
-/* Desktop scene: heading + photo/text row form one vertically centered
-   cluster with equal elastic space above and below. Safe to reposition
-   freely here — the desktop scrub in game.js uses scroll progress only.
-   Fixed rhythm: 2.25rem heading→row, 3rem photo↔text. */
 .intro-swipe__stage {
-  position: sticky;
-  top: 0;
   display: flex;
-  height: 100vh;
-  height: 100svh;
   flex-direction: column;
   justify-content: center;
   overflow: hidden;
@@ -381,10 +126,6 @@
    pretty outside Safari's engine, so no line ends on a lone word. */
 @supports not (hanging-punctuation: first) {
   .intro-swipe .intro-swipe__text .aboutblock { text-wrap: pretty; }
-}
-
-.intro-swipe.is-static {
-  height: auto;
 }
 
 .intro-swipe.is-static .intro-swipe__stage {
@@ -498,34 +239,15 @@
   }
 }
 
-/* Desktop (10 Nov 2026, owner: "index page has huge white space"): the stage
-   was a full viewport with the photo centred in it, which left ~300px of blank
-   sheet above the photo on arrival and ~200px between the photo and the cards.
-   The stage is now only as tall as its row and pins where photo and cards
-   together sit centred (game.js measures --swipe-top), so the cards rise into
-   the frame. The ::after is the pinned scroll distance, over which the cards
-   come up under a scene that has already settled: the scrub itself runs while
-   the scene is still rising (game.js), so the photo never sits on the sheet
-   alone. */
+/* The desktop bio and project links share the viewport below the docked navigation. */
 @media screen and (min-width: 737px) {
   #main.homepage > .post.featured {
-    padding-top: 3rem;
-    padding-bottom: 3.5rem;
-  }
-
-  .intro-swipe {
-    height: auto;
-    margin-bottom: 0;
-  }
-
-  .intro-swipe::after {
-    content: "";
-    display: block;
-    height: 16vh;
-  }
-
-  .intro-swipe.is-static::after {
-    display: none;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: calc(100svh - var(--dock, 0px));
+    padding-block: 1rem 2.5rem;
+    scroll-margin-top: var(--dock, 0px);
   }
 
   /* The block padding keeps the photo's shadow inside the stage's clip. The
@@ -533,10 +255,8 @@
      padding, 4rem at 1280px and below), so the shadow is whole on the left
      and the copy slides in from the sheet's edge, not from mid-sheet. */
   .intro-swipe__stage {
-    top: var(--swipe-top, max(0px, calc(19vh - 7.85rem)));
-    height: auto;
     margin: 0 -8rem;
-    padding: 1.5rem 8rem 2rem;
+    padding: 1.5rem 8rem 1rem;
   }
 
   /* Reduced motion has no slide to clip, so the stage stays in the column. */
@@ -545,7 +265,7 @@
   }
 
   #main.homepage .homepage-links {
-    margin-top: 1rem;
+    margin-top: 2rem;
   }
 
   .intro-swipe .intro-swipe__text .aboutblock {
@@ -558,9 +278,7 @@
 
   /* One height for both caps (45.33vw is the 3:4 photo at 34vw wide). As two
      max- rules the box stayed 62vh tall where the width cap bound first
-     (portrait tablets) and letterboxed the photo inside a tall white card. A
-     set height also holds the space before the lazy photo loads, which the
-     pin measurement relies on. */
+     (portrait tablets) and letterboxed the photo inside a tall white card. */
   .intro-swipe__photo img {
     height: min(62vh, 45.33vw);
   }
@@ -578,8 +296,125 @@
 @media screen and (min-width: 737px) and (max-width: 1280px) {
   .intro-swipe__stage {
     margin: 0 -4rem;
-    padding: 1.5rem 4rem 2rem;
+    padding: 1.5rem 4rem 1rem;
   }
+}
+
+@media screen and (min-width: 981px) {
+  #main.homepage > .post.featured { --dock: 3.5rem; }
+}
+
+/* A hand-turned photo album within the existing portrait's footprint. */
+.album-frame {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  isolation: isolate;
+  touch-action: pan-y pinch-zoom;
+}
+.album-frame::before, .album-frame::after {
+  content: "";
+  position: absolute;
+  inset: 2% 0;
+  z-index: -1;
+  background: #b5d9d2;
+  border: 4px solid white;
+  border-radius: .68rem;
+  box-shadow: 0 3px 12px #102c3621;
+  transform: rotate(-5deg);
+}
+.album-frame::after { background: #dbe8f3; transform: rotate(4deg); }
+.intro-swipe__photo .album-frame img {
+  position: relative;
+  opacity: 0;
+  box-shadow: none;
+  z-index: 0;
+}
+.intro-swipe__photo .album-frame img:first-child { opacity: 1; }
+.intro-swipe__photo .album-frame img:not(:first-child) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.intro-swipe__photo .album-frame img.is-current { z-index: 1; opacity: 1; }
+.album-controls:not([hidden]) {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  padding: 3rem 1.15rem 1rem;
+  background: linear-gradient(transparent, rgb(1 16 24 / 80%));
+  border-radius: 0 0 .6rem .6rem;
+  color: white;
+  cursor: auto;
+  text-align: left;
+  z-index: 3;
+}
+.album-controls > span { margin-right: auto; }
+.album-caption { color: white; font: 600 clamp(13px,.9rem,15px)/1.3 var(--font-display); }
+.album-controls button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 50%;
+  box-shadow: none;
+  border: 1px solid #ffffff9c;
+  background: #0716195e;
+  color: white !important;
+}
+.album-controls button:is(:hover,:focus-visible) { color: #092e32 !important; background: #a8f5e6; border-color: transparent; }
+.album-controls svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; }
+@media (prefers-reduced-motion:no-preference) {
+  .intro-swipe__photo .album-frame img.is-previous { opacity: 1; z-index: 1; }
+  .intro-swipe__photo .album-frame img.is-current { z-index: 2; }
+  .album-frame:has(.is-previous) .is-current { animation: turn-print .36s ease-out; }
+  @keyframes turn-print { from { opacity: 0; transform: rotate(-2deg) translateY(5px); } }
+}
+.intro-swipe__text .aboutblock p {
+  margin: 0;
+  color: var(--color-ink-700);
+  text-align: left;
+  font: 300 clamp(15px, 1.05rem, 19px)/1.7 var(--font-body);
+  text-wrap: pretty;
+}
+.intro-swipe__text .aboutblock p + p { margin-top: .85em; }
+.intro-swipe__text h2 em, .intro-swipe__head h2 em { color: var(--color-brand-700); }
+.about-journals {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  min-height: 44px;
+  margin-top: .8rem;
+  border: 0;
+  color: var(--color-brand-700);
+  font: 700 clamp(15px, 1.05rem, 19px)/1.3 var(--font-display);
+}
+.about-journals span { font-size: 1.3em; }
+.about-journals:is(:hover,:focus-visible) { text-decoration: underline; text-underline-offset: .25em; }
+@media (min-width:737px) {
+  .intro-swipe__text h2 { font-size: clamp(30px, 3vw, 48px); margin-bottom: 1.2rem; }
+}
+@media (max-width:736px) {
+  .intro-swipe__text .aboutblock p { font-size: 14px; line-height: 1.55; }
+  .intro-swipe__text .aboutblock p + p { margin-top: .55em; }
+  .about-journals { margin-top: .25rem; }
+  .album-frame { width: min(100%, 39svh); margin: auto; }
+  .intro-swipe__photo .album-frame img:first-child { width: 100%; }
+}
+@media (max-width:380px), (max-height:730px) {
+  .album-controls button { min-height: 0; }
+  .album-controls:not([hidden]) { padding: 2.5rem .6rem .65rem; gap: .24rem; }
+  .album-controls button { width: 36px; height: 36px; }
+}
+@media (max-width:736px) and (max-height:610px) {
+  .album-frame { width: min(100%, max(202px,35svh)); }
+  .album-caption { font-size: 12px; }
 }
 
 .homepage .aboutblock {
@@ -744,23 +579,16 @@
 }
 
 /* The nav's line icons (partials/site-navigation.html, same paths and
-   stroke) as masks, for the hero buttons, the home cards and these cards
-   (15 Nov 2026; they were filled Font Awesome glyphs, and Skills and
-   Personal showed a cap and a person where the nav has a rosette and a
-   heart). .line-icon--* sets the .icon mask, so sizes and motion stay. */
+   stroke) as masks for the hero and 404 links. */
 :root {
   --line-about: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 7a4 4 0 1 0 8 0a4 4 0 0 0-8 0M6 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2'/%3E%3C/svg%3E");
   --line-work: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zM8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13a20 20 0 0 0 18 0'/%3E%3C/svg%3E");
   --line-projects: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 8l-4 4 4 4M17 8l4 4-4 4M14 4l-4 16'/%3E%3C/svg%3E");
-  --line-skills: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3a6 6 0 1 0 0 12a6 6 0 1 0 0-12M8.6 13.9L7 21l5-2.6 5 2.6-1.6-7.1'/%3E%3C/svg%3E");
-  --line-personal: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19.5 12.57L12 20l-7.5-7.43A5 5 0 1 1 12 6.01a5 5 0 1 1 7.5 6.57'/%3E%3C/svg%3E");
   --line-travel: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 7l6-3 6 3 6-3v13l-6 3-6-3-6 3V7M9 4v13M15 7v13'/%3E%3C/svg%3E");
 }
 
 .line-icon--work::before { --fa-icon: var(--line-work); }
 .line-icon--projects::before { --fa-icon: var(--line-projects); }
-.line-icon--skills::before { --fa-icon: var(--line-skills); }
-.line-icon--personal::before { --fa-icon: var(--line-personal); }
 
 
 /* Scroll reveal */
@@ -1184,7 +1012,7 @@ html:has(> body.is-map-fullscreen) { scrollbar-gutter: stable; }
 
 /* The footer band's ring, in its own teal (light on Projects). */
 #footer a:focus-visible {
-  outline: 2px solid var(--fb-lit);
+  outline: 2px solid var(--fb-hover);
   outline-offset: 2px;
 }
 
@@ -1379,10 +1207,9 @@ html:has(> body.is-map-fullscreen) { scrollbar-gutter: stable; }
 .travel-map__route-path {
   fill: none;
   stroke: #ffb869;
-  stroke-width: 2.5;
+  stroke-width: calc(2.25px / var(--map-scale));
   stroke-linecap: round;
   stroke-linejoin: round;
-  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.62));
 }
 
 .travel-map__canvas.is-trip-selected .travel-map__route-layer {
@@ -1462,28 +1289,34 @@ html:has(> body.is-map-fullscreen) { scrollbar-gutter: stable; }
   box-shadow: 0 0 0 0.1rem rgba(40, 215, 197, 0.45), 0 0.25rem 0.55rem rgba(0, 0, 0, 0.4);
 }
 
-.travel-map__detail-number {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font: 700 0.6rem/1 var(--font-display);
-  color: #071315;
-  opacity: 0;
-  pointer-events: none;
+.travel-map__marker-dot, .travel-map__detail-dot {
+  scale: var(--pin-scale, 1);
+}
+.travel-map__marker:is(:hover, :focus-within) .travel-map__marker-dot,
+.travel-map__detail:is(:hover, :focus-visible, .is-selected) .travel-map__detail-dot {
+  scale: 1;
 }
 
-/* When its trip is active, a stop dot grows just enough to carry a legible
-   sequence number that traces the drawn route; restrained, and the number stays
-   hidden whenever no trip is selected. */
-.travel-map__detail--stop.is-trip-active .travel-map__detail-dot {
-  width: 1.2rem;
-  height: 1.2rem;
+/* Keep sequence numbers with the readable labels even in a tight cluster. */
+.travel-map__detail-number {
+  display: none;
 }
 
 .travel-map__detail--stop.is-trip-active .travel-map__detail-number {
-  opacity: 1;
+  display: inline-grid;
+  place-items: center;
+  width: 1rem;
+  height: 1rem;
+  margin-right: 0.32rem;
+  border-radius: 50%;
+  background: #28d7c5;
+  color: #071315;
+  font-size: 0.72rem;
+  line-height: 1;
+}
+
+.travel-map__detail.is-selected .travel-map__detail-number {
+  background: #ffb869;
 }
 
 .travel-map__detail-leader {
@@ -1674,7 +1507,7 @@ html:has(> body.is-map-fullscreen) { scrollbar-gutter: stable; }
   left: 1rem;
   display: block;
   width: 18.5rem;
-  padding: 0.45rem;
+  padding: 0.65rem;
   border: 1px solid rgba(152, 201, 198, 0.2);
   border-radius: 0.5rem;
   background: rgba(7, 19, 21, 0.96);
@@ -1764,7 +1597,7 @@ html:has(> body.is-map-fullscreen) { scrollbar-gutter: stable; }
 
 .travel-map__marker-label strong {
   color: #fff;
-  font-size: 0.7rem;
+  font-size: 0.85rem;
   font-weight: 900;
   letter-spacing: 0.045em;
   line-height: 1.15;
@@ -1774,7 +1607,7 @@ html:has(> body.is-map-fullscreen) { scrollbar-gutter: stable; }
 .travel-map__marker-label small {
   margin-top: 0.22rem;
   color: rgba(255, 255, 255, 0.55);
-  font-size: 0.56rem;
+  font-size: max(12px, 0.75rem);
   letter-spacing: 0.02em;
   line-height: 1.25;
 }
@@ -1786,7 +1619,7 @@ html:has(> body.is-map-fullscreen) { scrollbar-gutter: stable; }
   flex-wrap: wrap;
   gap: 0.25rem;
   margin-top: 0.45rem;
-  margin-left: 4.8rem;
+  margin-left: 0;
 }
 
 .travel-map__city-links a {
@@ -1799,7 +1632,7 @@ html:has(> body.is-map-fullscreen) { scrollbar-gutter: stable; }
   background: rgba(255, 255, 255, 0.045);
   color: rgba(255, 255, 255, 0.82) !important;
   font-family: var(--font-display);
-  font-size: 0.48rem;
+  font-size: max(12px, 0.75rem);
   font-weight: 700;
   letter-spacing: 0.025em;
   line-height: 1.15;
@@ -1835,7 +1668,8 @@ html:has(> body.is-map-fullscreen) { scrollbar-gutter: stable; }
 
 .travel-map__marker:hover .travel-map__place,
 .travel-map__marker:focus-within .travel-map__place {
-  opacity: 0;
+  border-color: #ffb869;
+  color: #fff;
 }
 
 /* The dot, not the marker, is the button: a role="button" wrapper would hide
@@ -1988,7 +1822,7 @@ html:has(> body.is-map-fullscreen) { scrollbar-gutter: stable; }
   bottom: 2.85rem;
   z-index: 8;
   display: grid;
-  width: min(19rem, calc(100% - 2rem));
+  width: min(22rem, calc(100% - 2rem));
   grid-template-columns: 5.4rem minmax(0, 1fr);
   gap: 0.65rem;
   padding: 0.6rem 2.15rem 0.6rem 0.6rem;
@@ -2055,7 +1889,7 @@ html:has(> body.is-map-fullscreen) { scrollbar-gutter: stable; }
 #main .travel-map__detail-card h2 {
   margin: 0;
   color: #fff;
-  font-size: 0.86rem;
+  font-size: 1.1rem;
   letter-spacing: 0.035em;
   line-height: 1.15;
   text-transform: none;
@@ -2088,6 +1922,8 @@ html:has(> body.is-map-fullscreen) { scrollbar-gutter: stable; }
 .travel-map__detail-card-link:focus-visible {
   color: #fff !important;
 }
+
+.travel-map__detail-card-steps[hidden] { display: none; }
 
 .travel-map__detail-card-steps {
   display: flex;
@@ -2896,7 +2732,7 @@ body.is-map-fullscreen .travel-atlas__layout {
   }
 
   .travel-map.is-fullscreen .travel-map__place {
-    font-size: 0.46rem;
+    font-size: 14px;
   }
 
   /* iOS zooms the page when a focused control's text is under 16px. */
@@ -2909,6 +2745,88 @@ body.is-map-fullscreen .travel-atlas__layout {
   .travel-map.is-fullscreen .travel-map__status {
     top: calc(7.75rem + env(safe-area-inset-top));
   }
+}
+
+/* Let the desktop map own the whole plot. Controls share a toolbar so
+   neither North America nor the route labels sit behind the trip picker. */
+@media (min-width: 521px) {
+  .travel-map:not(.is-fullscreen) {
+    display: grid;
+    grid-template-columns: minmax(0, 18rem) 1fr auto auto;
+    grid-template-areas: "trip status hint zoom" "plot plot plot plot";
+    gap: 0.55rem 0.9rem;
+    align-items: center;
+  }
+
+  .travel-map__viewport { grid-area: plot; }
+  .travel-map__hint { grid-area: hint; margin: 0; justify-content: center; }
+  .travel-map__controls { grid-area: zoom; position: static; flex-direction: row; margin: 0; }
+  .travel-map__trip-picker, .travel-map__status {
+    position: static;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .travel-map__trip-picker { grid-area: trip; width: 100%; max-width: none; }
+  .travel-map__trip-picker label { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .travel-map__trip-picker select { font-size: max(14px, 0.9rem); height: 2.35rem; }
+  .travel-map__status { grid-area: status; text-align: left; }
+  .travel-map__zoom-btn { width: 2.35rem; height: 2.35rem; }
+  .travel-map__detail-card { bottom: 1.2rem; }
+}
+@media (min-width: 521px) and (max-width: 840px) {
+  .travel-map__hint { display: none; }
+  .travel-map__trip-picker { grid-column: 1 / 3; }
+  .travel-map__status { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+}
+
+.travel-map .travel-map__hint, .travel-map .travel-map__status {
+  text-transform: none;
+  font-size: 0.85rem;
+  letter-spacing: 0.01em;
+  font-weight: 600;
+  color: #b5cdcc;
+}
+.travel-map .travel-map__place, .travel-map .travel-map__detail-label {
+  text-transform: none;
+  letter-spacing: 0.01em;
+  font-size: max(13px, 0.82rem);
+  font-weight: 700;
+  padding: 0.3rem 0.44rem;
+  color: #eefafa;
+  cursor: pointer;
+}
+.travel-map.is-fullscreen .travel-map__place,
+.travel-map.is-fullscreen .travel-map__detail-label { padding-block: 0.42rem; }
+.travel-map.is-fullscreen .travel-map__trip-picker {
+  width: min(20rem, calc(100% - 5.4rem));
+}
+.travel-map.is-fullscreen .travel-map__trip-picker label { margin: 0; }
+.travel-map.is-fullscreen .travel-map__status { top: calc(6.65rem + env(safe-area-inset-top)); }
+.travel-map.is-fullscreen .travel-map__marker-label { display: none; }
+.travel-map.is-fullscreen .travel-map__marker .travel-map__place { opacity: 1; }
+
+/* Keep the photo, stop and action in one compact sheet on narrow screens. */
+.travel-map .travel-map__detail-card-copy { display: contents; }
+.travel-map .travel-map__detail-card {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.25rem 0.7rem;
+  padding: 0.75rem;
+  align-items: center;
+}
+.travel-map .travel-map__detail-card > img { grid-column: 1; grid-row: 1 / 4; }
+.travel-map .travel-map__detail-card-copy > :is(p, h2) {
+  grid-column: 2 / 4;
+  margin: 0;
+  padding-right: 2.5rem;
+}
+.travel-map .travel-map__detail-card-steps { grid-row: 4; grid-column: 1 / 3; }
+.travel-map .travel-map__detail-card-link { grid-row: 4; grid-column: 3; font-size: 0.9rem; }
+@media (max-width: 360px) {
+  .travel-map .travel-map__region-btn { padding-inline: 0.5rem; }
+  .travel-map .travel-map__detail-step { padding-inline: 0.45rem; }
+  .travel-map .travel-map__detail-card > img { width: 4rem; height: 4.6rem; }
 }
 
 /* Compact travel journal archive */
@@ -4351,83 +4269,72 @@ header.major .travel-journal__stats {
   padding: 0.8rem 1.25rem;
 }
 
-/* Home's four links (Selected work, Projects, Skills, Personal; four since
-   14 Nov 2026, owner: "Add as a fourth card") are an index, not boxes (17 Nov
-   2026, owner: "Build B"): four columns between two hairlines, split by
-   vertical hairlines (Linear's feature columns), the line icon before the
-   title, an arrow after it, then the description. Tablets are two by two
-   inside the same rules; phones are hairline-separated rows (leerob.com's
-   list). Type is capped, so it no longer grows with the base-size step above
-   1680px. The rows share their rules, so there is no per-card scroll
-   entrance: the block arrives as one, and hover is the only motion. */
+/* Home navigation echoes the header, with one column per destination. */
 .homepage .homepage-links {
-  gap: 0;
+  --mark-width: 26px;
+  --mark-gap: .7rem;
+  gap: 2rem;
   margin: 1.5rem 0 1rem;
-  border-top: 1px solid var(--color-border);
-  border-bottom: 1px solid var(--color-border);
 }
-
 .homepage .homepage-link {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  grid-template-areas:
-    "icon title"
-    "desc desc";
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
-  align-items: center;
-  column-gap: 0.5rem;
-  row-gap: 0.45rem;
-  min-height: 0;
-  padding: clamp(16px, 1.15rem, 24px) clamp(16px, 1.15rem, 22px) clamp(18px, 1.25rem, 26px);
+  gap: .4rem;
+  padding: 1rem 0 0 calc(var(--mark-width) + var(--mark-gap));
   border: 0;
+  border-top: 1px solid var(--color-border);
   border-radius: 0;
-  background: transparent;
+  background: none;
+  min-height: 44px;
   box-shadow: none;
   overflow: visible;
-  transform-style: flat;
+  will-change: auto;
 }
-
-.homepage .homepage-link + .homepage-link {
-  border-left: 1px solid var(--color-border);
+.homepage .homepage-link::after { display: none; }
+.homepage .homepage-link:is(:hover,:focus-visible) { transform: none; box-shadow: none; }
+.homepage .homepage-link:focus-visible { outline: 2px solid var(--color-brand-600); outline-offset: 5px; }
+.home-preview {
+  position: absolute;
+  left: 0;
+  top: 1rem;
+  width: var(--mark-width);
+  height: var(--mark-width);
+  color: var(--color-brand-700);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.55;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
-
-.homepage .homepage-link::after {
-  display: none;
+@media (min-width: 737px) {
+  .homepage .homepage-link__label { white-space: nowrap; }
 }
-
-.homepage .homepage-link:hover,
-.homepage .homepage-link:focus-visible {
-  background: var(--color-brand-faint);
-  transform: none;
+@media (min-width: 737px) and (max-width: 980px) {
+  .homepage .homepage-links { --mark-width: 22px; --mark-gap: .5rem; gap: 1.25rem; }
 }
-
-.homepage-link__icon {
-  grid-area: icon;
-  display: block;
-  color: var(--color-brand-600);
-  line-height: 0;
-  pointer-events: none;
-}
-
-.homepage-link__icon > .icon {
-  font-size: clamp(16px, 1.08rem, 20px);
-  line-height: 1;
+@media (max-width: 736px) {
+  .homepage .homepage-links { grid-template-columns: 1fr; --mark-width: 24px; --mark-gap: .9rem; gap: 0; }
+  .homepage .homepage-link { row-gap: .15rem; padding-bottom: 1.1rem; }
 }
 
 .homepage .homepage-link__label {
-  grid-area: title;
-  align-self: baseline;
+  display: flex;
+  align-items: center;
+  min-height: var(--mark-width);
+  color: var(--color-ink-900);
   font-size: clamp(15px, 1.02rem, 18px);
   line-height: 1.3;
   letter-spacing: 0;
 }
 
-/* The arrow follows the title, so it reads as the link's own end. */
 .homepage .homepage-link__label::after {
+  align-self: center;
   content: "\2192";
   display: inline-block;
-  margin-left: 0.4em;
-  color: var(--color-ink-500);
+  margin-left: .5rem;
+  font-size: 1.2em;
+  color: var(--color-brand-600);
   font-family: var(--font-display);
   font-weight: 600;
   transition: transform var(--motion-standard) var(--ease-standard), color var(--motion-fast) ease;
@@ -4445,50 +4352,20 @@ header.major .travel-journal__stats {
 }
 
 .homepage .homepage-link__desc {
-  grid-area: desc;
-  color: var(--color-ink-500);
+  max-width: 27ch;
+  text-wrap: balance;
+  font-family: "Raleway", sans-serif;
+  font-weight: 400;
+  color: #495d66;
   font-size: clamp(12.5px, 0.84rem, 14.5px);
-  line-height: 1.55;
+  line-height: 1.5;
 }
 
-@media screen and (min-width: 981px) {
-  .homepage .homepage-links {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
-/* Tablets: two by two, with the middle hairline across. */
-@media screen and (min-width: 601px) and (max-width: 980px) {
-  .homepage .homepage-links {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .homepage .homepage-link:nth-child(3) {
-    border-left: 0;
-  }
-
-  .homepage .homepage-link:nth-child(n + 3) {
-    border-top: 1px solid var(--color-border);
-  }
-}
-
-/* Phones: rows; the description sits under the title and runs to the edge. */
-@media screen and (max-width: 600px) {
-  .homepage .homepage-link {
-    grid-template-areas:
-      "icon title"
-      ". desc";
-    column-gap: 0.6rem;
-    row-gap: 0.2rem;
-    padding: 0.85rem 0.15rem 0.9rem;
-  }
-
-  .homepage .homepage-link + .homepage-link {
-    border-left: 0;
-    border-top: 1px solid var(--color-border);
-  }
-
+@media screen and (max-width:736px) {
+  .homepage .homepage-link__label::after { margin-left: auto; }
   .homepage .homepage-link__desc {
+    max-width: none;
+    text-wrap: pretty;
     font-size: max(12.5px, 0.86rem);
     line-height: 1.5;
   }
@@ -5669,7 +5546,6 @@ body:not(.page-home) #wrapper.fade-in::before {
    page-transitions.js sits a title out when it is off-screen. */
 @media screen and (min-width: 981px) {
   #portfolio-title,
-  .skills-heading h2,
   #personal-timeline-title,
   #travel-atlas-title {
     width: fit-content;
@@ -5907,10 +5783,7 @@ body:not(.page-home) #wrapper.fade-in::before {
     color: var(--color-ink-900);
   }
 
-  /* The sheet lays the six pages out as icon tiles, three across
-     (8 Nov 2026), in place of a "Navigate" heading over a centred list of
-     words. */
-  /* 2rem clears the close button (1.35rem overlapped the top tiles by 9.6px). */
+  /* Leave room for the sheet's close button. */
   #navPanel > nav {
     max-width: 30rem;
     margin: 2rem auto 0;
@@ -5918,10 +5791,14 @@ body:not(.page-home) #wrapper.fade-in::before {
 
   #navPanel .links {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 0.5rem;
     margin: 0.35rem 0 1rem;
   }
+
+  /* Three destinations above, two equal-width destinations below. */
+  #navPanel .links li { grid-column: span 2; }
+  #navPanel .links li:nth-child(n + 4) { grid-column: span 3; }
 
   /* padding: 0 drops the theme's left pad, which set the grid off centre. */
   #navPanel .links li,
@@ -7060,17 +6937,7 @@ ul.icons li a.icon:hover::before,
 html:has(> body:not(.page-home)) { background: #fff; }
 html:has(> body.page-projects) { background: #111214; }
 
-/* Footer: a quiet closing band on the page's own surface (17 Nov 2026, owner:
-   "do all", `footer-band` in lab/open-decisions; it was a black "Contact" strip
-   with ringed icons). White on the white pages, #111214 on Projects
-   (projects.css), with a hairline above. From 981px one row: mark and name
-   left, three unringed line icons right; the bar above already lists the six
-   tabs. Tablets and phones bring the tabs back on a row of their own, since
-   there they sit behind Menu; the build marks the current one (aria-current),
-   set in full ink. Borrowed from Vercel's footer (same surface, hairline,
-   small muted type, unringed icons) and Anthropic's bottom row (small mark,
-   quiet icons). The "Singapore" place line went on 19 Nov 2026 (owner:
-   "remove the singapore word as well"). */
+/* The sticky desktop bar already provides these links. Journal pages scroll it out of view. */
 #footer {
   position: relative;
   z-index: 0;
@@ -7082,22 +6949,18 @@ html:has(> body.page-projects) { background: #111214; }
   cursor: auto;
   font-family: var(--font-display);
 
-  --fb-ink: var(--color-ink-900);
   --fb-soft: #5c6b71;
   --fb-rule: var(--color-border-soft);
   --fb-hover: var(--color-brand-700);
-  --fb-lit: #128a86;
 }
 
 #footer .footer-band__inner {
   display: grid;
-  grid-template-columns: auto 1fr auto;
-  grid-template-areas:
-    "brand . social"
-    "tabs  tabs tabs";
+  grid-template-columns: 1fr auto;
+  grid-template-areas: "tabs social";
   align-items: center;
   row-gap: 10px;
-  padding: 34px 2rem 30px;
+  padding: 1.3rem 2rem;
 }
 
 /* The band paints its surface across the window, as #main does, and the page
@@ -7123,34 +6986,10 @@ html:has(> body.page-projects) { background: #111214; }
   text-decoration: none;
 }
 
-/* !important beats the site-wide a:hover teal: the name stays ink, and on
-   Projects the hover is the light teal the dark surface needs. */
+/* Projects uses the lighter teal on its dark surface. */
 #footer .footer-band__inner a:hover {
   color: var(--fb-hover) !important;
 }
-
-#footer .footer-band__brand {
-  grid-area: brand;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.55rem;
-  justify-self: start;
-  min-height: 2.75rem;
-  margin-left: -0.1rem;
-  color: var(--fb-ink);
-  font: 700 0.98rem/1 var(--font-display);
-  letter-spacing: -0.005em;
-  white-space: nowrap;
-}
-
-#footer .footer-band__inner .footer-band__brand:hover {
-  background: none;
-  color: var(--fb-ink) !important;
-}
-
-#footer .footer-band__brand .site-mark { color: var(--fb-ink); }
-#footer .footer-band__brand .site-mark__lit { stroke: var(--fb-lit); }
-#footer .footer-band__brand .site-mark circle.site-mark__lit-node { fill: var(--fb-lit); }
 
 #footer .footer-band__tabs {
   grid-area: tabs;
@@ -7158,7 +6997,6 @@ html:has(> body.page-projects) { background: #111214; }
   align-items: center;
   justify-self: start;
   gap: 0.15rem;
-  /* The first tab's text on the name's left edge. */
   margin-left: -0.6rem;
 }
 
@@ -7182,16 +7020,13 @@ html:has(> body.page-projects) { background: #111214; }
   text-decoration-thickness: 2px;
 }
 
-/* The negative right margin is half of (box - glyph), so the last glyph ends
-   on the content's right edge, as the pager's Next arrow does above it (it
-   stopped ~5px short at -0.55rem). Wider layouts end with the label instead. */
 #footer .footer-band__social {
   --contact-size: max(44px, 2.75rem);
   grid-area: social;
   display: flex;
   justify-self: end;
-  gap: 0.15rem;
-  margin: 0 calc((1.15rem - var(--contact-size)) / 2) 0 0;
+  gap: clamp(.45rem,2vw,1.5rem);
+  margin: 0;
   padding: 0;
   list-style: none;
 }
@@ -7207,7 +7042,7 @@ html:has(> body.page-projects) { background: #111214; }
 
 #footer .footer-band__social a {
   display: inline-flex;
-  width: var(--contact-size);
+  gap: .45rem;
   height: var(--contact-size);
   align-items: center;
   justify-content: center;
@@ -7231,38 +7066,23 @@ html:has(> body.page-projects) { background: #111214; }
 #footer .footer-band__social a[href*="github"] { --fb-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21'/%3E%3C/svg%3E"); }
 #footer .footer-band__social a[href*="linkedin"] { --fb-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 11v5M8 8v.01M12 16v-5M16 16v-3a2 2 0 1 0-4 0M3 7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4z'/%3E%3C/svg%3E"); }
 
-/* Rows in px from 737px, so the band stays near 110-160px where the root
-   size grows (21px at 1920). */
-@media screen and (min-width: 737px) {
-  #footer .footer-band__brand,
-  #footer .footer-band__tabs a { min-height: 44px; }
-  #footer .footer-band__social { margin-right: 0; gap: 1.5rem; }
-  #footer .footer-band__social a { width: auto; height: 44px; gap: .45rem; }
-  #footer .footer-band__social a::after {
-    content: attr(aria-label);
-    font: 700 clamp(14px, .9rem, 17px)/1 var(--font-display);
-  }
+#footer .footer-band__social a::after {
+  content: attr(aria-label);
+  font: 700 clamp(13px, .9rem, 17px)/1 var(--font-display);
 }
 
 @media screen and (min-width: 981px) {
-  #footer .footer-band__tabs { display: none; }
-
-  #footer .footer-band__inner {
-    grid-template-areas: "brand . social";
-    column-gap: 1.5rem;
-  }
+  body:not(.page-travel-journal) #footer { display: none; }
 }
 
-/* Phones: name and icons, then the six tabs spread across one row. */
 @media screen and (max-width: 736px) {
   #footer .footer-band__inner {
-    grid-template-columns: 1fr auto;
-    grid-template-areas:
-      "brand social"
-      "tabs  tabs";
-    row-gap: 0.35rem;
-    padding: 1.4rem 2rem calc(1.6rem + env(safe-area-inset-bottom, 0px));
+    grid-template-columns: 1fr;
+    grid-template-areas: "tabs" "social";
+    row-gap: .35rem;
+    padding: 1rem 2rem calc(1.25rem + env(safe-area-inset-bottom, 0px));
   }
+  #footer .footer-band__social { justify-self: stretch; justify-content: space-between; }
 
   #footer .footer-band__tabs {
     justify-self: stretch;
@@ -7854,7 +7674,7 @@ body.lightbox-open {
 
 /* Route bundle: experience-layout:start */
 /* --------------------------------------------------------------------------
-   Retained Work and Skills layouts from the earlier design exploration.
+   Retained Work layouts from the earlier design exploration.
    Visual styling elsewhere remains on the established site design.
    -------------------------------------------------------------------------- */
 
@@ -8167,10 +7987,6 @@ body.lightbox-open {
 }
 /* Route bundle: experience-layout:end */
 
-.page-skills .education-details,
-.page-skills .education-details p {
-  text-align: left !important;
-}
 
 /* Route bundle: experience-responsive:start */
 @media screen and (max-width: 980px) {
@@ -8369,75 +8185,6 @@ html .page-experience #cloud-analytics > header > .case-study__lede { margin-bot
 }
 /* Route bundle: experience-responsive:end */
 
-/* Route bundle: skills-responsive:start */
-@media screen and (max-width: 736px) {
-  .page-skills #main > .post {
-    padding: 1.5rem 1.15rem 2rem;
-  }
-
-  .page-skills .education-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .page-skills .education-grid {
-    gap: 0.7rem;
-    margin-bottom: 2rem;
-  }
-
-  .page-skills .education-card {
-    display: grid;
-    min-height: 0;
-    grid-template-columns: 5.6rem minmax(0, 1fr);
-    align-items: center;
-    gap: 0.85rem;
-    padding: 0.85rem 0.95rem;
-  }
-
-  .page-skills .education-logo-column {
-    min-height: 0;
-    margin: 0;
-  }
-
-  .page-skills .education-logo,
-  .page-skills #stanford,
-  .page-skills #nus,
-  .page-skills #njc {
-    width: 5.4rem;
-    height: 2.7rem;
-    max-height: 2.7rem;
-  }
-
-  .page-skills .education-program,
-  .page-skills .education-period,
-  .page-skills .education-highlights {
-    font-size: max(0.86rem, 12px);
-  }
-
-  .page-skills .education-highlights {
-    min-height: 0;
-    margin-top: 0.45rem !important;
-    padding-top: 0.45rem;
-    line-height: 1.4;
-  }
-
-  .tech-stack__grid { gap: 0.55rem; }
-
-  .page-skills .tech-stack__grid strong {
-    font-size: 0.9rem;
-  }
-}
-
-@media screen and (max-width: 420px) {
-  .tech-stack__grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  /* Nine tools in two columns left one alone on the last row (14 Nov 2026 review). */
-  .tech-stack__grid li:last-child:nth-child(odd) {
-    grid-column: 1 / -1;
-  }
-}
-/* Route bundle: skills-responsive:end */
 
 /* Route bundle: personal-base:start */
 /* --------------------------------------------------------------------------
@@ -9030,11 +8777,6 @@ body.page-home #intro {
   }
 }
 
-/* The phone hero seam is gated by the slow glide in game.js (initHeroSnap),
-   not CSS scroll-snap: native mandatory snapping cannot be slowed down and
-   interferes with the scroll-driven About swipe below. Desktop scrolls
-   plainly. */
-
 /* The identity and CTA are meaningful first-paint content; do not leave an
    entirely black screen while the load handler removes the preload class. */
 body.page-home.is-preload #intro {
@@ -9185,12 +8927,7 @@ body.page-home #nav {
   margin-top: 0;
 }
 
-/* Desktop home (10 Nov 2026, owner: "the header bar is on neither resting
-   frame"): the hero gate glides between two frames, the hero and the settled
-   About scene, and the bar was on neither. The hero now leaves the bar's
-   height so it runs along the first screen's foot, and the bar docks at the
-   top over the sheet, opaque (the 0.36 teal over black, as it reads on other
-   pages), so the About scene settles under it (game.js centres it below). */
+/* The bar sits below the hero, then docks above About when scrolled. */
 @media screen and (min-width: 981px) {
   body.page-home #intro {
     min-height: calc(100vh - 3.5rem);
@@ -9212,7 +8949,7 @@ body.page-home #nav {
 
 @media all and (max-width: 600px) {
   .homepage .homepage-links {
-    margin-top: 0.5rem;
+    margin-top: 1rem;
   }
 }
 
@@ -9359,240 +9096,6 @@ body.page-home #nav {
   }
 }
 
-/* Route bundle: skills-polish:start */
-/* Quiet Skills-card treatment: compact, static capability cards modelled on
-   the reference's low-contrast surface, icon-title row, and short summary. */
-.page-skills .skills-heading::before {
-  display: block;
-  margin-bottom: 0.3rem;
-  color: var(--color-brand-700);
-  content: "Capabilities";
-  font-family: var(--font-display);
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.11em;
-  line-height: 1;
-  text-align: left;
-  text-transform: uppercase;
-}
-
-/* One heading voice on the page (Oct 2026): the Tech stack title shares the
-   quiet Skills/Education heading style at every width instead of the theme's
-   centred Source Sans display size. */
-.page-skills .tech-stack__heading {
-  text-align: left;
-}
-
-.page-skills .tech-stack__heading h2 {
-  font-family: var(--font-body);
-  font-size: 1.5rem;
-  font-weight: 700;
-  line-height: 1.1;
-  letter-spacing: 0;
-  text-align: left;
-  text-transform: none;
-}
-
-@media screen and (min-width: 981px) {
-  .page-skills #main > .post {
-    display: grid;
-    grid-template-columns: 1fr;
-    align-items: start;
-    gap: 0;
-    padding: 3rem;
-  }
-
-  .page-skills .education-heading,
-  .page-skills .skills-heading,
-  .page-skills .education-grid,
-  .page-skills .skills-grid,
-  .page-skills .tech-stack {
-    grid-column: 1;
-    grid-row: auto;
-  }
-
-  .page-skills .education-heading,
-  .page-skills .skills-heading {
-    align-self: start;
-    padding: 0;
-    text-align: left;
-  }
-
-  /* 1.15rem matches the Tech stack heading's gap to its tiles. */
-  .page-skills .education-heading {
-    margin: 2rem 0 1.15rem !important;
-  }
-
-  .page-skills .education-heading h2,
-  .page-skills .skills-heading h2 {
-    margin: 0 !important;
-    color: var(--color-ink-900);
-    font-family: var(--font-body);
-    font-size: 1.5rem !important;
-    font-weight: 700;
-    letter-spacing: 0;
-    text-align: left;
-    text-transform: none;
-  }
-
-  .page-skills .skills-heading {
-    margin: 0 0 0.6rem !important;
-  }
-
-  .page-skills .skills-heading p {
-    margin: 0.2rem 0 0;
-    font-family: "Raleway", Helvetica, sans-serif;
-    font-size: max(0.82rem, 12px);
-    font-style: normal;
-    font-weight: 400;
-    text-align: left;
-  }
-
-  .page-skills .education-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    align-self: start;
-    gap: 0.75rem;
-    margin: 0;
-  }
-
-  .page-skills .education-card {
-    display: grid;
-    min-height: 7.5rem;
-    grid-template-columns: 6.5rem minmax(0, 1fr);
-    align-items: center;
-    gap: 0.8rem;
-    padding: 0.85rem;
-    border-color: #d7dddd;
-    border-radius: var(--radius-card);
-    background: #f8f9f7;
-    box-shadow: none;
-  }
-
-  .page-skills .education-logo-column {
-    min-height: 5.6rem;
-    margin: 0;
-  }
-
-  .page-skills .education-logo,
-  .page-skills #stanford,
-  .page-skills #nus,
-  .page-skills #njc {
-    width: 6.6rem;
-    height: 3.2rem;
-    max-height: 3.2rem;
-  }
-
-  .page-skills .education-program,
-  .page-skills .education-period,
-  .page-skills .education-highlights {
-    font-size: 0.75rem;
-  }
-
-  .page-skills .education-highlights {
-    min-height: 0;
-    margin-top: 0.55rem !important;
-    padding-top: 0.55rem;
-  }
-
-  .page-skills #main > .post > hr {
-    display: none;
-  }
-
-  .page-skills .tech-stack {
-    grid-column: 1 / -1;
-    margin-top: 0;
-  }
-}
-
-@media screen and (max-width: 980px) {
-  .page-skills #main > .post header.major.education-heading,
-  .page-skills #main > .post header.major.skills-heading {
-    padding: 0;
-  }
-
-  .page-skills #main > .post header.major.education-heading {
-    margin: 2rem 0 1.15rem !important;
-  }
-
-  .page-skills #main > .post header.major.skills-heading {
-    margin: 0 0 0.6rem !important;
-  }
-
-  .page-skills #main > .post > hr {
-    display: none;
-  }
-
-  .page-skills #main > .post header.major.education-heading h2,
-  .page-skills #main > .post header.major.skills-heading h2 {
-    margin-bottom: 0 !important;
-  }
-
-  /* Education shares the quiet heading on phones and tablets too (Oct 2026);
-     it previously fell through to the theme's uppercase display heading. */
-  .page-skills .skills-heading h2,
-  .page-skills .education-heading h2 {
-    color: var(--color-ink-900);
-    font-family: var(--font-body);
-    font-size: 1.5rem !important;
-    font-weight: 700;
-    letter-spacing: 0;
-    text-align: left;
-    text-transform: none;
-  }
-
-  .page-skills .skills-heading p {
-    margin: 0.2rem 0 0;
-    font-family: "Raleway", Helvetica, sans-serif;
-    font-size: max(0.82rem, 12px);
-    font-style: normal;
-    font-weight: 400;
-    text-align: left;
-  }
-
-}
-
-.page-skills .skills-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: clamp(2rem, 5vw, 5rem);
-  margin: .25rem 0 1.6rem;
-}
-.toolkit-card {
-  display: grid;
-  align-content: start;
-  gap: .38rem 1.05rem;
-  padding: 1.45rem 0;
-  border-top: 1px solid var(--color-border-soft);
-}
-.page-skills .toolkit-card__title {
-  margin: 0;
-  color: var(--color-ink-900) !important;
-  font-family: var(--font-display);
-  font-size: max(1.22rem, 17px);
-  font-weight: 700;
-  line-height: 1.28;
-  letter-spacing: -.01em;
-  text-transform: none;
-}
-.page-skills .toolkit-card__detail > p {
-  margin: 0;
-  color: var(--color-ink-600);
-  font-family: "Raleway", Helvetica, sans-serif;
-  font-size: max(.94rem, 14px);
-  font-weight: 400;
-  line-height: 1.55;
-  text-align: left;
-}
-@media screen and (max-width: 980px) {
-  .toolkit-card { gap: .25rem .8rem; padding: 1.15rem 0; }
-  .page-skills .toolkit-card__detail > p { font-size: max(.9rem, 13px); }
-  .page-skills .toolkit-card__title { font-size: 1.15rem; }
-}
-@media screen and (max-width: 736px) {
-  .page-skills .skills-grid { grid-template-columns: 1fr; margin: 1.35rem 0 1rem; }
-  .toolkit-card { padding: 1rem 0; }
-}
-/* Route bundle: skills-polish:end */
 
 /* Route bundle: travel-search:start */
 /* Travel photo search (travel page only). Extracted into travel-search.css by
@@ -10138,7 +9641,7 @@ body.page-home #nav {
     transform: none;
   }
 }
-/* Photo postcards: real journal images, with compact paper captions. */
+/* Photo topics use the reviewed 8:5 journal crops at every width. */
 .travel-atlas__header h1 {
   max-width: 22ch;
   font: 300 clamp(1.9rem, 3.2vw, 2.8rem)/1.3 var(--font-body);
@@ -10192,28 +9695,17 @@ body.page-home #nav {
 .photo-explore__cards {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 1.1rem;
+  gap: clamp(14px,1.35vw,24px);
 }
-
 .photo-explore__cards noscript { display: contents; }
-
 .photo-explore__card {
-  display: flex;
-  flex-direction: column;
+  position: relative;
   min-width: 0;
   overflow: hidden;
-  border: 1px solid #e3dfd6;
-  border-radius: 0.4rem;
-  background: #faf8f2;
+  border: none;
+  border-radius: var(--radius-compact);
   color: var(--color-ink-900);
-  transition: transform var(--motion-fast) ease, border-color var(--motion-fast) ease;
 }
-
-.photo-explore__card:hover, .photo-explore__card:focus-visible {
-  border-color: var(--color-brand-600);
-  transform: translateY(-2px);
-}
-
 .photo-explore__card img {
   display: block;
   width: 100%;
@@ -10222,28 +9714,55 @@ body.page-home #nav {
   object-fit: cover;
   background: var(--color-brand-wash);
 }
-
 .photo-explore__caption {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 0.4rem;
-  padding: 0.85rem 1rem;
-  overflow-wrap: anywhere;
+  display: grid;
+  position: absolute;
+  inset: auto 0 0;
+  padding: 3.25rem 1rem 1rem;
+  gap: .26rem;
+  background: linear-gradient(transparent, rgb(3 15 22 / 67%) 55%, rgb(3 15 22 / 88%));
 }
-
 .photo-explore__caption strong {
-  color: inherit;
-  font: 300 1.05rem/1.5 var(--font-body);
+  font: 700 clamp(18px,1.5vw,24px)/1.22 var(--font-body);
+  color: white;
+  letter-spacing: -.02em;
 }
-
 .photo-explore__caption > span {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.5rem;
-  margin-top: auto;
-  color: var(--color-ink-600);
-  font: 700 max(var(--text-floor), 0.75rem)/1.4 var(--font-display);
+  min-width: 0;
+  color: #f2f7f8;
+  font: 700 clamp(13px,.95vw,16px)/1.3 var(--font-display);
+}
+.photo-explore__caption > span > span {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.photo-explore__card:is(:hover,:focus-visible) strong {
+  text-decoration: underline;
+  text-underline-offset: .19em;
+}
+.photo-explore__heading .photo-explore__button:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0 1rem;
+  background: #eaf5f2;
+  min-height: 42px;
+  border-radius: 2rem;
+  font-size: max(15px,.93rem);
+}
+.photo-explore__heading .photo-explore__button:not([hidden]):is(:hover,:focus-visible) {
+  background: #d9eeea;
+}
+.photo-explore__heading .photo-explore__button span { font-size: 1.15em; }
+@media (prefers-reduced-motion:no-preference) {
+  .photo-explore__heading .photo-explore__button span { transition: transform .36s ease-out; }
+  .photo-explore__heading .photo-explore__button:is(:hover,:focus-visible) span { transform: rotate(50deg); }
+  .photo-explore__heading .photo-explore__button[aria-disabled=true] span { animation: browse-mixing 1s linear infinite; }
+  @keyframes browse-mixing { to { transform: rotate(360deg); } }
 }
 
 .photo-explore__map-heading {
@@ -10263,15 +9782,14 @@ body.page-home #nav {
 
 @media screen and (max-width: 736px) {
   .photo-search { gap: 0.6rem; }
-  .photo-explore__cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
-  .photo-explore__heading { gap: 0.5rem; }
-  .photo-explore__caption { padding: 0.7rem; }
-  .photo-explore__caption strong { font-size: max(var(--text-floor), 0.95rem); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .photo-explore__card { transition: none; }
-  .photo-explore__card:hover, .photo-explore__card:focus-visible { transform: none; }
+  .photo-explore__cards { gap: 18px 12px; }
+  .photo-explore__heading { gap: .5rem; }
+  .photo-explore__heading .photo-explore__button:not([hidden]) { padding: 0 .7rem; gap: 5px; font-size: 13px; }
+  .photo-explore__card { border-radius: 0; }
+  .photo-explore__card img { border-radius: var(--radius-compact); }
+  .photo-explore__caption { position: static; background: none; padding: 8px 0 0; gap: 3px; }
+  .photo-explore__caption strong { font-size: 16px; color: var(--color-ink-900); }
+  .photo-explore__caption > span { color: var(--color-ink-600); font-size: 12px; }
 }
 /* Route bundle: travel-search:end */
 
@@ -10280,19 +9798,19 @@ body.page-home #nav {
 body { --opening-gutter: 2rem; }
 html .page-experience #main > .portfolio-headline { display:block; padding:2rem var(--opening-gutter) 0; }
 html .page-experience .portfolio-overview { padding:1.5rem var(--opening-gutter) 2rem !important; border-top:0 !important; }
-html .page-skills #main > .post,
+
 html .personal-timeline-page > .personal-timeline { padding:2rem var(--opening-gutter) 3rem !important; }
 html #main > .travel-atlas { margin:0; padding:2rem var(--opening-gutter); border:0; border-radius:0; box-shadow:none; background:#fff; }
-html .page-skills #main > .post header.major.skills-heading,
+
 html .personal-timeline__intro { max-width:none; margin:0 0 1.5rem !important; padding:0; text-align:left; }
 html .page-experience .portfolio-headline h1,
-html .page-skills #main > .post header.major.skills-heading h2,
+
 html .personal-timeline__intro h1,
 html .travel-atlas__header h1 { max-width:none; margin:0 !important; color:var(--color-ink-900); font:700 1.8rem/1.3 var(--font-body) !important; letter-spacing:-.025em; text-transform:none; text-align:left; }
-html .page-skills .skills-heading::before,
+
 html .travel-atlas__eyebrow,
 html .page-opening-eyebrow { display:block; margin:0 0 .5rem; color:var(--color-brand-700); font:700 var(--eyebrow-size)/1.3 var(--font-display); letter-spacing:var(--eyebrow-tracking); text-transform:uppercase; text-align:left; }
-html .page-skills .skills-heading p,
+
 html .personal-timeline__intro p,
 html .travel-atlas__header > div > p { margin:.65rem 0 0; max-width:55rem; color:var(--color-ink-500); font:300 max(var(--text-floor), .9rem)/1.65 var(--font-body); text-align:left; }
 /* Page headings, "More air" (15 Nov 2026, owner: "ok push" after the
@@ -10303,7 +9821,7 @@ html .travel-atlas__header > div > p { margin:.65rem 0 0; max-width:55rem; color
    heading gives way to the same space. Phones and tablets take 1.85rem titles
    (they were 1.5rem) in the block below. */
 html .page-experience .portfolio-headline h1,
-html .page-skills #main > .post header.major.skills-heading h2,
+
 html .personal-timeline__intro h1,
 html .travel-atlas__header h1 { text-wrap:balance; }
 html .page-projects .page-opening-eyebrow { color:#5fe0d2 !important; }
@@ -10314,12 +9832,12 @@ html .page-projects a.app-card__repo:hover { color:#fff !important; }
 html .page-projects :is(a, button):focus-visible { outline-color:#5fe0d2; }
 @media screen and (min-width: 981px) {
   html .page-experience:not(.page-projects) #main > .portfolio-headline,
-  html .page-skills #main > .post,
+
   html .personal-timeline-page > .personal-timeline,
   html #main > .travel-atlas { padding-top:2.75rem !important; }
   html .page-experience #main > .portfolio-headline { padding-bottom:0 !important; margin-bottom:0 !important; }
   html .page-experience:not(.page-projects) .portfolio-overview { padding-top:2.25rem !important; }
-  html .page-skills #main > .post header.major.skills-heading { margin-bottom:2.25rem !important; }
+
   html .personal-timeline__intro { margin-bottom:1rem !important; }
 
   /* The atlas already contributes bottom padding and an 18px grid gap. */
@@ -10329,18 +9847,18 @@ html .page-projects :is(a, button):focus-visible { outline-color:#5fe0d2; }
   /* Projects opens with the product beside the claim (owner, 17 Nov 2026, projects-first-a): the heading,
      intro and rail are the left column, the chosen card the right (projects.css), and the eyebrow shares
      the phone's top line. */
-  html .page-projects #main > .portfolio-headline { grid-area:1/1; padding:2rem 0 0 2rem; }
-  html .page-skills .skills-heading::before,
+  html .page-projects #main > .portfolio-headline { grid-area:1/1; padding:1rem 0!important; align-self:center; }
+
   html .travel-atlas__eyebrow,
   html .page-opening-eyebrow { margin-bottom:.7rem !important; }
   html .page-experience .portfolio-headline h1,
-  html .page-skills #main > .post header.major.skills-heading h2,
+
   html .personal-timeline__intro h1,
   html .travel-atlas__header h1 { font-size:clamp(2.4rem, 3vw, 2.9rem) !important; line-height:1.1 !important; letter-spacing:-.022em; }
-  html .page-skills .skills-heading p,
+
   html .personal-timeline__intro p,
   html .travel-atlas__header > div > p { margin-top:.75rem !important; max-width:44rem; font-size:1.1rem !important; line-height:1.6 !important; color:#56656b; text-wrap:pretty; }
-  html .page-projects .projects-intro { margin-top:.75rem !important; font-size:1.02rem !important; line-height:1.65 !important; color:rgba(233, 246, 245, .68) !important; text-wrap:pretty; }
+  html .page-projects #main #portfolio-title { font-size:clamp(1.75rem,2.45vw,2.55rem)!important; }
 }
 /* Route bundle: experience-internships:start */
 /* Internship entries, owner-approved 18 Oct 2026. Keep descriptions and tags
@@ -10493,18 +10011,18 @@ html .page-experience .case-study--internship .case-study__tags li {
 @media(max-width:736px) {
  body { --opening-gutter:1.15rem; }
  html .page-experience #main > .portfolio-headline,
- html .page-skills #main > .post,
+
  html .personal-timeline-page > .personal-timeline,
  html #main > .travel-atlas { padding-top:1.5rem !important; }
 }
 @media(max-width:980px) {
  html .page-experience .portfolio-headline h1,
- html .page-skills #main > .post header.major.skills-heading h2,
+
  html .personal-timeline__intro h1,
  html .travel-atlas__header h1 { font-size:1.85rem !important; line-height:1.2 !important; }
 }
 
-html .page-skills #main > .post { border-top:0; }
+
 
 /* Route bundle: travel-navigation:start */
 /* Approved shortcut tiles. Artwork previews the two existing destinations. */
@@ -10596,8 +10114,6 @@ html .page-skills #main > .post { border-top:0; }
 /* Original destination scenes: static SVG, finite interaction-only motion. */
 .authored-scene { display: flex; align-items: center; justify-content: center; width: 112px; height: 75px; margin-bottom: 4px; pointer-events: none; isolation: isolate; }
 .authored-scene > svg { display: block; width: 112px; height: 75px; overflow: hidden; }
-.chronology-pulse { position: absolute; left: -4px; top: 144px; width: 8px; height: 8px; border-radius: 50%; background: #347d6c; box-shadow: 0 0 0 5px #347d6c24; pointer-events: none; }
-.chronology-pulse[hidden] { display: none; }
 
 
 
@@ -10681,19 +10197,15 @@ html .page-skills #main > .post { border-top:0; }
    Desktop plays from frame 0, so it keeps the frame-0 pose. */
 @media(max-width:736px) and (prefers-reduced-motion:no-preference){.mobile-journal-row .depth-sydney .dl-ferry{transform:translateX(3.9px)}}
 .depth-sydney.is-active .dl-ferry{animation:dl-ferry-pass var(--polish-duration,6800ms) linear both}
-.depth-sydney.is-active .dl-ferry-foam{animation:dl-ferry-foam var(--polish-duration,6800ms) linear both}
 @keyframes dl-ferry-pass{from{transform:translateX(-28.3px)}to{transform:translateX(117.67px)}}
-@keyframes dl-ferry-foam{0%,98%,to{opacity:0}4%,88%{opacity:1}}
-@media(prefers-reduced-motion:reduce){.depth-sydney .dl-ferry{animation:none!important;transform:translateX(42px)}.depth-sydney .dl-ferry-foam{animation:none!important}}
+@media(prefers-reduced-motion:reduce){.depth-sydney .dl-ferry{animation:none!important;transform:translateX(42px)}}
 .depth-canton .dl-tram{offset-path:path('M54.3 22 A5.7 1.75 0 0 1 65.7 22 A5.7 1.75 0 0 1 54.3 22');offset-distance:0%;offset-rotate:0deg;offset-anchor:0px 0px}
 .depth-canton.is-active .dl-tram{animation:dl-tram var(--scene-duration,6200ms) linear both}
 .depth-canton .dl-tram-rear{visibility:hidden}
 .depth-canton.is-active .dl-tram-rear{animation:dl-tram-rear var(--scene-duration,6200ms) steps(1,end) both}
-.depth-canton.is-active .dl-tram-front{animation:dl-tram-front var(--scene-duration,6200ms) steps(1,end) both}
 @keyframes dl-tram{from{offset-distance:0%}to{offset-distance:100%}}
 @keyframes dl-tram-rear{0%{visibility:visible}50%,100%{visibility:hidden}}
-@keyframes dl-tram-front{0%{visibility:hidden}50%,100%{visibility:visible}}
-@media(prefers-reduced-motion:reduce){.depth-canton .dl-tram,.depth-canton .dl-tram-front,.depth-canton .dl-tram-rear{animation:none!important}.depth-canton .dl-tram{offset-distance:0%}.depth-canton .dl-tram-rear{visibility:hidden}.depth-canton .dl-tram-front{visibility:visible}}
+@media(prefers-reduced-motion:reduce){.depth-canton .dl-tram,.depth-canton .dl-tram-rear{animation:none!important}.depth-canton .dl-tram{offset-distance:0%}.depth-canton .dl-tram-rear{visibility:hidden}}
 
 .authored-scene.is-active *{animation-duration:var(--scene-duration,6200ms)!important}
 /* A soft torch halo fades in, dips, swells again and fades out. */
@@ -10712,8 +10224,6 @@ html.travel-timeline{--timeline-icon-width:152px;--timeline-icon-height:101px;--
 .travel-timeline .chronology-trip{top:calc(var(--timeline-line) - 8px)}
 .travel-timeline .chronology-name{top:calc(-1 * var(--timeline-icon-height) - 53px);gap:4px;left:calc((100px - var(--timeline-icon-width))/2);right:calc((100px - var(--timeline-icon-width))/2)}
 .travel-timeline .chronology-trip.lane-1 .chronology-name{top:29px}
-.travel-timeline .chronology-pulse{top:calc(var(--timeline-line) - 3px)}
-.travel-timeline .chronology-year{position:absolute;top:calc(var(--timeline-line) + .5px);transform:translate(9px,-50%);padding:0 4px;background:#f3f7f3;font:700 12px/14px var(--font-display);color:#286957;pointer-events:none}
 .travel-timeline .chronology-label{max-width:100%}
 .travel-timeline .chronology-date{max-width:100%}
 /* travel.html moves the atlas below the journals with an inline script right after them. Until it runs, the
@@ -10736,9 +10246,6 @@ html.travel-timeline{--timeline-icon-width:152px;--timeline-icon-height:101px;--
 .travel-timeline .travel-portals .travel-portal{padding:6px 12px 10px}
 .travel-timeline .portal-label{font-size:13px}
 .travel-timeline .portal-label small{font-size:max(var(--text-floor),11px);margin-top:3px}
-.travel-timeline .photo-explore__hint{font-size:12px}
-.travel-timeline .photo-explore__caption strong{font-size:15px;line-height:1.3}
-.travel-timeline .photo-explore__caption>span{font-size:max(var(--text-floor),11px);line-height:1.4}
 .travel-timeline #main>.travel-atlas:first-child{padding-bottom:18px!important}
 .travel-timeline #main>.travel-archive-heading{padding-top:20px!important;padding-bottom:18px!important}
 @media(min-width:737px){
@@ -10748,10 +10255,6 @@ html.travel-timeline{--timeline-icon-width:152px;--timeline-icon-height:101px;--
 }
 @media(max-width:736px){
  .travel-timeline .travel-portals{max-width:none}
- .travel-timeline .photo-explore__cards{gap:8px}
- .travel-timeline .photo-explore__card{flex-direction:row;align-items:stretch}
- .travel-timeline .photo-explore__caption{justify-content:center}
- .travel-timeline .photo-explore__caption>span{margin-top:0}
 }
 .travel-timeline #main>.travel-archive-heading{margin-top:8px!important;min-height:0}
 .travel-timeline #main>.travel-archive-heading h2{margin:0!important}
@@ -10760,21 +10263,11 @@ html.travel-timeline{--timeline-icon-width:152px;--timeline-icon-height:101px;--
 .travel-timeline .travel-portals{max-width:480px}
 .travel-timeline .portal-art{width:148px;height:88px;flex-basis:88px}
 .travel-timeline .portal-stack img{left:42px;top:15px}
-.travel-timeline .photo-explore__card{display:flex;flex-direction:column;align-items:stretch}
-.travel-timeline .photo-explore__caption{position:static!important;inset:auto!important;transform:none!important;background:#faf8f2;flex:1}
 @media(max-width:736px){
  .travel-timeline .portal-art{width:120px;height:72px;flex-basis:72px}
  .travel-timeline .portal-stack img{left:29px;top:9px}
- .travel-timeline .photo-explore__card img{width:100%;height:100px;flex:0 0 100px}
- .travel-timeline .photo-explore__caption{padding:7px 9px;gap:4px}
- .travel-timeline .photo-explore__caption strong{font-size:14px}
- .travel-timeline .photo-explore__caption>span{font-size:max(var(--text-floor),11px)}
 }
 /* Restore the reviewed photo crop; compact the surrounding UI instead. */
-.travel-timeline .photo-explore__card img{height:auto;aspect-ratio:1.6;flex:none;width:100%;object-fit:cover}
-.travel-timeline .photo-explore__heading{margin-bottom:4px!important}
-.travel-timeline .photo-explore__hint{margin:0 0 8px}
-.travel-timeline .photo-explore__caption{padding:7px 12px;gap:2px}
 .travel-timeline .photo-explore{margin-top:8px!important;margin-bottom:8px!important}
 @media(min-width:981px){
  .travel-timeline .travel-atlas__header{display:grid;grid-template-columns:minmax(280px,.85fr) minmax(0,1.15fr);column-gap:24px;row-gap:18px!important;align-items:start}
@@ -10793,9 +10286,9 @@ html.travel-timeline{--timeline-icon-width:152px;--timeline-icon-height:101px;--
  .travel-timeline .portal-stack img{left:9px}
  .travel-timeline .travel-portals .travel-portal{gap:6px;padding:8px}
 }
-/* A modestly smaller map, preserving its geographic aspect ratio. */
+/* Align the atlas with the photo grid. */
 @media(min-width:737px){
- .travel-timeline .travel-atlas--map .travel-atlas__layout{max-width:54rem}
+ .travel-timeline .travel-atlas--map .travel-atlas__layout{max-width:75rem}
 }
 /* Retire the displaced atlas ornament after splitting the page into sections. */
 .travel-timeline .travel-atlas::after{display:none}
@@ -10893,8 +10386,8 @@ html.travel-timeline{--timeline-icon-width:152px;--timeline-icon-height:101px;--
 @media(min-width:737px){.travel-timeline .chronology-trip.lane-1 .chronology-name{top:26px}}
 /* Reserve the offscreen map without painting its background during opening. */
 
-img[data-journal-src],img.journal-photo-pending,img.journal-photo-failed{opacity:0}
-.travel-card__image:has(img[data-journal-src]),.travel-card__image:has(.journal-photo-pending),.travel-card__image:has(.journal-photo-failed){background:#f1f5f2}
+img[data-journal-src]{opacity:0}
+.travel-card__image:has(img[data-journal-src]){background:#f1f5f2}
 /* Narrow tablets keep every stop visible with room for wrapped dates. */
 @media(min-width:737px) and (max-width:980px){
  .travel-timeline .chronology-date{max-width:calc(100% - 16px);text-wrap:balance}
@@ -10902,7 +10395,7 @@ img[data-journal-src],img.journal-photo-pending,img.journal-photo-failed{opacity
  .travel-timeline .chronology-track{height:calc(var(--timeline-icon-height)*2 + 204px)}
 }
 /* Redrawn timeline scenes (20 Oct 2026): Golden Gate cars, Canton Tower second tram cabin. */
-.depth-canton .dl-tram.dl-tram-b{offset-distance:50%}.depth-canton .dl-tram-rear.dl-tram-rear-b{visibility:hidden}.depth-canton .dl-tram-front.dl-tram-front-b{visibility:visible}.depth-canton.is-active .dl-tram.dl-tram-b{animation:dl-tram-b var(--polish-duration,6200ms) linear both}.depth-canton.is-active .dl-tram-rear.dl-tram-rear-b{animation:dl-tram-rear-b var(--polish-duration,6200ms) steps(1,end) both}.depth-canton.is-active .dl-tram-front.dl-tram-front-b{animation:dl-tram-front-b var(--polish-duration,6200ms) steps(1,end) both}@keyframes dl-tram-b{0%{offset-distance:50%}49.999%{offset-distance:100%}50%{offset-distance:0%}100%{offset-distance:50%}}@keyframes dl-tram-rear-b{0%{visibility:hidden}50%,100%{visibility:visible}}@keyframes dl-tram-front-b{0%{visibility:visible}50%,100%{visibility:hidden}}@media(prefers-reduced-motion:reduce){.depth-canton .dl-tram.dl-tram-b{animation:none!important;offset-distance:50%}.depth-canton .dl-tram-rear.dl-tram-rear-b{animation:none!important;visibility:hidden}.depth-canton .dl-tram-front.dl-tram-front-b{animation:none!important;visibility:visible}}
+.depth-canton .dl-tram.dl-tram-b{offset-distance:50%}.depth-canton .dl-tram-rear.dl-tram-rear-b{visibility:hidden}.depth-canton.is-active .dl-tram.dl-tram-b{animation:dl-tram-b var(--polish-duration,6200ms) linear both}.depth-canton.is-active .dl-tram-rear.dl-tram-rear-b{animation:dl-tram-rear-b var(--polish-duration,6200ms) steps(1,end) both}@keyframes dl-tram-b{0%{offset-distance:50%}49.999%{offset-distance:100%}50%{offset-distance:0%}100%{offset-distance:50%}}@keyframes dl-tram-rear-b{0%{visibility:hidden}50%,100%{visibility:visible}}@media(prefers-reduced-motion:reduce){.depth-canton .dl-tram.dl-tram-b{animation:none!important;offset-distance:50%}.depth-canton .dl-tram-rear.dl-tram-rear-b{animation:none!important;visibility:hidden}}
 /* Chengdu (18 Nov 2026, owner's picks from lab/chengdu-polish): Heaven's Gate from the plaza below the 999 steps, after his
    own photo, measured against it (RC), at golden hour: grey limestone with peach light on the rims and summits, curving ledges
    with green tufts, a dark vault above the gate cut into the cliff and filled with bright sky, the walkway on the right cliff,
@@ -10955,7 +10448,6 @@ img[data-journal-src],img.journal-photo-pending,img.journal-photo-failed{opacity
    the river echoes each colour. The lattice stays drawn over the overlay's 0.36. The live cycle drifted between
    faint tints (0.12 to 0.34) and the light pass only tinted the pale tower at tile size. A climbing-glow version, which
    lost a blind check to live, is kept on the travel-guangzhou-climb branch. */
-@keyframes mm-led{0%,23.4%,100%{fill:#d49bba}30.6%{fill:#aaa8cc}37.9%,54.4%{fill:#88c2bd}68.9%,85.5%{fill:#9f8fd0}}
 @media(max-width:736px){
  /* Each scene fills the row (20 Nov 2026; tiles were 150px beside a photo): the whole drawing at its native 3:2, so
     nothing is cropped; the row is a size container, so --tile is its width. Germany drops 6 units for headroom. */
@@ -11014,7 +10506,7 @@ img[data-journal-src],img.journal-photo-pending,img.journal-photo-failed{opacity
 /* Each sky follows that trip's real light (20 Oct 2026). Paris is the one night tile, so its navy stays at full strength at rest. */
 .travel-timeline .journal-chronology .authored-scene[data-scene="2"]::before,.travel-timeline.travel-phone-rail .mobile-journal-row .authored-scene[data-scene="2"]::before{opacity:1}
 .travel-timeline .journal-chronology .mm-dusk-tile{display:inline;opacity:.84;transition:opacity .7s ease}
-.travel-timeline .journal-chronology .authored-scene.is-active::before,.travel-timeline .journal-chronology .chronology-trip:hover .authored-scene::before,.travel-timeline .journal-chronology .chronology-trip:focus-visible .authored-scene::before,.travel-timeline .journal-chronology .chronology-trip.journal-is-selected .authored-scene::before,.travel-timeline .journal-chronology .authored-scene.is-active .mm-dusk-tile,.travel-timeline .journal-chronology .chronology-trip:hover .authored-scene .mm-dusk-tile,.travel-timeline .journal-chronology .chronology-trip:focus-visible .authored-scene .mm-dusk-tile,.travel-timeline .journal-chronology .chronology-trip.journal-is-selected .authored-scene .mm-dusk-tile{opacity:1}
+.travel-timeline .journal-chronology .authored-scene.is-active::before,.travel-timeline .journal-chronology .chronology-trip:hover .authored-scene::before,.travel-timeline .journal-chronology .chronology-trip:focus-visible .authored-scene::before,.travel-timeline .journal-chronology .authored-scene.is-active .mm-dusk-tile,.travel-timeline .journal-chronology .chronology-trip:hover .authored-scene .mm-dusk-tile,.travel-timeline .journal-chronology .chronology-trip:focus-visible .authored-scene .mm-dusk-tile{opacity:1}
 /* The hover/selected card hugs the tile: no white band above it, matching corners. */
 .travel-timeline .journal-chronology .chronology-name{padding-top:0;margin-top:3px;border-radius:10px}
 @media(prefers-reduced-motion:reduce){.travel-timeline .journal-chronology .authored-scene::before,.travel-timeline .journal-chronology .mm-dusk-tile{transition:none}}
@@ -11056,7 +10548,7 @@ img[data-journal-src],img.journal-photo-pending,img.journal-photo-failed{opacity
 /* additions on top of the live CSS (scene 8, Guangzhou) */
 .travel-timeline.travel-phone-rail .mobile-journal-row .authored-scene[data-scene="8"]::before,
 .travel-timeline .journal-chronology .authored-scene[data-scene="8"]::before{background:linear-gradient(#22263b,#525773 50%,#af909c 77%,#5d5b71 81%,#181a2a)}
-/* tower glow and lattice take the hold-and-step colour: same keyframe stops as mm-led */
+/* tower glow and lattice take the hold-and-step colour: shared keyframe stops */
 .authored-scene[data-scene="8"] .gz2-lat{stroke:#d49bba;opacity:.7}
 
 .authored-scene[data-scene="8"].is-active .gz2-lat{animation:gz2-lat var(--scene-duration,6200ms) ease-in-out both}
@@ -11081,16 +10573,8 @@ img[data-journal-src],img.journal-photo-pending,img.journal-photo-failed{opacity
 .travel-timeline .authored-scene[data-scene="2"] .da-paris-light{stroke:#be9352}
 .travel-timeline.travel-phone-rail .mobile-journal-row .authored-scene[data-scene="2"] .mm-star{r:.66px}
 /* Guangzhou: Canton Tower: lab/travel-review/guangzhou-a, 21 Nov 2026. */
-.authored-scene[data-scene="8"] .gz3-r{stroke:#d49bba}
-.authored-scene[data-scene="8"].is-active .gz3-r{animation:gz2-lat var(--scene-duration,6200ms) ease-in-out both,var(--k) var(--scene-duration,6200ms) ease-in-out both}
-@keyframes gz3-a{0%,50%,100%{transform:none;opacity:1}25%,75%{transform:translateX(.7px);opacity:.5}}
-@keyframes gz3-b{0%,33.3%,66.7%,100%{transform:none;opacity:1}16.7%,50%,83.3%{transform:translateX(-.8px);opacity:.5}}
 @keyframes gz3-c{0%,20%,40%,60%,80%,100%{transform:none;opacity:1}10%,30%,50%,70%,90%{transform:translateX(.5px);opacity:.6}}
 /* Sydney: Opera House: lab/travel-review/sydney-b, 21 Nov 2026. */
-.authored-scene.is-active .sy3-w1{animation:sy3-w1 var(--scene-duration) ease-in-out both}.authored-scene.is-active .sy3-w2{animation:sy3-w2 var(--scene-duration) ease-in-out both}
-@keyframes sy3-w1{0%,50%,100%{opacity:.62}25%,75%{opacity:.3}}
-@keyframes sy3-w2{0%,50%,100%{opacity:.46}25%,75%{opacity:.78}}
-.depth-sydney.is-active :is(.sy3-w1,.sy3-w2){animation-duration:calc(var(--scene-duration)/1.5)!important;animation-iteration-count:1.5}
 /* USA & Canada: Statue of Liberty: lab/travel-review/liberty-a, 21 Nov 2026. */
 .authored-scene[data-scene="4"] .cr-liberty-glint{opacity:1}
 /* Perth: Crawley Edge boathouse: lab/travel-review/perth-a, 21 Nov 2026. */
@@ -11099,35 +10583,27 @@ img[data-journal-src],img.journal-photo-pending,img.journal-photo-failed{opacity
 @keyframes pt9-r{10%{transform:none}19%{transform:rotate(-2.2deg)}29%{transform:translateY(.2px) rotate(1.6deg)}39%{transform:rotate(-.9deg)}49%{transform:rotate(.4deg)}59%{transform:none}}
 /* Liberty Bow 13e (round 23): close to her from the bow, underway */
 .lbw-z,.lbw-n,.lbw-o{transform-origin:48px 54.6px}
-.lbx-z{transform-origin:0 0}
 .lbw-r{transform-origin:60px 38px;--s:cubic-bezier(.45,0,.55,1);--e:cubic-bezier(.33,.2,.67,.49);--q:cubic-bezier(.33,.16,.67,.39)}
 .authored-scene.is-active .lbw-r{animation:lbw-r var(--scene-duration) var(--s) both}
 .authored-scene.is-active .lbw-p{animation:lbw-p var(--scene-duration) var(--s) both}
 .authored-scene.is-active .lbw-z{animation:lbw-z var(--scene-duration) var(--e) both}
-.authored-scene.is-active .lbx-z{animation:lbx-z var(--scene-duration) var(--e) both}
 .authored-scene.is-active .lbw-n{animation:lbw-n var(--scene-duration) var(--q) both}
 .authored-scene.is-active .lbw-o{animation:lbw-o var(--scene-duration) var(--q) both}
 .authored-scene.is-active .lbw-f{animation:lbw-f var(--scene-duration) linear both}
 @keyframes lbw-r{0%,to{transform:rotate(-.28deg)}27%{transform:rotate(.38deg)}52%{transform:rotate(-.2deg)}78%{transform:rotate(.35deg)}}
 @keyframes lbw-p{0%,to{transform:translateY(-.35px)}13%{transform:translateY(1.6px)}29%{transform:translateY(-.45px)}47%{transform:translateY(1.05px)}67%{transform:translateY(-.4px)}84%{transform:translateY(2px)}}
 @keyframes lbw-z{33.33%{transform:scale(2.5)}66.67%{transform:scale(6.25)}to{transform:scale(15.625)}}
-@keyframes lbx-z{33.33%{transform:scale(1.257,2.5)}66.67%{transform:scale(1.581,6.25)}to{transform:scale(1.988,15.625)}}
 @keyframes lbw-n{0%{opacity:0}50%{transform:scale(3.953)}to{transform:scale(15.625);opacity:0}}
 @keyframes lbw-o{0%,to{transform:scale(3.953)}50%{transform:scale(15.625);opacity:0}50.1%{transform:none;opacity:0}}
 @keyframes lbw-f{to{stroke-dashoffset:-81}}
 
 /* Perth's swan reaches down to the water after the gust, base first, head last. */
-.authored-scene.is-active [class^=pz]{animation:var(--n,pz) var(--scene-duration) ease-in-out calc(var(--i,0)*30ms)both}.pz-b{--r:-4deg;transform-origin:3.4px .4px}.pzn{--n:ps}.pz0{--n:pz;--r:-43deg;--i:1;transform-origin:-4.3px -1.2px}.pz1{--r:-19deg;--i:2;transform-origin:-5px -2.6px}.pz2{--r:-6deg;--i:3;transform-origin:-5.2px -3.3px}.pz3{--r:-18deg;--i:4;transform-origin:-5.4px -4px}.pz4{--r:-6deg;--i:5;transform-origin:-5.45px -4.75px}.pz5{--r:-20deg;--i:6;transform-origin:-5.5px -5.5px}.pz6{--r:-24deg;--i:7;transform-origin:-5.4px -7px}.pz7{--r:-25deg;--i:8;transform-origin:-5.3px -8.4px}.pz8{--r:60deg;--i:9;transform-origin:-5.2px -9.6px}@keyframes pz{44%,88%{transform:none}64%,69%{transform:rotate(var(--r))}}@keyframes ps{44%,88%{transform:none}64%,69%{transform:translate(.8px,0)}}.pzf{--n:pf}@keyframes pf{44%,92%{opacity:.42}54%,84%{opacity:0}}.pzr{--n:pq;transform-origin:-10.3px .66px}@keyframes pq{58%{opacity:0;transform:scale(.2)}62%{opacity:.8}82%{opacity:0;transform:scale(1.8)}}
+.authored-scene.is-active [class^=pz]{animation:var(--n,pz) var(--scene-duration) ease-in-out calc(var(--i,0)*30ms)both}.pz-b{--r:-4deg;transform-origin:3.4px .4px}.pzn{--n:ps}.pz0{--n:pz;--r:-43deg;--i:1;transform-origin:-4.3px -1.2px}.pz1{--r:-19deg;--i:2;transform-origin:-5px -2.6px}.pz2{--r:-6deg;--i:3;transform-origin:-5.2px -3.3px}.pz3{--r:-18deg;--i:4;transform-origin:-5.4px -4px}.pz4{--r:-6deg;--i:5;transform-origin:-5.45px -4.75px}.pz5{--r:-20deg;--i:6;transform-origin:-5.5px -5.5px}.pz6{--r:-24deg;--i:7;transform-origin:-5.4px -7px}.pz7{--r:-25deg;--i:8;transform-origin:-5.3px -8.4px}.pz8{--r:60deg;--i:9;transform-origin:-5.2px -9.6px}@keyframes pz{44%,88%{transform:none}64%,69%{transform:rotate(var(--r))}}@keyframes ps{44%,88%{transform:none}64%,69%{transform:translate(.8px,0)}}.pzf{--n:pf}@keyframes pf{44%,92%{opacity:.42}54%,84%{opacity:0}}
 @keyframes pt3-lift{33%{transform:none}46%,62%{transform:rotate(11deg)}82%{transform:none}}
 /* Travel UX review (21 Nov 2026, lab/travel-ux): one section rhythm, matched captions and tiles. */
-.travel-timeline .photo-explore__caption{justify-content:flex-start!important}
-.travel-timeline .photo-explore__caption strong{font-weight:700}
-.travel-timeline .photo-explore__caption>span{margin-top:0;min-width:0;color:var(--color-ink-500)}
-.travel-timeline .photo-explore__caption>span>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.travel-timeline .photo-explore__card,.travel-timeline .travel-portals .travel-portal{border-radius:var(--radius-compact)}
-.photo-explore__button{gap:.3em}
+.travel-timeline .travel-portals .travel-portal{border-radius:var(--radius-compact)}
 .travel-timeline .photo-explore__hint,.travel-timeline .photo-explore__map-heading p{margin:0 0 16px;font-size:max(var(--text-floor),.85rem);line-height:1.5;color:#53656c}
-.travel-timeline .photo-explore__heading{margin-bottom:-1px!important}.travel-timeline .photo-explore__map-heading h2{margin:0 0 10px}
+.travel-timeline .photo-explore__heading{margin-bottom:0}.travel-timeline .photo-explore__map-heading h2{margin:0 0 10px}
 @media(max-width:520px){.travel-portal[data-portal="map"] .portal-arrow{rotate:-90deg}}
 @media(min-width:981px){.travel-timeline .travel-atlas__header>.photo-search{align-self:center}}
 /* The first phone journal sits closer to the shortcuts, bringing its name onto the opening screen. */
@@ -11135,7 +10611,7 @@ html #main>.photo-explore{margin:16px 0 0!important;padding:0 var(--opening-gutt
 .travel-timeline.travel-timeline #main>.travel-archive-heading{margin-top:0!important;border-bottom:0!important}
 .travel-timeline .travel-atlas--map .photo-explore__map-heading{margin-top:46px;padding-top:0;border-top:0}
 @media(min-width:737px){html #main>.photo-explore{margin-top:63px!important}.travel-timeline.travel-timeline #main>.travel-archive-heading{padding-top:11px!important;padding-bottom:6px!important}.travel-timeline .travel-atlas--map .photo-explore__map-heading{margin-top:32px}}
-@media(min-width:981px){.travel-map:not(.is-fullscreen) .travel-map__place{font-size:.625rem}}
+
 /* Reserve the photo grid switch before the chronology script runs. */
 @media(min-width:737px){
 .travel-timeline #main>.travel-archive-heading:not(:has(.journal-show-all))>div>span,.travel-timeline #main>.travel-archive-heading:not(:has(.journal-show-all))>p{display:none}
@@ -11163,9 +10639,6 @@ html #main>.photo-explore{margin:16px 0 0!important;padding:0 var(--opening-gutt
 @media(min-width:737px){.journal-chronology .authored-scene.is-active .cr6-r{animation:cr6-o var(--scene-duration,6200ms) both}}
 .scene-viewer .authored-scene .cr6-r{opacity:1;transition:none;animation:none!important}
 /* Soft, unoutlined glints where the rain meets the wet ground; opacity only. */
-.cr6-p{opacity:0}
-.authored-scene.is-active .cr6-p{animation:cr6-p calc(var(--scene-duration,6200ms)/3) ease-out calc(var(--scene-duration,6200ms)*var(--f)/-3) infinite!important}
-@keyframes cr6-p{0%,100%{opacity:0}5%{opacity:.3}30%{opacity:0}}
 .cr6-r[clip-path]{opacity:1;transition:none;animation:none!important}
 /* Scenes round 2 (21 Nov 2026, lab/animation-review, blind winners). Heaven's Gate: thin cloud drifts through the opening. Liberty: long lamp reflections shimmer on a wider harbour. */
 /* Scenes round 3 (21 Nov 2026, lab/animation-review, blind winners): Cologne's wet dusk holds steady behind the cathedral; the Golden Gate's sun glow no longer swells and retreats. */
@@ -11180,7 +10653,7 @@ html #main>.photo-explore{margin:16px 0 0!important;padding:0 var(--opening-gutt
 @keyframes gg8-f{0%,62%,100%{opacity:1}0%,100%{transform:none}32%{transform:translate(-17px);opacity:1}46%{opacity:.6}53.8%{transform:translate(-36px);opacity:0}53.81%{transform:translate(24px);opacity:0}}
 .authored-scene.is-active .ggs{animation:ggs var(--scene-duration) linear 2 both}@keyframes ggs{to{transform:translateX(72px)}}
 /* Scenes round 20b (25 Nov 2026, lab/animation-review/fixes/r20/goldengate-r): the Golden Gate fog bank swells slowly and drifts toward the bay. */
-.authored-scene.is-active :is(.ggr-a,.ggr-b){animation:ggr-a var(--scene-duration) linear 2 both}.authored-scene.is-active .ggr-b{animation-delay:calc(var(--scene-duration)/-2)}@keyframes ggr-a{0%{opacity:0;transform:translate(-1.8px,-.4px)}50%{opacity:1}to{opacity:0;transform:translate(1.8px,.4px)}}
+.authored-scene.is-active .ggr-b{animation:ggr-a var(--scene-duration) linear 2 both}.authored-scene.is-active .ggr-b{animation-delay:calc(var(--scene-duration)/-2)}@keyframes ggr-a{0%{opacity:0;transform:translate(-1.8px,-.4px)}50%{opacity:1}to{opacity:0;transform:translate(1.8px,.4px)}}
 /* Scenes round 15 (22 Nov 2026, lab/animation-review/fixes/r15, blind winners). Chengdu: a sea of cloud fills the valley. Seoul: a snow squall crosses behind the hall. Cologne: rain on the wet Roncalliplatz. */
 #cdm path{fill:#fff;transform:scale(6)}
 #cdg stop{stop-color:#f8f1e6}#cdg :nth-child(2){stop-color:#b9c3c9;stop-opacity:.92}#cdg :last-child{stop-color:#a7b4bc;stop-opacity:0}
@@ -11194,12 +10667,7 @@ html #main>.photo-explore{margin:16px 0 0!important;padding:0 var(--opening-gutt
 .chengdua-c{transform:translate(0,61.6px) skewY(0.8deg) translateX(-103.6px) scale(1.6,0.9)}
 .authored-scene.is-active .chengdua-c{animation:chengdua-c var(--scene-duration) linear both}
 @keyframes chengdua-c{to{transform:translate(0,61.6px) skewY(0.8deg) translateX(-1.2px) scale(1.6,0.9)}}
-.colognea-q use{stroke-width:.55px;opacity:calc(.95 - .95*var(--f));transform:scale(calc(.25 + .75*var(--f)))}
-@media(prefers-reduced-motion:no-preference){
-.authored-scene.is-active .colognea-q use{animation:colognea-r calc(var(--scene-duration)/3) linear calc(var(--scene-duration)*var(--f)/-3) infinite!important}
 @media(prefers-reduced-motion:no-preference){.is-active .czf ellipse{animation:czf calc(var(--scene-duration)/3) calc(var(--scene-duration)*var(--f)/-3) infinite!important}}@keyframes czf{0%,to{opacity:1}7%{opacity:.15}16%{opacity:.65}24%{opacity:.4}55%{opacity:1}}
-}
-@keyframes colognea-r{0%{opacity:0;transform:scale(.25)}10%{opacity:.855}to{opacity:0;transform:scale(1)}}
 /* Chengdu round 16 (chengdu-d3) */
 #cdg stop{stop-color:#e6e7e4}#cdg :nth-child(2){stop-color:#aab4ba}#tg-gL :first-child{stop-color:#c2c0bb}#tg-gL :nth-child(2){stop-color:#9a9fa3}#tg-gR :first-child{stop-color:#bcbdbb}#tg-gFace :first-child{stop-color:#bdbcb8}#tg-gCap :first-child{stop-color:#f8d2aa}#tg-gCap :nth-child(2){stop-color:#efcfb2}.authored-scene[data-scene="9"] path[fill="#a58e5c"]{fill:#8e8468}.authored-scene[data-scene="9"] path[fill="#b9a26e"]{fill:#a29878}
 /* Seoul round 18: snow in three depths, the near flakes kept off the hall */
@@ -11278,7 +10746,7 @@ body .authored-scene.is-active .czf ellipse{animation:none!important;opacity:.82
     padding: 0 !important;
     border: 0 !important;
   }
-  .travel-timeline .journal-chronology :is(.chronology-line,.chronology-year,.chronology-pulse,.chronology-dot,.chronology-intro),
+  .travel-timeline .journal-chronology :is(.chronology-line,.chronology-dot,.chronology-intro),
   .travel-timeline .journal-chronology .chronology-trip::before { display: none; }
   .travel-timeline .journal-chronology .chronology-scroll { padding: 0; overflow: visible; }
   .travel-timeline .journal-chronology .chronology-track {

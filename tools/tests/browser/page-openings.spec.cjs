@@ -3,7 +3,6 @@ const { test, expect } = require('@playwright/test');
 const openings = [
   ['/experience', '.portfolio-headline h1'],
   ['/projects', '.portfolio-headline h1'],
-  ['/skills', '.skills-heading h2'],
   ['/personal', '.personal-timeline__intro h1'],
   ['/travel', '.travel-atlas__header h1']
 ];
@@ -31,12 +30,18 @@ for (const width of [320, 375, 1366]) {
       }));
     }
     for (let i = 1; i < titles.length; i++) {
-      // Desktop Travel shares the wider journal grid's left edge. Its opening
-      // and the Projects demo both start 2rem below the navigation at 1366px.
+      // Desktop Travel shares the wider journal grid's left edge.
       const desktopTravel = openings[i][0] === '/travel' && width > 980;
       const left = desktopTravel ? galleryLeft : titles[0].x;
       expect(Math.abs(titles[i].x - left), openings[i][0] + ' title left edge').toBeLessThanOrEqual(1);
-      const lift = desktopTravel || (openings[i][0] === '/projects' && width > 980) ? 12 : 0;
+      // Projects fits the title beside its switcher and keeps the phone on screen.
+      if (openings[i][0] === '/projects' && width > 980) {
+        expect(titles[i].typography.fontFamily).toBe(titles[0].typography.fontFamily);
+        expect(titles[i].y).toBeLessThan(titles[0].y);
+        expect(titles[i].y).toBeGreaterThan(56);
+        continue;
+      }
+      const lift = desktopTravel ? 12 : 0;
       expect(Math.abs(titles[i].y + lift - titles[0].y), openings[i][0] + ' title top edge').toBeLessThanOrEqual(1);
       // Projects is the one dark page (owner, 9 Nov 2026), so only its title colour differs.
       const [want, got] = openings[i][0] === '/projects'
@@ -107,7 +112,7 @@ for (const width of [320, 375, 768, 1024, 1366, 1920]) {
 
 test('section and journal pagers tint only the destination on hover', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  for (const path of ['/skills', '/projects', '/travel_2026_guangzhou']) {
+  for (const path of ['/personal', '/projects', '/travel_2026_guangzhou']) {
     await page.goto(path);
     const links = page.locator('.site-pager__link, .travel-pagination a');
     await expect(links).toHaveCount(2);

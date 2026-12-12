@@ -38,8 +38,8 @@ for real-world security operations.</span></span>
 <div id="main" class="homepage">
 
 			<!-- Featured Post -->
-			<article class="post featured">
-					<section class="intro-swipe" id="about-me" aria-label="Introduction">
+			<article class="post featured" id="about-me">
+					<section class="intro-swipe" aria-label="Introduction">
 						<div class="intro-swipe__stage">
 							<header class="major intro-swipe__head" style="margin:0;">
 								<span class="page-opening-eyebrow">About me</span>
@@ -47,36 +47,44 @@ for real-world security operations.</span></span>
 							</header>
 							<div class="intro-swipe__row">
 								<figure class="intro-swipe__photo">
-									<img src="images/travel/2025_japan/day8_amanohashidate/kyoto4.jpg" alt="Nicholas Wan overlooking Amanohashidate, Japan" loading="lazy" />
+									<div class="album-frame" role="group" aria-label="Photo album">
+										<img src="images/travel/2025_japan/day8_amanohashidate/kyoto4.jpg" alt="Nicholas Wan overlooking Amanohashidate, Japan" loading="lazy" data-caption="Japan · 2025" />
+										<img src="images/travel/2026_chengdu_zhangjiajie/day2/red-panda-friend-800.webp" alt="Nicholas beside a red panda at Red Panda Forest Park" loading="lazy" aria-hidden="true" data-caption="Sichuan · 2026" />
+										<img src="images/travel/2025_japan/day5_osaka_usj/usj6-800.jpg" alt="Nicholas in sunglasses at Universal Studios Japan in Osaka" loading="lazy" aria-hidden="true" data-caption="Osaka · 2025" />
+										<img src="images/travel/2025_japan/day8_amanohashidate/kyoto2-800.webp" alt="Nicholas on a boat in Ine Bay" loading="lazy" aria-hidden="true" data-caption="Ine · 2025" />
+										<div class="album-controls" hidden>
+											<span aria-live="polite" aria-atomic="true"><small class="sr-only"></small><span class="album-caption"></span></span>
+											<button type="button" aria-label="Previous photo"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+											<button type="button" aria-label="Next photo"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+										</div>
+									</div>
 								</figure>
 								<div class="intro-swipe__text">
 									<span class="page-opening-eyebrow">About me</span>
-									<h2>Hi, I'm Nicholas.</h2>
-									<p class="aboutblock">I'm an agentic AI product lead in cyber defence at DSTA. I&nbsp;set the product direction for our <span style="white-space:nowrap">threat-hunting</span> agents and lead the team of engineers who build and deploy them in our&nbsp;environment.</p>
+									<h2>Hi, I'm <em>Nicholas.</em></h2>
+									<div class="aboutblock">
+										<p>I'm an agentic AI product lead in cyber defence at DSTA. I&nbsp;set the product direction for our <span style="white-space:nowrap">threat-hunting</span> agents and lead the team of engineers who build and deploy them in our&nbsp;environment.</p>
+										<a class="about-journals" href="travel">Explore my travel journals <span aria-hidden="true">→</span></a>
+									</div>
 								</div>
 							</div>
 						</div>
 					</section>
 					<section class="homepage-links" aria-label="Explore the site">
 						<a class="homepage-link" href="experience#selected-work">
-							<span class="homepage-link__icon" aria-hidden="true"><span class="icon line-icon--work"></span></span>
+							<svg class="home-preview" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14.25 3.375A9 9 0 0 1 20.625 9.75m0 4.5a9 9 0 0 1-6.375 6.375m-4.5 0a9 9 0 0 1-6.375-6.375m0-4.5A9 9 0 0 1 9.75 3.375"/><path fill="currentColor" stroke="none" d="m12 7 5 5-5 5-5-5Z"/></svg>
 							<span class="homepage-link__label">Selected work</span>
-							<span class="homepage-link__desc">Product decisions, technical systems, and measurable outcomes.</span>
+							<span class="homepage-link__desc">Planning threat hunts in hours instead of days.</span>
 						</a>
 						<a class="homepage-link" href="projects">
-							<span class="homepage-link__icon" aria-hidden="true"><span class="icon line-icon--projects"></span></span>
+							<svg class="home-preview" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 8l-4 4 4 4M17 8l4 4-4 4M14 4l-4 16"/></svg>
 							<span class="homepage-link__label">Projects</span>
-							<span class="homepage-link__desc">Apps I've built in my own time, each with a live demo.</span>
-						</a>
-						<a class="homepage-link" href="skills">
-							<span class="homepage-link__icon" aria-hidden="true"><span class="icon line-icon--skills"></span></span>
-							<span class="homepage-link__label">Skills</span>
-							<span class="homepage-link__desc">Product strategy, agentic AI, engineering, and cybersecurity.</span>
+							<span class="homepage-link__desc">Book a squash court or pack for a trip.</span>
 						</a>
 						<a class="homepage-link" href="personal">
-							<span class="homepage-link__icon" aria-hidden="true"><span class="icon line-icon--personal"></span></span>
+							<svg class="home-preview" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19.5 12.57L12 20l-7.5-7.43A5 5 0 1 1 12 6.01a5 5 0 1 1 7.5 6.57"/></svg>
 							<span class="homepage-link__label">Personal</span>
-							<span class="homepage-link__desc">Life outside work, from home projects and milestones to travel.</span>
+							<span class="homepage-link__desc">From naval diving to life with Latte and Mocha.</span>
 						</a>
 					</section>
 				</article>

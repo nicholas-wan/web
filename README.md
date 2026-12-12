@@ -41,8 +41,7 @@ Decided 16–17 Oct 2026; do not propose otherwise. Details are under [Behaviour
 - Motion is calm and earns its place; decorative effects (magnetic buttons, spotlight grids) are declined, and there are no decorative entrance reveals; the staged hero entrance is the one approved exception.
 - Pages crossfade in 220ms with no black load wait; desktop tab-page titles glide into place.
 - Work: no contact line; anomaly charts open one at a time from their chips, never over the writeup, with no "simulated" note. Phishing domains leads the three charts; its fake keeps the padlock (most phishing sites use HTTPS).
-- Skills cards carry no case-study links.
-- Keep the current Home, Skills and Personal designs. The compact Tech stack proposal was rejected (18 Oct 2026).
+- Skills and Education were archived on 12 Dec 2026. The source and design notes are in [docs/archive/skills](docs/archive/skills/). The build keeps old Skills bookmarks working through a static redirect to Projects.
 - No Work section-shortcut row (declined 18 Oct 2026).
 - No homepage sections drawn as constellations (option "F", the owner's own idea; dropped 17 Nov 2026, owner: "doesnt look that professional"): the hunt lens and sonar already give the hero its own idea.
 - Personal: unfocused cards recede through their photo (`saturate(0.35)`, 0.8 opacity) while their text keeps full contrast (9 Nov 2026; the earlier 0.55 whole-card dim only worked while dimmed cards hid their text); galleries have no photo controls.
@@ -83,10 +82,10 @@ Root HTML files are legacy content sources; `tools/site/build.ps1` generates `di
 
 ### CSS and JavaScript
 
-- `assets/css/custom.css` is the authored source. The build splits route blocks, each between `/* Route bundle: <name>:start */` and `/* Route bundle: <name>:end */` comments (never ordinary headings), into `travel-map-page.css`, `travel-journal.css`, `travel-search.css`, `travel-navigation.css`, `experience-page.css`, `personal-page.css`, `skills-page.css` and `gallery.css` (masonry, lightbox and event bar; house, prewed and journals, before `travel-journal.css`); shared rules stay in generated `custom.css`. Route bundles load after `custom.css`, so a rule moved into one now follows every shared rule: check equal-specificity shared rules for the same element before moving it.
+- `assets/css/custom.css` is the authored source. The build splits route blocks, each between `/* Route bundle: <name>:start */` and `/* Route bundle: <name>:end */` comments (never ordinary headings), into `travel-map-page.css`, `travel-journal.css`, `travel-search.css`, `travel-navigation.css`, `experience-page.css`, `personal-page.css` and `gallery.css` (masonry, lightbox and event bar; house, prewed and journals, before `travel-journal.css`); shared rules stay in generated `custom.css`. Route bundles load after `custom.css`, so a rule moved into one now follows every shared rule: check equal-specificity shared rules for the same element before moving it.
 - `assets/js/main.js` is the authored, dependency-free theme shell. Its marked canvas block becomes homepage-only `canvas-background.js`.
 - Published JavaScript ships without whole-line comments (26 Nov 2026), by the rule the per-page ceiling counts with (see Dead ends); comments after code on a line stay, so write comments on their own lines. `verify.ps1`'s stale-dist check applies the same strip. Code is not otherwise minified.
-- Route scripts: `game.js` (homepage), `anomaly-peek.js` and `internship-peek.js` (Work; the latter also drives the Agentic AI console peek), `listing-effects.js` (Skills, Travel), `journal-progress.js` (journals). Verification enforces route ownership, rejects the retired jQuery/theme-helper runtime and caps per-page JavaScript.
+- Route scripts: `game.js` (homepage), `anomaly-peek.js` and `internship-peek.js` (Work; the latter also drives the Agentic AI console peek), `listing-effects.js` (Travel), `journal-progress.js` (journals). Verification enforces route ownership, rejects the retired jQuery/theme-helper runtime and caps per-page JavaScript.
 
 ### Theme stylesheet
 

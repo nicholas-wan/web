@@ -32,24 +32,10 @@ test('keyboard focus plays the standalone galleries on desktop', async ({ browse
   await context.close();
 });
 
-test('skills summaries stay visible and link-free at every breakpoint', async ({ page }) => {
-  for (const width of [320, 390, 768, 981, 1280, 1440, 1920]) {
-    await page.setViewportSize({ width, height: 844 });
-    await page.goto('/skills');
-    const detail = page.locator('#toolkit-ai-detail');
-    await expect(detail).toBeVisible();
-    await expect(detail).not.toHaveAttribute('inert', '');
-    // Owner decision (Oct 2026): the summaries no longer link to case studies.
-    await expect(page.locator('.toolkit-card svg, .toolkit-card i')).toHaveCount(0);
-    await expect(page.locator('.toolkit-card__detail a')).toHaveCount(0);
-    if (width > 980) {
-      await page.evaluate(() => document.fonts.ready);
-      const lines = await page.locator('.toolkit-card__detail p').evaluateAll(items =>
-        items.map(p => Math.round(p.getBoundingClientRect().height / parseFloat(getComputedStyle(p).lineHeight))));
-      expect(lines).toHaveLength(4);
-      expect(Math.max(...lines), 'Skills summary lines at ' + width).toBeLessThanOrEqual(3);
-    }
-  }
+test('Personal follows Projects and leads to Travel', async ({ page }) => {
+  await page.goto('/personal');
+  await expect(page.locator('.site-pager__link--previous')).toHaveAttribute('href', 'projects');
+  await expect(page.locator('.site-pager__link--next')).toHaveAttribute('href', 'travel');
 });
 
 test('Personal shows the continuous timeline and linked galleries on the opening screen', async ({ page }) => {

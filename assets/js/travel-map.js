@@ -10,7 +10,12 @@
   if (!canvas || !controls) return;
 
   var MIN_SCALE = 1;
-  var MAX_SCALE = 10;
+  // Bound geographic magnification independently of the screen width. The
+  // actual SVG layout stays small even for the closest stops on the Rhine.
+  var MAX_WORLD_WIDTH = 84000;
+  var maxScale = function () {
+    return MAX_WORLD_WIDTH / Math.max(1, baseCanvasWidth());
+  };
   var DESKTOP_INITIAL_SCALE = 1.12;
   /* The zoom-out floor is the opening view, not the raw world map: the desktop
      crop exists to hide the empty polar margins, so zooming out past it only
@@ -309,16 +314,16 @@
       var dot = document.createElement('span');
       dot.className = 'travel-map__detail-dot';
       dot.setAttribute('aria-hidden', 'true');
+      var label = document.createElement('span');
+      label.className = 'travel-map__detail-label';
       if (point[0] === 'stop' && stopSequence[index]) {
         var number = document.createElement('span');
         number.className = 'travel-map__detail-number';
         number.setAttribute('aria-hidden', 'true');
         number.textContent = stopSequence[index];
-        dot.appendChild(number);
+        label.appendChild(number);
       }
-      var label = document.createElement('span');
-      label.className = 'travel-map__detail-label';
-      label.textContent = point[1];
+      label.appendChild(document.createTextNode(point[1]));
       var leader = document.createElement('span');
       leader.className = 'travel-map__detail-leader';
       leader.setAttribute('aria-hidden', 'true');
@@ -403,22 +408,41 @@
       return !el.hidden && el.getBoundingClientRect().width && getComputedStyle(el).visibility !== 'hidden';
     }).map(function (el) { return el.getBoundingClientRect(); });
     var obstacles = occupied.slice();
-    // Reserve every pin before placing any label, including later destinations.
-    links.forEach(function (link) {
-      occupied.push(link.querySelector(regional ? '.travel-map__marker-dot' : '.travel-map__detail-dot').getBoundingClientRect());
-    });
+    // In a short view prefer the selected label before fitting its neighbours.
+    if (selectedDetail && links.includes(selectedDetail)) {
+      links.splice(links.indexOf(selectedDetail), 1);
+      links.unshift(selectedDetail);
+    }
+    // Keep route lines legible. Sample only on a settled view, and allow a
+    // crossing when every otherwise valid position would cover the line.
+    var route = [];
+    if (activeTrip && detailLevel === 'stop' && routePath.getAttribute('d')) {
+      var length = routePath.getTotalLength();
+      var matrix = routePath.getScreenCTM();
+      for (var i = 0; matrix && i <= 128; i++) {
+        var p = routePath.getPointAtLength(length * i / 128).matrixTransform(matrix);
+        route.push({ left: p.x, right: p.x, top: p.y, bottom: p.y });
+      }
+    }
+    // Keep the full hit area and exact coordinates in a cluster. Only the
+    // visible disc shrinks. Reserve its original bounds for label placement.
+    var pins = links.map(function (link) { return link.getBoundingClientRect(); });
+    occupied.push.apply(occupied, pins);
     var visible = [];
     var failed = false;
     var mapTop = map.getBoundingClientRect().top;
     // Measure all labels before writing any, to avoid a layout per label.
     links.map(function (link) {
       var label = link.querySelector(labelSelector);
-      return [link, label, link.getBoundingClientRect(), label.getBoundingClientRect()];
-    }).forEach(function (m) {
-      var link = m[0], label = m[1], size = m[3];
+      return [link, label, label.getBoundingClientRect()];
+    }).forEach(function (m, index) {
+      var link = m[0], label = m[1], size = m[2];
       var leader = link.querySelector('.travel-map__detail-leader');
-      // CSS positions labels from the link centre, not the larger selected dot.
-      var rect = m[2];
+      var rect = pins[index];
+      var nearest = pins.reduce(function (distance, other) {
+        return rect === other ? distance : Math.min(distance, Math.hypot(other.left - rect.left, other.top - rect.top));
+      }, Infinity);
+      link.style.setProperty('--pin-scale', Math.min(1, Math.max(0.26, nearest / (rect.width + 4))));
       var x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;
       if (x < bounds.left || x > bounds.right || y < bounds.top || y > bounds.bottom) {
         link.classList.add('is-label-offscreen');
@@ -431,15 +455,20 @@
           box.top >= bounds.top + 6 && box.bottom <= bounds.bottom - 6 &&
           !occupied.some(function (other) { return boxesOverlap(box, other, 5); });
       };
-      var selected;
+      var selected, crossing;
       LABEL_DISTANCES.some(function (distance) {
         return LABEL_DIRECTIONS.some(function (direction) {
           var box = makeLabelCandidate(x, y, width, height, direction, distance);
           if (!clear(box)) return false;
+          if (distance < 44 && route.some(function (point) { return boxesOverlap(box, point, 4); })) {
+            if (!crossing) crossing = box;
+            return false;
+          }
           selected = box;
           return true;
         });
       });
+      if (!selected) selected = crossing;
       // A finite local search can fail while distant space is still available.
       for (var top = bounds.top + 6; !selected && top + height <= bounds.bottom - 6; top += 6) {
         for (var left = bounds.left + 6; left + width <= bounds.right - 6; left += 6) {
@@ -467,7 +496,7 @@
     visible.forEach(function (link) {
       var item = document.createElement('a');
       item.href = regional ? link.querySelector('a').href : link.href;
-      item.textContent = link.querySelector(labelSelector).textContent;
+      item.textContent = regional ? link.querySelector(labelSelector).textContent : DETAIL_POINTS[link.dataset.mapPoint][1];
       item.addEventListener('click', function (event) {
         event.preventDefault();
         if (regional) selectTripAndEnter(link.dataset.mapTrip);
@@ -526,13 +555,11 @@
 
   var updateStatus = function () {
     if (!status) return;
-    var viewLabel = detailLevel === 'region'
-      ? 'Regional view'
-      : (detailLevel === 'area' ? 'Country and state view' : 'City and journal stop view');
-    status.textContent = activeTrip && TRIPS[activeTrip]
-      ? TRIPS[activeTrip].title + ' · ' +
-        (detailLevel === 'region' ? 'Regions' : (detailLevel === 'area' ? 'Areas' : 'Stops'))
-      : viewLabel;
+    var count = activeTrip ? stopsForTrip(activeTrip).length : 0;
+    status.textContent = count
+      ? count + (count === 1 ? ' stop' : ' stops')
+      : (detailLevel === 'region' ? 'Select a destination'
+        : detailLevel === 'area' ? 'Countries and states' : 'Journal stops');
   };
 
   var markerMatchesActiveTrip = function (marker) {
@@ -564,7 +591,10 @@
   };
 
   var updateDetailLevel = function () {
-    var nextLevel = scale >= STOP_SCALE ? 'stop' : (scale >= AREA_SCALE ? 'area' : 'region');
+    // A tall phone already needs over 4x zoom to fill the screen. It should
+    // still open at region level, with individual stops a deliberate zoom away.
+    var zoom = isFullscreen && !activeTrip ? scale / minScale : scale;
+    var nextLevel = zoom >= STOP_SCALE ? 'stop' : (zoom >= AREA_SCALE ? 'area' : 'region');
     if (nextLevel === detailLevel) return;
     detailLevel = nextLevel;
     canvas.setAttribute('data-map-detail', detailLevel);
@@ -580,7 +610,7 @@
   };
 
   var clamp = function () {
-    scale = Math.min(MAX_SCALE, Math.max(minScale, scale));
+    scale = Math.min(maxScale(), Math.max(minScale, scale));
     var minX = viewport.clientWidth - baseCanvasWidth() * scale;
     var minY = viewport.clientHeight - baseCanvasHeight() * scale;
     tx = Math.min(0, Math.max(minX, tx));
@@ -593,7 +623,7 @@
   var settleRenderScale = function () {
     renderSettleTimer = 0;
     var width = baseCanvasWidth();
-    var maxLayoutScale = width ? Math.max(1, 4800 / width) : scale;
+    var maxLayoutScale = width ? Math.max(1, 7200 / width) : scale;
     committedScale = Math.min(scale, maxLayoutScale);
     canvas.style.width = (committedScale * 100) + '%';
     canvas.style.transform = 'translate(' + tx + 'px, ' + ty + 'px) scale(' + (scale / committedScale) + ')';
@@ -613,6 +643,7 @@
     clamp();
     var zoomed = scale > 1.001;
     var transientScale = scale / committedScale;
+    if (mapImage) mapImage.style.opacity = Math.min(1, Math.max(0.26, 10500 / (scale * baseCanvasWidth())));
     canvas.style.transform = 'translate(' + tx + 'px, ' + ty + 'px) scale(' + transientScale + ')';
     canvas.style.setProperty('--map-scale', transientScale);
     scheduleRenderSettle();
@@ -620,10 +651,10 @@
     scheduleLabelLayout();
     viewport.classList.toggle('is-zoomed', zoomed);
     /* While zoomed the map owns touch gestures; at rest the page scrolls. */
-    viewport.style.touchAction = zoomed ? 'none' : 'pan-y';
-    if (zoomInBtn) zoomInBtn.disabled = scale >= MAX_SCALE - 0.001;
+    viewport.style.touchAction = isFullscreen || scale > minScale + 0.001 ? 'none' : 'pan-y';
+    if (zoomInBtn) zoomInBtn.disabled = scale >= maxScale() - 0.001;
     if (zoomOutBtn) zoomOutBtn.disabled = scale <= minScale + 0.001;
-    if (resetBtn) resetBtn.hidden = !zoomed;
+    if (resetBtn && resetBtn.hidden) resetBtn.hidden = false;
   };
 
   var scheduleApply = function () {
@@ -637,21 +668,19 @@
   var fitHeightScale = function () {
     var height = baseCanvasHeight();
     if (!height) return MIN_SCALE;
-    return Math.min(MAX_SCALE, viewport.clientHeight / height);
+    return Math.min(maxScale(), viewport.clientHeight / height);
   };
 
   var REGION_VIEWS = {
-    americas: { lat: 38.5, lon: -98.5, scale: 4.4 },
-    /* Europe's stops span only ~6 degrees of longitude, so its chip zooms
-       well past STOP_SCALE before the cluster is comfortably separated. */
+    americas: { lat: 41, lon: -98, scale: 5 },
     europe: { lat: 49.6, lon: 5.5, scale: 8 },
-    asia: { lat: 29.5, lon: 126.5, scale: 4.4 },
-    australia: { lat: -33.2, lon: 132.7, scale: 4.4 }
+    asia: { lat: 29.5, lon: 122, scale: 6 },
+    australia: { lat: -33.2, lon: 132.7, scale: 6 }
   };
   var OPENING_VIEW = { lat: 28, lon: 123 };
 
   var viewFor = function (lat, lon, targetScale) {
-    targetScale = Math.min(MAX_SCALE, Math.max(minScale, targetScale));
+    targetScale = Math.min(maxScale(), Math.max(minScale, targetScale));
     var point = projectCoordinate(lat, lon);
     var width = baseCanvasWidth();
     var height = baseCanvasHeight();
@@ -708,25 +737,43 @@
     animateView(target);
   };
 
-  var fitTrip = function (tripKey) {
-    var stops = stopsForTrip(tripKey);
-    if (!stops.length) return;
-    var projected = stops.map(function (stop) {
-      return projectCoordinate(stop[3], stop[4]);
+  // Fit the projected bounds, not the average location. A cluster close to
+  // one end of a trip otherwise pushes the farthest stop outside the frame.
+  var tripView = function (tripKey, sheetHeight) {
+    var left = 1, right = 0, top = 1, bottom = 0;
+    stopsForTrip(tripKey).forEach(function (stop) {
+      var point = projectCoordinate(stop[3], stop[4]);
+      left = Math.min(left, point.x / 100);
+      right = Math.max(right, point.x / 100);
+      top = Math.min(top, point.y / 100);
+      bottom = Math.max(bottom, point.y / 100);
     });
-    var xs = projected.map(function (point) { return point.x; });
-    var ys = projected.map(function (point) { return point.y; });
-    var routeWidth = (Math.max.apply(null, xs) - Math.min.apply(null, xs)) / 100 * baseCanvasWidth();
-    var routeHeight = (Math.max.apply(null, ys) - Math.min.apply(null, ys)) / 100 * baseCanvasHeight();
-    var availableWidth = Math.max(120, viewport.clientWidth - (isFullscreen ? 88 : 130));
-    var availableHeight = Math.max(120, viewport.clientHeight - (isFullscreen ? 190 : 105));
-    var widthScale = routeWidth > 1 ? availableWidth / routeWidth : 9;
-    var heightScale = routeHeight > 1 ? availableHeight / routeHeight : 9;
-    var targetScale = Math.min(MAX_SCALE, Math.max(STOP_SCALE + 0.45, Math.min(widthScale, heightScale)));
-    var centreLatitude = stops.reduce(function (total, stop) { return total + stop[3]; }, 0) / stops.length;
-    var centreLongitude = stops.reduce(function (total, stop) { return total + stop[4]; }, 0) / stops.length;
-    // Reserve the bottom sheet only while it is open.
-    flyTo(centreLatitude, centreLongitude, targetScale, isFullscreen && detailCard && !detailCard.hidden ? -95 : 0);
+    var width = baseCanvasWidth(), height = baseCanvasHeight();
+    var availableWidth = isFullscreen ? width - 132 : width * 0.62;
+    // The phone sheet occupies the bottom of the map. Fit between its top
+    // and the picker, keeping both endpoints visible as the reader steps.
+    var availableHeight = sheetHeight
+      ? viewport.clientHeight - sheetHeight - 274
+      : viewport.clientHeight - (isFullscreen ? 340 : 112);
+    var targetScale = Math.min(
+      right > left ? availableWidth / (width * (right - left)) : 10500 / width,
+      bottom > top ? availableHeight / (height * (bottom - top)) : 10500 / width
+    );
+    // The world outline is intentionally simplified. Leave enough coastline
+    // for context on longer trips but allow short itineraries to zoom closer.
+    if (right - left > 0.012) targetScale = Math.min(targetScale, 21000 / width);
+    targetScale = Math.min(maxScale(), Math.max(STOP_SCALE + 0.45, targetScale));
+    return {
+      scale: targetScale,
+      tx: (width - (left + right) * width * targetScale) / 2,
+      ty: (viewport.clientHeight - (top + bottom) * height * targetScale) / 2 +
+        (sheetHeight ? (82 - sheetHeight) / 2 : 0)
+    };
+  };
+
+  var fitTrip = function (tripKey) {
+    var sheetHeight = isFullscreen && detailCard && !detailCard.hidden ? detailCard.offsetHeight : 0;
+    animateView(tripView(tripKey, sheetHeight));
   };
 
   var closePointDetails = function (returnFocus, immediate) {
@@ -779,6 +826,7 @@
     if (tripPicker && tripPicker.value !== activeTrip) tripPicker.value = activeTrip;
     setActiveRegion('');
     renderRoute();
+    updateDetailLevel();
     syncDetailTabStops();
     updateStatus();
     scheduleLabelLayout();
@@ -858,6 +906,7 @@
   var updateStepControls = function (stops, stopIndex) {
     if (!detailCardPrev || !detailCardNext) return;
     var hasSteps = stops.length > 1;
+    detailCardPrev.parentElement.hidden = !hasSteps;
     detailCardPrev.disabled = !hasSteps || stopIndex <= 0;
     detailCardNext.disabled = !hasSteps || (stopIndex >= 0 && stopIndex >= stops.length - 1);
   };
@@ -885,7 +934,7 @@
     // can glide back to it. setActiveTrip's own close clears returnView, so
     // re-establish it afterwards; the deferred first-stop card then keeps this
     // value rather than overwriting it with the post-fit view.
-    var entryView = { scale: scale, tx: tx, ty: ty };
+    var entryView = { scale: scale, tx: tx, ty: ty, trip: activeTrip };
     closePointDetails(false, true);
     setActiveTrip(tripKey, true);
     if (!stops.length) return;
@@ -909,7 +958,11 @@
       selectedDetail.classList.remove('is-selected');
       selectedDetail.setAttribute('aria-expanded', 'false');
     }
-    if (activeTrip !== point[5]) setActiveTrip(point[5], false);
+    if (activeTrip !== point[5]) {
+      var previous = { scale: scale, tx: tx, ty: ty, trip: activeTrip };
+      setActiveTrip(point[5], false);
+      returnView = previous;
+    }
     selectedDetail = link;
     selectedPoint = point;
     link.classList.add('is-selected');
@@ -947,18 +1000,21 @@
     detailCardLink.setAttribute('aria-label', 'Open ' + point[1] + ' in the ' + trip.title + ' journal');
     var showsOnLeft = parseFloat(link.style.left) > 50;
     detailCard.classList.toggle('is-left', showsOnLeft);
-    /* A selected stop glides to maximum zoom, centred in the space the card
-       does not occupy: raised above the phone bottom sheet, or pushed to the
-       side opposite the desktop card. The session's first stop records the
-       view to glide back to when an outside click dismisses the card. */
-    if (point[0] === 'stop') {
-      if (returnView === null) returnView = { scale: scale, tx: tx, ty: ty };
-      var clearOffsetY = isFullscreen ? -Math.min(viewport.clientHeight * 0.22, 150) : 0;
-      var clearOffsetX = isFullscreen ? 0
-        : (showsOnLeft ? 1 : -1) * Math.min(viewport.clientWidth * 0.2, 180);
-      flyTo(point[3], point[4], MAX_SCALE, clearOffsetY, clearOffsetX);
-    }
     detailCard.hidden = false;
+    if (point[0] === 'stop') {
+      if (returnView === null) returnView = { scale: scale, tx: tx, ty: ty, trip: activeTrip };
+      // Keep the route stationary when stepping through it on a phone. If a
+      // reader explicitly zoomed closer, follow the selected stop at that zoom.
+      var overview = tripView(point[5]);
+      if (isFullscreen && scale <= overview.scale + 0.01) {
+        fitTrip(point[5]);
+      } else {
+        var clearOffsetY = isFullscreen ? -Math.min(viewport.clientHeight * 0.12, 100) : 0;
+        var clearOffsetX = isFullscreen ? 0
+          : (showsOnLeft ? 1 : -1) * Math.min(viewport.clientWidth * 0.2, 180);
+        flyTo(point[3], point[4], Math.max(scale, overview.scale * 1.2), clearOffsetY, clearOffsetX);
+      }
+    }
     scheduleLabelLayout();
     window.requestAnimationFrame(function () {
       detailCard.classList.add('is-visible');
@@ -1071,15 +1127,15 @@
 
   /* Zoom keeping the viewport point (px, py) anchored. */
   var zoomAt = function (px, py, nextScale) {
-    nextScale = Math.min(MAX_SCALE, Math.max(minScale, nextScale));
+    nextScale = Math.min(maxScale(), Math.max(minScale, nextScale));
     var ratio = nextScale / scale;
     tx = px - (px - tx) * ratio;
     ty = py - (py - ty) * ratio;
     scale = nextScale;
     /* Fully zoomed out returns to the opening composition. */
-    if (scale <= minScale + 0.001) {
-      tx = minScale > MIN_SCALE ? (viewport.clientWidth - baseCanvasWidth() * scale) / 2 : 0;
-      ty = 0;
+    if (!isFullscreen && scale <= minScale + 0.001) {
+      tx = (viewport.clientWidth - baseCanvasWidth() * scale) / 2;
+      ty = minScale > MIN_SCALE ? -baseCanvasHeight() * .07 : 0;
     }
     scheduleApply();
   };
@@ -1139,16 +1195,16 @@
     }
   }
   if (closeBtn) closeBtn.addEventListener('click', closeFullscreen);
-  /* Dismissing the card is also how a visitor leaves the trip: while a trip
-     is selected every unrelated pin sits at 8% opacity with pointer-events
-     off, so keeping activeTrip after the X made the rest of the map look —
-     and act — locked. Clear the trip so all destinations are selectable
-     again; the view stays where they left it. */
-  var dismissDetailCard = function () {
-    closePointDetails(true);
-    setActiveTrip('', false);
+  // Restore the context the reader came from, including a chosen itinerary.
+  var dismissDetailCard = function (returnFocus) {
+    var restore = returnView;
+    var focusStop = returnFocus && restore && restore.trip;
+    closePointDetails(focusStop);
+    setActiveTrip(restore && restore.trip || '', false);
+    if (restore) animateView(restore);
+    if (returnFocus && !focusStop && tripPicker) tripPicker.focus({ preventScroll: true });
   };
-  if (detailCardClose) detailCardClose.addEventListener('click', dismissDetailCard);
+  if (detailCardClose) detailCardClose.addEventListener('click', function () { dismissDetailCard(true); });
   if (detailCardPrev) detailCardPrev.addEventListener('click', function () { stepDetail(-1); });
   if (detailCardNext) detailCardNext.addEventListener('click', function () { stepDetail(1); });
   if (tripPicker) {
@@ -1164,6 +1220,21 @@
   }
   /* pointerup avoids iOS hover-only first taps; dragMoved protects pans. */
   regionMarkers.forEach(function (marker) {
+    // Keep journal previews inside the map, above or below the pin so the
+    // destination name and nearby east/west neighbours stay clickable.
+    var placePreview = function () {
+      if (isFullscreen || detailLevel !== 'region') return;
+      var preview = marker.querySelector('.travel-map__marker-label');
+      var bounds = viewport.getBoundingClientRect();
+      var pin = marker.getBoundingClientRect();
+      var w = preview.offsetWidth, h = preview.offsetHeight;
+      var x = Math.max(bounds.left + 4, Math.min(bounds.right - w - 4, pin.left + (pin.width - w) / 2));
+      var y = pin.top - bounds.top >= h + 18 ? pin.top - h - 14 : pin.bottom + 14;
+      preview.style.left = (x - pin.left) + 'px';
+      preview.style.top = (Math.min(y, bounds.bottom - h - 4) - pin.top + h / 2) + 'px';
+    };
+    marker.addEventListener('pointerenter', placePreview);
+    marker.addEventListener('focusin', placePreview);
     var enterMarkerTrip = function (event) {
       if (dragMoved || event.target.closest('a')) return;
       var tripKey = marker.getAttribute('data-map-trip');
@@ -1185,7 +1256,7 @@
       setActiveTrip('', false);
       closePointDetails(false, true);
       setActiveRegion(button.getAttribute('data-map-region'));
-      flyTo(view.lat, view.lon, view.scale);
+      flyTo(view.lat, view.lon, Math.min(view.scale, minScale * 1.9));
     });
   }
 
@@ -1194,7 +1265,7 @@
     var isEscape = event.key === 'Escape';
     if (isEscape && selectedDetail) {
       event.preventDefault();
-      dismissDetailCard();
+      dismissDetailCard(true);
       return;
     }
     if (!isFullscreen) return;
@@ -1241,7 +1312,7 @@
   /* Wheel and trackpad scrolling zoom around the pointer. Once the map reaches
      either limit, that same-direction gesture returns to normal page scroll. */
   viewport.addEventListener('wheel', function (event) {
-    var nextScale = Math.min(MAX_SCALE, Math.max(minScale, scale * Math.exp(-event.deltaY * 0.0018)));
+    var nextScale = Math.min(maxScale(), Math.max(minScale, scale * Math.exp(-event.deltaY * 0.0018)));
     if (Math.abs(nextScale - scale) < 0.001) return;
     event.preventDefault();
     stopFly();
@@ -1327,6 +1398,7 @@
       dragDistance += Math.abs(next.x - prev.x) + Math.abs(next.y - prev.y);
       /* Threshold keeps a slightly-jittery tap on a marker working. */
       if (dragDistance > 5 && !dragMoved) {
+        returnView = null;
         dragMoved = true;
         viewport.setPointerCapture(event.pointerId);
       }
@@ -1361,10 +1433,7 @@
   viewport.addEventListener('click', function (event) {
     if (dragMoved || !selectedDetail) return;
     if (event.target.closest('.travel-map__detail, .travel-map__marker')) return;
-    var restore = returnView;
-    closePointDetails(false);
-    setActiveTrip('', false);
-    if (restore) animateView(restore);
+    dismissDetailCard(false);
   });
 
   /* Keyboard focus moving to an off-screen marker: the browser nudges
@@ -1394,11 +1463,13 @@
     resizeFrame = window.requestAnimationFrame(function () {
       resizeFrame = 0;
       resizeWidth = window.innerWidth;
-      if (isFullscreen) {
-        minScale = fitHeightScale();
-        if (scale < minScale) scale = minScale;
-      }
-      apply();
+      if (isFullscreen) minScale = fitHeightScale();
+      if (activeTrip) {
+        if (selectedPoint) {
+          returnView = Object.assign(tripView(activeTrip), { trip: activeTrip });
+          showPointDetails(selectedPoint, selectedDetail);
+        } else fitTrip(activeTrip);
+      } else resetView();
     });
   });
   /* Crossing the desktop breakpoint changes the opening crop, and with it the

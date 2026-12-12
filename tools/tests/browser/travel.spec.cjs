@@ -65,6 +65,22 @@ for (const [width, height] of [[320, 568], [390, 844], [844, 390], [768, 1024], 
     for (const trip of trips) {
       await picker.selectOption(trip);
       await settled(page);
+      if (trip) {
+        // Verify the whole itinerary before deliberately zooming into part of it.
+        const stops = page.locator('.travel-map__detail--stop.is-trip-active');
+        const count = await stops.count();
+        expect(count).toBeGreaterThan(0);
+        expect((await page.evaluate(audit)).labels).toBe(count);
+        await expect(stops.locator('.travel-map__detail-number')).toHaveCount(count);
+        expect(await stops.evaluateAll(links => {
+          const bounds = document.querySelector('.travel-map__viewport').getBoundingClientRect();
+          return links.filter(link => {
+            const dot = link.querySelector('.travel-map__detail-dot').getBoundingClientRect();
+            return dot.left < bounds.left || dot.top < bounds.top ||
+              dot.right > bounds.right || dot.bottom > bounds.bottom;
+          }).map(link => link.textContent);
+        })).toEqual([]);
+      }
       const zoomIn = page.getByRole('button', { name: 'Zoom in', exact: true });
       // A tightly clustered trip may already fit at the maximum zoom.
       if (await zoomIn.isEnabled()) await zoomIn.click();
@@ -123,3 +139,31 @@ for (const width of [600, 768, 1024, 1280, 1920]) {
     expect((await page.evaluate(audit)).labels).toBe(12);
   });
 }
+
+test('phone opens with regions and restores the selected route after reading a stop', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/travel');
+  await page.getByRole('button', { name: 'Open the interactive travel atlas' }).click();
+  const canvas = page.locator('.travel-map__canvas');
+  await expect(canvas).toHaveAttribute('data-map-detail', 'region');
+  await settled(page);
+  const picker = page.locator('#travel-map-trip');
+  await picker.selectOption('germany');
+  await settled(page);
+  const route = await canvas.getAttribute('style');
+  const stops = page.locator('.travel-map__detail--stop.is-trip-active');
+  await stops.first().locator('.travel-map__detail-label').click();
+  await settled(page);
+  await expect(page.locator('[data-map-detail-title]')).toHaveText('Kalkar');
+  expect((await page.evaluate(audit)).labels).toBe(8);
+  await page.getByRole('button', { name: 'Next stop' }).click();
+  await expect(page.locator('[data-map-detail-link]')).toHaveAttribute('href', 'travel_2024_germany#trip-section-2');
+  await page.getByRole('button', { name: 'Close place details' }).click();
+  await settled(page);
+  await expect(picker).toHaveValue('germany');
+  await expect(canvas).toHaveAttribute('style', route);
+  expect((await page.evaluate(audit)).labels).toBe(8);
+  await page.getByRole('button', { name: 'Reset map view' }).click();
+  await expect(canvas).toHaveAttribute('data-map-detail', 'region');
+  await expect(picker).toHaveValue('');
+});

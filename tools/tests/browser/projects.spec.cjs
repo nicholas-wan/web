@@ -6,12 +6,12 @@ async function show(page, id) {
   if (await tab.isVisible()) await tab.click();
 }
 
-test('Projects has four equal apps, sample labels and safe source links between Work and Skills', async ({ page }) => {
+test('Projects has four equal apps, sample labels and safe source links between Work and Personal', async ({ page }) => {
   await page.goto('/projects');
   await expect(page.locator('#nav .links li.active a')).toHaveText('Projects');
-  await expect(page.locator('#nav .links a')).toHaveText(['About', 'Work', 'Projects', 'Skills', 'Personal', 'Travel']);
+  await expect(page.locator('#nav .links a')).toHaveText(['About', 'Work', 'Projects', 'Personal', 'Travel']);
   await expect(page.locator('.app-card h2')).toHaveText(['SquashBot', 'Nag-bot', 'Finance tracker', 'Travel Packing']);
-  await expect(page.locator('.app-why li')).toHaveCount(12);
+  await expect(page.locator('.app-why')).toHaveCount(4);
   await expect(page.locator('.app-demo__reset')).toHaveCount(4);
   await expect(page.locator('.app-demo__skip')).toHaveCount(4);
   await expect(page.locator('#finance-tracker .f-top')).not.toContainText('Sample');
@@ -20,7 +20,7 @@ test('Projects has four equal apps, sample labels and safe source links between 
   await expect(page.locator('#finance-tracker a:not(.app-demo__skip)')).toHaveCount(1);
   await expect(page.locator('#finance-tracker .pj-up')).toHaveAttribute('href', '#side-projects');
   await expect(page.locator('.site-pager__link--previous')).toHaveAttribute('href', 'experience');
-  await expect(page.locator('.site-pager__link--next')).toHaveAttribute('href', 'skills');
+  await expect(page.locator('.site-pager__link--next')).toHaveAttribute('href', 'personal');
   await expect(page.locator('.project-more')).toHaveCount(0);
 });
 
@@ -267,7 +267,7 @@ test('Desktop: a clicked tab plays at once, and focus in a card ends the carouse
   await page.locator('.app-rail [role=tab]').nth(3).click();
   // The hidden Finance preview stops once its card has faded, so Packing's starts within about a second.
   await expect(page.locator('#travel-packing .app-demo')).toHaveAttribute('data-playing', '1', { timeout: 2500 });
-  await page.reload();
+  await page.goto('/projects?fresh');
   await page.mouse.move(1434, 500);
   await expect(page.locator('.app-rail')).toHaveClass(/is-auto/);
   const link = page.locator('#squashbot a.app-card__repo');
@@ -334,14 +334,14 @@ test('Desktop opens with the whole phone beside the intro, and switching apps mo
     const first = await where();
     const phone = await page.locator('#squashbot .app-phone').boundingBox();
     const rail = await page.locator('.app-rail').boundingBox();
-    // The phone keeps its 280px drawing, sits right of the rail and is whole in the first screen.
+    // The phone keeps its 280px drawing, sits below the rail and is whole in the first screen.
     expect(Math.round(phone.width)).toBe(280);
-    expect(phone.x).toBeGreaterThan(rail.x + rail.width);
+    expect(phone.y).toBeGreaterThan(rail.y + rail.height);
     expect(phone.y).toBeGreaterThanOrEqual(0);
     expect(phone.y + phone.height).toBeLessThanOrEqual(height);
     await page.locator('.app-rail [aria-controls="finance-tracker"]').click();
     expect(await where()).toEqual(first);
-    // The rail is a vertical list, so Down and Up move along it as Right and Left do.
+    // Down and Up also switch apps.
     await page.keyboard.press('ArrowDown');
     await expect(page.locator('#travel-packing')).toBeVisible();
     expect(await where()).toEqual(first);
@@ -354,28 +354,28 @@ test('Desktop opens with the whole phone beside the intro, and switching apps mo
   }
 });
 
-test('Desktop rail is one unboxed track: rows never move and only the chosen row stands out', async ({ page }) => {
+test('Desktop tabs keep their positions and underline the chosen project', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   const look = () => page.evaluate(() => [...document.querySelectorAll('.app-rail [role=tab]')].map(t => {
-    const s = getComputedStyle(t), b = getComputedStyle(t.querySelector('b')), v = getComputedStyle(t.querySelector('video')), line = getComputedStyle(t, '::before'), fill = getComputedStyle(t, '::after');
+    const s = getComputedStyle(t), b = getComputedStyle(t.querySelector('b')), v = getComputedStyle(t.querySelector('img')), line = getComputedStyle(t, '::before'), fill = getComputedStyle(t, '::after');
     const box = e => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round); };
-    return { rows: [box(t), box(t.querySelector('video')), box(t.querySelector('b'))], on: t.getAttribute('aria-selected') === 'true', live: t.classList.contains('is-live'),
+    return { rows: [box(t), box(t.querySelector('img')), box(t.querySelector('b'))], on: t.getAttribute('aria-selected') === 'true',
       box: [s.borderTopWidth, s.backgroundColor, s.boxShadow], name: [b.color, b.fontWeight], thumb: [v.opacity, v.boxShadow, v.outlineStyle, v.filter],
-      line: [line.width, line.backgroundColor], fill: [fill.width, fill.backgroundColor, fill.animationName], accent: s.getPropertyValue('--app').trim() };
+      line: [line.height, line.backgroundColor], fill: [fill.height, fill.backgroundColor, fill.animationName], accent: s.getPropertyValue('--app').trim() };
   }));
   const rgb = hex => `rgb(${hex.match(/\w\w/g).map(h => parseInt(h, 16)).join(', ')})`;
   for (const [width, height] of [[1366, 768], [1440, 900]]) {
     await page.setViewportSize({ width, height });
     await page.goto('/projects');
     await page.mouse.move(width - 5, height - 5);
-    // While the carousel runs, the chosen stretch is a faint accent track with a full-accent fill on it, and the
-    // thumbnail playing as "up next" looks like every other unchosen one: no ring, no extra opacity.
+    await expect(page.locator('.app-rail video')).toHaveCount(0);
+    await expect(page.locator('.app-rail img')).toHaveCount(4);
+    expect(await page.locator('.app-rail img').evaluateAll(icons => icons.every(i => i.complete && i.naturalWidth > 0))).toBe(true);
     let rows = await look();
     expect(rows[0].on).toBe(true);
     expect(rows[0].line[0]).toBe('3px');
     expect(rows[0].line[1]).not.toBe(rgb(rows[0].accent));
     expect(rows[0].fill).toEqual(['3px', rgb(rows[0].accent), 'pj-fill']);
-    expect(rows.some(r => r.live)).toBe(false);
     for (const r of rows.slice(2)) expect(r.thumb).toEqual(rows[1].thumb);
     const first = rows.map(r => r.rows);
     for (const id of ['nag-bot', 'finance-tracker', 'travel-packing', 'squashbot']) {
@@ -392,23 +392,22 @@ test('Desktop rail is one unboxed track: rows never move and only the chosen row
           expect(r.thumb[0]).toBe('1');
           expect(r.line).toEqual(['3px', rgb(r.accent)]);
         } else {
-          expect(r.name).toEqual(['rgb(143, 147, 153)', '500']);
-          expect(r.thumb).toEqual(['0.6', 'none', 'none', 'none']);
-          expect(r.line[0]).toBe('1px');
+          expect(r.name).toEqual(['rgb(187, 192, 200)', '500']);
+          expect(r.thumb).toEqual(['0.82', 'none', 'none', 'none']);
+          expect(r.line[0]).toBe('auto');
         }
       }
     }
     // Hover lifts only the name.
     await page.locator('.app-rail [aria-controls="nag-bot"]').hover();
     rows = await look();
-    expect(rows[1].name).toEqual(['rgb(202, 205, 210)', '500']);
-    expect(rows[1].thumb[0]).toBe('0.6');
+    expect(rows[1].name).toEqual(['rgb(237, 240, 245)', '500']);
+    expect(rows[1].thumb[0]).toBe('0.82');
   }
 });
 
 test('Phones draw the demo as large as the handset allows and keep it with its caption', async ({ page }) => {
   // [viewport, smallest demo width expected]: a small phone keeps 0.88, taller ones grow with the screen.
-  // 393x659 is height-limited: the caption row that names the app (17 Nov 2026) costs about 7px of demo there.
   for (const [width, height, least, most] of [[375, 553, 263, 265], [393, 659, 281, 300], [430, 746, 330, 345]]) {
     await page.setViewportSize({ width, height });
     await page.goto('/projects');
@@ -424,26 +423,66 @@ test('Phones draw the demo as large as the handset allows and keep it with its c
   }
 });
 
-test('Phones and tablets name the app beside Start over, with the hint below; desktop shows the hint alone', async ({ page }) => {
-  for (const width of [360, 390, 768]) {
+test('A single app heading leads into the demo action and reset on phones and tablets', async ({ page }) => {
+  for (const width of [320, 360, 390, 768, 980]) {
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/projects');
-    for (const [id, name, kind] of [['squashbot', 'SquashBot', 'Telegram bot'], ['nag-bot', 'Nag-bot', 'Telegram bot'], ['finance-tracker', 'Finance tracker', 'Self-hosted'], ['travel-packing', 'Travel Packing', 'Self-hosted']]) {
-      const foot = page.locator(`#${id} .app-card__foot`);
-      await expect(foot.locator('.pj-id b')).toHaveText(name);
-      await expect(foot.locator('.pj-id small')).toHaveText(kind);
-      const who = await foot.locator('.pj-id').boundingBox(), reset = await foot.locator('.app-demo__reset').boundingBox(), hint = await foot.locator('figcaption').boundingBox();
-      // Start over ends the name's line, clear of it; the hint starts below both.
-      expect(reset.x).toBeGreaterThan(who.x + who.width);
-      expect(reset.y).toBeLessThan(who.y + who.height);
-      expect(hint.y).toBeGreaterThanOrEqual(Math.max(who.y + who.height, reset.y + reset.height) - 12);
+    await expect(page.locator('.pj-play')).toBeHidden();
+    await expect(page.locator('.projects-picker')).toBeVisible();
+    for (const app of await page.locator('.app-card').all()) {
+      const foot = app.locator('.app-card__foot');
+      await expect(app.locator('h2')).toHaveCount(1);
+      await expect(foot.locator('img')).toHaveCount(0);
+      const reset = await foot.locator('.app-demo__reset').boundingBox(), hint = await foot.locator('.pj-try').boundingBox();
+      expect(reset.x).toBeGreaterThan(hint.x + hint.width);
+      expect(reset.y).toBeLessThan(hint.y + hint.height);
+      expect(reset.y + reset.height).toBeGreaterThan(hint.y);
       expect(reset.x + reset.width).toBeLessThanOrEqual(width);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   }
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await expect(page.locator('#squashbot .pj-id')).toBeHidden();
-  await expect(page.locator('#squashbot .app-card__foot figcaption')).toBeVisible();
+});
+
+test('The four demo shortcuts open their advertised views and leave reset available', async ({ page }) => {
+  for (const width of [390, 1366]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 768 });
+    await page.goto('/projects');
+    for (const [id, result] of [
+      ['squashbot', '.sq-mini'],
+      ['nag-bot', '.n-sheet'],
+      ['finance-tracker', '.f-tab[data-tab="wealth"][aria-pressed="true"]'],
+      ['travel-packing', '.pk-lc[aria-pressed="true"]']
+    ]) {
+      await show(page, id);
+      const app = page.locator('#' + id);
+      const shortcut = app.locator('.pj-try');
+      if (id === 'finance-tracker') await expect(shortcut).toHaveText('View sample data');
+      await shortcut.click();
+      await expect(app.locator(result)).toBeVisible();
+      await expect(app.locator('.app-demo')).toBeInViewport({ ratio: .95 });
+      await app.locator('.app-demo__reset').click();
+      await expect(app.locator(result)).toBeHidden();
+    }
+  }
+});
+
+test('Desktop rotation can be stopped and a chosen project survives reload', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/projects');
+  const rail = page.locator('.app-rail');
+  await page.getByRole('button', { name: 'Pause rotation' }).click();
+  await expect(rail).not.toHaveClass(/is-auto/);
+  await page.getByRole('button', { name: 'Play rotation' }).click();
+  await expect(rail).toHaveClass(/is-auto/);
+  await show(page, 'nag-bot');
+  await expect(page).toHaveURL(/#nag-bot$/);
+  await page.reload();
+  await expect(page.locator('#nag-bot')).toBeVisible();
+  await expect(rail).toBeInViewport({ ratio: .95 });
+  await expect(rail).not.toHaveClass(/is-auto/);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(page.locator('.pj-play')).toBeHidden();
 });
 
 test('More features draws larger pictures, keeps a phone on every card, and pages with arrows where the row scrolls', async ({ page }) => {
@@ -556,7 +595,7 @@ test('Desktop carousel holds only for the phone or the rail, and follows the has
   // The first card is simply there; only a card that replaces another fades in.
   expect(await page.locator('#squashbot').evaluate(e => e.getAnimations().length)).toBe(0);
   // The pointer on the reasons no longer stops it; on the phone it does.
-  await page.locator('#squashbot .app-why li').first().hover();
+  await page.locator('#squashbot .app-why').first().hover();
   await expect(rail).toHaveClass(/is-auto/);
   await expect(rail).not.toHaveClass(/is-hold/);
   await page.locator('#squashbot .app-phone').hover();

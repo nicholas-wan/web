@@ -55,7 +55,6 @@ function paint(ms){
   const wake= (ferry?.042:.075)*dist
   const phase1=x*.47+11*t, phase2=x*.98+23*t
   const wave1=.55*sin(phase1)+.21*cos(phase2)+.24*sin(x*1.55+31*t)
-  const under=sat((x+1.3)*.69)*sat((length+.82-x)*1.1)
   const churn=sat((1.5-x)*.54)
   const flare=sat(1-abs(x-length+.9)/3.5)
   const pos=x+water

@@ -22,7 +22,7 @@ from playwright.sync_api import sync_playwright
 
 PORT = 4399
 PAGES = ['404.html', 'experience.html', 'house.html', 'index.html', 'personal.html', 'prewed.html',
-         'skills.html', 'travel.html', 'travel_2017_seoul.html', 'travel_2019_siliconvalley.html',
+         'travel.html', 'travel_2017_seoul.html', 'travel_2019_siliconvalley.html',
          'travel_2022_europe.html', 'travel_2023_perth.html', 'travel_2023_usacanada.html',
          'travel_2024_australia.html', 'travel_2024_germany.html', 'travel_2025_japan.html',
          'travel_2026_chengdu_zhangjiajie.html', 'travel_2026_guangzhou.html']

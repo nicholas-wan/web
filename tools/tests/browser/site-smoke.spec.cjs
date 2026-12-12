@@ -20,7 +20,7 @@ test('nested missing URLs retain working assets and recovery links', async ({ pa
 test('phone navigation traps and restores keyboard focus with normal motion', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/skills');
+  await page.goto('/experience');
   const toggle = page.getByRole('link', { name: 'Open navigation menu' });
   await toggle.click();
   const dialog = page.getByRole('dialog', { name: 'Site navigation' });
@@ -39,13 +39,13 @@ test('phone navigation traps and restores keyboard focus with normal motion', as
 });
 
 // Menu revamp (8 Nov 2026): every tab carries a hidden icon beside its label,
-// the current tab says so with aria-current, and the phone sheet lays the six
-// pages out as a three-across grid of tiles at least 44px tall.
+// the current tab says so with aria-current, and the phone sheet lays the five
+// pages out as a balanced grid of tiles at least 44px tall.
 test('menu tabs show page icons, mark the current page, and tile the phone sheet', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/projects');
-  await expect(page.locator('#nav .links a')).toHaveText(['About', 'Work', 'Projects', 'Skills', 'Personal', 'Travel']);
-  await expect(page.locator('#nav .links a svg.nav-icon[aria-hidden="true"]')).toHaveCount(6);
+  await expect(page.locator('#nav .links a')).toHaveText(['About', 'Work', 'Projects', 'Personal', 'Travel']);
+  await expect(page.locator('#nav .links a svg.nav-icon[aria-hidden="true"]')).toHaveCount(5);
   await expect(page.locator('#nav .links a[aria-current]')).toHaveCount(1);
   await expect(page.locator('#nav .links li.active a')).toHaveAttribute('aria-current', 'page');
   await page.goto('/travel_2026_guangzhou');
@@ -56,9 +56,11 @@ test('menu tabs show page icons, mark the current page, and tile the phone sheet
   await page.goto('/projects');
   await page.getByRole('link', { name: 'Open navigation menu' }).click();
   const tiles = page.getByRole('dialog', { name: 'Site navigation' }).locator('.links a');
-  await expect(tiles).toHaveCount(6);
+  await expect(tiles).toHaveCount(5);
   const boxes = await tiles.evaluateAll(items => items.map(a => a.getBoundingClientRect().toJSON()));
   expect(new Set(boxes.map(box => Math.round(box.top))).size).toBe(2);
+  expect(Math.abs(boxes[3].left - boxes[0].left)).toBeLessThan(1);
+  expect(Math.abs(boxes[4].right - boxes[2].right)).toBeLessThan(1);
   for (const box of boxes) expect(box.height).toBeGreaterThanOrEqual(44);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 });
@@ -68,7 +70,7 @@ test('menu tabs show page icons, mark the current page, and tile the phone sheet
 test('a tap on the dim closes the phone sheet, and home has the labelled pill', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
   const page = await context.newPage();
-  await page.goto(BASE + '/skills');
+  await page.goto(BASE + '/experience');
   const toggle = page.getByRole('link', { name: 'Open navigation menu' });
   const box = await toggle.boundingBox();
   await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
@@ -77,7 +79,7 @@ test('a tap on the dim closes the phone sheet, and home has the labelled pill', 
   await page.touchscreen.tap(home.x + home.width / 2, home.y + home.height / 2);
   await expect(page.getByRole('dialog', { name: 'Site navigation' })).toBeHidden();
   await page.waitForTimeout(400);
-  await expect(page).toHaveURL(/\/skills$/);
+  await expect(page).toHaveURL(/\/experience$/);
   await page.goto(BASE + '/index');
   await expect(page.locator('#navPanelToggle')).toHaveText('Menu');
   await expect(page.locator('#navPanelToggle')).toHaveCSS('font-size', /^1[2-9]/);
@@ -92,14 +94,7 @@ test('desktop About settles with the photo and cards in one frame', async ({ pag
     await page.setViewportSize({ width, height });
     await page.goto('/index');
     await page.waitForLoadState('load');
-    // The pin starts where the section's top meets --swipe-top and lasts the section's height less the stage's.
-    const settle = await page.evaluate(() => {
-      const section = document.querySelector('.intro-swipe');
-      const stage = section.querySelector('.intro-swipe__stage');
-      const pin = parseFloat(section.style.getPropertyValue('--swipe-top'));
-      return section.getBoundingClientRect().top + scrollY - pin + section.offsetHeight - stage.offsetHeight;
-    });
-    await page.evaluate(y => window.scrollTo(0, y), settle);
+    await page.locator('#about-me').evaluate(e => e.scrollIntoView());
     await expect.poll(() => page.evaluate(() => document.querySelector('.intro-swipe').style.getPropertyValue('--p'))).toMatch(/^(1\.0000|0\.99)/);
     await expect.poll(() => page.evaluate(() => getComputedStyle(document.querySelector('.homepage-link:last-child')).opacity)).toBe('1');
     const frame = await page.evaluate(() => {
@@ -160,37 +155,27 @@ test('the staged hero entrance plays once per visit', async ({ page }) => {
   expect(await nameAnimation()).toBe('none');
 });
 
-// 10 Nov 2026 (owner: "desktop should glide too"): a wheel scroll that stops partway down the hero
-// glides on to the settled About frame, photo and copy over all three cards. Owner, the same day:
-// "the header bar is on neither resting frame", so the bar runs along the hero's foot and docks
-// over the settled scene.
-test('desktop hero gate glides to the settled About frame, with the bar on both frames', async ({ page }) => {
+test('desktop Home leaves short wheel movements alone in both directions', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
-  for (const [width, height] of [[1440, 900], [1366, 768], [1024, 640]]) {
-    await page.setViewportSize({ width, height });
-    await page.goto('/index');
-    await page.waitForLoadState('load');
-    const settle = await page.evaluate(() => {
-      const section = document.querySelector('.intro-swipe');
-      const stage = section.querySelector('.intro-swipe__stage');
-      const pin = parseFloat(getComputedStyle(stage).top);
-      return Math.round(section.getBoundingClientRect().top + scrollY - pin + section.offsetHeight - stage.offsetHeight);
-    });
-    const navAt = () => page.evaluate(() => { const r = document.getElementById('nav').getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), vh: innerHeight }; });
-    const hero = await navAt();
-    expect(hero.bottom).toBe(hero.vh);
-    await page.mouse.move(width / 2, height / 2);
-    await page.mouse.wheel(0, 200);
-    // Within a pixel: WebKit rounds the fractional pin differently.
-    await expect.poll(() => page.evaluate(s => Math.abs(scrollY - s), settle), { timeout: 4000 }).toBeLessThanOrEqual(1);
-    await expect.poll(() => page.evaluate(() => getComputedStyle(document.querySelector('.homepage-link:last-child')).opacity)).toBe('1');
-    expect((await navAt()).top).toBe(0);
-    const cardsBottom = await page.evaluate(() => document.querySelector('.homepage-links').getBoundingClientRect().bottom);
-    expect(cardsBottom).toBeLessThanOrEqual(height);
-    // A wheel back up glides home, where the bar again runs along the foot.
-    await page.mouse.wheel(0, -120);
-    await expect.poll(() => page.evaluate(() => Math.round(scrollY)), { timeout: 4000 }).toBe(0);
-  }
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('/index');
+  const y = () => page.evaluate(() => Math.round(scrollY));
+  expect(Math.round((await page.locator('#nav').boundingBox()).y + (await page.locator('#nav').boundingBox()).height)).toBe(768);
+  await page.mouse.move(600, 400);
+  await page.mouse.wheel(0, 240);
+  await expect.poll(y).toBeGreaterThan(100);
+  await page.waitForTimeout(200);
+  const first = await y();
+  await page.waitForTimeout(950);
+  expect(await y()).toBe(first);
+  expect(first).toBeLessThan(400);
+  await page.mouse.wheel(0, -100);
+  await expect.poll(y).toBeLessThan(first);
+  await page.waitForTimeout(200);
+  const second = await y();
+  await page.waitForTimeout(950);
+  expect(await y()).toBe(second);
+  expect(second).toBeGreaterThan(0);
 });
 
 // 10 Nov 2026 (owner: "the index page is kind of weird now"): the phone About cluster is centred in
@@ -358,7 +343,7 @@ for (const [width, scale, expected] of [[390, 3, 'japan_banner_japan-phone-1200.
 
 test('return-to-top steps off the footer band, whose tabs show below 981px with the current one marked, and a two-stop route has no View all button', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/skills');
+  await page.goto('/index');
   const top = page.locator('#return-to-top');
   await page.evaluate(() => scrollTo(0, 320));
   await expect(top).toBeHidden();
@@ -368,11 +353,11 @@ test('return-to-top steps off the footer band, whose tabs show below 981px with 
   await expect(top).not.toHaveClass(/is-visible/);
   const tabs = page.locator('#footer .footer-band__tabs');
   await expect(tabs).toBeVisible();
-  await expect(tabs.locator('a[aria-current="page"]')).toHaveText('Skills');
-  // Desktop: the bar already lists the tabs, and the button leaves the band's icons alone.
+  await expect(tabs.locator('a[aria-current="page"]')).toHaveText('About');
+  // The sticky desktop bar keeps both the tabs and contact links visible.
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(tabs).toBeHidden();
-  // Skills ends within 400px of the top at 1440, so use the long Work page.
+  // Use the longer Work page on desktop.
   await page.goto('/experience');
   await page.evaluate(() => scrollTo(0, 400));
   await expect(top).toHaveClass(/is-visible/);
@@ -390,22 +375,75 @@ test('return-to-top steps off the footer band, whose tabs show below 981px with 
   await expect(page.locator('.guangzhou-day__route .travel-route__more').first()).toBeVisible();
 });
 
-// 17 Nov 2026 (owner: "Build B"): the four links are an unboxed index that arrives as one block,
-// with no per-card scroll entrance; one row from 981px.
-test('home has four links in nav order, arriving as one block', async ({ page }) => {
+test('About opens the bio while the site name opens the top of Home', async ({ page }) => {
+  for (const width of [1366, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/experience');
+    await expect(page.locator('.site-pager__link--previous')).toHaveAttribute('href', 'index#about-me');
+    await expect(page.locator('.footer-band__tabs a').first()).toHaveAttribute('href', 'index#about-me');
+    if (width < 981) await page.locator('#navPanelToggle').click();
+    await page.locator(width < 981 ? '#navPanel .links' : '#nav .links').getByRole('link', { name: 'About', exact: true }).click();
+    await expect(page).toHaveURL(/index#about-me$/);
+    await expect(page.locator('.aboutblock p')).toBeInViewport();
+    if (width > 980) {
+      await page.locator('.nav-brand').click();
+      await expect(page.locator('#intro')).toBeInViewport();
+    }
+  }
+});
+
+test('About album keeps the portrait frame and supports both arrows', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/index');
+  const album = page.getByRole('group', { name: 'Photo album' });
+  await album.scrollIntoViewIfNeeded();
+  await page.evaluate(() => document.fonts.ready);
+  const frame = await album.boundingBox();
+  const next = album.getByRole('button', { name: 'Next photo' });
+  for (const title of ['Sichuan · 2026', 'Osaka · 2025', 'Ine · 2025', 'Japan · 2025']) {
+    await next.click();
+    await expect(album.locator('.album-caption')).toHaveText(title);
+    await expect(album.getByRole('img')).toHaveCount(1);
+    const photo = await album.getByRole('img').boundingBox();
+    expect(Math.abs(photo.width - frame.width)).toBeLessThan(1);
+    expect(Math.abs(photo.height - frame.height)).toBeLessThan(1);
+  }
+  await next.press('ArrowLeft');
+  await expect(album.locator('.album-caption')).toHaveText('Ine · 2025');
+  await next.press('ArrowRight');
+  await expect(album.locator('.album-caption')).toHaveText('Japan · 2025');
+  await expect(page.locator('.about-journals')).toHaveAttribute('href', 'travel');
+});
+
+test('old Skills bookmarks land on Projects without offering an archived tab', async ({ page }) => {
+  for (const path of ['/skills', '/skills.html']) {
+    await page.goto(path);
+    await expect(page).toHaveURL(/\/projects$/);
+    await expect(page.locator('.projects-intro')).toHaveText('Live demos with sample data');
+    await expect(page.locator('a[href*="skills"]')).toHaveCount(0);
+  }
+});
+
+test('home has three links in nav order, arriving as one block', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.setViewportSize({ width: 430, height: 932 });
   await page.goto('/');
   await page.waitForLoadState('load');
   const cards = page.locator('.homepage .homepage-link');
-  await expect(cards.locator('.homepage-link__label')).toHaveText(['Selected work', 'Projects', 'Skills', 'Personal']);
+  await expect(cards.locator('.homepage-link__label')).toHaveText(['Selected work', 'Projects', 'Personal']);
   await expect(cards.nth(1)).toHaveAttribute('href', 'projects');
-  await expect(cards.locator('.homepage-link__icon .icon')).toHaveCount(4);
+  await expect(cards.locator('.homepage-link__desc')).toHaveCount(3);
+  await expect(cards.locator('.home-preview')).toHaveCount(3);
+  await expect(cards.nth(1)).toContainText('Book a squash court');
   // Still in the hero: every link is already whole and in place, none waiting below.
-  expect(await cards.evaluateAll((cs) => cs.map((c) => [getComputedStyle(c).opacity, getComputedStyle(c).transform, c.hasAttribute('data-scrub')]))).toEqual(Array(4).fill(['1', 'none', false]));
-  await page.setViewportSize({ width: 1440, height: 900 });
-  const tops = await cards.evaluateAll((cs) => cs.map((c) => Math.round(c.getBoundingClientRect().top)));
-  expect(new Set(tops).size).toBe(1);
+  expect(await cards.evaluateAll((cs) => cs.map((c) => [getComputedStyle(c).opacity, getComputedStyle(c).transform, c.hasAttribute('data-scrub')]))).toEqual(Array(3).fill(['1', 'none', false]));
+  for (const width of [737, 768, 1024, 1366, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    const headings = await cards.locator('.homepage-link__label').evaluateAll(labels =>
+      labels.map(label => [Math.round(label.getBoundingClientRect().top), label.scrollWidth - label.clientWidth]));
+    expect(new Set(headings.map(([top]) => top)).size).toBe(1);
+    expect(headings.every(([, overflow]) => overflow <= 1)).toBeTruthy();
+  }
 });
 
 // 17 Nov 2026: the links' type is capped, so it no longer grows with the base-size step above
@@ -548,6 +586,12 @@ test('the section links have separate tap areas, including on narrow phones', as
     expect(prev.right).toBeLessThan(next.left);
     expect(prev.height).toBeGreaterThanOrEqual(44);
     expect(next.height).toBeGreaterThanOrEqual(44);
+    await expect(page.locator('#footer .footer-band__brand')).toHaveCount(0);
+    if (width >= 981) {
+      await expect(page.locator('#footer')).toBeHidden();
+      await expect(page.locator('#nav a[href^="mailto:"]')).toBeVisible();
+      continue;
+    }
     const contacts = await page.locator('#footer .footer-band__social a').evaluateAll(links =>
       links.map(link => link.getBoundingClientRect().toJSON()));
     expect(contacts).toHaveLength(3);

@@ -62,7 +62,8 @@
 		var y = window.scrollY;
 		// Headerless pages keep the solid pill.
 		var alt = !header || header.getBoundingClientRect().bottom <= window.innerHeight * 0.05;
-		var atFoot = foot && foot.getBoundingClientRect().top < innerHeight - 70;
+		var atFoot = foot && foot.offsetHeight ? foot.getBoundingClientRect().top < innerHeight - 70 :
+			document.documentElement.scrollHeight - y - innerHeight < 50;
 
 		navPanelToggle.classList.toggle('alt', alt);
 		stepAway(y);

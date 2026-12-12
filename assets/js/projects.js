@@ -4,7 +4,11 @@ const pjVisible = (d, f = .85) => { const b = d.getBoundingClientRect(); return 
 function projectsDemo(selector, init) {
 	const roots = [...document.querySelectorAll(selector)];
 	const boot = root => { if (!root.dataset.initialized) { root.dataset.initialized='1'; init(root); } };
-	roots.forEach(root => root.addEventListener('focusin', () => boot(root), {once:true}));
+	roots.forEach(root => {
+		const card = root.closest('.app-card');
+		card.addEventListener('focusin', () => boot(root), {once:true});
+		card.addEventListener('click', () => boot(root), {once:true,capture:true});
+	});
 	const io = new IntersectionObserver(entries => entries.forEach(e => {
 		if (e.isIntersecting) { boot(e.target); io.unobserve(e.target); }
 	}), {rootMargin:'500px'});
@@ -1096,53 +1100,62 @@ pjReady(start);
 })();
 
 
-/* Desktop: one project at a time; the rail's demo thumbnails switch them. */
+/* Desktop tabs select one interactive project at a time. */
 (() => {
 const rail = document.querySelector('.app-rail');
 if (!rail) return;
-const tabs = [...rail.children], wide = matchMedia('(min-width: 981px)'), still = pjStill;
+const play = document.querySelector('.pj-play'), tabs = [...rail.children], wide = matchMedia('(min-width: 981px)'), still = pjStill;
+tabs.forEach(t => t.querySelector('span').dataset.name=t.textContent);
 const cards = tabs.map(t => document.getElementById(t.getAttribute('aria-controls')));
 const at = () => cards.findIndex(c => '#' + c.id === location.hash);
-let cur = Math.max(0, at());
+let cur = Math.max(0, at()), stopped = at() >= 0;
 function show(i, focus) {
 	const turn = i !== cur && !still.matches;
 	if (turn) rail.classList.add('is-turn');
 	cur = i;
 	tabs.forEach((t, k) => {
-		const v = t.querySelector('video'), on = k === i;
+		const on = k === i;
 		t.setAttribute('aria-selected', on); t.tabIndex = on ? 0 : -1;
 		const c = cards[k], off = wide.matches && !on;
 		// The leaving card fades over the arriving one.
-		if (turn && off && !c.hidden) { c.classList.add('is-out'); setTimeout(() => { c.classList.remove('is-out'); c.hidden = wide.matches && k !== cur; document.dispatchEvent(new Event('scroll')); }, 300); } else c.hidden = off;
-		if (wide.matches && !v.src) { v.poster = v.dataset.poster; v.src = v.dataset.src; }
+		if (wide.matches) c.setAttribute('role','tabpanel'); else c.removeAttribute('role');
+		c.inert = off;
+		if (!off) c.classList.remove('is-out');
+		if (turn && off && !c.hidden && !c.classList.contains('is-out')) { c.classList.add('is-out'); setTimeout(() => { c.classList.remove('is-out'); c.hidden = wide.matches && k !== cur; document.dispatchEvent(new Event('scroll')); }, 300); } else c.hidden = off;
 	});
 	if (focus) tabs[i].focus();
+	if (wide.matches && stopped && at() !== i) history.replaceState(history.state, '', '#' + cards[i].id);
 	rail.style.setProperty('--dwell', [9, 8, 14.5, 10][i] + 's');
-	cue();
 	hold();
 	document.dispatchEvent(new Event('scroll'));
 }
-// One thumbnail plays at a time, in turn; hovering a tab plays its own.
-const vids = tabs.map(t => t.querySelector('video'));
-let turn = 0, hover = -1, auto = 0, over = 0;
-function cue() {
-	const run = wide.matches && !still.matches, k = hover >= 0 ? hover : auto ? (cur + 1) % 4 : [0, 1, 2, 3].filter(n => n !== cur)[turn % 3];
-	vids.forEach((v, n) => { if (n !== k || !run) v.pause(); });
-	if (run && k !== cur) { if (hover < 0) vids[k].currentTime = 0; vids[k].play().catch(() => {}); }
-}
-vids.forEach(v => v.addEventListener('ended', () => { if (hover < 0) { turn++; cue(); } }));
-tabs.forEach((t, n) => { t.addEventListener('pointerenter', () => { hover = n; cue(); }); t.addEventListener('pointerleave', () => { hover = -1; cue(); }); });
+let auto = false, over = false;
 // Turns itself while 85% of the phone shows, pointer off phone and rail; a click or key ends it.
 function hold() { rail.classList.toggle('is-hold', !!over || !pjVisible(cards[cur].querySelector('.app-demo'))); }
-const quit = () => { auto = 0; rail.classList.remove('is-auto'); cue(); };
+function rotate(on) {
+	auto = on;
+	rail.classList.toggle('is-auto', !!on);
+	play.title = on ? 'Pause rotation' : 'Play rotation';
+	play.setAttribute('aria-label',play.title);
+}
+const quit = () => { stopped = true; rotate(false); };
+play.onclick = () => {
+	stopped = !!auto;
+	if (!stopped && at() >= 0) history.replaceState(history.state, '', location.pathname + location.search);
+	rotate(!stopped); hold();
+};
 rail.addEventListener('animationend', e => { if (!auto || e.animationName !== 'pj-fill') return; const n = (cur + 1) % 4, d = cards[n].querySelector('.app-demo'); if (!d.dataset.user) delete d.dataset.seen; show(n); });
 [rail, ...document.querySelectorAll('.app-phone')].forEach(el => { el.addEventListener('pointerenter', () => { over = 1; hold(); }); el.addEventListener('pointerleave', () => { over = 0; hold(); }); });
 [rail, ...cards].forEach(c => ['pointerup', 'keydown', 'focusin'].forEach(t => c.addEventListener(t, quit)));
 addEventListener('scroll', hold);
 rail.addEventListener('click', e => { const t = e.target.closest('[role=tab]'); if (t) { quit(); show(tabs.indexOf(t)); } });
 rail.addEventListener('keydown', e => { const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: 3, ArrowUp: 3, Home: 4 - cur, End: 3 - cur || 4 }[e.key]; if (d) { e.preventDefault(); quit(); show((cur + d) % 4, 1); } });
-addEventListener('hashchange', () => { const i = at(); if (i >= 0 && cards[i].hidden) { quit(); show(i); cards[i].scrollIntoView(); } });
-const start = () => { auto = wide.matches && !still.matches ? 1 : 0; rail.classList.toggle('is-auto', !!auto); show(cur); };
+addEventListener('hashchange', () => { const i = at(); if (i >= 0) { quit(); show(i); if (wide.matches) scrollTo(0, 0); } });
+const start = () => {
+	play.hidden = !wide.matches || still.matches;
+	rotate(!play.hidden && !stopped);
+	show(cur);
+};
 [wide, still].forEach(m => m.addEventListener('change', start));
 // Phones: the Menu pill steps aside while a demo's top bar is under it.
 addEventListener('scroll', () => document.body.classList.toggle('pj-under', !wide.matches && cards.some(c => { const r = c.querySelector('.app-demo').getBoundingClientRect(); return r.top < 76 && r.bottom > 76; })));
@@ -1183,7 +1196,14 @@ demos.forEach(d => {
 	const own = () => { d.querySelectorAll('[data-demo-live]').forEach(e => e.setAttribute('aria-live','polite')); d.dataset.user='1'; busy = d; busyAt = Date.now(); if (paused === d) paused=null; if (active === d) stop(); emit(d,'demo:stop'); schedule(); };
 	d.addEventListener('pointerup',own,true);
 	d.addEventListener('keydown',own,{capture:true});
-	const reset=d.closest('.app-card').querySelector('.app-demo__reset');
+	const card = d.closest('.app-card'), reset = card.querySelector('.app-demo__reset');
+	const action = card.querySelector('.pj-try');
+	action.addEventListener('click', () => {
+		own();
+		const control = d.querySelector(action.dataset.target);
+		if (control) control.click();
+		if (!pjVisible(d, .96)) d.scrollIntoView({block:'center',behavior:pjStill.matches?'instant':'smooth'});
+	});
 	reset.addEventListener('click', () => {
 		if (active === d) stop(); if (paused === d) paused=null;
 		d.dataset.user='1'; emit(d,'demo:reset'); pjFocus(reset); schedule();

@@ -10,11 +10,12 @@
 <div id="main" class="experience-portfolio">
 			<div class="portfolio-overview">
 			<div class="app-rail" role="tablist" aria-label="Projects">
-				<button class="app-rail__tab" type="button" role="tab" id="tab-squashbot" aria-controls="squashbot" aria-selected="false" tabindex="-1"><video muted playsinline preload="none" aria-hidden="true" data-src="images/projects/squashbot.mp4" data-poster="images/projects/squashbot-poster.webp"></video><span><b>SquashBot</b><small>Squash bookings in our group chat</small></span></button>
-				<button class="app-rail__tab" type="button" role="tab" id="tab-nag-bot" aria-controls="nag-bot" aria-selected="false" tabindex="-1"><video muted playsinline preload="none" aria-hidden="true" data-src="images/projects/nag-bot.mp4" data-poster="images/projects/nag-bot-poster.webp"></video><span><b>Nag-bot</b><small>Chore reminders that keep nagging</small></span></button>
-				<button class="app-rail__tab" type="button" role="tab" id="tab-finance-tracker" aria-controls="finance-tracker" aria-selected="false" tabindex="-1"><video muted playsinline preload="none" aria-hidden="true" data-src="images/projects/finance.mp4" data-poster="images/projects/finance-poster.webp"></video><span><b>Finance tracker</b><small>Private money dashboard</small></span></button>
-				<button class="app-rail__tab" type="button" role="tab" id="tab-travel-packing" aria-controls="travel-packing" aria-selected="false" tabindex="-1"><video muted playsinline preload="none" aria-hidden="true" data-src="images/projects/packing.mp4" data-poster="images/projects/packing-poster.webp"></video><span><b>Travel Packing</b><small>Packing list that fits each trip</small></span></button>
+				<button class="app-rail__tab" type="button" role="tab" id="tab-squashbot" aria-controls="squashbot" aria-selected="false" tabindex="-1"><img alt="App icon" aria-hidden="true" width="30" height="30" src="images/projects/icon-squashbot.webp"><span><b>SquashBot</b></span></button>
+				<button class="app-rail__tab" type="button" role="tab" id="tab-nag-bot" aria-controls="nag-bot" aria-selected="false" tabindex="-1"><img alt="App icon" aria-hidden="true" width="30" height="30" src="images/projects/icon-nag-bot.svg"><span><b>Nag-bot</b></span></button>
+				<button class="app-rail__tab" type="button" role="tab" id="tab-finance-tracker" aria-controls="finance-tracker" aria-selected="false" tabindex="-1"><img alt="App icon" aria-hidden="true" width="30" height="30" src="images/projects/icon-finance.svg"><span><b>Finance tracker</b></span></button>
+				<button class="app-rail__tab" type="button" role="tab" id="tab-travel-packing" aria-controls="travel-packing" aria-selected="false" tabindex="-1"><img alt="App icon" aria-hidden="true" width="30" height="30" src="images/projects/icon-packing.svg"><span><b>Travel Packing</b></span></button>
 			</div>
+			<button class="pj-play" type="button" hidden aria-label="Pause rotation"></button>
 			<section class="app-grid" aria-labelledby="portfolio-title">
 
 				<article class="app-card" id="squashbot" aria-labelledby="squashbot-title">
@@ -54,21 +55,17 @@
   <div class="sq-toast" data-toast role="status" aria-live="off" data-demo-live></div>
 </div>
 </div></div></div>
-						<div class="app-card__foot"><span class="pj-id" aria-hidden="true"><img src="images/projects/icon-squashbot.webp" alt="SquashBot"><span><b>SquashBot</b><small>Telegram bot</small></span></span><figcaption>Tap a sample message to book a court.</figcaption><button class="app-demo__reset" type="button" aria-label="Start over SquashBot"><span aria-hidden="true">&#8635;</span> Start over</button></div>
+						<div class="app-card__foot"><button type="button" class="pj-try" data-target=".sq-pinbtn">View courts</button><button class="app-demo__reset" type="button" aria-label="Start over SquashBot"><span aria-hidden="true">&#8635;</span> Start over</button></div>
 					</figure>
 					<div class="app-card__body">
-						<ul class="app-why" id="squashbot-why" tabindex="-1" aria-label="Why I built my own">
-							<li><span class="app-why__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#pj-i-chat"/></svg></span><p><strong>Share a court booking with one screenshot</strong></p></li>
-							<li><span class="app-why__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#pj-i-coins"/></svg></span><p><strong>Court fees split themselves</strong></p></li>
-							<li><span class="app-why__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#pj-i-list"/></svg></span><p><strong>Who&#8217;s playing is always pinned at the top</strong></p></li>
-						</ul>
+						<p class="app-why" id="squashbot-why" tabindex="-1">I built SquashBot for the four of us who play together. Send a booking screenshot to our chat and the bot pins the line-up and splits the court fee.</p>
 						<p class="app-card__facts"><span>Cloudflare Workers, D1, Workers AI</span></p>
-						<figure class="cpn cpn--lock" data-for="squash" data-script="assets/js/projects-companions.js"><div class="cpl" aria-hidden="true" inert></div><figcaption>Book a court, and the group&#8217;s phones light up.</figcaption></figure>
+						<figure class="cpn cpn--lock" data-for="squash" data-script="assets/js/projects-companions.js"><div class="cpl" aria-hidden="true" inert></div><figcaption><strong>Group notification</strong>Bookings appear on the other players&#8217; phones.</figcaption></figure>
 					</div>
-					<section class="app-more" aria-labelledby="squashbot-more"><h3 id="squashbot-more">More features.</h3><ul>
-						<li><p><strong>Courts and the tab, one tap away</strong></p><img src="images/projects/squashbot-mini.webp" alt="The SquashBot Mini App listing three courts: two with Join buttons, one marked Full." width="840" height="1040" loading="lazy" decoding="async"></li>
-						<li><p><strong>Empty slots fill without asking around</strong></p><img src="images/projects/squashbot-slots.webp" alt="The group chat with one SquashBot post: 2 slots left on Court 1, in 2 days on Sun 15 Nov, 10am to 12pm, with Nicholas playing and a Join button." width="840" height="1040" loading="lazy" decoding="async"></li>
-						<li><p><strong>The group chat stays free of bot spam</strong></p><img src="images/projects/squashbot-private.webp" alt="A SquashBot list in the group chat that says Only you can see this list, with a button to join or leave each court, then Add booking and Close." width="840" height="1040" loading="lazy" decoding="async"></li>
+					<section class="app-more" aria-labelledby="squashbot-more"><h3 id="squashbot-more">Court bookings</h3><ul>
+						<li><p><strong>Bookings and balances</strong></p><img src="images/projects/squashbot-mini.webp" alt="The SquashBot Mini App listing three courts: two with Join buttons, one marked Full." width="840" height="1040" loading="lazy" decoding="async"></li>
+						<li><p><strong>Open slots for the group</strong></p><img src="images/projects/squashbot-slots.webp" alt="The group chat with one SquashBot post: 2 slots left on Court 1, in 2 days on Sun 15 Nov, 10am to 12pm, with Nicholas playing and a Join button." width="840" height="1040" loading="lazy" decoding="async"></li>
+						<li><p><strong>Private replies from the bot</strong></p><img src="images/projects/squashbot-private.webp" alt="A SquashBot list in the group chat that says Only you can see this list, with a button to join or leave each court, then Add booking and Close." width="840" height="1040" loading="lazy" decoding="async"></li>
 					</ul></section>
 				<a class="pj-up" href="#side-projects">← All projects</a>
 				</article>
@@ -119,21 +116,17 @@
   <span class="n-home" aria-hidden="true"></span>
 </div>
 </div></div></div>
-						<div class="app-card__foot"><span class="pj-id" aria-hidden="true"><img src="images/projects/icon-nag-bot.svg" alt="Nag-bot"><span><b>Nag-bot</b><small>Telegram bot</small></span></span><figcaption>Tap the bot&#8217;s buttons, or open the Chores app.</figcaption><button class="app-demo__reset" type="button" aria-label="Start over Nag-bot"><span aria-hidden="true">&#8635;</span> Start over</button></div>
+						<div class="app-card__foot"><button type="button" class="pj-try" data-target=".n-pinbtn">Open chores</button><button class="app-demo__reset" type="button" aria-label="Start over Nag-bot"><span aria-hidden="true">&#8635;</span> Start over</button></div>
 					</figure>
 					<div class="app-card__body">
-						<ul class="app-why" id="nagbot-why" tabindex="-1" aria-label="Why I built my own">
-							<li><span class="app-why__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#pj-i-bell"/></svg></span><p><strong>Our two cats do the nagging</strong></p></li>
-							<li><span class="app-why__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#pj-i-chat"/></svg></span><p><strong>Chores rotate evenly between us</strong></p></li>
-							<li><span class="app-why__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#pj-i-spark"/></svg></span><p><strong>Adding a chore takes one plain sentence</strong></p></li>
-						</ul>
+						<p class="app-why" id="nagbot-why" tabindex="-1">Latte and Mocha are in charge of reminders at home. We add chores in plain English, take turns and mark them done in Telegram.</p>
 						<p class="app-card__facts"><span>Cloudflare Workers, D1, Workers AI</span></p>
-						<figure class="cpn cpn--lock" data-for="nag" data-script="assets/js/projects-companions.js"><div class="cpl" aria-hidden="true" inert></div><figcaption>Tap Done, and her phone hears about it.</figcaption></figure>
+						<figure class="cpn cpn--lock" data-for="nag" data-script="assets/js/projects-companions.js"><div class="cpl" aria-hidden="true" inert></div><figcaption><strong>On the other phone</strong>Tick off a chore to send an update.</figcaption></figure>
 					</div>
-					<section class="app-more" aria-labelledby="nagbot-more"><h3 id="nagbot-more">More features.</h3><ul>
-						<li><p><strong>Chores become a weekly game</strong></p><img src="images/projects/nag-stats.webp" alt="The Chores app&#8217;s Stats tab: DodgerBlueee first with 5 chores and a 3-week reign, Nicholas second with 4, and 2 done together." width="840" height="1040" loading="lazy" decoding="async"></li>
-						<li><p><strong>Nested chores clear in one tap</strong></p><img src="images/projects/nag-family.webp" alt="The clear poop chore in the Chores app with its family: wash the litter box above it, shake the litter box below." width="840" height="1040" loading="lazy" decoding="async"></li>
-						<li><p><strong>No flood of nags after a holiday</strong></p><img src="images/projects/nag-vacation.webp" alt="The chat after someone sends /pause all 14: the bot replies that all chores are paused until Sun, Nov 22 and the cats will nap on your luggage." width="840" height="1040" loading="lazy" decoding="async"></li>
+					<section class="app-more" aria-labelledby="nagbot-more"><h3 id="nagbot-more">Household chores</h3><ul>
+						<li><p><strong>Weekly leaderboard</strong></p><img src="images/projects/nag-stats.webp" alt="The Chores app&#8217;s Stats tab: DodgerBlueee first with 5 chores and a 3-week reign, Nicholas second with 4, and 2 done together." width="840" height="1040" loading="lazy" decoding="async"></li>
+						<li><p><strong>Finish related chores together</strong></p><img src="images/projects/nag-family.webp" alt="The clear poop chore in the Chores app with its family: wash the litter box above it, shake the litter box below." width="840" height="1040" loading="lazy" decoding="async"></li>
+						<li><p><strong>Pause reminders on holiday</strong></p><img src="images/projects/nag-vacation.webp" alt="The chat after someone sends /pause all 14: the bot replies that all chores are paused until Sun, Nov 22 and the cats will nap on your luggage." width="840" height="1040" loading="lazy" decoding="async"></li>
 					</ul></section>
 				<a class="pj-up" href="#side-projects">← All projects</a>
 				</article>
@@ -186,21 +179,17 @@
 <span class="f-finger" aria-hidden="true"></span>
 </div>
 </div></div></div>
-						<div class="app-card__foot"><span class="pj-id" aria-hidden="true"><img src="images/projects/icon-finance.svg" alt="Finance tracker"><span><b>Finance tracker</b><small>Self-hosted</small></span></span><figcaption><b class="pj-note">Made-up figures, not mine.</b>&ensp;Try each tab.</figcaption><button class="app-demo__reset" type="button" aria-label="Start over Finance tracker"><span aria-hidden="true">&#8635;</span> Start over</button></div>
+						<div class="app-card__foot"><button type="button" class="pj-try" data-target=".f-tab[data-tab=wealth]">View sample data</button><button class="app-demo__reset" type="button" aria-label="Start over Finance tracker"><span aria-hidden="true">&#8635;</span> Start over</button></div>
 					</figure>
 					<div class="app-card__body">
-						<ul class="app-why" id="finance-why" tabindex="-1" aria-label="Why I built my own">
-							<li><span class="app-why__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#pj-i-home"/></svg></span><p><strong>Our whole financial life in one place</strong></p></li>
-							<li><span class="app-why__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#pj-i-coins"/></svg></span><p><strong>Know where every dollar went</strong></p></li>
-							<li><span class="app-why__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#pj-i-bolt"/></svg></span><p><strong>Every statement filed and added in one go</strong></p></li>
-						</ul>
+						<p class="app-why" id="finance-why" tabindex="-1">I import bank statements in one batch to spot unusual charges and track our net worth. The demo uses fictional amounts.</p>
 						<p class="app-card__facts"><span>Python, JavaScript</span></p>
 						<figure class="cpn cpn--flow" data-for="finance" data-script="assets/js/projects-companions.js"><ol class="cpf-flow" aria-label="Where the work happens"><li><span class="cpf-t" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M18 5h10.5l5 5v17M14 8.5h11.5l5 5V30"/><path d="M10 12h12l6 6v16H10z"/><path d="M22 12v6h6"/></svg></span><span>Bank PDFs downloaded</span></li><li><span class="cpf-t cpf-pc" aria-hidden="true"><svg viewBox="0 0 40 40"><rect x="7" y="10" width="26" height="17" rx="2"/><path d="M4 30h32l-2 3H6z"/><path class="cpf-line" pathLength="1" d="M10 23.5 13.5 21.5 16.5 22.2 20 19 23.5 19.6 27 15.8 30 15"/><circle class="cpf-dot" cx="30" cy="15" r="1.7"/></svg></span><span>Checked on the PC</span></li><li><span class="cpf-t" aria-hidden="true"><svg viewBox="0 0 40 40"><rect x="13.5" y="6" width="13" height="28" rx="3"/><path d="M18.5 9h3"/><path d="M16.6 19.4a3.5 3.5 0 0 1 6.2-1.8M23.4 21.6a3.5 3.5 0 0 1-6.2 1.8"/><path d="M23.1 15.9v2h-2M16.9 25.1v-2h2"/></svg></span><span>Synced to the iPhone</span></li></ol></figure>
 					</div>
-					<section class="app-more" aria-labelledby="finance-more"><h3 id="finance-more">More features.</h3><ul>
-						<li><p><strong>Double charges and card fees caught</strong></p><img src="images/projects/finance-alerts.webp" alt="Sample Coming up list: Netflix charged twice on 8 Oct, a S$196.20 card membership fee to apply for a waiver on, and a Spotify renewal on 14 Nov." width="840" height="1040" loading="lazy" decoding="async"></li>
+					<section class="app-more" aria-labelledby="finance-more"><h3 id="finance-more">Monthly checks</h3><ul>
+						<li><p><strong>Duplicate charges and fees</strong></p><img src="images/projects/finance-alerts.webp" alt="Sample Coming up list: Netflix charged twice on 8 Oct, a S$196.20 card membership fee to apply for a waiver on, and a Spotify renewal on 14 Nov." width="840" height="1040" loading="lazy" decoding="async"></li>
 						<li><p><strong>Insurance coverage at a glance</strong></p><img src="images/projects/finance-insurance.webp" alt="Sample Insurance screen for the visitor: cover short S$60k on critical illness. Death and total and permanent disability are covered; the critical illness bar is half full, short S$60,000." width="840" height="1040" loading="lazy" decoding="async"></li>
-						<li><p><strong>Retirement savings<br>that cut tax</strong></p><img src="images/projects/finance-tax.webp" alt="Sample Tax moves page for 2026 pay: a S$15,300 SRS top-up cuts tax by about S$1,071 and an optional S$8,000 own CPF top-up by about S$441, taking tax before rebate from S$1,943 to S$431." width="840" height="1040" loading="lazy" decoding="async"></li>
+						<li><p><strong>Retirement contributions and tax relief</strong></p><img src="images/projects/finance-tax.webp" alt="Sample Tax moves page for 2026 pay: a S$15,300 SRS top-up cuts tax by about S$1,071 and an optional S$8,000 own CPF top-up by about S$441, taking tax before rebate from S$1,943 to S$431." width="840" height="1040" loading="lazy" decoding="async"></li>
 					</ul></section>
 				<a class="pj-up" href="#side-projects">← All projects</a>
 				</article>
@@ -274,21 +263,17 @@
 <span class="pk-home" aria-hidden="true"></span>
 </div>
 </div></div></div>
-						<div class="app-card__foot"><span class="pj-id" aria-hidden="true"><img src="images/projects/icon-packing.svg" alt="Travel Packing"><span><b>Travel Packing</b><small>Self-hosted</small></span></span><figcaption>Change the nights, then try Last call.</figcaption><button class="app-demo__reset" type="button" aria-label="Start over Travel Packing"><span aria-hidden="true">&#8635;</span> Start over</button></div>
+						<div class="app-card__foot"><button type="button" class="pj-try" data-target=".pk-lc">Check essentials</button><button class="app-demo__reset" type="button" aria-label="Start over Travel Packing"><span aria-hidden="true">&#8635;</span> Start over</button></div>
 					</figure>
 					<div class="app-card__body">
-						<ul class="app-why" id="packing-why" tabindex="-1" aria-label="Why I built my own">
-							<li><span class="app-why__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#pj-i-spark"/></svg></span><p><strong>Smart packing for every trip</strong></p></li>
-							<li><span class="app-why__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#pj-i-list"/></svg></span><p><strong>Learns what I actually use</strong></p></li>
-							<li><span class="app-why__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#pj-i-check"/></svg></span><p><strong>Never leave without the essentials</strong></p></li>
-						</ul>
+						<p class="app-why" id="packing-why" tabindex="-1">I set the number of nights and the list works out how much to pack. A final check shows the essentials still missing.</p>
 						<p class="app-card__facts"><span>Python, JavaScript</span></p>
-						<figure class="pkl" data-script="assets/js/projects-laptop.js"><div class="pkl-lid"><div class="pkl-screen"><div class="pkl-app" aria-hidden="true"></div></div></div><div class="pkl-base"></div><figcaption>Tick on the phone, and the laptop follows.</figcaption></figure>
+						<figure class="pkl" data-script="assets/js/projects-laptop.js"><div class="pkl-lid"><div class="pkl-screen"><div class="pkl-app" aria-hidden="true"></div></div></div><div class="pkl-base"></div><figcaption>Check an item on the phone to update the laptop.</figcaption></figure>
 					</div>
-					<section class="app-more" aria-labelledby="packing-more"><h3 id="packing-more">More features.</h3><ul>
-						<li><p><strong>A saved list for each kind of trip</strong></p><img src="images/projects/packing-kinds.webp" alt="The packing app&#8217;s Trip history with three saved trips, Beach weekend, Ski week and Work trip, each with its own lists, counts and nights and a Reload trip button." width="840" height="1040" loading="lazy" decoding="async"></li>
-						<li><p><strong>Plan on any device</strong></p><img src="images/projects/packing-share.webp" alt="The packing app&#8217;s share panel: Scan on your phone, a QR code and a Wi-Fi link. Same Wi-Fi only; the phone can tick and edit, and both screens stay in step." width="840" height="1040" loading="lazy" decoding="async"></li>
-						<li><p><strong>Send what&#8217;s left as one picture</strong></p><img src="images/projects/packing-picture.webp" alt="Travel Packing&#8217;s Copy as image picture: a boarding-pass header, SIN to CTU, Sat 21 Nov, 4 nights, Normal trip 41 of 50 packed, unpacked only, then Travel Adaptor, Phone Wire and Plug, Passport, Umbrella, Toothbrush, Shaver, Retainer, Socks ×4 and Jacket in Basics, Hygiene and Clothes cards." width="840" height="1040" loading="lazy" decoding="async"></li>
+					<section class="app-more" aria-labelledby="packing-more"><h3 id="packing-more">Trip planning</h3><ul>
+						<li><p><strong>Reuse a past packing list</strong></p><img src="images/projects/packing-kinds.webp" alt="The packing app&#8217;s Trip history with three saved trips, Beach weekend, Ski week and Work trip, each with its own lists, counts and nights and a Reload trip button." width="840" height="1040" loading="lazy" decoding="async"></li>
+						<li><p><strong>Pair a second device</strong></p><img src="images/projects/packing-share.webp" alt="The packing app&#8217;s share panel: Scan on your phone, a QR code and a Wi-Fi link. Same Wi-Fi only; the phone can tick and edit, and both screens stay in step." width="840" height="1040" loading="lazy" decoding="async"></li>
+						<li><p><strong>Share the remaining items</strong></p><img src="images/projects/packing-picture.webp" alt="Travel Packing&#8217;s Copy as image picture: a boarding-pass header, SIN to CTU, Sat 21 Nov, 4 nights, Normal trip 41 of 50 packed, unpacked only, then Travel Adaptor, Phone Wire and Plug, Passport, Umbrella, Toothbrush, Shaver, Retainer, Socks ×4 and Jacket in Basics, Hygiene and Clothes cards." width="840" height="1040" loading="lazy" decoding="async"></li>
 					</ul></section>
 				<a class="pj-up" href="#side-projects">← All projects</a>
 				</article>
@@ -300,15 +285,7 @@
 			<svg class="pj-sprite" aria-hidden="true" focusable="false">
 				<symbol id="pj-telegram" viewBox="0 0 496 512"><path d="M248 8C111 8 0 119 0 256S111 504 248 504 496 393 496 256 385 8 248 8zM363 176.7c-3.7 39.2-19.9 134.4-28.1 178.3-3.5 18.6-10.3 24.8-16.9 25.4-14.4 1.3-25.3-9.5-39.3-18.7-21.8-14.3-34.2-23.2-55.3-37.2-24.5-16.1-8.6-25 5.3-39.5 3.7-3.8 67.1-61.5 68.3-66.7 .2-.7 .3-3.1-1.2-4.4s-3.6-.8-5.1-.5q-3.3 .7-104.6 69.1-14.8 10.2-26.9 9.9c-8.9-.2-25.9-5-38.6-9.1-15.5-5-27.9-7.7-26.8-16.3q.8-6.7 18.5-13.7 108.4-47.2 144.6-62.3c68.9-28.6 83.2-33.6 92.5-33.8 2.1 0 6.6 .5 9.6 2.9a10.5 10.5 0 0 1 3.5 6.7A43.8 43.8 0 0 1 363 176.7z"/></symbol>
 				<symbol id="pj-github" viewBox="0 0 496 512"><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></symbol>
-
-				<symbol id="pj-i-chat" viewBox="0 0 24 24"><path d="M8 9h8M8 13h6M18 4a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-5l-5 3v-3H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3z"/></symbol>
-				<symbol id="pj-i-bell" viewBox="0 0 24 24"><path d="M10 5a2 2 0 1 1 4 0 7 7 0 0 1 4 6v3a4 4 0 0 0 2 3H4a4 4 0 0 0 2-3v-3a7 7 0 0 1 4-6M9 17v1a3 3 0 0 0 6 0v-1"/></symbol>
-				<symbol id="pj-i-spark" viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></symbol>
-				<symbol id="pj-i-bolt" viewBox="0 0 24 24"><path d="M13 3v7h6l-8 11v-7H5z"/></symbol>
 				<symbol id="pj-i-home" viewBox="0 0 24 24"><path d="M5 12H3l9-9 9 9h-2M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7M9 21v-6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v6"/></symbol>
-				<symbol id="pj-i-check" viewBox="0 0 24 24"><path d="M12 3a12 12 0 0 0 8.5 3A12 12 0 0 1 12 21 12 12 0 0 1 3.5 6 12 12 0 0 0 12 3M9 12l2 2 4-4"/></symbol>
-				<symbol id="pj-i-coins" viewBox="0 0 24 24"><path d="M9 14c0 1.66 2.69 3 6 3s6-1.34 6-3-2.69-3-6-3-6 1.34-6 3zM9 14v4c0 1.66 2.69 3 6 3s6-1.34 6-3v-4M3 6c0 1.07 1.14 2.06 3 2.6s4.14.54 6 0 3-1.53 3-2.6-1.14-2.06-3-2.6-4.14-.54-6 0S3 4.93 3 6zM3 6v10c0 .89.77 1.45 2 2M3 11c0 .89.77 1.45 2 2"/></symbol>
-				<symbol id="pj-i-list" viewBox="0 0 24 24"><path d="M10 6h10M10 12h10M10 18h6M4 6l1 1 2-2M4 12l1 1 2-2M5 18h.01"/></symbol>
 				<symbol id="pj-i-lock" viewBox="0 0 24 24"><path d="M5 13a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2zM11 16a1 1 0 1 0 2 0 1 1 0 1 0-2 0M8 11V7a4 4 0 1 1 8 0v4"/></symbol>
 			</svg>
 </div>

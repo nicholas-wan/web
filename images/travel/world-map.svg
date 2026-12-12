@@ -3,6 +3,7 @@
   <title id="map-title">World map</title>
   <desc id="map-desc">Vector world map with country borders and state or province boundaries for journal destinations.</desc>
   <metadata>Generated from public-domain Natural Earth admin-0 110m and admin-1 50m vector data.</metadata>
+  <style>path{vector-effect:non-scaling-stroke}</style>
   <g fill="#17383c" fill-opacity="0.58" stroke="#8fc4c0" stroke-opacity="0.68" stroke-width="0.72" stroke-linejoin="round" vector-effect="non-scaling-stroke" fill-rule="evenodd">
     <path d="M1192.79 374.03L1192.34 375.92L1187.72 377.68L1187.65 376.24L1190.57 375.23ZM1185.27 379.59L1186.25 378.95L1187.09 380.07L1186.03 382.09L1183.85 382.62L1182.17 382.14L1182.29 380.44L1183.9 379.11ZM7.85 373.85L7.66 375.92L7.21 374.03Z" />
     <path d="M713.01 315.66L725.61 323.94L725.81 326.18L730.54 330.04L728.93 334.79L729.08 336.98L731.18 338.38L731.26 339.38L730.29 341.71L730.19 344.73L732.54 350.96L733.73 351.8L731.01 354.04L727.34 355.54L725.35 355.48L724.13 356.64L721.82 356.74L720.94 357.22L716.99 356.14L714.49 356.45L713.72 351.2L712 348.33L708.77 347.61L702.14 344.17L700.43 339.31L698.54 337.15L697.91 334.91L698.27 332.9L697.71 329.35L699.09 329.17L702.45 324.95L702.43 323.7L701.72 322.83L701.54 321.31L702.5 320.82L702.71 318.55L701.39 316.38L702.56 315.91L706.22 315.96Z" />
