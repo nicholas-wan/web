@@ -27,11 +27,8 @@
 .page-experience .case-study--internship .internship-demo-hint strong { color: #0c6663; font-weight: 700; }
 .page-experience .case-study--internship .internship-demo-hint + .internship-demo-peek,
 .page-experience .case-study--internship .internship-demo-hint + .internship-demo-peeks { margin-top: 0.22rem; }
-/* Wide screens with a mouse put the hint beside the chips (custom.css,
-   26 Nov 2026), so Shopee's single peek is only as wide as its chip: its card
-   takes the shared 28rem itself, as the League pair's card does. */
+/* The open example can extend beyond its trigger. */
 @media screen and (min-width: 1101px) and (hover: hover) {
-  .page-experience :is(.case-study--internship, #agentic-ai) .internship-entry__body > .internship-demo-peek { width: auto; }
   .page-experience :is(.case-study--internship, #agentic-ai) .internship-entry__body > .internship-demo-peek > .internship-demo-card { width: min(28rem, calc(100vw - 2rem)); }
 }
 @media screen and (max-width: 736px), screen and (hover: none) {
@@ -155,29 +152,8 @@
 @media screen and (min-width: 981px) and (hover: hover) {
   .page-experience :is(.case-study--internship, #agentic-ai) .internship-demo-peeks .internship-demo-card { width: min(28rem, calc(100vw - 2rem)); }
 }
-/* Phones and tablets: two equal tiles across the row, thumbnail above a
-   centred label, as the phishing charts do. A row's single chip (Shopee, the
-   agentic console) keeps its one-line layout but takes the tiles' corners, so
-   every chart chip on the page is the same shape (owner, 26 Oct 2026: "some
-   charts are in rectangles while some in circles"). */
 @media screen and (max-width: 980px) {
-  .page-experience :is(.case-study--internship, #agentic-ai) .internship-demo-peek__chip { --glow-r: 0.6rem; }
-  .page-experience :is(.case-study--internship, #agentic-ai) .internship-demo-peeks {
-    width: 100%;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.45rem;
-  }
-  .page-experience :is(.case-study--internship, #agentic-ai) .internship-demo-peeks .internship-demo-peek__chip {
-    flex-direction: column;
-    justify-content: flex-start;
-    gap: 0.3rem;
-    padding: 0.5rem 0.3rem 0.45rem;
-    line-height: 1.2;
-    white-space: normal;
-    text-align: center;
-  }
-  .page-experience :is(.case-study--internship, #agentic-ai) .internship-demo-peeks .internship-demo-peek__chip::after { display: none; }
-  .internship-demo-peeks .internship-demo-peek__mini { margin-left: 0; }
+  .page-experience #agentic-ai .internship-demo-peek__chip { --glow-r: 0.6rem; }
 }
 
 /* The card: just the scene, floating below the chip on desktop. It holds
@@ -976,6 +952,48 @@
   #agentic-demo-card .ag-step { padding: 4px 0; }
   #agentic-demo-card .ag-title { font-size: 20px; padding-bottom: 6px; }
   #agentic-demo-card .ag-step svg { max-width: 193px; }
+}
+
+/* The full-width desktop example is present on first paint. Its controls
+   stay out of the diagrams and never displace a caption. */
+#agentic-demo-card .hunt-control {
+  position: absolute;
+  top: 10px;
+  right: 3%;
+  z-index: 2;
+  height: 38px;
+  min-width: 60px;
+  padding: 0 6px;
+  font: 700 14px Figtree,Arial,sans-serif;
+  letter-spacing: normal;
+  text-transform: none;
+  color: #83e7da !important;
+  background: transparent;
+  box-shadow: none;
+  pointer-events: auto;
+}
+#agentic-demo-card .hunt-control[hidden] { display: none; }
+#agentic-demo-card .hunt-control:hover { text-decoration: underline; }
+#agentic-demo-card .hunt-control:focus-visible { outline: 2px solid #83e7da; }
+@media (min-width:737px) and (hover:hover) {
+  #agentic-demo-card .hunt-control { right: calc(3% + 34px); top: calc(2.97cqw - 19px); }
+}
+@media (min-width:981px) and (hover:hover) {
+  .page-experience #agentic-ai .internship-demo-peek:is(.is-featured,:not(.is-ready)) .ag-row { display:none; }
+  .page-experience #agentic-ai .internship-demo-peek:is(.is-featured,:not(.is-ready)) #agentic-demo-card {
+    display: block;
+    animation: none;
+    margin-top: 1.45rem;
+  }
+  #agentic-demo-card .ag-scene { padding: 16px 3% 12px; }
+  #agentic-demo-card .ag-title { font-size: 20px; letter-spacing: -.45px; padding-bottom: 14px; }
+  #agentic-demo-card small { display: inline; margin-left: 1rem; }
+  #agentic-demo-card .ag-step { padding-top: 11px; }
+  #agentic-demo-card .ag-step svg { margin: 12px auto; }
+}
+@media (max-width:736px) {
+  #agentic-demo-card .hunt-control { top: 0; right: 0; height: 34px; }
+  #agentic-demo-card .ag-title { font-size: clamp(16px,5.2vw,22px); }
 }
 /* agentic-glance:end */
 

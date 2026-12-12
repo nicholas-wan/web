@@ -86,12 +86,78 @@
     return () => { explain(false); route(); };
   }
 
+  // All steps share the same clock, including the connector between diagrams.
+  function runHunt(r) {
+    const c = card(r), control = r.control;
+    const tracks = c.querySelector('.ag-scene').getAnimations({subtree: true})
+      .filter(a => a.animationName?.startsWith('ag-'));
+    if (motion.matches || !tracks.length) { control.hidden = true; return; }
+    let paused = false;
+    control.hidden = false;
+    const ends = tracks.map(a => a.effect.getComputedTiming().endTime);
+    const last = tracks[ends.indexOf(Math.max(...ends))];
+    tracks.forEach(a => { a.playbackRate = 0.5; });
+    const sync = () => {
+      const running = !paused && !document.hidden && r.inView;
+      for (const a of tracks) {
+        if (running && a.playState === 'paused') a.play();
+        else if (!running && a.playState === 'running') a.pause();
+      }
+      control.textContent = paused ? 'Resume' : 'Pause';
+    };
+    r.sync = sync;
+    control.onclick = () => { paused = !paused; sync(); };
+    last.onfinish = () => {
+      if (r.sync !== sync) return;
+      r.sync = null;
+      control.textContent = 'Replay';
+      control.onclick = () => play(r);
+    };
+    sync();
+  }
+
+  function prepareHunt(r) {
+    const c = card(r);
+    const control = r.control = document.createElement('button');
+    control.type = 'button';
+    control.className = 'hunt-control';
+    control.hidden = true;
+    c.prepend(control);
+    // The page can suppress animation until its loading class clears.
+    // Wait for the scene itself before collecting all timed tracks.
+    c.querySelector('.ag-scene').addEventListener('animationstart', e => {
+      if (r.awaitingHunt && e.animationName.startsWith('ag-')) {
+        r.awaitingHunt = false;
+        runHunt(r);
+      }
+    });
+    new IntersectionObserver(([entry]) => {
+      r.inView = entry.intersectionRatio >= 0.35;
+      r.sync?.();
+    }, {threshold: [0, 0.35]}).observe(c);
+    document.addEventListener('visibilitychange', () => r.sync?.());
+    // Render in place on wide layouts. Only user-triggered opens may scroll.
+    if (isDock(r) && matchMedia('(min-width: 981px)').matches) {
+      dock = r;
+      c.inert = false;
+      r.classList.add('is-featured');
+      c.classList.add('is-open');
+      chip(r).setAttribute('aria-expanded','true');
+      play(r);
+    }
+    r.classList.add('is-ready');
+  }
+
   function play(r) {
     const c = card(r);
     c.classList.remove('is-playing', 'is-still', 'is-fading');
-    if (r.handoff) r.handoff();
+    if (r.handoff) { r.sync = null; r.handoff(); }
     void c.offsetWidth;
     c.classList.add(motion.matches ? 'is-still' : 'is-playing');
+    if (r.handoff) {
+      r.awaitingHunt = !motion.matches;
+      r.control.hidden = motion.matches;
+    }
   }
   function replay(r) {
     if (motion.matches) return;
@@ -200,6 +266,7 @@
     c.inert = true;
     clearInterval(r.loop);
     clearTimeout(r.fade);
+    r.sync = null;
     if (active === r) active = null;
     breathe();
   }
@@ -278,19 +345,15 @@
   // A scene longer than REPLAY allows still holds its final frame for HOLD.
   // Off screen or in a hidden tab the scene and its replay clock both pause.
   function loop(r) {
+    if (r.handoff) return;
     const c = card(r), all = () => c.getAnimations({ subtree: true }).filter(a => a.animationName);
     const per = Math.max(REPLAY, HOLD + fadeOf(c) + Math.max(0, ...all().map(a => a.effect.getComputedTiming().endTime).filter(Number.isFinite)));
     let ran = 0, on = true;
     clearInterval(r.loop);
-    if (r.handoff && motion.matches) return;
     r.loop = setInterval(() => {
       const now = !document.hidden && onScreen(c);
       if (now !== on) all().forEach(a => { if (now) { if (a.playState === 'paused') a.play(); } else if (a.playState === 'running') a.pause(); });
       on = now;
-      if (r.handoff && c.querySelector('.reason:is(:focus, :hover, [aria-expanded="true"])')) {
-        ran = 0;
-        return;
-      }
       if (on && (ran += TICK) >= per) { ran = 0; replay(r); }
     }, TICK);
   }
@@ -332,6 +395,8 @@
     });
   }
   function dockClose(r) {
+    r.sync = null;
+    r.classList.remove('is-featured');
     zoom.stop();
     const c = card(r), de = document.documentElement.style, back = chip(r).getBoundingClientRect().top < 72;
     const gone = c.getBoundingClientRect().bottom < 0;
@@ -361,6 +426,7 @@
   roots.forEach(r => {
     const b = chip(r), x = card(r).querySelector('.ag-close');
     r.handoff = setupHandoff(card(r));
+    if (r.handoff) prepareHunt(r);
     if (x) x.addEventListener('click', () => { if (dock === r) { dockClose(r); b.focus({ preventScroll: true }); } });
     r.addEventListener('mouseenter', () => { if (zoom.lock || isDock(r)) return; hovered = r; if (!touch.matches) open(r); });
     r.addEventListener('mouseleave', () => { if (isDock(r)) return; if (hovered === r) hovered = null; if (!touch.matches) scheduleLeave(); });

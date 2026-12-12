@@ -204,9 +204,11 @@ test('agentic hunt shows evidence before review and explains uncertainty without
   await page.setViewportSize({width,height:844});
   await page.goto('/experience');
   const root=peek(page,'agentic'), c=card(root), scene=c.locator('.ag-scene');
-  await chip(root).click();
+  if(width < 981) await chip(root).click();
   await expect(c).toHaveClass(/is-playing/);
+  await expect(c.locator('.hunt-control')).toHaveText('Pause');
   await page.waitForTimeout(750);
+  expect(await scene.evaluate(e=>e.getAnimations({subtree:true}).filter(a=>a.animationName?.startsWith('ag-')).every(a=>a.playbackRate===0.5))).toBe(true);
   const seek=ms=>scene.evaluate((e,t)=>e.getAnimations({subtree:true}).forEach(a=>{a.pause();a.currentTime=t;}),ms);
   await seek(3000);
   await expect(scene.locator('.pending')).toHaveCSS('opacity','1');
@@ -230,6 +232,17 @@ test('agentic AI chart docks on desktop: a click unfolds it in the flow without 
  await page.emulateMedia({reducedMotion:'no-preference'});
  await page.goto('/experience');
  const docTop=loc=>loc.evaluate(e=>e.getBoundingClientRect().top+scrollY);
+ await expect(c).toHaveClass(/is-open/);
+ await expect(chip(root)).toBeHidden();
+ expect(await page.evaluate(()=>scrollY)).toBe(0);
+ const control=c.locator('.hunt-control');
+ await expect(control).toHaveText('Pause');
+ await control.click();
+ await expect(control).toHaveText('Resume');
+ await control.click();
+ await expect(control).toHaveText('Pause');
+ await c.locator('.ag-close').click();
+ await expect(c).not.toHaveClass(/is-open/);
  // The chip low on the screen, as a reader meets it. Hovering it opens nothing and moves nothing.
  await chip(root).evaluate(e=>scrollBy(0,e.getBoundingClientRect().bottom-(innerHeight-80)));
  await page.waitForTimeout(150);
@@ -296,14 +309,14 @@ test('agentic AI chart docks on desktop: a click unfolds it in the flow without 
  await page.setViewportSize({width:700,height:900});
  await expect(c).not.toHaveClass(/is-open/);
  await page.setViewportSize({width:1440,height:900});
- // It replays like the other charts: the run, a 3 s hold, the fade, and again.
+ // The last frame stays until the reader replays the sequence.
  await chip(root).click();
- await expect(c).toHaveClass(/is-playing/);
- // The fade lasts 240ms. A retrying locator assertion can poll a second apart
- // by this point in the animation, missing the entire fade on a busy runner.
- await page.waitForFunction(el => el.classList.contains('is-fading'), await c.elementHandle(), {polling:'raf', timeout:25000});
- await expect(c).not.toHaveClass(/is-fading/,{timeout:3000});
- await expect(c).toHaveClass(/is-playing/);
+ await expect(control).toHaveText('Replay',{timeout:18000});
+ await page.waitForTimeout(600);
+ await expect(c.locator('.reason')).toBeVisible();
+ await control.click();
+ await expect(control).toHaveText('Pause');
+ await expect(c.locator('.reason')).toBeHidden();
  await expect(c).toHaveClass(/is-open/);
 });
 // Phones and touch keep the shipped inline card: a tap opens it, with no close button, the hint above the chip.
@@ -394,12 +407,16 @@ test('internship rows invite a hover (or a tap on phones), and the first chip of
  const hints=page.locator('.case-study--internship .internship-demo-hint');
  await expect(hints).toHaveCount(2);
  await expect(hints.first()).toHaveText('Hover the chart to see it in action',{useInnerText:true});
- // The agentic chart opens from a click on a screen with a mouse (it pushes the page down, so a hover never opens it),
+ await page.locator('#agentic-demo-card .ag-close').click();
+ // Reopening takes an explicit click,
  // and its call to action sits beside the chip; phones use one self-contained play button.
  await expect(page.locator('#agentic-ai .internship-demo-hint')).toHaveText('Click the chart to see it in action',{useInnerText:true});
  {const h=await page.locator('#agentic-ai .internship-demo-hint').boundingBox(),c=await chip(peek(page,'agentic')).boundingBox();expect(h.x).toBeGreaterThan(c.x+c.width);expect(Math.abs((h.y+h.height/2)-(c.y+c.height/2))).toBeLessThan(3);}
- // At 1101px and wider with a mouse each internship row's hint sits beside its chips too, after the last one (26 Nov 2026).
- for(const last of ['shopee','league-ab']){const h=await hints.nth(last==='shopee'?0:1).boundingBox(),c=await chip(peek(page,last)).boundingBox();expect(h.x).toBeGreaterThan(c.x+c.width);expect(Math.abs((h.y+h.height/2)-(c.y+c.height/2))).toBeLessThan(4);}
+ // Captions are above the interactive examples.
+ for(const last of ['shopee','league-ab']){
+  const h=await hints.nth(last==='shopee'?0:1).boundingBox(),c=await chip(peek(page,last)).boundingBox();
+  expect(h.y+h.height).toBeLessThan(c.y);
+ }
  const first=chip(peek(page,'shopee'));
  await first.scrollIntoViewIfNeeded();
  await expect(first).toHaveClass(/is-breathing/);
@@ -444,6 +461,8 @@ test('smart zoom: a click near the bottom eases the whole card into view, keeps 
 test('Work pairs the role with the story on desktop and brings the demo forward on phones',async({page})=>{
  await page.goto('/experience');
  await page.evaluate(()=>document.fonts.ready);
+ await page.locator('#agentic-demo-card .ag-close').click();
+ await expect(page.locator('#agentic-demo-card')).toBeHidden();
  for(const id of ['agentic-ai','cloud-analytics']){
   const boxes=await page.locator('#'+id).evaluate(c=>['h2','.case-study__tags','.case-study__result','.case-study__writeup p, .case-study__lede','.internship-demo-peek__chip, .anomaly-peek'].map(sel=>c.querySelector(sel).getBoundingClientRect().toJSON()));
   const [title,tags,result,story,demo]=boxes;
@@ -481,5 +500,23 @@ test('each preview glow follows its trigger corners across layout changes',async
    expect(rings).toHaveLength(6);
    for(const radius of rings) expect(radius,width+' '+label).toBeCloseTo(base,1);
   }
+ }
+});
+
+test('companies lead internship rows and Shopee matches one League tile',async({page})=>{
+ await page.goto('/experience');
+ await page.evaluate(()=>document.fonts.ready);
+ for (const width of [320,390,768,980,1100,1101,1366,1920]){
+  await page.setViewportSize({width,height:850});
+  const rows=await page.locator('.case-study--internship').evaluateAll(cards=>cards.map(c=>{
+   const size=sel=>parseFloat(getComputedStyle(c.querySelector(sel)).fontSize);
+   return {company:size('.case-study__company-label'),task:size('h2'),
+    tiles:[...c.querySelectorAll('.internship-demo-peek__chip')].map(b=>[b.offsetWidth,b.offsetHeight])};
+  }));
+  for(const row of rows) expect(row.company).toBeGreaterThan(row.task);
+  const tiles=rows.flatMap(r=>r.tiles);
+  expect(tiles).toHaveLength(3);
+  expect(tiles[0],String(width)).toEqual(tiles[1]);
+  expect(tiles[1],String(width)).toEqual(tiles[2]);
  }
 });
