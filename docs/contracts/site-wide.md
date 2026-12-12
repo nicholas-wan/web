@@ -77,3 +77,5 @@ Part of the site's behaviour contracts: recorded UX decisions that are intention
 - Near-duplicate gallery photos are deliberate (owner decision): edit, never remove.
 - `html` has `overflow-x: clip`, so `body { overflow: hidden }` cannot stop scroll. Lock the root via `html:has(> body.is-navPanel-visible)` / `html:has(> body.is-map-fullscreen)`; the lightbox keeps its fixed-body lock.
 - Width-only work (card measurement, gallery scroll cues, intro swipe `measure()`, canvas bitmap) ignores height-only (URL-bar) resizes.
+
+- 12 Dec 2026. Desktop density pass. Keep the shared heading positions on Work and Skills. On Travel, count the grid gap and section padding once. Personal keeps room for Today and the first year. House and Pre-wedding start their dates closer to the bar.

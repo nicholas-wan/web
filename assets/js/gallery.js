@@ -1259,7 +1259,8 @@
     thumb.alt = '';
     thumb.loading = 'lazy';
     thumb.decoding = 'async';
-    thumb.src = stillOf(first);
+    // A route-only crop can avoid downloading a distant video poster for a tiny square.
+    thumb.src = first.dataset.thumb || stillOf(first);
     stop.appendChild(thumb);
     stop.classList.add('has-photos');
   });

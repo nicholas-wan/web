@@ -16,7 +16,9 @@ test('Projects has four equal apps, sample labels and safe source links between 
   await expect(page.locator('.app-demo__skip')).toHaveCount(4);
   await expect(page.locator('#finance-tracker .f-top')).not.toContainText('Sample');
   await expect(page.locator('#nag-bot a.app-card__repo')).toHaveAttribute('href', 'https://github.com/nicholas-wan/tele-nagbot');
-  await expect(page.locator('#finance-tracker a:not(.app-demo__skip)')).toHaveCount(0);
+  // The private demo may link back to the on-page chooser only.
+  await expect(page.locator('#finance-tracker a:not(.app-demo__skip)')).toHaveCount(1);
+  await expect(page.locator('#finance-tracker .pj-up')).toHaveAttribute('href', '#side-projects');
   await expect(page.locator('.site-pager__link--previous')).toHaveAttribute('href', 'experience');
   await expect(page.locator('.site-pager__link--next')).toHaveAttribute('href', 'skills');
   await expect(page.locator('.project-more')).toHaveCount(0);

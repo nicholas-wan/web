@@ -180,16 +180,10 @@
       galleryEvents.forEach(function (event) {
         var cardBounds = event.querySelector('.personal-event-card').getBoundingClientRect();
         var isInReadingBand = cardBounds.bottom > viewport * 0.15 && cardBounds.top < viewport * 0.9;
-        /* On touch, later frames stay out of layout (so unloaded) until a
-           gallery is warm. Warm each as soon as its card is on screen, ahead of
-           activation in the reading band and its first crossfade two seconds
-           later. Measured on slow 4G at reading pace, every gallery had all its
-           frames by activation; a two-viewport lead restored ~400 KB of the
-           first-load saving for no visible gain. Until the page has loaded
-           only the active gallery warms (below): warming every on-screen card
-           at once pulled ~255 KB of hidden frames in with the visible photos
-           and held the first screen back ~1.2 s on slow 4G (Nov 2026). */
-        if (pageLoaded && cardBounds.top < viewport && cardBounds.bottom > 0) warmGallery(event);
+        /* Let a sliver of the next card load just its cover. On phones wait
+           until it reaches the lower third to warm the remaining images.
+           The active gallery always warms below, including on fast jumps. */
+        if (pageLoaded && cardBounds.top < viewport * (singleRail.matches ? 0.67 : 1) && cardBounds.bottom > 0) warmGallery(event);
         var distance = event === focusEvent
           ? -1
           : Math.abs((cardBounds.top + cardBounds.bottom) / 2 - readingFocus);

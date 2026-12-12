@@ -192,3 +192,5 @@ Part of the site's behaviour contracts: recorded UX decisions that are intention
 - Postcard images use existing 480/original and optional 800 siblings; index `variants` digit per photo: 0 thumbnail, 1 480/original, 2 also 800.
 - Video posters and custom crops unchanged.
 - Build checks candidate dimensions; browser measures slots, resizes `sizes`.
+
+- 12 Dec 2026. The Travel search examples launch real searches using the same tag action as Browse photos. On phones up to 380px show two examples to leave room for Browse photos.

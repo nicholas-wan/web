@@ -481,6 +481,12 @@ $pageTransitionsJs = Get-Content -LiteralPath (Join-Path $dist 'assets\js\page-t
 if ($sharedCustomCss -notmatch '(?s)@media screen and \(min-width: 981px\)\s*\{\s*#portfolio-title,\s*\.skills-heading h2,\s*#personal-timeline-title,\s*#travel-atlas-title\s*\{[^}]*view-transition-name:\s*page-title' -or $sharedCustomCss -notmatch '(?s)@keyframes page-title-out\s*\{\s*50%, 100%\s*\{\s*opacity:\s*0' -or $pageTransitionsJs -notmatch "viewTransitionName === 'page-title'") { throw "Desktop tab-page titles must glide between pages without overlapping, and sit out off-screen." }
 $personalTimelineJs = Get-Content -LiteralPath (Join-Path $dist 'assets\js\personal-timeline.js') -Raw -Encoding UTF8
 $galleryJs = Get-Content -LiteralPath (Join-Path $dist 'assets\js\gallery.js') -Raw -Encoding UTF8
+$routeThumb = 'images/travel/2026_chengdu_zhangjiajie/day2/raccoon-feeding-thumb.webp'
+$chengduPage = Get-Content -LiteralPath (Join-Path $dist 'travel_2026_chengdu_zhangjiajie.html') -Raw -Encoding UTF8
+if (-not $chengduPage.Contains('data-thumb="' + $routeThumb + '"') -or -not $galleryJs.Contains('thumb.src = first.dataset.thumb || stillOf(first)')) {
+    throw 'Route previews must use the small crop where provided and keep the first gallery still as fallback.'
+}
+Assert-FileSizeBudget $routeThumb 10
 if ($galleryJs -notmatch 'zoomImage === image && currentSource === source && zoomLevel > 1' -or $galleryJs -notmatch 'image.decode\(\).then' -or $galleryJs -notmatch 'if \(pointerCaptured\) ignoreClickUntil') { throw "Lightbox zoom must retain its preview until decode, reject stale upgrades, and suppress held-pan release clicks." }
 $travelNavJs = Get-Content -LiteralPath (Join-Path $dist 'assets\js\travel-nav.js') -Raw -Encoding UTF8
 # Photo deep links (#photo=<id>, Oct 2026): travel-nav.js lands the tile through its settle-and-stop

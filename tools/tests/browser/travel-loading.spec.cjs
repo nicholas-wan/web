@@ -168,3 +168,13 @@ test('wider screens fetch the scene artwork once',async({page})=>{
  await expect(page.locator('.journal-chronology .authored-scene > svg')).toHaveCount(10);
  await page.waitForLoadState('load');expect(requests).toHaveLength(1);
 });
+
+test('a phone search example opens matching photos and returns on clear',async({page})=>{
+ await page.setViewportSize({width:390,height:844});await page.goto('/travel');
+ const example=page.locator('#photo-search-example a').first();
+ await example.click();
+ await expect(page.locator('#photo-search-input')).toHaveValue('red pandas');
+ await expect(page.locator('#photo-search-status')).toContainText(/photos match/);
+ await page.locator('.photo-search__clear').click();
+ await expect(example).toBeVisible();
+});

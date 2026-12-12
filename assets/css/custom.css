@@ -9484,6 +9484,11 @@ body.page-home #intro {
   text-align: left;
 }
 
+@media (min-width:981px) {
+  .page-travel-journal .journal-intro { margin-bottom:1.25rem; }
+  .page-travel-journal .journal-intro .travel-journal__lede { max-width:52rem; }
+}
+
 .page-travel-journal .journal-intro__eyebrow {
   margin: 0 0 0.65rem;
   text-align: left;
@@ -10891,10 +10896,13 @@ html .page-projects :is(a, button):focus-visible { outline-color:#5fe0d2; }
   html #main > .travel-atlas { padding-top:2.75rem !important; }
   html .page-experience #main > .portfolio-headline { padding-bottom:0 !important; margin-bottom:0 !important; }
   html .page-experience:not(.page-projects) .portfolio-overview { padding-top:2.25rem !important; }
-  html .page-skills #main > .post header.major.skills-heading,
-  html .personal-timeline__intro,
-  html #main > .travel-atlas .travel-atlas__header { margin-bottom:2.25rem !important; }
-  html .travel-atlas__header > div:first-child { margin-bottom:1.75rem !important; }
+  html .page-skills #main > .post header.major.skills-heading { margin-bottom:2.25rem !important; }
+  html .personal-timeline__intro { margin-bottom:1rem !important; }
+  html .personal-timeline__years { padding-top:3.5rem; }
+  /* The atlas already contributes bottom padding and an 18px grid gap. */
+  html #main > .travel-atlas .travel-atlas__header { margin-bottom:0 !important; }
+  html .travel-atlas__header > div:first-child { margin-bottom:.625rem !important; }
+  .page-event #main > article { padding-top:2rem; }
   /* Projects opens with the product beside the claim (owner, 17 Nov 2026, projects-first-a): the heading,
      intro and rail are the left column, the chosen card the right (projects.css), and the eyebrow shares
      the phone's top line. */
@@ -11506,12 +11514,16 @@ html.travel-timeline{--timeline-icon-width:152px;--timeline-icon-height:101px;--
 .travel-timeline .photo-search__field{background:#fff;border-color:#88a996}
 .travel-timeline .photo-search__example{flex-basis:100%;font:12px/1.5 var(--font-body)!important;color:#526a5c!important;margin:8px 0 0!important;letter-spacing:0;text-transform:none}
 .photo-search__meta{display:contents}
+#photo-search-example a{display:inline-flex;position:relative;align-items:center;justify-content:center;border:0;margin:0 1px;padding:0 6px;color:#146457;font:600 13px/1.4 var(--font-display);background:#e9f3ef;border-radius:6px;min-width:44px;min-height:26px}
+#photo-search-example a::after,.photo-search__browse::after{content:"";position:absolute;inset:-9px 0}
+#photo-search-example a:hover{background:#d1eae1}
+@media(max-width:380px){#photo-search-example a:last-child{display:none}}
 .photo-search__browse{display:none}
 @media(max-width:736px){
  .travel-timeline .photo-search__meta{flex:0 0 100%;display:flex;align-items:center;justify-content:space-between;gap:6px;margin:2px 0 0}
  .travel-timeline .photo-search__meta:has(.photo-search__example[hidden]){display:none}
  .travel-timeline .photo-search__meta .photo-search__example{flex:0 1 auto;margin:0!important}
- .photo-search__browse{display:inline-flex;align-items:center;min-height:24px;white-space:nowrap;border:0;font:700 13px/1.3 var(--font-display);color:var(--color-brand-700)!important}
+ .photo-search__browse{display:inline-flex;position:relative;align-items:center;min-height:26px;white-space:nowrap;border:0;font:700 13px/1.3 var(--font-display);color:var(--color-brand-700)!important}
  .photo-search__browse:hover{text-decoration:underline}
  #photo-explore-title{scroll-margin-top:24px}
 }
@@ -11786,7 +11798,7 @@ img[data-journal-src],img.journal-photo-pending,img.journal-photo-failed{opacity
 html #main>.photo-explore{margin:16px 0 0!important;padding:0 var(--opening-gutter);border:0;background:#fff}
 .travel-timeline.travel-timeline #main>.travel-archive-heading{margin-top:0!important;border-bottom:0!important}
 .travel-timeline .travel-atlas--map .photo-explore__map-heading{margin-top:46px;padding-top:0;border-top:0}
-@media(min-width:737px){html #main>.photo-explore{margin-top:63px!important}.travel-timeline.travel-timeline #main>.travel-archive-heading{padding-top:11px!important}.travel-timeline .travel-atlas--map .photo-explore__map-heading{margin-top:32px}}
+@media(min-width:737px){html #main>.photo-explore{margin-top:63px!important}.travel-timeline.travel-timeline #main>.travel-archive-heading{padding-top:11px!important;padding-bottom:6px!important}.travel-timeline .travel-atlas--map .photo-explore__map-heading{margin-top:32px}}
 @media(min-width:981px){.travel-map:not(.is-fullscreen) .travel-map__place{font-size:.625rem}}
 /* Desktop: the timeline is on the first screen, so it opens at its final size. Before travel-chronology.js runs,
    the heading drops its static label and "Newest first" and keeps the Show all button's 48px, and the timeline keeps

@@ -480,7 +480,11 @@ test('the four phone links jump directly to a demo', async ({ page }) => {
   await expect(page).toHaveURL(/#finance-tracker$/);
   await expect(page.locator('#finance-title')).toBeInViewport();
   await expect(picker).toBeVisible();
+  const back = page.locator('#finance-tracker .pj-up');
+  await back.click();
+  await expect(picker).toBeInViewport();
   await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(back).toBeHidden();
   await expect(picker).toBeHidden();
 });
 
