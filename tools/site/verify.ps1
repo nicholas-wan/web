@@ -1448,16 +1448,16 @@ if ($customCss -notmatch '(?s)@media screen and \(max-width: 980px\).*?\.page-sk
 if ($skillsHtml -notmatch 'id="tech-stack-title">Tech stack</h2>' -or [regex]::Matches($skillsHtml, '<li><i class="fa[bs] fa-').Count -ne 9 -or $skillsHtml -notmatch [regex]::Escape((Get-DistAssetRef 'assets/css/icons.css')) -or $skillsHtml -match 'font-awesome/|fontawesome\.com|Tools I work with' -or $skillsHtml -notmatch '>LangGraph</strong>' -or $skillsHtml -notmatch '>Microsoft 365</strong>') { throw "Skills page must include nine consistent self-hosted technology icons without a secondary heading." }
 # Keep the examples with the right capabilities. Browser tests check their rendered length.
 $skillSummaries = @{
-    product = 'I decide which steps in a threat hunt to automate and where analysts take over.'
-    ai = 'I replay the same cases across AI models to compare their reasoning and conclusions.'
-    technical = 'I build analyst tools from the React interface down to the PostgreSQL schema.'
-    security = 'I built a review queue for Splunk findings that keeps a history of each decision.'
+    product = 'I set the product roadmap and decide where agents act and where analysts take over.'
+    ai = 'I compare models on the same cases and check whether the evidence supports each finding.'
+    technical = 'I build and maintain two Telegram bots and two web apps with Claude Code and Codex.'
+    security = 'I built a queue where analysts review Splunk findings and record their decisions.'
 }
 foreach ($key in $skillSummaries.Keys) {
     $sentence = [regex]::Escape($skillSummaries[$key])
     if ($skillsHtml -notmatch ('id="toolkit-' + $key + '-detail">\s*<p>' + $sentence + '</p>')) { throw "Missing Skills example for $key." }
 }
-if (-not $skillsHtml.Contains('<p>My team cut the time it takes to plan a threat hunt from days to hours.</p>') -or $skillsHtml -match 'Prompt engineering|Workflow automation') { throw "Keep the Skills introduction and specific examples of applied skills." }
+if (-not $skillsHtml.Contains('<p>My team cut the time analysts spend planning a threat hunt from days to hours.</p>') -or $skillsHtml -match 'Prompt engineering|Workflow automation') { throw "Keep the Skills introduction and specific examples of applied skills." }
 if ($skillsHtml -notmatch '(?s)<header class="major skills-heading">.*?<section class="tech-stack".*?<header class="major education-heading">') { throw "Skills and its Tech stack must precede Education in document order." }
 if ($customCss -notmatch '(?s)\.tech-stack__grid\s*\{[^}]*grid-template-columns:\s*repeat\(9' -or $customCss -notmatch '(?s)\.page-skills \.tech-stack\s*\{[^}]*grid-column:\s*1 / -1') { throw "Technology stack must retain its responsive full-width tile layout." }
 if ($customCss -match 'Signal Console redesign|\.page-index #intro' -or $customCss -notmatch '\.page-skills \.skills-heading::before \{' -or $customCss -notmatch '(?s)\.page-experience #agentic-ai\s*\{[^}]*grid-template-columns[^}]*#071315' -or $customCss -notmatch '(?s)\.page-skills #main > \.post\s*\{[^}]*grid-template-columns:\s*1fr' -or $customCss -notmatch '(?s)\.page-skills \.toolkit-card:hover,[^{]*\.page-skills \.toolkit-card:focus-within\s*\{[^}]*box-shadow:\s*none[^}]*transform:\s*none') { throw "The original Work layout and calm Skills-card treatment are not correctly scoped." }

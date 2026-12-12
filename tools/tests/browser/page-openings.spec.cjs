@@ -97,3 +97,20 @@ for (const width of [320, 375, 768, 1024, 1366, 1920]) {
     }
   });
 }
+
+test('section and journal pagers tint only the destination on hover', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  for (const path of ['/skills', '/projects', '/travel_2026_guangzhou']) {
+    await page.goto(path);
+    const links = page.locator('.site-pager__link, .travel-pagination a');
+    await expect(links).toHaveCount(2);
+    for (const link of await links.all()) {
+      const label = link.locator('span');
+      const original = await label.evaluate(el => getComputedStyle(el).color);
+      await link.hover();
+      await expect(link).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+      await expect(label).toHaveCSS('color', original);
+      await expect(link.locator('strong')).toHaveCSS('color', path === '/projects' ? 'rgb(95, 224, 210)' : 'rgb(12, 102, 99)');
+    }
+  }
+});

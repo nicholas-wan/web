@@ -791,7 +791,7 @@ html .page-projects .portfolio-headline h1{color:#ecedf0}
 .page-projects .site-pager{background:#111214}
 .page-projects .site-pager__link>strong{color:#ecedf0}
 .page-projects .site-pager__link>span{color:#8d939c}
-.page-projects .site-pager__link:hover,.page-projects .site-pager__link:focus-visible{background:#ffffff0d}
+.page-projects .site-pager__link:is(:hover,:focus-visible)>strong{color:#5fe0d2}
 .app-demo--squash .sq .sq-chip[hidden]{display:none}
 .page-projects .app-demo .demo-island{background:#000}
 /* Travel Packing's laptop is styled by projects-laptop.js, which loads on wide screens only; until then it stays hidden. */
