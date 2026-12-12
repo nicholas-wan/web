@@ -12,6 +12,7 @@ test('nested missing URLs retain working assets and recovery links', async ({ pa
   expect(failures).toEqual([]);
   const links = page.locator('.homepage-link');
   expect(await links.evaluateAll(items => items.map(a => new URL(a.href).pathname))).toEqual(['/index', '/experience', '/projects', '/travel']);
+  await expect(links.first().locator('.homepage-link__label')).toHaveText('Home');
   await links.first().click();
   await expect(page).toHaveURL(/\/index$/);
   await expect(page.locator('main')).toBeVisible();
@@ -396,6 +397,8 @@ test('About album keeps the portrait frame and supports both arrows', async ({ p
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/index');
   const album = page.getByRole('group', { name: 'Photo album' });
+  await expect(album.locator('img')).toHaveCount(1);
+  expect(await page.evaluate(() => performance.getEntriesByType('resource').some(r => /red-panda-friend|usj6-800|kyoto2-800/.test(r.name)))).toBe(false);
   await album.scrollIntoViewIfNeeded();
   await page.evaluate(() => document.fonts.ready);
   const frame = await album.boundingBox();
@@ -601,4 +604,27 @@ test('the section links have separate tap areas, including on narrow phones', as
       expect(link.right).toBeLessThanOrEqual(width);
     }
   }
+});
+
+test('Mobile defers distant photos without moving the destination when it loads', async ({ browser }) => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+  const hits = [];
+  page.on('request', request => hits.push(request.url()));
+  await page.goto('/travel_2024_australia');
+  const photo = page.locator('.brick img[src*="worldsquare1"]').first();
+  await expect(photo.locator('..')).toHaveClass(/awaiting-photo/);
+  expect(hits.some(url => url.includes('worldsquare1'))).toBe(false);
+  const height = await photo.locator('..').evaluate(e => e.offsetHeight);
+  await photo.evaluate(e => e.parentNode.scrollIntoView({ block: 'center' }));
+  await expect.poll(() => photo.evaluate(e => e.naturalWidth)).toBeGreaterThan(0);
+  expect(await photo.locator('..').evaluate(e => e.offsetHeight)).toBe(height);
+  await page.goto('/personal');
+  await expect(page.locator('img[src*="cats-banner"]').first()).toBeVisible();
+  expect(hits.some(url => /cats-5|ndu2/.test(url))).toBe(false);
+  await page.goto('/projects');
+  await expect(page.locator('.sq-chip').first()).toBeVisible();
+  expect(hits.some(url => url.includes('nag-family'))).toBe(false);
+  await page.goto('/');
+  await expect(page.locator('.site-pager')).toHaveCount(0);
+  await page.close();
 });

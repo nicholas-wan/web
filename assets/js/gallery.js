@@ -125,20 +125,23 @@
      a day jump loaded ~31 at once, the landing photo last; Nov 2026). */
   var warmImage = function (image) {
     if (image.loading !== 'lazy') return;
+    // A swipe or viewer jump can reach a tile before the page observer does.
+    image.parentElement.classList.remove('awaiting-photo');
     image.fetchPriority = 'low';
     image.loading = 'eager';
   };
   if ('IntersectionObserver' in window) {
     var lastY = scrollY, down = true, deferred = new Set(), recheck = null;
+    var openingMargin = document.body.classList.contains('page-travel-journal') ? 560 : 850;
     var wanted = function (rect) {
-      // At the top let native lazy loading handle distant tiles until the first scroll.
-      if (onPhone && !scrollY && rect.top > innerHeight + 850) return false;
+      // Match the journal preview distance in main.js. Event pages have no gate.
+      if (onPhone && !scrollY && rect.top > innerHeight + openingMargin) return false;
       return down ? rect.bottom > -innerHeight / 2 : rect.top < innerHeight * 1.5;
     };
-    var warm = function (image) {
-      deferred.delete(image);
-      warmImage(image);
-      imageWarmup.unobserve(image);
+    var warm = function (target) {
+      deferred.delete(target);
+      warmImage(target.tagName === 'IMG' ? target : target.querySelector('img.content-image'));
+      imageWarmup.unobserve(target);
     };
     var imageWarmup = new IntersectionObserver(function (entries) {
       entries.forEach(function (entry) {
@@ -158,7 +161,11 @@
       }, first ? 0 : 150);
     }, { passive: true });
     images.forEach(function (image) {
-      if (image.loading === 'lazy') imageWarmup.observe(image);
+      if (image.loading !== 'lazy') return;
+      // Offscreen photos have no box until released. Their fixed-ratio
+      // wrapper still intersects, so fast scrolls can warm the next row.
+      var box = image.parentElement;
+      imageWarmup.observe(box.classList.contains('awaiting-photo') ? box : image);
     });
   }
 
@@ -1218,6 +1225,15 @@
     });
     return owner;
   });
+  // Folded stops can be many chapters away. Only give visible rows a source.
+  var routePreview = onPhone && 'IntersectionObserver' in window && new IntersectionObserver(function (entries) {
+    entries.forEach(function (item) {
+      if (!item.isIntersecting) return;
+      var thumb = item.target;
+      thumb.src = thumb.dataset.preview;
+      routePreview.unobserve(thumb);
+    });
+  }, { rootMargin: '350px 0px' });
   stops.forEach(function (entry) {
     var stop = entry.stop;
     var heading = entry.heading;
@@ -1260,7 +1276,10 @@
     thumb.loading = 'lazy';
     thumb.decoding = 'async';
     // A route-only crop can avoid downloading a distant video poster for a tiny square.
-    thumb.src = first.dataset.thumb || stillOf(first);
+    if (routePreview) {
+      thumb.dataset.preview = first.dataset.thumb || stillOf(first);
+      routePreview.observe(thumb);
+    } else thumb.src = first.dataset.thumb || stillOf(first);
     stop.appendChild(thumb);
     stop.classList.add('has-photos');
   });

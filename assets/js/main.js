@@ -12,6 +12,27 @@
 	var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 	var mobileNav = window.matchMedia('(max-width: 980px)');
 
+	// Native lazy loading reaches several screens past the first mobile view.
+	// Reserve the same space until the row is close. Leave all sources intact
+	// for no-script pages, gallery deep links and the full-size viewer.
+	if (mobileNav.matches && 'IntersectionObserver' in window) {
+		var rows = main.querySelectorAll('.page-travel-journal .masonry .brick .content > img.content-image[loading="lazy"], .personal-event-card__image > img:first-child[loading="lazy"], .app-more li > img[loading="lazy"]');
+		if (rows.length) {
+			var nearby = new IntersectionObserver(function(entries) {
+				entries.forEach(function(entry) {
+					if (!entry.isIntersecting) return;
+					entry.target.classList.remove('awaiting-photo');
+					nearby.unobserve(entry.target);
+				});
+			}, {rootMargin: '560px 360px'});
+			rows.forEach(function(image) {
+				var box = image.parentElement;
+				box.classList.add('awaiting-photo');
+				nearby.observe(box);
+			});
+		}
+	}
+
 	// Reveal content once ready; the homepage waits for load (its intro).
 	function revealPage() {
 		window.setTimeout(function() {
@@ -46,7 +67,7 @@
 	var returnToTop = document.getElementById('return-to-top'), foot = document.getElementById('footer');
 	var chromeFrame = null;
 	// Both floating controls follow the same direction threshold.
-	var lastY = window.scrollY, readingDown = false;
+	var lastY = 0, readingDown = false;
 	function stepAway(y) {
 		if (Math.abs(y - lastY) < 8) return;
 		readingDown = y > lastY;

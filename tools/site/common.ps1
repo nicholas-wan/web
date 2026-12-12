@@ -66,5 +66,9 @@ function Remove-JsCommentLines([string]$Js) {
         $rest = $line.Substring($close + 2)
         if ($rest.Trim().Length -gt 0) { [void]$kept.Append($line.Substring(0, $line.Length - $trimmed.Length) + $rest.TrimStart()) }
     }
-    return [regex]::Replace($kept.ToString(), '\n{3,}', "`n`n")
+    # Indentation can be significant inside templates and continued strings.
+    # Only trim files that have neither. Preserve all statement boundaries.
+    $runtime = $kept.ToString()
+    if ($runtime -notmatch '`|\\\r?\n') { $runtime = [regex]::Replace($runtime, '(?m)^[ \t]+', '') }
+    return [regex]::Replace($runtime, '\n{3,}', "`n`n")
 }

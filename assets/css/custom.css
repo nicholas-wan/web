@@ -11351,3 +11351,12 @@ body.page-home #intro h1 em { font: normal .86em Book,serif; letter-spacing: -.0
   #intro .portfolio-hero__actions li:first-child .portfolio-hero__cta { background: #99efdc; color: #082122 !important; box-shadow: none }
   #intro .portfolio-hero__actions li:first-child .portfolio-hero__cta * { color: inherit !important }
 }
+
+/* Match the existing phone tile sizes before their native lazy images enter layout. */
+@media (max-width:736px) {
+  .page-travel-journal .masonry .content.awaiting-photo > img.content-image { display:none }
+  .page-travel-journal .masonry .content.awaiting-photo::before { content:""; display:block; aspect-ratio:4/3; background:#edf2f2 }
+}
+@media (max-width:980px) {
+  .personal-event-card__image.awaiting-photo > img:first-child { display:none }
+}

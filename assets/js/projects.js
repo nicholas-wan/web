@@ -2,21 +2,18 @@
 const pjVisible = (d, f = .85) => { const b = d.getBoundingClientRect(); return Math.max(0, Math.min(innerHeight, b.bottom) - Math.max(0,b.top)) / Math.min(b.height, innerHeight) >= f; };
 /* Each sample app boots within 500px of the viewport. */
 function projectsDemo(selector, init) {
-	const roots = [...document.querySelectorAll(selector)];
-	const boot = root => { if (!root.dataset.initialized) { root.dataset.initialized='1'; init(root); } };
-	roots.forEach(root => {
-		const card = root.closest('.app-card');
-		card.addEventListener('focusin', () => boot(root), {once:true});
-		card.addEventListener('click', () => boot(root), {once:true,capture:true});
-	});
+	const root = document.querySelector(selector);
+	const boot = () => { if (!root.dataset.initialized) { root.dataset.initialized='1'; init(root); } };
+	const card = root.closest('.app-card');
+	card.addEventListener('focusin', boot, {once:true});
+	card.addEventListener('click', boot, {once:true,capture:true});
 	const io = new IntersectionObserver(entries => entries.forEach(e => {
-		if (e.isIntersecting) { boot(e.target); io.unobserve(e.target); }
+		if (e.isIntersecting) { boot(); io.disconnect(); }
 	}), {rootMargin:'500px'});
-	roots.forEach(root => io.observe(root));
+	io.observe(root);
 }
 const MO = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' '), WD = 'Sun Mon Tue Wed Thu Fri Sat'.split(' ');
 const pjStill = matchMedia('(prefers-reduced-motion: reduce)'), pjFocus = el => el && el.focus({ preventScroll: true });
-const pjReady = f => document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', f) : f();
 /* SquashBot demo in its own words (src). "Now" is the coming Friday, 9:41am. */
 (() => {
 'use strict';
@@ -39,7 +36,6 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const tag = (n) => `<span class="sq-at">${n}</span>`;
 const free = (b) => b.cap - b.ppl.length;
 const named = (b) => b.ppl.filter(Boolean);
-const LOGO = '<svg viewBox="0 0 30 30" width="30" height="30"><g transform="translate(17.4 10.6) rotate(40)" fill="none"><ellipse rx="4.7" ry="6.5" fill="#2e3439"/><path d="M0-5.6V5.6M-4 0h8M-2.4-4.8v9.6M2.4-4.8v9.6" stroke="#79828a" stroke-width=".4"/><ellipse rx="4.7" ry="6.5" stroke="#f2f4f5" stroke-width="1.4"/><path d="M-2.2 6 0 10.4 2.2 6" stroke="#f2f4f5" stroke-width="1.2"/><path d="M0 10.6v6.2" stroke="#5a6067" stroke-width="2.8" stroke-linecap="round"/></g><circle cx="23.4" cy="22.4" r="2.3" fill="#141618" stroke="#50565c" stroke-width=".6"/><circle cx="24" cy="21.7" r=".45" fill="#f5c542"/></svg>';
 const TICKS = '<svg viewBox="0 0 16 11" width="15" height="10"><path d="M1 5.8l2.8 2.8L10 2.2M6.4 8.6l.2.2L13 2.2" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>';
 
 const intent = (t) => (/\b(?:courts?|crt|squash|book(?:ed|ing)?)\b/.test(t) ? /\d|\b(?:today|tonight|tomorrow|tmr)\b/.test(t)
@@ -133,7 +129,7 @@ function init(root) {
 			? `<div>${l}${i === a.length - 1 ? '<span class="sq-sp"></span>' : ''}</div>` : '<div class="sq-gap"></div>')).join('')
 		}</div><span class="sq-tm">${m.time || '9:41'}${m.me ? TICKS : ''}</span></div>${kb ? `<div class="sq-kb">${m.kb.map((r) => `<div class="sq-kr">${
 			r.map((k) => `<button type="button" class="sq-key" data-a="${k.a}">${k.t}</button>`).join('')}</div>`).join('')}</div>` : ''
-		}${m.me ? '' : `<span class="sq-av" aria-hidden="true">${LOGO}</span>`}`;
+		}${m.me ? '' : `<span class="sq-av" aria-hidden="true"><img width="30" height="30" alt="" src="images/projects/icon-squashbot.webp"></span>`}`;
 	}
 	function regroup() {
 		S.msgs.forEach((m, i, a) => {
@@ -423,8 +419,7 @@ function init(root) {
 	root.addEventListener('demo:reset', build);
 }
 
-const boot = () => projectsDemo('.app-demo--squash', init);
-pjReady(boot);
+projectsDemo('.app-demo--squash', init);
 })();
 
 
@@ -666,251 +661,49 @@ function setup(root) {
 	renderChat();
 }
 
-const init = () => projectsDemo('.app-demo--nag', setup);
-pjReady(init);
+projectsDemo('.app-demo--nag', setup);
 })();
 
 
-/* Finance demo: the app's phone tabs (app/index.html) and words; data invented. */
+/* The Finance interface is only needed close to its phone or after selection. */
 (() => {
-const NW = [112840, 113730, 114570, 114040, 115740, 116880, 117790, 117110, 119010, 121820, 122210, 123456];
-/* Statements run to E, the end of last month. */
-const E = new Date; E.setDate(0);
-const SY = E.getFullYear(), SM = E.getMonth(), mo = (k, y) => { const t = SY * 12 + SM + k; return MO[t % 12] + (y ? ' ' + (t / 12 | 0) : ''); };
-const ST = mo(0, 1), LAST = E.getDate() + ' ' + ST, MONTHS = NW.map((_, i) => mo(i - 11, 1));
-const wd = d => WD[new Date(SY, SM, d).getDay()] + ` ${d} ` + mo(0);
-const LO = Math.min(...NW), Y = v => 52 - (v - LO) / (Math.max(...NW) - LO) * 46;
-const F = [0, 2].map(d => new Intl.NumberFormat('en-SG', { minimumFractionDigits: d, maximumFractionDigits: d }));
-
-/* Amounts read "S$1,234"; M adds the markup Hide amounts masks. */
-const money = (n, d, sign) => (sign ? '+' : '') + 'S$' + F[d ? 1 : 0].format(n);
-const M = h => h.replace(/S\$([\d,.]*\d)/g, '<span class="f-m">S$<span class="f-d">$1</span></span>');
-const icon = (id, c = '') => `<svg class="f-ic ${c}" aria-hidden="true"><use href="#fi-${id}"/></svg>`;
-const rows = s => s.split(';').map(r => r.split('|'));
-
-const CATS = [
-	['food', 'Food &amp; dining', 288, 'Watami 30 74.56|Starbucks 22 18.4|Ya Kun 18 5.04|McDonald’s 11 32.8|Watami 4 100'],
-	['transport', 'Transport', 104, 'SimplyGo 31 24.96|Grab 24 11.44|TADA 19 7.6|Grab 16 8.8|SimplyGo 8 23.2|Grab 3 8'],
-	['travel', 'Travel', 180, 'Trip.com 27 164.8|KKday 27 67.2|Klook 14 16'],
-	['delivery', 'Grab + Foodpanda', 224, 'GrabFood 29 67.32|Foodpanda 23 37.08|GrabFood 15 56.6|GrabFood 9 25.92|Foodpanda 2 29.08'],
-	['games', 'Games', 120, 'Steam 26 47.92|HoYoverse 20 18.48|Kuro Games 13 35.2|Steam 5 50.4'],
-	['flag', 'Possible card testing', 0, 'G2G 27 4.9|Xsolla 27 12.3|ZeusX 27 19.5']
-].map(([k, n, t, s]) => {
-	const c = { k, n, t }, tx = c.tx = s.split('|').map(r => { const p = r.split(' '), amt = +p.pop(), day = Math.min(+p.pop(), E.getDate()); return { who: p.join(' '), day, amt, c }; });
-	const v = c.v = Math.round(c.x = tx.reduce((a, r) => a + r.amt, 0)), pc = Math.round((v - t) / t * 100);
-	c.tone = Math.abs(pc) < 5 ? '' : pc > 0 ? 'f-bad' : 'f-good';
-	c.vs = (Math.abs(pc) < 5 ? 'in line with' : (pc > 0 ? '+' : '−') + Math.abs(pc) + '% vs') + ' typical ' + money(t);
-	return c;
-});
-const FLAG = CATS.pop();
-FLAG.tone = 'f-bad';
-FLAG.vs = '3 small charges (S$20.00 or less each) on one day from 3 merchants never seen before, S$36.70 in total';
-const TOTAL = CATS.reduce((a, c) => a + c.v, 0);
-const ALL = CATS.concat(FLAG).flatMap(c => c.tx).sort((a, b) => b.day - a.day);
-/* Per person: premiums, cash %, policies, past, shortfall; cover needed, in force (S$k): death, TPD, CI. */
-const INS = [[1296, 58, 4, '1 past', 'S$60k on critical illness', 240, 260, 240, 260, 120, 60], [872, 71, 3, 'none past', 'S$40k on death and S$40k on TPD', 160, 120, 160, 120, 100, 100]];
-/* Home register; 1 needs info, 2 covered, 3 no active cover. */
-const HOME = rows(`FortyTwo sofa|1|Cost to confirm|;Hitachi fridge|2|Ends 2 ${mo(4, 1)}|S$860;Daikin aircon|2|Ends 14 ${mo(17, 1)}|S$1,712;Rinnai hob|2|Ends 20 ${mo(32, 1)}|S$344;Bosch washer|3|Expired · 9 ${mo(-2, 1)}|S$476`);
-
-const row = (attrs, cls, ico, title, sub, end, tag = 'button') => `<${tag} class="f-row ${cls}" ${attrs}><span class="f-ico">${icon(ico)}</span><span class="f-rt"><span>${title}</span><span>${sub}</span></span>${end}${tag < 'c' ? icon('right', 'f-chev') : ''}</${tag}>`;
-const info = (ico, title, sub, end) => row('', '', ico, title, sub, `<span class="f-rv">${end}</span>`, 'div');
-const LOGO = 'Grab Foodpanda Klook Steam SimplyGo Ya Trip FortyTwo Hitachi Daikin Rinnai Bosch Watami Starbucks McDonald TADA KKday HoYoverse Kuro G2G Xsolla ZeusX'.split(' ');
-const line = (cls, who, sub, end, tag = 'div') => `<${tag} class="f-tr ${cls}"><span class="f-ini" style="--h:${[...who].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) % 360, 7)};--i:${LOGO.findIndex(n => who.startsWith(n))}" aria-hidden="true">${who[0]}</span><span class="f-tn"><span>${who}</span><span>${sub}</span></span><span class="f-ta">${end}</span></${tag.slice(0, 6)}>`;
-const txs = list => `<div>${list.map((r, i) =>
-	(i && list[i - 1].day === r.day ? '' : `<div class="f-day">${wd(r.day)}</div>`) +
-	line('c-' + r.c.k, r.who, r.c === FLAG ? 'New merchant' : r.c.n, '−' + money(r.amt, 2), r.c === FLAG ? 'button data-act="risk"' : 'div')).join('')}</div>`;
-const T = t => `<div class="f-title">${t}</div>`;
-const seg = (names, on, c = 'f-seg', b = 0) => `<div class="${c}">${names.map((n, i) => `<button data-sub="${i + b}" aria-pressed="${i + b === on}">${n}</button>`).join('')}</div>`;
-const tiles = t => `<div class="f-stats">${t.map(([l, v, s = '']) => `<span>${l}<b>${v}</b><small>${s}</small></span>`).join('')}</div>`;
-const card = (lbl, fig, note) => `<div class="f-card"><span class="f-lbl">${lbl}</span><span class="f-fig">${fig}</span><span class="f-note">${note}</span></div>`;
-const hero = () => {
-	const line = NW.map((v, i) => (i ? 'L' : 'M') + (i * 300 / 11).toFixed(1) + ' ' + Y(v).toFixed(1)).join('');
-	return `<div class="f-worth"><span class="f-lbl">Your net worth</span><span class="f-fig">${money(NW[11])}</span>
-<span class="f-chg"><span class="f-pill">${money(NW[11] - NW[9], 0, 1)} since your visit on 14 ${mo(-2)}</span><span>${money(NW[11] - NW[0], 0, 1)} <span class="f-good">(+${((NW[11] - NW[0]) / NW[0] * 100).toFixed(1)}%)</span> since 8 ${MONTHS[0]}</span></span>
-<div class="f-spark" tabindex="0" role="slider" aria-label="Net worth by month" aria-valuemin="0" aria-valuemax="11">
-<svg viewBox="0 0 300 56" preserveAspectRatio="none" aria-hidden="true"><path d="${line}L300 56L0 56Z"/><path d="${line}"/><line y1="0" y2="56"/></svg></div>
-<span class="f-axis"><span>${MONTHS[0]}</span><span>${MONTHS[11]}</span></span></div>`;
-};
-const PAGES = {
-	overview: () => T('Overview') + `
-<div class="f-ok">${icon('ok')}186 rows checked against their statements</div>${hero()}
-<div class="f-list">${row('data-cat="flag"', 'is-bad', 'flag', 'Needs attention', 'Possible card testing', '<span class="f-badge">1</span>')}
-${row('data-tab="spending"', '', 'spending', 'Key spending', ST + ' against typical', `<span class="f-rv">${money(TOTAL)}</span>`)}</div>
-<div class="f-card f-pv"><span class="f-lbl">Last 3 statements · ${mo(-2, SM < 2)}–${ST}</span>${tiles([['Income', 'S$9,840'], ['Spent on cards', 'S$3,816'], ['Invested', 'S$2,400']])}
-<span class="f-note">Card spending S$1,272 a month, <span class="f-good">6% lower</span> than the three statements before.</span></div>`,
-	/* The eye hides all of Wealth, as privacy.js hides #pane-wealth. */
-	wealth: s => T('Wealth') + seg(['Income', 'Net worth', 'Investments'], s) + `<div class="f-page f-pv">${[
-		`<div class="f-card"><span class="f-lbl">Income outlook · salary credits through ${ST}</span>${tiles([[SY + ' take-home pay so far', money(2686 * (SM + 1)), '+4.2% vs same period ' + (SY - 1)], [SY + ' take-home forecast', 'S$34,760', 'S$32,240 floor']])}</div>
-<div class="f-card"><span class="f-lbl">Long-range forecast · 5% midpoint</span>${tiles([3, 5, 10].map(y => [y + ' years', money(34760 * 1.05 ** y), 'in ' + (SY + y)]))}</div>`,
-		hero() + `<div class="f-list">${info('up', 'Assets', 'Cash, CPF, investments, property', 'S$253,456')}${info('statements', 'Liabilities', 'Home loan', 'S$130,000')}</div>`,
-		card('Portfolio · 2 accounts', 'S$51,360', '<span class="f-pill">+S$3,940 (+8.3%)</span> past year') +
-		`<div class="f-list">${info('wallet', 'Interactive Brokers', `statements to ${LAST} · <span class="f-good">✓ numbers tally</span>`, '+S$3,648')}${info('wallet', 'SRS', 'Phillip Securities (POEMS) · statement to ' + LAST, '+S$292')}</div>`
-	][s]}</div>`,
-	insurance: s => {
-		const [p, cash, n, past, short, ...g] = INS[s], gap = i => g[i * 2] - g[i * 2 + 1];
-		return T('Insurance') + seg(['You', 'Partner'], s) + `<div class="f-why">Cover short ${short}</div>
-${tiles([['Total premiums', money(p), `${cash}% cash · ${100 - cash}% CPF`], ['Active policies', n, past]])}<div class="f-card"><span class="f-lbl">Where the cover falls short</span>${['Death', 'TPD', 'Critical illness'].map((b, i) => `<div class="f-gap">${b}<span class="f-${gap(i) > 0 ? 'bad">Short S$' + gap(i) + ',000' : 'good">Covered'}</span><i style="--w:${Math.min(100, g[i * 2 + 1] / g[i * 2] * 100)}%"></i></div>`).join('')}</div>`;
-	},
-	home: s => T('Home') + card('Your home · 5 items', 'S$3,392', 'Recorded home costs · 4 priced · 1 unpriced') +
-		seg(['Needs info', 'Covered', 'No active cover'].map((n, i) => `${n}<b><i class="k${i + 1}"></i>${HOME.filter(h => h[1] == i + 1).length}</b>`), s, 'f-chips', 1) + `<div>${HOME.filter(h => !s || h[1] == s).map(([n, k, w, v]) => line('k' + k, n, w, v)).join('')}</div>`,
-	activity: s => T('Activity') + seg(['Transactions', 'Games'], s) + `<div class="f-cnt">${s ? '4 purchases' : ALL.length + ' card transactions'}<b>${money(s ? CATS[4].v : TOTAL + FLAG.x)} spent</b></div>${txs(s ? CATS[4].tx : ALL)}`,
-	spending: () => `<div class="f-title">Key spending</div><div class="f-hint">${ST} (bar) against your typical statement (tick). Tap one for its charges.</div>
-<div class="f-list">${CATS.map(c => `<button class="f-row f-key c-${c.k}" data-cat="${c.k}"><span class="f-ico">${icon(c.k)}</span><span class="f-kn">${c.n}</span><span class="f-rv">${money(c.v)}</span>${icon('right', 'f-chev')}<span class="f-kd ${c.tone}">${c.vs}</span><span class="f-kb" aria-hidden="true"><i style="width:${c.v / 3.6}%"></i><b style="left:${c.t / 3.6}%"></b></span></button>`).join('')}</div>`,
-	cat: c => `<div class="f-title">${c.n}</div><div class="f-sum">${money(c.x, 2)}</div><div class="f-hint ${c === FLAG ? 'f-bad' : ''}">${c === FLAG ? wd(27) + ' · tap a charge for its check' : `${c.tx.length} charges in ${ST} · <span class="${c.tone}">${c.vs}</span>`}</div>${txs(c.tx)}`
-};
-
-function init(root) {
-	const fd = root.querySelector('.fd');
-	if (!fd || fd.dataset.ready) return;
-	fd.dataset.ready = 1;
-	const $ = s => fd.querySelector(s);
-	const scroll = $('.f-scroll'), wrap = $('.f-sheet-wrap'), sheet = $('.f-sheet'), finger = $('.f-finger'), eye = $('[data-act="eye"]');
-	const still = () => pjStill.matches;
-	let tab, cat, sub, opener, savedTop = 0, timers = [], raf = 0, playing = false, touched = false, scrub;
-
-	function render(push) {
-		const c = cat && CATS.concat(FLAG).find(x => x.k === cat);
-		$('.f-top').hidden = !!c; $('.f-bar').hidden = !c && tab !== 'spending';
-		$('.f-back span').textContent = c && c !== FLAG ? 'Key spending' : 'Overview';
-		scroll.innerHTML = M(`<div class="f-page${push && !still() ? ' is-push' : ''}">${c ? PAGES.cat(c) : PAGES[tab](sub[tab] ?? +(tab === 'wealth'))}</div>`);
-		fd.querySelectorAll('.f-tab').forEach(t => t.setAttribute('aria-pressed', t.dataset.tab === (tab === 'spending' ? 'overview' : tab)));
-		scrub = $('.f-spark') && bindScrub();
-	}
-	function go(t) { tab = t; cat = null; render(); scroll.scrollTop = 0; }
-
-	function bindScrub() {
-		const worth = $('.f-worth'), spark = $('.f-spark'), fig = $('.f-fig'), axis = $('.f-axis'), mk = $('line');
-		const rest = [fig.innerHTML, axis.innerHTML];
-		let idx = 11, down = false;
-		const at = i => {
-			idx = Math.max(0, Math.min(11, i));
-			const x = idx * 300 / 11;
-			mk.setAttribute('x1', x); mk.setAttribute('x2', x);
-			worth.classList.add('is-scrub');
-			fig.innerHTML = M(money(NW[idx]));
-			axis.innerHTML = `<span class="f-at">${MONTHS[idx]}</span>`;
-			aria(idx);
-		};
-		const aria = i => { spark.setAttribute('aria-valuenow', i); spark.setAttribute('aria-valuetext', MONTHS[i] + ', ' + money(NW[i])); };
-		const end = () => { down = false; idx = 11; worth.classList.remove('is-scrub'); fig.innerHTML = rest[0]; axis.innerHTML = rest[1]; aria(11); };
-		const fromX = x => { const b = spark.getBoundingClientRect(); at(Math.round(Math.min(1, Math.max(0, (x - b.left) / b.width)) * 11)); };
-		spark.addEventListener('pointerdown', e => { down = true; try { spark.setPointerCapture(e.pointerId); } catch (_) {} fromX(e.clientX); });
-		spark.addEventListener('pointermove', e => { if (down) fromX(e.clientX); });
-		['pointerup', 'pointercancel'].forEach(t => spark.addEventListener(t, () => { if (down) end(); }));
-		spark.addEventListener('keydown', e => {
-			const k = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key];
-			if (k) { e.preventDefault(); at((worth.classList.contains('is-scrub') ? idx : 11) + k); } else if (e.key === 'Escape') end();
-		});
-		spark.addEventListener('blur', end);
-		end();
-		return { at, end };
-	}
-
-	/* The check drawer in the app's words; a paired phone is a read-only copy. */
-	function openSheet(user) {
-		opener = user;
-		sheet.innerHTML = `<div class="f-sh"><span><b>Medium priority check</b><span class="f-hint">${wd(27)} · 3 charges</span></span><button class="f-done" data-act="close">Done</button></div>
-<p class="f-why">${FLAG.vs}</p><p class="f-hint">Refunds are netted before this check. This is an anomaly, not a fraud verdict.</p>
-<button class="f-rec" disabled>I recognize this</button><div class="f-res is-no" role="status"><b>Read-only copy</b>Open Finances on the computer to save this.</div>`;
-		if (user) sheet.setAttribute('aria-modal', 'true'); else sheet.removeAttribute('aria-modal');
-		wrap.hidden = false;
-		if (user) $('.f-done').focus();
-	}
-	function closeSheet() {
-		if (wrap.hidden) return;
-		wrap.hidden = true; sheet.innerHTML = '';
-		pjFocus(opener);
-		opener = null;
-	}
-
-	fd.addEventListener('click', e => {
-		const t = e.target.closest('[data-act],[data-tab],[data-cat],[data-sub]');
-		if (!t) return;
-		const a = t.dataset.act;
-		if (a === 'eye') {
-			const on = fd.classList.toggle('is-masked');
-			eye.setAttribute('aria-pressed', on);
-			eye.setAttribute('aria-label', on ? 'Show amounts' : 'Hide amounts');
-			eye.firstChild.firstChild.setAttribute('href', on ? '#fi-eye-off' : '#fi-eye');
-		} else if (a === 'back') {
-			const k = cat; cat = null; if (!k || k === 'flag') go('overview'); else render(); scroll.scrollTop = savedTop;
-			pjFocus(k ? $(`[data-cat="${k}"]`) : $('[data-tab="spending"]'));
-		} else if (a === 'close') closeSheet();
-		else if (a === 'risk') openSheet(t);
-		else if (t.dataset.tab) { go(t.dataset.tab); pjFocus($(`.f-tab[data-tab="${tab === 'spending' ? 'overview' : tab}"]`)); }
-		else if (t.dataset.sub) { const i = +t.dataset.sub; sub[tab] = sub[tab] === i ? null : i; render(); $(`[data-sub="${i}"]`).focus(); }
-		else { savedTop = scroll.scrollTop; cat = t.dataset.cat; render(1); scroll.scrollTop = 0; $('.f-back').focus(); }
+const app = document.querySelector('.app-demo--finance');
+const card = app.closest('.app-card');
+let pending;
+function prepare() {
+	if (pending) return pending;
+	app.setAttribute('aria-busy', 'true');
+	const panel = app.querySelector('.f-scroll');
+	panel.textContent = 'Loading sample statements…';
+	pending = import(new URL(app.dataset.module, document.baseURI)).then(({default: init}) => {
+		init(app);
+		app.dataset.initialized = '1';
+		app.removeAttribute('aria-busy');
+		io.disconnect();
+		document.dispatchEvent(new Event('scroll'));
+	}).catch(() => {
+		pending = null;
+		app.removeAttribute('aria-busy');
+		panel.innerHTML = '<button class="f-row" type="button">Retry sample data</button>';
 	});
-	fd.addEventListener('keydown', e => {
-		if (!wrap.hidden && (e.key === 'Escape' || (e.key === 'Tab' && opener))) { e.preventDefault(); if (e.key === 'Tab') $('.f-done').focus(); else closeSheet(); }
-		else if (e.key === 'Escape' && cat) $('.f-back').click();
-	});
-
-	const later = (ms, fn) => timers.push(setTimeout(fn, ms)), fc = (c, on) => finger.classList.toggle(c, on);
-	const place = (el, fx) => {
-		const r = fd.getBoundingClientRect(), b = el.getBoundingClientRect(), k = fd.offsetWidth / r.width || 1;
-		finger.style.setProperty('--finger-x', (b.left - r.left + b.width * fx) * k + 'px');
-		finger.style.setProperty('--finger-y', (b.top - r.top + b.height / 2) * k + 'px');
-	};
-	const sweep = (from, to, ms, done) => {
-		const t0 = performance.now();
-		fc('is-drag', 1);
-		const step = now => {
-			const p = Math.min(1, (now - t0) / ms), x = from + (to - from) * (p < .5 ? 2 * p * p : 1 - (2 - 2 * p) ** 2 / 2);
-			place($('.f-spark'), x / 11);
-			scrub.at(Math.round(x));
-			if (p < 1) raf = requestAnimationFrame(step); else { fc('is-drag', 0); done(); }
-		};
-		raf = requestAnimationFrame(step);
-	};
-	const tap = (sel, ms, fn) => {
-		later(ms, () => place($(sel), .5));
-		later(ms + 350, () => fc('is-on', 1));
-		later(ms + 550, () => fc('is-down', 1));
-		later(ms + 700, () => { fc('is-down', 0); fc('is-on', 0); fn(); });
-	};
-	function play() {
-		if (playing || touched || still()) return;
-		playing = true;
-		later(250, () => { place($('.f-spark'), 1); fc('is-on', 1); });
-		later(650, () => {
-			fc('is-down', 1);
-			sweep(11, 3, 1500, () => sweep(3, 7, 650, () => {
-				later(250, () => { fc('is-down', 0); scrub.end(); });
-				tap('[data-cat="flag"]', 350, () => { cat = 'flag'; render(1); });
-				tap('[data-act="risk"]', 2000, openSheet);
-				tap('.f-done', 5600, closeSheet);
-				tap('.f-back', 6800, () => go('overview'));
-				later(7700, () => playing = false);
-			}));
-		});
-	}
-	function stop() {
-		touched = true;
-		if (!playing) return;
-		playing = false;
-		timers.forEach(clearTimeout); timers = [];
-		cancelAnimationFrame(raf);
-		finger.className = 'f-finger';
-		if (scrub) scrub.end();
-	}
-	root.addEventListener('demo:stop', stop);
-
-	function reset() {
-		playing = true; stop(); touched = false;
-		opener = null; closeSheet();
-		if (fd.classList.contains('is-masked')) eye.click();
-		sub = {}; go('overview');
-	}
-	root.addEventListener('demo:visible', play);
-	root.addEventListener('demo:reset', reset);
-	reset();
+	return pending;
 }
-
-const boot = () => projectsDemo('.app-demo--finance', init);
-pjReady(boot);
+const io = new IntersectionObserver(entries => {
+	if (entries.some(e => e.isIntersecting)) prepare();
+}, {rootMargin:'900px 0px'});
+io.observe(card);
+const tab = document.getElementById('tab-finance-tracker');
+tab.addEventListener('pointerenter',prepare,{once:true});
+tab.addEventListener('focus',prepare,{once:true});
+card.addEventListener('focusin',prepare);
+card.addEventListener('click',e => {
+	if (app.dataset.initialized) return;
+	const action = e.target.closest('.pj-try, .f-tab, [data-act="eye"]');
+	prepare().then(() => { if (action && app.dataset.initialized && !card.hidden) action.click(); });
+	if (action) e.stopPropagation();
+},true);
+if (location.hash === '#finance-tracker') prepare();
 })();
-
 
 /* Packing demo: items and rules from data/seed.json, quantities as computeQty. */
 (() => {
@@ -983,7 +776,9 @@ function init(root) {
 		const left = all.filter(i => i.ess && !i.packed).length, bar = $('.pk-bar'), note = $('.pk-note');
 		const nightsLabel=count(S[S.key].nights, 'night').replace(/^\d+/, '<b>$&</b>');
 		if ($('.pk-nlabel').innerHTML !== nightsLabel) $('.pk-nlabel').innerHTML=nightsLabel;
-		$('.pk-wet').textContent = S.normal.nights > 1 ? `rain on 2 of ${S.normal.nights + 1} days` : 'rain every day';
+		const ready = n === all.length, normal = S.key === 'normal', days = normal ? 12 : 40;
+		$('.pk-status-title').textContent = ready ? 'All packed' : days + ' days to go';
+		$('.pk-wet').textContent = ready ? 'Leaves in ' + days + ' days' : normal ? (S.normal.nights > 1 ? 'Chengdu · rain on 2 of ' + (S.normal.nights + 1) + ' days' : 'Chengdu · rain every day') : 'Last call opens the day before';
 		$('.pk-plabel').innerHTML = `<b>${n}</b> of ${all.length} packed`;
 		bar.style.setProperty('--fill', pct + '%');
 		bar.setAttribute('aria-valuenow', pct);
@@ -1095,8 +890,15 @@ function init(root) {
 	render();
 }
 
-const start = () => { projectsDemo('.app-demo--packing', init); if (innerWidth > 1099) new Set([...document.querySelectorAll('[data-script]')].map(f => f.dataset.script)).forEach(src => document.head.append(Object.assign(document.createElement('script'), { src }))); };
-pjReady(start);
+projectsDemo('.app-demo--packing', init);
+const wide = matchMedia('(min-width:1100px)');
+function companions(){
+ if (!wide.matches) return;
+ wide.removeEventListener('change',companions);
+ new Set([...document.querySelectorAll('[data-script]')].map(f => f.dataset.script)).forEach(src => document.head.append(Object.assign(document.createElement('script'), { src })));
+}
+wide.addEventListener('change',companions);
+companions();
 })();
 
 
@@ -1131,7 +933,7 @@ function show(i, focus) {
 }
 let auto = false, over = false;
 // Turns itself while 85% of the phone shows, pointer off phone and rail; a click or key ends it.
-function hold() { rail.classList.toggle('is-hold', !!over || !pjVisible(cards[cur].querySelector('.app-demo'))); }
+function hold() { if (wide.matches) rail.classList.toggle('is-hold', !!over || !pjVisible(cards[cur].querySelector('.app-demo'))); }
 function rotate(on) {
 	auto = on;
 	rail.classList.toggle('is-auto', !!on);
@@ -1176,7 +978,7 @@ function choose() {
 	if (active || paused || motion.matches || document.hidden) return;
 	const wait = busyAt + 8000 - Date.now();
 	if (busy && wait > 0 && pjVisible(busy)) { settle = setTimeout(choose, wait); return; }
-	const d = demos.find(d => !d.dataset.seen && !d.dataset.user && pjVisible(d, .7));
+	const d = demos.find(d => d.dataset.initialized && !d.dataset.seen && !d.dataset.user && pjVisible(d, .7));
 	if (!d) return;
 	active=d; d.dataset.playing='1'; d.dataset.seen='1';
 	emit(d,'demo:reset'); emit(d,'demo:visible');

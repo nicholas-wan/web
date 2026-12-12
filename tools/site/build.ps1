@@ -616,6 +616,7 @@ function Add-PageNavigation([string]$Markup, [string]$Slug) {
         'travel' = 'Travel'
     }
     $links = @()
+    if ($Slug -eq 'index') { return $Markup } # Home already ends with its section links.
     if ($sectionOrder -contains $Slug) {
         $current = [array]::IndexOf($sectionOrder, $Slug)
         if ($current -gt 0) {
@@ -650,7 +651,7 @@ function Add-SectionIntro([string]$Markup, [string]$Slug) {
         'projects' {
             # Discard source indentation while preserving whitespace between inline elements.
             $Markup = $Markup -replace '(?m)^[ \t]+', ''
-            $projects = foreach ($tab in [regex]::Matches($Markup, '(?s)<button class="app-rail__tab"[^>]*aria-controls="(?<id>[^"]+)"[^>]*><img [^>]*src="(?<icon>[^"]+)"><span><b>(?<title>[^<]+)</b>')) {
+            $projects = foreach ($tab in [regex]::Matches($Markup, '(?s)<button class="app-rail__tab"[^>]*aria-controls="(?<id>[^"]+)"[^>]*data-icon="(?<icon>[^"]+)"><svg [^>]*>.*?</svg><span><b>(?<title>[^<]+)</b>')) {
                 '<li><a href="#' + $tab.Groups['id'].Value + '"><img alt="App icon" aria-hidden="true" width="24" height="24" src="' + $tab.Groups['icon'].Value + '">' + $tab.Groups['title'].Value + '<i aria-hidden="true">&#8250;</i></a></li>'
             }
             if (-not $projects) { throw 'Projects picker has no app tabs.' }
@@ -960,7 +961,7 @@ foreach ($file in $runtimeCssText.Keys) {
 }
 # Publish only runtime assets used by the generated Pages site; each ships
 # without its whole-line comments (Remove-JsCommentLines, common.ps1).
-$runtimeJs = @('game.js', 'listing-effects.js', 'journal-progress.js', 'gallery.js', 'travel-nav.js', 'travel-map.js', 'travel-discovery.js', 'personal-timeline.js', 'scramble-reveal.js', 'photo-search.js', 'page-transitions.js', 'anomaly-peek.js', 'internship-peek.js', 'travel-shortcuts.js', 'travel-rail.js', 'travel-effects.js', 'travel-chronology.js', 'projects.js', 'projects-laptop.js', 'projects-companions.js', 'place-card.js')
+$runtimeJs = @('game.js', 'listing-effects.js', 'journal-progress.js', 'gallery.js', 'travel-nav.js', 'travel-map.js', 'travel-discovery.js', 'personal-timeline.js', 'scramble-reveal.js', 'photo-search.js', 'page-transitions.js', 'anomaly-peek.js', 'internship-peek.js', 'travel-shortcuts.js', 'travel-rail.js', 'travel-effects.js', 'travel-chronology.js', 'projects.js', 'projects-finance.js', 'projects-laptop.js', 'projects-companions.js', 'place-card.js')
 $runtimeJsText = @{}
 foreach ($file in $runtimeJs) {
     $runtimeJsText[$file] = Remove-JsCommentLines (Read-SourceText (Join-Path $root "assets\js\$file"))
@@ -1328,6 +1329,7 @@ foreach ($page in $pages) {
         $main = $html.Substring($mainStart, $footerStart - $mainStart).Trim()
     }
     if ($slug -eq 'projects') {
+        $main = Replace-Marker $main 'data-module="./assets/js/projects-finance.js"' ("data-module=`"$(Get-AssetRef 'assets/js/projects-finance.js')`"") $slug
         # Travel Packing's laptop script is not a <script src>: the page sits at its 80 KB
         # JavaScript ceiling and only wide screens show the laptop. projects.js injects it
         # from this attribute's versioned URL.

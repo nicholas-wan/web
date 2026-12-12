@@ -10,10 +10,11 @@
 <div id="main" class="experience-portfolio">
 			<div class="portfolio-overview">
 			<div class="app-rail" role="tablist" aria-label="Projects">
-				<button class="app-rail__tab" type="button" role="tab" id="tab-squashbot" aria-controls="squashbot" aria-selected="false" tabindex="-1"><img alt="App icon" aria-hidden="true" width="30" height="30" src="images/projects/icon-squashbot.webp"><span><b>SquashBot</b></span></button>
-				<button class="app-rail__tab" type="button" role="tab" id="tab-nag-bot" aria-controls="nag-bot" aria-selected="false" tabindex="-1"><img alt="App icon" aria-hidden="true" width="30" height="30" src="images/projects/icon-nag-bot.svg"><span><b>Nag-bot</b></span></button>
-				<button class="app-rail__tab" type="button" role="tab" id="tab-finance-tracker" aria-controls="finance-tracker" aria-selected="false" tabindex="-1"><img alt="App icon" aria-hidden="true" width="30" height="30" src="images/projects/icon-finance.svg"><span><b>Finance tracker</b></span></button>
-				<button class="app-rail__tab" type="button" role="tab" id="tab-travel-packing" aria-controls="travel-packing" aria-selected="false" tabindex="-1"><img alt="App icon" aria-hidden="true" width="30" height="30" src="images/projects/icon-packing.svg"><span><b>Travel Packing</b></span></button>
+				<button class="app-rail__tab" type="button" role="tab" id="tab-squashbot" aria-controls="squashbot" aria-selected="false" tabindex="-1" data-icon="images/projects/icon-squashbot.webp"><svg aria-hidden="true" viewBox="0 0 30 30" width="30" height="30"><rect width="30" height="30" fill="black"/><g><g transform="translate(17.4 10.6) rotate(40)" fill="none"><ellipse rx="4.7" ry="6.5" fill="#2e3439"/><path d="M0-5.6V5.6M-4 0h8M-2.4-4.8v9.6M2.4-4.8v9.6" stroke="#79828a" stroke-width=".4"/><ellipse rx="4.7" ry="6.5" stroke="#f2f4f5" stroke-width="1.4"/><path d="M-2.2 6 0 10.4 2.2 6" stroke="#f2f4f5" stroke-width="1.2"/><path d="M0 10.6v6.2" stroke="#5a6067" stroke-width="2.8" stroke-linecap="round"/></g></g><g><circle cx="23.4" cy="22.4" r="2.3" fill="#141618" stroke="#50565c" stroke-width=".6"/><circle cx="24" cy="21.7" r=".45" fill="#f5c542"/></g></svg><span><b>SquashBot</b></span></button>
+				<button class="app-rail__tab" type="button" role="tab" id="tab-nag-bot" aria-controls="nag-bot" aria-selected="false" tabindex="-1" data-icon="images/projects/icon-nag-bot.svg"><svg aria-hidden="true" width="30" height="30" viewBox="0 0 64 64"><defs><linearGradient id="paw-bg" x1="0" y1="0" x2=".4" y2="1"><stop offset="0" stop-color="#ffb46b"/><stop offset="1" stop-color="#e8735a"/></linearGradient></defs><circle cx="32" cy="32" r="32" fill="url(#paw-bg)"/><g fill="#fff"><ellipse cx="32" cy="40" rx="10" ry="8.5"/><ellipse cx="20.5" cy="29" rx="4.2" ry="5.4" transform="rotate(-18 20.5 29)"/><ellipse cx="27.5" cy="21.5" rx="4.2" ry="5.6" transform="rotate(-6 27.5 21.5)"/><ellipse cx="36.5" cy="21.5" rx="4.2" ry="5.6" transform="rotate(6 36.5 21.5)"/><ellipse cx="43.5" cy="29" rx="4.2" ry="5.4" transform="rotate(18 43.5 29)"/></g></svg><span><b>Nag-bot</b></span></button>
+				<button class="app-rail__tab" type="button" role="tab" id="tab-finance-tracker" aria-controls="finance-tracker" aria-selected="false" tabindex="-1" data-icon="images/projects/icon-finance.svg"><svg aria-hidden="true" width="30" height="30" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#12211c"/><rect x="12" y="34" width="9" height="18" rx="2.5" fill="#1baf7a"/><rect x="27.5" y="24" width="9" height="28" rx="2.5" fill="#1baf7a"/><rect x="43" y="14" width="9" height="38" rx="2.5" fill="#5dcaa5"/><path d="M14 26 L28 18 L40 22 L52 8" fill="none" stroke="#eda100" stroke-width="4"
+        stroke-linecap="round" stroke-linejoin="round"/><circle cx="52" cy="8" r="4.5" fill="#eda100"/></svg><span><b>Finance tracker</b></span></button>
+				<button class="app-rail__tab" type="button" role="tab" id="tab-travel-packing" aria-controls="travel-packing" aria-selected="false" tabindex="-1" data-icon="images/projects/icon-packing.svg"><svg aria-hidden="true" width="30" height="30" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#0F6E6B"/><g transform="translate(2.8 2.8) scale(1.1)"><path d="M16 10h4a2 2 0 0 1 0 4h-4l-4 7h-3l2 -7h-4l-2 2h-3l2 -4l-2 -4h3l2 2h4l-2 -7h3z" fill="#fff"/></g></svg><span><b>Travel Packing</b></span></button>
 			</div>
 			<button class="pj-play" type="button" hidden aria-label="Pause rotation"></button>
 			<section class="app-grid" aria-labelledby="portfolio-title">
@@ -142,8 +143,10 @@
 						</div>
 					</header>
 					<figure class="app-card__demo"><a class="app-demo__skip" href="#finance-why">Skip Finance tracker demo</a>
-						<div class="app-stage"><div class="app-phone"><div class="app-demo app-demo--finance" data-demo="finance"><div class="fd" role="group" aria-label="Interactive demo of the finance tracker with sample data">
+						<div class="app-stage"><div class="app-phone"><div class="app-demo app-demo--finance" data-demo="finance" data-module="./assets/js/projects-finance.js"><div class="fd" role="group" aria-label="Interactive demo of the finance tracker with sample data">
 <svg class="f-sprite" aria-hidden="true" width="0" height="0"><defs>
+<linearGradient id="fi-fill" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#c1ebdd" stop-opacity=".33"/><stop offset="1" stop-color="#c1ebdd" stop-opacity="0"/></linearGradient>
+<symbol id="fi-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 11h18"/></symbol>
 <symbol id="fi-overview" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></symbol>
 <symbol id="fi-spending" viewBox="0 0 24 24"><path d="M21.2 15.9A10 10 0 1 1 8.1 2.8"/><path d="M22 12A10 10 0 0 0 12 2v10Z"/></symbol>
 <symbol id="fi-statements" viewBox="0 0 24 24"><path d="M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17l-3-2-2 2-2-2-2 2-2-2ZM9 8h6M9 12h6"/></symbol>
@@ -238,16 +241,15 @@
 </div>
 <div class="pk-scroll">
 <div class="pk-pass" role="group" aria-label="Boarding pass">
-<div class="pk-pband"><span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#pk-plane"/></svg>Travel Packing</span><span>Boarding pass</span></div>
-<div class="pk-pwho">Nicholas Wan</div>
+<div class="pk-scene"><div class="pk-pband"><span>Boarding pass</span><span class="pk-n">Normal trip</span><span class="pk-x">Extended trip</span></div>
 <div class="pk-proute"><span class="pk-pcode">SIN<small>Singapore</small></span><span class="pk-pline" aria-hidden="true"><i></i><svg viewBox="0 0 24 24"><use href="#pk-plane"/></svg><i></i></span><span class="pk-pcode"><span class="pk-n">CTU</span><span class="pk-x">HRB</span><small><span class="pk-n">Chengdu</span><span class="pk-x">Harbin</span></small></span></div>
-<div class="pk-pfields"><span class="pk-pchip"><span class="pk-n" data-day="12">Sat 21 Nov</span><span class="pk-x" data-day="40">Sat 19 Dec</span></span><span class="pk-px" aria-hidden="true">&times;</span>
+</div><div class="pk-pfields"><span class="pk-pchip"><span class="pk-n" data-day="12">Sat 21 Nov</span><span class="pk-x" data-day="40">Sat 19 Dec</span></span><span class="pk-px" aria-hidden="true">&times;</span>
 <div class="pk-nights" role="group" aria-label="Nights">
 <button type="button" data-act="nights" data-d="-1" aria-label="Fewer nights"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#pk-minus"/></svg></button>
 <span class="pk-nlabel"><b>4</b> nights</span>
 <button type="button" data-act="nights" data-d="1" aria-label="More nights"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#pk-plus"/></svg></button>
 </div></div>
-<div class="pk-pstub"><span class="pk-pstamp"><span class="pk-n">CTU</span><span class="pk-x">HRB</span></span><div><b><span class="pk-n">12 days to go</span><span class="pk-x">40 days to go</span></b><span class="pk-n">Chengdu 8&ndash;16 &deg;C &middot; <span class="pk-wet">rain on 2 of 5 days</span></span><span class="pk-x">Last call opens the day before</span></div><span class="pk-pseal" aria-hidden="true">Packed</span></div>
+<div class="pk-pstub"><div role="status"><b class="pk-status-title"></b><span class="pk-wet"></span></div><span class="pk-pwho">Nicholas Wan</span><span class="pk-pseal" aria-hidden="true">Packed</span></div>
 </div>
 <div class="pk-toolbar">
 <div class="pk-prog"><span class="pk-plabel"><b>7</b> of 20 packed</span><span class="pk-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Packed"></span></div>

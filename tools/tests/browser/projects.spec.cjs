@@ -93,7 +93,24 @@ test('Nag snooze, shared credit and half sheet work', async ({ page }) => {
   await expect(app.locator('.n-live')).toContainText('nag #2');
 });
 
-test('Finance chart, masking, drill-down and the six phone tabs reset independently', async ({ page }) => {
+test('Finance overview opens renewals and the net worth view independently of the last wealth selection', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/projects#finance-tracker');
+  const app = page.locator('#finance-tracker .fd');
+  await app.locator('summary').filter({hasText:'Coming up'}).click();
+  await expect(app.getByText('Home insurance')).toBeVisible();
+  await app.locator('.f-tab[data-tab="wealth"]').click();
+  await app.getByRole('button', { name: 'Investments' }).click();
+  await app.locator('.f-tab[data-tab="overview"]').click();
+  await expect(app.getByText('Home insurance')).toBeHidden();
+  await app.getByRole('button', { name: 'Net worth' }).click();
+  await expect(app.locator('.f-title')).toHaveText('Wealth');
+  await expect(app.getByRole('button', { name: 'Net worth' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(app.getByRole('slider')).toBeVisible();
+});
+
+test('Finance chart, masking, drill-down and the five phone tabs reset independently', async ({ page }) => {
   await page.goto('/projects');
   await show(page, 'finance-tracker');
   // The phone's own figure: the laptop beside it (wide screens) copies the same page.
@@ -112,6 +129,16 @@ test('Finance chart, masking, drill-down and the six phone tabs reset independen
   await app.locator('.f-back').click();
   await app.getByRole('button', { name: /Needs attention/ }).click();
   await expect(app.locator('.f-title')).toHaveText('Possible card testing');
+  await expect(app.locator('.c-flag .f-tn > span:first-child')).toHaveText(['Uber', 'Spotify', 'Netflix']);
+  for (const name of ['uber', 'spotify', 'netflix']) {
+    const logo = app.locator(`.c-flag .f-ini[style*="${name}.png"]`);
+    await expect(logo).toBeVisible();
+    await logo.evaluate(el => {
+      const image = new Image();
+      image.src = getComputedStyle(el).backgroundImage.slice(5, -2);
+      return image.decode();
+    });
+  }
   await app.locator('[data-act="risk"]').first().click();
   await expect(app.getByRole('dialog')).toContainText('not a fraud verdict');
   await expect(app.getByRole('dialog')).toHaveAttribute('aria-modal','true');
@@ -162,6 +189,14 @@ test('Companion devices follow their phones on wide screens and never load on na
   await narrow.waitForLoadState('load');
   await expect(narrow.locator('.cpn').first()).toBeHidden();
   expect(narrowLoads).toHaveLength(0);
+  await narrow.setViewportSize({ width: 1366, height: 900 });
+  await show(narrow, 'travel-packing');
+  await expect(narrow.locator('.pkl-cabin span')).toHaveCount(3);
+  await narrow.getByRole('button', { name: 'Extended trip', exact: true }).click();
+  await expect(narrow.locator('.pkl-cabin.extended')).toBeVisible();
+  await expect(narrow.locator('.pk-status-title')).toHaveText('40 days to go');
+  await expect(narrow.locator('.pkl-psay b')).toHaveText('40 days to go');
+  expect(narrowLoads).toHaveLength(1);
   await narrow.close();
 });
 
@@ -357,9 +392,9 @@ test('Desktop opens with the whole phone beside the intro, and switching apps mo
 test('Desktop tabs keep their positions and underline the chosen project', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   const look = () => page.evaluate(() => [...document.querySelectorAll('.app-rail [role=tab]')].map(t => {
-    const s = getComputedStyle(t), b = getComputedStyle(t.querySelector('b')), v = getComputedStyle(t.querySelector('img')), line = getComputedStyle(t, '::before'), fill = getComputedStyle(t, '::after');
+    const s = getComputedStyle(t), b = getComputedStyle(t.querySelector('b')), v = getComputedStyle(t.querySelector('svg')), line = getComputedStyle(t, '::before'), fill = getComputedStyle(t, '::after');
     const box = e => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round); };
-    return { rows: [box(t), box(t.querySelector('img')), box(t.querySelector('b'))], on: t.getAttribute('aria-selected') === 'true',
+    return { rows: [box(t), box(t.querySelector('svg')), box(t.querySelector('b'))], on: t.getAttribute('aria-selected') === 'true',
       box: [s.borderTopWidth, s.backgroundColor, s.boxShadow], name: [b.color, b.fontWeight], thumb: [v.opacity, v.boxShadow, v.outlineStyle, v.filter],
       line: [line.height, line.backgroundColor], fill: [fill.height, fill.backgroundColor, fill.animationName], accent: s.getPropertyValue('--app').trim() };
   }));
@@ -369,13 +404,20 @@ test('Desktop tabs keep their positions and underline the chosen project', async
     await page.goto('/projects');
     await page.mouse.move(width - 5, height - 5);
     await expect(page.locator('.app-rail video')).toHaveCount(0);
-    await expect(page.locator('.app-rail img')).toHaveCount(4);
-    expect(await page.locator('.app-rail img').evaluateAll(icons => icons.every(i => i.complete && i.naturalWidth > 0))).toBe(true);
+    await expect(page.locator('.app-rail svg')).toHaveCount(4);
+    expect(await page.locator('.app-rail svg').evaluateAll(icons => icons.every(i => i.getBBox().width > 0 && i.getBBox().height > 0))).toBe(true);
     let rows = await look();
     expect(rows[0].on).toBe(true);
-    expect(rows[0].line[0]).toBe('3px');
+    const spacing = await page.locator('.app-rail__tab').evaluateAll(tabs => {
+      const boxes = tabs.map(tab => tab.getBoundingClientRect());
+      const gaps = boxes.slice(1).map((box, i) => box.left - boxes[i].right);
+      return { spread: Math.max(...gaps) - Math.min(...gaps), clearance: boxes[0].bottom - tabs[0].querySelector('svg').getBoundingClientRect().bottom };
+    });
+    expect(spacing.spread).toBeLessThan(1);
+    expect(spacing.clearance).toBeLessThanOrEqual(16);
+    expect(rows[0].line[0]).toBe('2px');
     expect(rows[0].line[1]).not.toBe(rgb(rows[0].accent));
-    expect(rows[0].fill).toEqual(['3px', rgb(rows[0].accent), 'pj-fill']);
+    expect(rows[0].fill).toEqual(['2px', rgb(rows[0].accent), 'pj-fill']);
     for (const r of rows.slice(2)) expect(r.thumb).toEqual(rows[1].thumb);
     const first = rows.map(r => r.rows);
     for (const id of ['nag-bot', 'finance-tracker', 'travel-packing', 'squashbot']) {
@@ -390,7 +432,7 @@ test('Desktop tabs keep their positions and underline the chosen project', async
         if (r.on) {
           expect(r.name).toEqual(['rgb(255, 255, 255)', '650']);
           expect(r.thumb[0]).toBe('1');
-          expect(r.line).toEqual(['3px', rgb(r.accent)]);
+          expect(r.line).toEqual(['2px', rgb(r.accent)]);
         } else {
           expect(r.name).toEqual(['rgb(187, 192, 200)', '500']);
           expect(r.thumb).toEqual(['0.82', 'none', 'none', 'none']);
@@ -398,11 +440,11 @@ test('Desktop tabs keep their positions and underline the chosen project', async
         }
       }
     }
-    // Hover lifts only the name.
+    // The artwork brightens without moving its label.
     await page.locator('.app-rail [aria-controls="nag-bot"]').hover();
     rows = await look();
     expect(rows[1].name).toEqual(['rgb(237, 240, 245)', '500']);
-    expect(rows[1].thumb[0]).toBe('0.82');
+    expect(rows[1].thumb[0]).toBe('1');
   }
 });
 
@@ -628,8 +670,8 @@ test('Nag-bot and Finance dates follow the calendar, whatever today is', async (
   await show(page, 'finance-tracker');
   const fin = page.locator('#finance-tracker');
   await expect(fin.locator('.f-scroll')).toContainText('Feb 2027 against typical');
-  await expect(fin.locator('.f-scroll')).toContainText('Last 3 statements · Dec 2026–Feb 2027');
-  await expect(fin.locator('.f-axis')).toHaveText('Mar 2026Feb 2027');
+  await expect(fin.locator('.f-compare summary span')).toHaveText('Dec 2026–Feb 2027');
+  await expect(fin.locator('.f-axis')).toHaveText('Mar ’26Feb ’27');
   await fin.locator('[data-cat="flag"]').click();
   await expect(fin.locator('.f-scroll .f-hint')).toHaveText('Sat 27 Feb · tap a charge for its check');
   await fin.locator('.f-tab[data-tab="activity"]').click();
@@ -671,4 +713,26 @@ test('Phones keep the kind line at 12px on one line, and a landscape phone still
   const demo = page.locator('#squashbot figure.app-card__demo .app-demo');
   await demo.evaluate((e) => { const r = e.getBoundingClientRect(); scrollTo(0, scrollY + r.top + r.height / 2 - innerHeight / 2); });
   await expect(demo).toHaveAttribute('data-playing', '1', { timeout: 15000 });
+});
+
+test('Tab icons move once on hover or keyboard focus and respect reduced motion', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/projects');
+  const tabs = page.locator('.app-rail__tab');
+  const motion = tab => tab.locator('svg *').evaluateAll(nodes => nodes.map(n => getComputedStyle(n).animationName).filter(n => n !== 'none'));
+  for (const [i, action] of ['swing', 'paw', 'rise', 'depart'].entries()) {
+    const tab = tabs.nth(i);
+    await tab.hover();
+    expect(await motion(tab)).toContain(action);
+    await expect(tab.locator('b')).toHaveCSS('animation-name', 'none');
+  }
+  await page.mouse.move(0, 0);
+  await tabs.first().focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(tabs.nth(1)).toBeFocused();
+  expect(await motion(tabs.nth(1))).toContain('paw');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await tabs.nth(3).hover();
+  expect(await motion(tabs.nth(3))).toEqual([]);
 });

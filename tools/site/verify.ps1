@@ -585,7 +585,8 @@ Assert-FileSizeBudget 'assets\css\personal-page.css' 32
 Assert-FileSizeBudget 'assets\css\projects.css' 79
 # 69 -> 70 (9 Nov 2026): the loader for Travel Packing's laptop; the page stays under 80 KB.
 # 70 -> 71 (17 Nov 2026): the More features page counter and arrows (owner-approved that day); the page stays under its 80 KB code ceiling.
-Assert-FileSizeBudget 'assets\js\projects.js' 71
+Assert-FileSizeBudget 'assets\js\projects.js' 55
+Assert-FileSizeBudget 'assets\js\projects-finance.js' 26
 # projects-laptop.js is injected on wide screens by projects.js (Travel Packing's laptop, 9 Nov 2026),
 # so it is outside the per-page <script src> ceiling and carries its own budget, styles and the
 # demo's sample items included.
@@ -969,7 +970,7 @@ $responsiveJournalMarkup = @($europe, $perth, $siliconValley, $germany, $guangzh
 # dusseldorf3's WebP saved under a tenth, so it keeps JPEG tiers.
 $expectedMobileTiers = [ordered]@{
     'ALCATRAZ' = 'webp'; 'MARIN_cliff' = 'webp'; 'MARIN_cliff_jump' = 'webp'; 'MONTEREY_stars' = 'webp'
-    'departure3' = 'webp'; 'switzerland5' = 'webp'; 'perth_bg' = 'webp'; 'dusseldorf1' = 'webp'
+    'departure3' = 'webp'; 'switzerland5' = 'webp'; 'porpoise_bay_02' = 'webp'; 'dusseldorf1' = 'webp'
     'dusseldorf3' = 'jpg'; 'dusseldorf5' = 'webp'; 'kalkarfood1' = 'webp'; 'canton-tower-frame' = 'webp'
 }
 foreach ($responsiveBase in $expectedMobileTiers.Keys) {
@@ -1078,7 +1079,7 @@ Assert-FileSizeBudget 'images\travel\2024_australia\sydney_wollongong\kiamagif.m
 # The narrative paragraph lost its inline text-align:justify in Oct 2026 (phone rivers); match its opening words instead.
 if ($australia -notmatch '<main id="main" class="[^"]*\bhomepage\b[^"]*\baustralia-journal\b[^"]*\bguangzhou-day--compact\b' -or [regex]::Matches($australia, '<strong>Route</strong>').Count -ne 10 -or [regex]::Matches($australia, 'class="guangzhou-route__stop"').Count -ne 40 -or [regex]::Matches($australia, 'class="guangzhou-day__route guangzhou-day__route--collapsible"').Count -ne 6 -or [regex]::Matches($australia, '<p class="travel-journal__note guangzhou-day__note">We decided to go to Australia').Count -ne 1 -or [regex]::Matches($australia, '<section class="travel-journal__day travel-journal__day--compact guangzhou-day guangzhou-day--compact">').Count -ne 10 -or $australia -match 'class="col-12"' -or $australia -match '(?i)Tap on the pictures' -or $australia -match '<h2 id="trip-section-\d+">(?:Melbourne|Sydney)\s*-') { throw "The Australia journal must retain ten template day sections with routes, one genuine narrative as a day note, concise headings, and no obsolete tap prompt or route-only writeups." }
 if ([regex]::Matches($australia, '<div class="masonry mason4">').Count -ne 10 -or $australia -notmatch [regex]::Escape((Get-DistAssetRef 'assets/js/gallery.js')) -or $australia -notmatch [regex]::Escape((Get-DistAssetRef 'assets/js/travel-nav.js'))) { throw "Every Australia destination must retain its compact, swipeable gallery and inline route controls." }
-if ($australia -notmatch 'class="[^"]*travel-journal__hero-image[^"]*"' -or $australia -notmatch 'class="[^"]*journal-banner[^"]*"[^>]+alt="Melbourne and Sydney travel journal banner"' -or $customCss -notmatch '(?s)@media screen and \(max-width: 600px\).*?\.australia-journal \.travel-journal__hero-image img\s*\{[^}]*height:\s*auto[^}]*object-fit:\s*contain') { throw "The Melbourne and Sydney banner must retain its complete mobile composition." }
+if ($australia -notmatch 'class="[^"]*travel-journal__hero-image[^"]*"' -or $australia -notmatch 'class="[^"]*journal-banner[^"]*"[^>]+alt="The Twelve Apostles and the Great Ocean Road cliffs at sunset"' -or $customCss -notmatch '(?s)@media screen and \(max-width: 600px\).*?\.australia-journal \.travel-journal__hero-image img\s*\{[^}]*height:\s*auto[^}]*object-fit:\s*contain') { throw "The Melbourne and Sydney banner must retain its complete mobile composition." }
 if ($customCss -notmatch '(?s)@media screen and \(max-width: 600px\).*?\.guangzhou-route\s*\{[^}]*display:\s*grid[^}]*counter-reset:\s*route-stop' -or $customCss -notmatch '(?s)\.guangzhou-route__stop::before\s*\{[^}]*content:\s*counter\(route-stop\)' -or $customCss -notmatch '(?s)\.guangzhou-route i\s*\{[^}]*display:\s*none') { throw "Guangzhou mobile routes must use the numbered vertical itinerary." }
 if ($australia -notmatch 'sydney_bluemountain/zoo1\.jpg[^>]+--focus-y: 18%' -or $australia -notmatch 'sydney_bluemountain/zoo2\.jpg[^>]+--focus-y: 8%' -or $australia -notmatch 'sydney_zoo/zoo2\.jpg[^>]+--focus-y: 28%' -or $australia -notmatch 'sydney_aquarium/aqua5\.jpg[^>]+--focus-y: 18%' -or $japan -notmatch 'day5_osaka_usj/usj3\.jpg[^>]+--focus-y: 8%' -or $guangzhou -notmatch 'owl-photo-stop\.webp[^>]+--focus-y: 35%') { throw "Reviewed human and animal subjects must retain their head-safe focal points." }
 if ([regex]::Matches($guangzhou, 'class="guangzhou-day__route guangzhou-day__route--collapsible"').Count -ne 2 -or [regex]::Matches($guangzhou, 'class="travel-route__more guangzhou-route__more"').Count -ne 4 -or $guangzhou -notmatch [regex]::Escape((Get-DistAssetRef 'assets/js/travel-nav.js')) -or $travelNavJs -notmatch "group\.classList\.toggle\('is-expanded'" -or $travelNavJs -match 'HTMLDialogElement|showModal\(' -or $travelNavJs -notmatch 'is-desktop-wrapped' -or $travelNavJs -notmatch 'route\.hidden = phoneNav\.matches && !expanded' -or $travelNavJs -notmatch 'travel-route-summary' -or $travelNavJs -notmatch "'View all '" -or $customCss -notmatch '(?s)\.is-desktop-wrapped\.is-truncated[^}]*max-height:\s*2\.45rem') { throw "Long Guangzhou routes must expand inline on both desktop and mobile." }
@@ -1410,8 +1411,8 @@ if (Test-Path -LiteralPath (Join-Path $dist 'cats.html')) { throw "Cats must rem
 if ($customCss -notmatch '(?s)\.personal-event-card__body\s*\{[^}]*justify-content:\s*center' -or $customCss -notmatch '(?s)\.personal-event-card__instagram\s*\{[^}]*display:\s*inline-flex[^}]*gap:\s*0\.42rem' -or $customCss -notmatch '(?s)@media screen and \(max-width: 736px\).*?body\.page-personal #return-to-top\s*\{[^}]*display:\s*none\s*!important.*?\.personal-timeline__beginning\s*\{[^}]*left:\s*0.*?\.personal-event-card__meta,\s*\.personal-event-card__open\s*\{[^}]*font-size:\s*0\.9rem' -or $customCss -match 'personal-event-card__instagram-preview|cats-instagram-phone-screen|cats-instagram__embed' -or $customCss -match 'body\.page-event \.site-pager(?:__link)?\s*\{') { throw "Personal Instagram link, readable mobile cards, unclipped endpoints, or shared event pager treatment is missing." }
 if ($customCss -match 'personal-event-card__image--brawl' -or $customCss -match 'personal-event-card__image--contain' -or $customCss -match '\[data-category="(?:service|community|build|memory)"\]') { throw "The personal timeline must not revive the Brawl Stars tile, contained thumbnails or unused category colours." }
 if ($personal -notmatch '<img src="images/personal/cats-banner\.webp" style="--focus-y: 15%"') { throw "The cats banner must keep both faces balanced in the mobile crop." }
+if ($homeHtml -match 'class="site-pager') { throw 'Home already links to Work in its section list.' }
 $primaryPagers = @{
-    'index.html' = @('href="experience"', '>Work &#8594;</strong>')
     'experience.html' = @('site-pager__link--previous" href="index#about-me"', '>Projects &#8594;</strong>')
     'projects.html' = @('&#8592; Work</strong>', '>Personal &#8594;</strong>')
     'personal.html' = @('&#8592; Projects</strong>', 'href="travel"')
@@ -1461,13 +1462,12 @@ foreach ($fullBannerJournal in @('travel_2017_seoul', 'travel_2026_guangzhou')) 
     $fullBannerHtml = Get-Content -LiteralPath (Join-Path $dist "$fullBannerJournal.html") -Raw -Encoding UTF8
     if ($fullBannerHtml -match '-1200\.webp 1200w') { throw "$fullBannerJournal banner must not offer a -1200 tier; its phone crop needs more pixels." }
 }
-# Banner tiers are WebP where --webp-tiers saved a tenth on every tier at equal
-# SSIM (6 Nov 2026); Australia's -800 saved 8%, so its banner keeps JPEG tiers.
+# Perth, Australia and Germany use the unlettered gallery photos with WebP tiers.
 # The original stays the largest candidate. Europe's 1280px original got a
 # hand-made -1200 WebP in Nov 2026 (27% smaller, so DPR-3 phones skip the original).
 $expectedBannerTiers = [ordered]@{
     'travel_2019_siliconvalley' = 'webp'; 'travel_2022_europe' = 'webp'; 'travel_2023_perth' = 'webp'; 'travel_2023_usacanada' = 'webp'
-    'travel_2024_australia' = 'jpg'; 'travel_2024_germany' = 'webp'; 'travel_2025_japan' = 'webp'
+    'travel_2024_australia' = 'webp'; 'travel_2024_germany' = 'webp'; 'travel_2025_japan' = 'webp'
 }
 foreach ($bannerJournal in $expectedBannerTiers.Keys) {
     $bannerHtml = Get-Content -LiteralPath (Join-Path $dist "$bannerJournal.html") -Raw -Encoding UTF8

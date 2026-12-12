@@ -200,6 +200,19 @@
   function initAlbum() {
     var frame = document.querySelector('.album-frame');
     if (!frame) return;
+    // Native image lazy loading reaches into About while the hero is visible.
+    if (!('IntersectionObserver' in window)) return enableAlbum(frame);
+    var observer = new IntersectionObserver(function (entries) {
+      if (!entries.some(function (entry) { return entry.isIntersecting; })) return;
+      observer.disconnect();
+      enableAlbum(frame);
+    });
+    observer.observe(frame);
+  }
+
+  function enableAlbum(frame) {
+    var template = frame.querySelector('template');
+    template.replaceWith(template.content);
     var controls = frame.querySelector('.album-controls');
     var pictures = Array.from(frame.querySelectorAll('img'));
     var current = 0, request = 0;

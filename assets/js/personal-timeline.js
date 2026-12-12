@@ -20,58 +20,58 @@
   var scrollDirection = 1;
   var lastScrollY = window.scrollY;
 
-  /* The first frame is the one on screen, so it loads at high priority and
-     the frames after the next at low. Chrome raises any laid-out image in the
-     viewport to high, even hidden or at opacity 0, so those download through
-     a detached image and get their sources back once that arrives (Nov 2026).
-     The next frame loads in place: it is due two seconds after activation, and
-     handed back that way Chrome logged its fade-in as a new, larger LCP (the
-     opened Cats card, 2.1 s to 5.6 s on slow 4G; frames 3-5 were not). */
+  // Keep only the cover and the next frame ready on touch. Preserve all
+  // animation delays by leaving later images in their original slots.
+  var touch = window.matchMedia('(hover: none)');
+  var waiting = new WeakMap();
+  function loadFrame(image) {
+    var source = waiting.get(image);
+    if (!source) return;
+    waiting.delete(image);
+    if (source.set) image.srcset = source.set;
+    image.src = source.src;
+    image.loading = 'eager';
+    image.style.visibility = '';
+  }
   function warmGallery(event) {
     if (!event || event.dataset.galleryWarm === 'true') return;
     event.dataset.galleryWarm = 'true';
-    Array.prototype.forEach.call(event.querySelectorAll('.personal-event-card__image--slideshow img'), function (image, index) {
-      var src = image.getAttribute('src');
-      var srcset = image.getAttribute('srcset');
-      if (index < 2 || image.complete || !src) {
-        if (!index) image.fetchPriority = 'high';
+    event.querySelectorAll('.personal-event-card__image--slideshow img').forEach(function (image, index) {
+      if (!index) image.fetchPriority = 'high';
+      if (index >= 2) image.fetchPriority = 'low';
+      if (index < 2 || !touch.matches || image.complete) {
         image.loading = 'eager';
         return;
       }
-      var probe = new Image();
+      waiting.set(image, {src: image.getAttribute('src'), set: image.getAttribute('srcset')});
       image.style.visibility = 'hidden';
       image.removeAttribute('srcset');
       image.removeAttribute('src');
-      probe.onload = probe.onerror = function () {
-        if (srcset) image.setAttribute('srcset', srcset);
-        image.setAttribute('src', src);
-        image.loading = 'eager';
-        image.style.visibility = '';
-      };
-      probe.fetchPriority = 'low';
-      probe.sizes = image.sizes;
-      if (srcset) probe.srcset = srcset;
-      probe.src = src;
     });
   }
 
-  /* A low-priority frame can still be on its way when its crossfade starts:
-     on slow 4G the Cats card faded its first photo out to an empty frame for
-     ~0.75 s and the second popped in unfaded (Nov 2026). Each frame's fade-in
-     fires animationstart at opacity 0, so hold the whole slideshow there until
-     that photo arrives (or fails), then let the crossfade carry on. */
-  document.addEventListener('animationstart', function (startEvent) {
+  // Each frame starts at opacity zero. Hold the outgoing photo there until
+  // the next one is ready, then prepare one more if the reader stayed.
+  timeline.addEventListener('animationstart', function (startEvent) {
     var image = startEvent.target;
-    if (image.tagName !== 'IMG' || !image.previousElementSibling) return;
+    if (reducedMotion.matches || image.tagName !== 'IMG' || !image.previousElementSibling) return;
     var slideshow = image.closest('.personal-event-card__image--slideshow');
-    if (!slideshow || (image.getAttribute('src') && image.complete)) return;
-    slideshow.classList.add('is-awaiting-frame');
+    if (!slideshow) return;
+    loadFrame(image);
     var resume = function () {
-      if (!image.getAttribute('src') || !image.complete) return;
       image.removeEventListener('load', resume);
       image.removeEventListener('error', resume);
+      if (!image.naturalWidth) {
+        // Keep the cover instead of repeatedly fading to a broken photo.
+        slideshow.querySelectorAll('img').forEach(function (frame) { frame.style.animationName = 'none'; });
+      } else if (!reducedMotion.matches && (!touch.matches || slideshow.closest('.is-gallery-active'))) {
+        loadFrame(image.nextElementSibling);
+      }
       slideshow.classList.remove('is-awaiting-frame');
     };
+    if (image.complete) return resume();
+    slideshow.classList.add('is-awaiting-frame');
+    image.fetchPriority = 'high';
     image.addEventListener('load', resume);
     image.addEventListener('error', resume);
   });
@@ -181,7 +181,7 @@
         var cardBounds = event.querySelector('.personal-event-card').getBoundingClientRect();
         var isInReadingBand = cardBounds.bottom > viewport * 0.15 && cardBounds.top < viewport * 0.9;
         /* Let a sliver of the next card load just its cover. On phones wait
-           until it reaches the lower third to warm the remaining images.
+           until it reaches the lower third to warm the next image.
            The active gallery always warms below, including on fast jumps. */
         if (pageLoaded && cardBounds.top < viewport * (singleRail.matches ? 0.67 : 1) && cardBounds.bottom > 0) warmGallery(event);
         var distance = event === focusEvent
@@ -209,6 +209,7 @@
   window.addEventListener('scroll', requestProgressUpdate, { passive: true });
   window.addEventListener('resize', requestProgressUpdate);
   singleRail.addEventListener('change', requestProgressUpdate);
+  reducedMotion.addEventListener('change', requestProgressUpdate);
   window.addEventListener('load', function () {
     pageLoaded = true;
     requestProgressUpdate();

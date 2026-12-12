@@ -25,12 +25,12 @@ document.head.append(Object.assign(document.createElement('style'), { textConten
 .page-projects .pkl-tabs .on{color:#15201F;background:linear-gradient(#0F6E6B,#0F6E6B) 0 100%/100% 2px no-repeat}
 .page-projects .pkl-share{padding:3px 9px;border-radius:999px;background:rgba(15,110,107,.12);color:#0C5F5C;font-size:12.5px;font-weight:600}
 /* The list head is the app's boarding pass (packing styles.css "boarding pass"), at the laptop's scale. */
-.page-projects .pkl-pass{display:grid;flex:none;grid-template-columns:1fr 176px;margin:12px 22px 0;border:1px solid rgba(21,32,31,.13);border-radius:8px;background:#fff;-webkit-mask:radial-gradient(circle at calc(100% - 176px) 0,#0000 7px,#000 7.5px) top/100% 51% no-repeat,radial-gradient(circle at calc(100% - 176px) 100%,#0000 7px,#000 7.5px) bottom/100% 51% no-repeat;mask:radial-gradient(circle at calc(100% - 176px) 0,#0000 7px,#000 7.5px) top/100% 51% no-repeat,radial-gradient(circle at calc(100% - 176px) 100%,#0000 7px,#000 7.5px) bottom/100% 51% no-repeat}
-.page-projects .pkl-pband{display:flex;align-items:center;justify-content:space-between;height:22px;margin:-1px -1px 0;padding:0 12px;border-radius:8px 0 0 0;background:#0F6E6B;color:#fff;font-size:8px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
-.page-projects .pkl-pband span{display:inline-flex;align-items:center;gap:5px}
-.page-projects .pkl-pband span+span{opacity:.78;font-weight:500}
-.page-projects .pkl-pband svg{width:11px;height:11px}
-.page-projects .pkl-pstub>.pkl-pband{margin-left:-1px;border-radius:0 8px 0 0;font-size:9px}
+.page-projects .pkl-pass{display:grid;flex:none;grid-template-columns:1fr 176px 176px;margin:12px 22px 0;border:1px solid rgba(21,32,31,.13);border-radius:8px;background:#fff;-webkit-mask:radial-gradient(circle at calc(100% - 176px) 0,#0000 7px,#000 7.5px) top/100% 51% no-repeat,radial-gradient(circle at calc(100% - 176px) 100%,#0000 7px,#000 7.5px) bottom/100% 51% no-repeat;mask:radial-gradient(circle at calc(100% - 176px) 0,#0000 7px,#000 7.5px) top/100% 51% no-repeat,radial-gradient(circle at calc(100% - 176px) 100%,#0000 7px,#000 7.5px) bottom/100% 51% no-repeat}
+.pkl-cabin{display:flex;align-items:center;gap:6px;margin-right:16px;filter:saturate(.78);--scene:url(images/projects/packing-coast.svg)}
+.pkl-cabin span{flex:1;height:78px;border-radius:50%/35%;background:var(--scene) 70% 50%/435px auto}
+.pkl-cabin span:first-child{background-position:55% 50%}
+.pkl-cabin span:last-child{background-position:85% 50%}
+.pkl-cabin.extended{--scene:url(images/projects/packing-alpine.svg)}
 .page-projects .pkl-pass i{display:block;font-style:normal;font-size:7.5px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:#647170}
 .page-projects .pkl-ptop{display:flex;gap:26px;padding:9px 14px 0}
 .page-projects .pkl-ptop b{display:block;margin-top:2px;font-size:10.5px;letter-spacing:.05em;text-transform:uppercase}
@@ -41,18 +41,16 @@ document.head.append(Object.assign(document.createElement('style'), { textConten
 .page-projects .pkl-pline{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:5px;height:26px;color:#0F6E6B}
 .page-projects .pkl-pline u{display:block;height:1px;background:rgba(21,32,31,.28)}
 .page-projects .pkl-pline svg{width:14px;height:14px}
-.page-projects .pkl-pfields{display:grid;grid-template-columns:repeat(4,auto);justify-content:start;gap:0 22px;padding:10px 14px 11px}
+.page-projects .pkl-pfields{display:grid;grid-template-columns:repeat(4,auto);justify-content:start;gap:0 10px;padding:10px 14px 11px}
 .page-projects .pkl-pfields>div>b{display:inline-flex;align-items:center;height:22px;margin-top:3px;font-size:10px}
 .page-projects .pkl-pill,.page-projects .pkl-chip{display:inline-block;height:22px;margin-top:3px;padding:0 9px;border:1px solid rgba(21,32,31,.28);border-radius:999px;font-size:10px;line-height:20px;color:#44524F}
-.page-projects .pkl-pstub{position:relative;border-left:1px solid rgba(21,32,31,.13);border-radius:0 8px 8px 0}
-.page-projects .pkl-pseal{position:absolute;right:12px;top:30px;padding:3px 8px 2px;border:2px solid #0C5F5C;border-radius:4px;box-shadow:inset 0 0 0 1px #fff,inset 0 0 0 2px #0C5F5C;color:#0C5F5C;font-size:10px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;transform:rotate(-9deg);opacity:.9;animation:pkl-seal .42s ease-out both}
+.page-projects .pkl-pstub{position:relative;background:#093e46;color:#fff;padding:13px 14px}
+.page-projects .pkl-pseal{position:absolute;right:8px;bottom:10px;padding:3px 8px 2px;border:2px solid currentColor;border-radius:4px;box-shadow:inset 0 0 0 1px #093e46,inset 0 0 0 2px currentColor;color:#a8eae0;font-size:10px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;transform:rotate(-9deg);opacity:.9;animation:pkl-seal .42s ease-out both}
 @keyframes pkl-seal{0%{opacity:0;transform:rotate(-16deg) scale(1.6)}70%{opacity:.9;transform:rotate(-8deg) scale(.97)}}
-.page-projects .pkl-psay{padding:8px 12px 0;font-size:9px;line-height:1.3;color:#44524F}
-.page-projects .pkl-psay b{display:block;font-size:14px;line-height:1.15;letter-spacing:-.01em}
-.page-projects .pkl-pfine{display:grid;grid-template-columns:1fr 1fr;gap:6px 8px;padding:8px 12px 10px}
-.page-projects .pkl-pfine .w{grid-column:1/-1}
-.page-projects .pkl-pfine b{display:flex;align-items:center;gap:3px;margin-top:1px;font-size:9px;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap}
-.page-projects .pkl-pfine svg{width:9px;height:9px;color:#0F6E6B}
+.pkl-psay{font-size:10px}
+.page-projects .pkl-psay b{display:block;font-size:16px;color:#fff!important}
+.page-projects .pkl-pstub i{color:#a8eae0}
+.pkl-psay div{margin-top:8px;border-top:1px solid #fff4;padding-top:5px}
 .page-projects .pkl-pill b,.page-projects .pkl-bar b{color:#15201F!important}
 .page-projects .pkl-sp{flex:1}
 .page-projects .pkl-btn{padding:5px 11px;border:1px solid rgba(21,32,31,.2);border-radius:7px;background:#fff;font-size:13px;font-weight:500;color:#15201F;white-space:nowrap}
@@ -145,12 +143,11 @@ function draw() {
 				[...gi.filter(i => !i.packed), ...gi.filter(i => i.packed)].map(row).join('')}` : ''; }).join('')}</div>`;
 	};
 	const html = `<div class="pkl-top">${use('plane', 'pkl-brand')}<b>Travel Packing</b><span class="pkl-tabs"><span${key === 'normal' ? ' class="on"' : ''}>Normal trip</span><span${key === 'extended' ? ' class="on"' : ''}>Extended trip</span><span>✎ Defaults</span></span><span class="pkl-share">Sharing on Wi-Fi</span></div>
-<div class="pkl-pass"><div class="pkl-pmain"><div class="pkl-pband"><span>${use('plane')}Travel Packing</span><span>Boarding pass</span></div>
-<div class="pkl-ptop"><div><i>Passenger</i><b>Nicholas Wan</b></div><div><i>Trip</i><b>${key === 'normal' ? 'Normal trip' : 'Extended trip'}</b></div></div>
+<div class="pkl-pass"><div class="pkl-pmain"><div class="pkl-ptop"><i>Boarding pass</i><b>${key === "normal" ? "Normal trip" : "Extended trip"}</b></div>
 <div class="pkl-proute"><div><b class="pkl-pcode">SIN</b><i>Singapore</i></div><span class="pkl-pline"><u></u>${use('plane')}<u></u></span><div class="to"><b class="pkl-pcode">${to}</b><i>${city}</i></div></div>
-<div class="pkl-pfields"><div><i>Date</i><span class="pkl-chip">${day(days)}</span></div><div><i>Nights</i><span class="pkl-pill">− <b>${L.nights}</b> nights +</span></div><div><i>Return</i><b>${day(days + L.nights)}</b></div><div><i>Boarding</i><b>Opens ${day(days - 1)}</b></div></div></div>
-<div class="pkl-pstub"><div class="pkl-pband"><span>${to}</span></div><div class="pkl-psay"><b>${days} days to go</b>${key === 'normal' ? 'Chengdu 8–16 °C · ' + (L.nights > 1 ? `rain on 2 of ${L.nights + 1} days` : 'rain every day') : 'Last call opens the day before'}</div>${n === all.length ? '<span class="pkl-pseal">Packed</span>' : ''}
-<div class="pkl-pfine"><div><i>Route</i><b>SIN${use('plane')}${to}</b></div><div><i>Date</i><b>${day(days)}</b></div><div><i>Nights</i><b>${L.nights}</b></div><div><i>Return</i><b>${day(days + L.nights)}</b></div></div></div></div>
+<div class="pkl-pfields"><div><i>Date</i><span class="pkl-chip">${day(days)}</span></div><div><i>Nights</i><span class="pkl-pill">− <b>${L.nights}</b> ${L.nights === 1 ? "night" : "nights"} +</span></div><div><i>Return</i><b>${day(days + L.nights)}</b></div><div><i>Boarding</i><b>Opens ${day(days - 1)}</b></div></div></div>
+<div class="pkl-cabin ${key}"><span></span><span></span><span></span></div>
+<div class="pkl-pstub"><i>Trip status</i><div class="pkl-psay"><b>${n === all.length ? 'All packed' : days + ' days to go'}</b>${phone.querySelector('.pk-wet').textContent}<div><i>Passenger</i>Nicholas Wan</div></div>${n === all.length ? '<span class="pkl-pseal">Packed</span>' : ''}</div></div>
 <div class="pkl-bar"><span><b>${n}</b> of ${all.length} packed</span><em><u style="width:${n / all.length * 100}%"></u></em><span class="pkl-sp"></span><span class="pkl-btn">Hide packed</span><span class="pkl-btn">Last call · ${left ? left + ' left' : 'Clear'}</span></div>
 <div class="pkl-cols">${CATS.map(cube).join('')}</div>`;
 	// The phone often re-renders without a change here; leave the laptop alone then, so its fades and bars run on.
