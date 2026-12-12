@@ -14,7 +14,6 @@
   });
   var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   var singleRail = window.matchMedia('(max-width: 980px)');
-  var stackedPhotos = window.matchMedia('(max-width: 736px)');
   var scrollFrame = null;
   var pageLoaded = document.readyState === 'complete';
   var focusedEvent = null;
@@ -95,7 +94,7 @@
     var viewport = window.innerHeight;
     var bounds = years.getBoundingClientRect();
     var readingLine = viewport * 0.94;
-    var progress = (readingLine - bounds.top) / Math.max(bounds.height, 1);
+    var progress = (viewport * 0.62 - bounds.top) / Math.max(bounds.height, 1);
     progress = Math.max(0, Math.min(1, progress));
     if (progressFill) progressFill.style.setProperty('--timeline-progress', progress.toFixed(4));
 
@@ -120,7 +119,7 @@
 
       var eventRevealPoint = rect.top + Math.min(rect.height * 0.12, 32);
       var reached = eventRevealPoint <= readingLine;
-      event.classList.toggle('is-past', reached);
+      event.classList.toggle('is-past', rect.top + rect.height / 2 <= viewport * 0.62);
 
       /* The reveal is an entrance, not a state. Re-deriving it from position
          every frame meant scrolling up ran the entrance backwards: each card
@@ -162,8 +161,6 @@
 
       if (singleRail.matches) {
         dimmed = event !== focusEvent;
-        // Three galleries in a row share a reading position on tablets.
-        if (!stackedPhotos.matches && event.classList.contains('personal-memory')) dimmed = false;
       } else {
         dimmed = event.classList.contains('is-dimmed');
         if (eventBounds[index].bottom < dimAbove) dimmed = true;
@@ -211,7 +208,6 @@
 
   window.addEventListener('scroll', requestProgressUpdate, { passive: true });
   window.addEventListener('resize', requestProgressUpdate);
-  stackedPhotos.addEventListener('change', requestProgressUpdate);
   singleRail.addEventListener('change', requestProgressUpdate);
   window.addEventListener('load', function () {
     pageLoaded = true;

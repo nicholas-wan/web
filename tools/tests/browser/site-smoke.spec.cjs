@@ -360,7 +360,9 @@ test('return-to-top steps off the footer band, whose tabs show below 981px with 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/skills');
   const top = page.locator('#return-to-top');
-  await page.evaluate(() => scrollTo(0, 400));
+  await page.evaluate(() => scrollTo(0, 320));
+  await expect(top).toBeHidden();
+  await page.evaluate(() => scrollTo(0, 200));
   await expect(top).toHaveClass(/is-visible/);
   await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
   await expect(top).not.toHaveClass(/is-visible/);
@@ -524,4 +526,35 @@ test('the lead Work demo fits on a short phone', async ({ page }) => {
   await page.goto('/experience');
   const demo = page.getByRole('button', { name: 'Play the threat hunt' });
   await expect(demo).toBeInViewport({ ratio: 0.95 });
+});
+
+test('phone Home stays where the reader stops in both directions', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/index');
+  for (const top of [350, 180]) {
+    await page.evaluate(y => scrollTo(0, y), top);
+    await page.waitForTimeout(1250);
+    expect(await page.evaluate(() => scrollY)).toBe(top);
+  }
+});
+
+test('the section links have separate tap areas, including on narrow phones', async ({ page }) => {
+  await page.goto('/personal');
+  for (const width of [320, 390, 600, 768, 1440]) {
+    await page.setViewportSize({width, height: 764});
+    const [prev, next] = await page.locator('.site-pager__link').evaluateAll(links =>
+      links.map(a => a.getBoundingClientRect().toJSON()));
+    expect(prev.right).toBeLessThan(next.left);
+    expect(prev.height).toBeGreaterThanOrEqual(44);
+    expect(next.height).toBeGreaterThanOrEqual(44);
+    const contacts = await page.locator('#footer .footer-band__social a').evaluateAll(links =>
+      links.map(link => link.getBoundingClientRect().toJSON()));
+    expect(contacts).toHaveLength(3);
+    for (const link of contacts) {
+      expect(link.height).toBeGreaterThanOrEqual(44);
+      expect(link.width).toBeGreaterThanOrEqual(44);
+      expect(link.right).toBeLessThanOrEqual(width);
+    }
+  }
 });

@@ -18,13 +18,9 @@
 			body.classList.remove('is-preload');
 		}, 100);
 	}
-	if (body.classList.contains('page-home')) {
-		if (document.readyState === 'complete') revealPage();
-		else window.addEventListener('load', revealPage, { once: true });
-	}
-	else {
-		revealPage();
-	}
+	if (body.classList.contains('page-home') && document.readyState !== 'complete')
+		window.addEventListener('load', revealPage, { once: true });
+	else revealPage();
 
 	// Mobile sheet; its toggle leads the Tab order.
 	var navPanelToggle = document.createElement('a');
@@ -49,39 +45,35 @@
 	// The scroll-driven chrome shares one frame: all reads, then all writes.
 	var returnToTop = document.getElementById('return-to-top'), foot = document.getElementById('footer');
 	var chromeFrame = null;
-	var chromeScrolled = false;
-	// The floating pill hides on reading down, returns on scrolling up.
-	var toggleScrollY = window.scrollY;
+	// Both floating controls follow the same direction threshold.
+	var lastY = window.scrollY, readingDown = false;
 	function stepAway(y) {
+		if (Math.abs(y - lastY) < 8) return;
+		readingDown = y > lastY;
+		lastY = Math.max(0, y);
 		var p = navPanelToggle.parentElement;
 		if (p !== wrapper && p !== body) return;
-		if (Math.abs(y - toggleScrollY) < 8) return;
-		if (y > toggleScrollY && y > Math.min(160, document.documentElement.scrollHeight - innerHeight - 8) && !body.classList.contains('is-navPanel-visible'))
-			navPanelToggle.classList.add('is-scrolled-away');
-		else
-			navPanelToggle.classList.remove('is-scrolled-away');
-		toggleScrollY = y;
+		var limit = Math.min(160, document.documentElement.scrollHeight - innerHeight - 8);
+		navPanelToggle.classList.toggle('is-scrolled-away',
+			readingDown && y > limit && !body.classList.contains('is-navPanel-visible'));
 	}
 	function renderChrome() {
 		chromeFrame = null;
-		var scrolled = chromeScrolled;
-		chromeScrolled = false;
 		var y = window.scrollY;
 		// Headerless pages keep the solid pill.
 		var alt = !header || header.getBoundingClientRect().bottom <= window.innerHeight * 0.05;
 		var atFoot = foot && foot.getBoundingClientRect().top < innerHeight - 70;
 
 		navPanelToggle.classList.toggle('alt', alt);
-		if (scrolled) stepAway(y);
-		if (returnToTop) returnToTop.classList.toggle('is-visible', y >= 50 && !atFoot);
+		stepAway(y);
+		// Leave phone content clear on the way down. A reverse swipe brings it back.
+		if (returnToTop) returnToTop.classList.toggle('is-visible',
+			y >= 50 && !atFoot && (!mobileNav.matches || !readingDown));
 	}
 	function queueChrome() {
 		if (chromeFrame === null) chromeFrame = window.requestAnimationFrame(renderChrome);
 	}
-	window.addEventListener('scroll', function() {
-		chromeScrolled = true;
-		queueChrome();
-	}, { passive: true });
+	window.addEventListener('scroll', queueChrome, { passive: true });
 	window.addEventListener('resize', queueChrome, { passive: true });
 	queueChrome();
 
@@ -102,18 +94,14 @@
 	var panelDelay = 280;
 
 	function setPanelOpen(open) {
+		document.documentElement.classList.toggle('has-nav-gutter', open && window.innerWidth > document.documentElement.clientWidth);
 		body.classList.toggle('is-navPanel-visible', open);
 	}
 
 	function closePanel() {
 		if (!body.classList.contains('is-navPanel-visible')) return;
 		setPanelOpen(false);
-		window.setTimeout(function() {
-			navPanel.scrollTop = 0;
-			Array.prototype.forEach.call(navPanel.querySelectorAll('form'), function(form) {
-				form.reset();
-			});
-		}, panelDelay);
+		window.setTimeout(function() { navPanel.scrollTop = 0; }, panelDelay);
 	}
 
 	navPanelToggle.addEventListener('click', function(event) {

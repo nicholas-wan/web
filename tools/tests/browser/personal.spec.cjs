@@ -51,16 +51,16 @@ test('skills summaries stay visible and link-free at every breakpoint', async ({
   }
 });
 
-test('Personal opens with three linked galleries and keeps the earlier years below', async ({ page }) => {
+test('Personal shows the continuous timeline and linked galleries on the opening screen', async ({ page }) => {
   await page.goto('/personal');
   const covers = page.locator('.personal-memory a');
   await expect(covers).toHaveCount(3);
-  await expect(page.locator('#personal-year-2025 a')).toHaveAttribute('href', /instagram/);
-  await expect(page.locator('#personal-year-2024 a')).toHaveAttribute('href', 'house');
+  await expect(page.locator('#personal-year-2025 + div a')).toHaveAttribute('href', /instagram/);
+  await expect(page.locator('#personal-year-2024 + div a[href="house"]')).toHaveAttribute('href', 'house');
   await expect(covers.nth(0)).toHaveAttribute('href', 'https://www.instagram.com/twoshotsofcuteness/');
   await expect(covers.nth(1)).toHaveAttribute('href', 'house');
   await expect(covers.nth(2)).toHaveAttribute('href', 'prewed');
-  await expect(page.locator('[data-timeline-years] [data-timeline-event]')).toHaveCount(5);
+  await expect(page.locator('[data-timeline-years] [data-timeline-event]')).toHaveCount(8);
   for (const width of [320, 390, 736, 737, 1440, 1920]) {
     await page.setViewportSize({width, height: 900});
     await page.evaluate(() => document.fonts.ready);
@@ -71,12 +71,26 @@ test('Personal opens with three linked galleries and keeps the earlier years bel
       expect(frame.right).toBeLessThanOrEqual(width);
       expect(frame.width / frame.height).toBeCloseTo(1.5, 1);
     }
+    await expect(page.locator('#personal-year-2025')).toBeInViewport();
+    const line = await page.locator('.personal-timeline__line').boundingBox();
+    expect(line.y).toBeLessThan(frames[0].top);
+    await expect(covers.first().locator('.personal-event-card__image')).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('.personal-marker').first()).toBeInViewport();
+    expect(frames[2].top).toBeGreaterThan(frames[1].bottom);
     if (width <= 736) {
-      expect(frames[0].width).toBeGreaterThan(width * .81);
+      expect(line.x).toBeLessThan(frames[0].x);
+      expect(frames[0].width).toBeGreaterThan(width * .77);
       expect(frames[1].top).toBeGreaterThan(frames[0].bottom);
     } else {
-      expect(frames[2].top).toBeCloseTo(frames[0].top);
-      expect(frames[1].left).toBeGreaterThan(frames[0].right);
+      expect(frames[0].right).toBeLessThan(line.x);
+      expect(frames[1].left).toBeGreaterThan(line.x);
     }
   }
+});
+
+test('Personal renders a local icon for every timeline entry', async ({ page }) => {
+  await page.goto('/personal');
+  const icons = page.locator('.personal-marker use');
+  await expect(icons).toHaveCount(8);
+  await expect.poll(() => icons.evaluateAll(els => els.every(el => el.getBBox().width > 0))).toBe(true);
 });

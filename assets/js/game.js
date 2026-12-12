@@ -59,9 +59,9 @@
     var intro = document.getElementById('intro');
     var main = document.getElementById('main');
     if (!intro || !main) return;
-    var compact = window.matchMedia('(max-width: 480px)');
+    var compact = window.matchMedia('(max-width: 736px)');
     addFrameJob(function () {
-      var threshold = window.innerHeight * (compact.matches ? 0.65 : 0.75);
+      var threshold = window.innerHeight * (compact.matches ? 0.23 : 0.75);
       var hidden = main.getBoundingClientRect().top <= threshold;
       return function () { intro.classList.toggle('hidden', hidden); };
     });
@@ -82,20 +82,15 @@
     var nav = document.getElementById('nav');
     var pinTop = 0;
 
-    // Measure at rest (--p: 1) so the start positions are exact whatever the
-    // layout width: desktop centers the photo; the stacked mobile variant
-    // parks it fully offscreen left (48px covers the box-shadow bleed).
+    // Desktop measures the settled photo and text. Phone offsets are CSS lengths.
     function measure() {
+      if (window.innerWidth <= 736) return;
       var prev = section.style.getPropertyValue('--p');
       var prevPhoto = section.style.getPropertyValue('--photo-p');
       section.style.setProperty('--p', '1');
       section.style.setProperty('--photo-p', '1');
       var pr = photo.getBoundingClientRect();
-      if (window.innerWidth <= 736) {
-        section.style.setProperty('--swipe-photo', (-(pr.right + 48)).toFixed(1) + 'px');
-      } else {
-        section.style.setProperty('--swipe-photo', ((window.innerWidth / 2) - (pr.left + pr.width / 2)).toFixed(1) + 'px');
-      }
+      section.style.setProperty('--swipe-photo', ((window.innerWidth / 2) - (pr.left + pr.width / 2)).toFixed(1) + 'px');
       var tr = text.getBoundingClientRect();
       section.style.setProperty('--swipe-text', (window.innerWidth - tr.left + 32).toFixed(1) + 'px');
       if (prev) { section.style.setProperty('--p', prev); }
@@ -107,7 +102,7 @@
          them. Offsets are layout values, so no transform can skew it.
          Where the nav docks (981px and up), the cluster centres in the space
          under it, so the settled frame keeps the bar. */
-      if (window.innerWidth > 736 && links) {
+      if (links) {
         var pad = parseFloat(getComputedStyle(stage).paddingTop) || 0;
         var cluster = stage.offsetHeight - pad + links.offsetTop + links.offsetHeight - (section.offsetTop + section.offsetHeight);
         var dock = nav && getComputedStyle(nav).position === 'sticky' ? nav.offsetHeight : 0;
@@ -179,17 +174,12 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /* 1b. Hero gate: a scroll settling partway across the gated band      */
-  /*     glides on to About. Phones land on its true top, where the      */
-  /*     portrait finishes its sweep; wider screens land where the pin   */
-  /*     ends, the scene whole over its cards. Reduced motion scrolls    */
-  /*     plainly; touch, wheel, scroll keys or a scrollbar press cancel. */
-  /* ------------------------------------------------------------------ */
+  /* Desktop settles at About. Touch and phone layouts follow native scroll. */
   function initHeroSnap() {
     if (!document.body.classList.contains('page-home') || reduce) { return; }
     var intro = document.getElementById('intro');
     if (!intro) { return; }
-    var mobile = window.matchMedia('(max-width: 736px)');
+    var mobile = window.matchMedia('(max-width: 736px), (hover: none) and (pointer: coarse)');
     var glideFrame = null;
     var settleTimer = 0;
     var settleDirection = 0;
@@ -213,14 +203,12 @@
       }
     }
 
-    /* Measure the About section itself rather than assuming the hero's height
-       is its document offset: the nav/main/article spacing between them left
-       the mobile glide short, with the portrait still partly translated. */
+    // Only pointer-driven desktop layouts settle automatically.
     function farEdge() {
       var section = document.querySelector('.intro-swipe');
       if (!section) { return intro.getBoundingClientRect().height; }
       var top = section.getBoundingClientRect().top + window.scrollY;
-      if (mobile.matches) { return top; }
+
       /* Wider screens pin the stage at its sticky top while the cards rise
          under it. Land where the pin ends, with all three cards in, or at the
          page's end if that comes first. */
@@ -243,6 +231,7 @@
         lastY = restY = window.scrollY;
       }
       function step(now) {
+        if (mobile.matches) { finish(); return; }
         var y = window.scrollY;
         /* The browser's own smooth scroll (keys, the return-to-top button) may
            still be running when an upward glide starts. Follow it instead of
@@ -271,6 +260,7 @@
     }
 
     function armSettle(restart) {
+      if (mobile.matches) { return; }
       var reversing = direction < 0;
       /* Keep the first reverse timer so momentum cannot postpone it; replace
          a pending forward timer when the direction turns upward. */
@@ -285,6 +275,7 @@
     function settle() {
       settleTimer = 0;
       settleDirection = 0;
+      if (mobile.matches) { return; }
       if (!direction && !jumped) { return; }
       if (touching || pressing || glideFrame !== null) { return; }
       var edge = farEdge();
@@ -310,7 +301,7 @@
     var inputAt = -1e9;
     function input() { inputAt = performance.now(); }
     addFrameJob(function (scrolled) {
-      if (!scrolled || glideFrame !== null) { return; }
+      if (mobile.matches || !scrolled || glideFrame !== null) { return; }
       var y = window.scrollY;
       if (y !== lastY) {
         var now = performance.now();

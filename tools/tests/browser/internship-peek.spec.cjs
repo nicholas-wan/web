@@ -173,6 +173,9 @@ test('phone internship peeks open inline, swap on one tap, and keep the thumbnai
   await expect(shopee.locator('svg.sp-brand:not(.sp-brand--m) .sp-result')).toHaveCSS('opacity','1');
   // Phones drop the floating return-to-top on the Work page (it sat on the tags and chips), as Personal does.
   const toTop=page.locator('#return-to-top');
+  // Reverse direction so the shared button would otherwise return.
+  await expect(toTop).toBeHidden();
+  await page.evaluate(()=>scrollBy(0,-36));
   await expect(toTop).toHaveClass(/is-visible/);
   await expect(toTop).toBeHidden();
   // One tap on the other chip opens it, even though closing Shopee moves the chip.
@@ -189,6 +192,7 @@ test('phone internship peeks open inline, swap on one tap, and keep the thumbnai
   }
   await chip(league).click();
   await expect(chip(league)).toHaveAttribute('aria-expanded','false');
+  await page.evaluate(()=>scrollBy(0,-36));
   await expect(toTop).toHaveCSS('pointer-events','auto');
   await expect(toTop).toHaveCSS('opacity','1');
  }
