@@ -295,7 +295,9 @@ test('agentic AI chart docks on desktop: a click unfolds it in the flow without 
  // It replays like the other charts: the run, a 3 s hold, the fade, and again.
  await chip(root).click();
  await expect(c).toHaveClass(/is-playing/);
- await expect(c).toHaveClass(/is-fading/,{timeout:25000});
+ // The fade lasts 240ms. A retrying locator assertion can poll a second apart
+ // by this point in the animation, missing the entire fade on a busy runner.
+ await page.waitForFunction(el => el.classList.contains('is-fading'), await c.elementHandle(), {polling:'raf', timeout:25000});
  await expect(c).not.toHaveClass(/is-fading/,{timeout:3000});
  await expect(c).toHaveClass(/is-playing/);
  await expect(c).toHaveClass(/is-open/);
