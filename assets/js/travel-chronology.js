@@ -335,7 +335,16 @@
  loupe.addEventListener('click',()=>{if(!scene)return;const trip=scene.closest('.chronology-trip'),art=scene.cloneNode(true);
   art.style.background=getComputedStyle(scene,'::before').backgroundImage;
   // The original may sit in a hidden presentation, so paint-server IDs must be the clone's own.
-  art.querySelectorAll('[id]').forEach(el=>{const old=el.id;el.id='zoom-'+old;art.querySelectorAll('*').forEach(n=>[...n.attributes].forEach(a=>{if(a.value.includes('url(#'+old+')'))n.setAttribute(a.name,a.value.replaceAll('url(#'+old+')','url(#zoom-'+old+')'));else if(a.value==='#'+old)n.setAttribute(a.name,'#zoom-'+old);}));});
+  // Index once. Walking every path for each gradient made the loupe slow on dense drawings.
+  const ids=new Set();
+  art.querySelectorAll('[id]').forEach(el=>{ids.add(el.id);el.id='zoom-'+el.id;});
+  art.querySelectorAll('*').forEach(n=>{
+   for(const a of n.attributes){
+    const v=a.value;
+    if(v.includes('url(#'))a.value=v.replace(/url\(#([^)]+)\)/g,(url,id)=>ids.has(id)?'url(#zoom-'+id+')':url);
+    else if(a.localName==='href'&&v.startsWith('#')&&ids.has(v.slice(1)))a.value='#zoom-'+v.slice(1);
+   }
+  });
   art.classList.add('is-active');box.replaceChildren(art);
   // Page rules keyed on scene IDs (Chengdu's "#cdg stop", "#cdm path") no longer match the renamed clone, and
   // its cloud gradient fell back to black stops: carry their results onto the clone inline.

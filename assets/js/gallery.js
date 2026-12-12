@@ -1,5 +1,5 @@
 (function () {
-  var journalAnimations = Array.prototype.slice.call(document.querySelectorAll('video.journal-animation'));
+  var clips = Array.from(document.querySelectorAll('video.journal-animation'));
   var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   // Event pages (House, Pre-wedding) fit a large source to the window too.
   var isJournal = document.body.matches('.page-travel-journal,.page-event');
@@ -28,7 +28,7 @@
     }
   };
   var syncAnimationPreference = function () {
-    journalAnimations.forEach(syncAnimation);
+    clips.forEach(syncAnimation);
   };
   /* The build moves each animation's poster to data-poster: a poster
      attribute is fetched at page load even under preload="none", so a long
@@ -61,7 +61,7 @@
     revealPoster(video);
     attachSource(video, playing);
   };
-  if (journalAnimations.length) {
+  if (clips.length) {
     if ('IntersectionObserver' in window) {
       var animationWarmup = new IntersectionObserver(function (entries) {
         entries.forEach(function (entry) {
@@ -87,16 +87,16 @@
           }
         });
       }, { threshold: [0, 0.5] });
-      journalAnimations.forEach(function (video) { animationWarmup.observe(video); animationPlayback.observe(video); });
+      clips.forEach(function (video) { animationWarmup.observe(video); animationPlayback.observe(video); });
     } else {
-      journalAnimations.forEach(function (video) { video.__nearViewport = true; warmAnimation(video); });
+      clips.forEach(function (video) { video.__nearViewport = true; warmAnimation(video); });
       syncAnimationPreference();
     }
     reducedMotion.addEventListener('change', syncAnimationPreference);
     document.addEventListener('visibilitychange', syncAnimationPreference);
   }
 
-  var images = Array.prototype.slice.call(document.querySelectorAll('#main img')).filter(function (image, index, candidates) {
+  var images = Array.from(document.querySelectorAll('#main img')).filter(function (image, index, candidates) {
     return !image.classList.contains('countrylogo') &&
       !image.hasAttribute('data-lightbox-ignore') &&
       // The journal banner is a hero, not a gallery photo: it should not get a
@@ -107,11 +107,11 @@
       !image.closest('.travel-section-nav, .travel-pagination, .site-pager') &&
       candidates.indexOf(image) === index;
   });
-  var galleryMedia = images.concat(journalAnimations).sort(function (left, right) {
+  var galleryMedia = images.concat(clips).sort(function (left, right) {
     return left.compareDocumentPosition(right) & 4 ? -1 : 1;
   });
   if (!galleryMedia.length) return;
-  var journalHeadings = isJournal ? Array.prototype.slice.call(document.querySelectorAll('#main h2[id^="trip-section-"]')) : [];
+  var journalHeadings = isJournal ? Array.from(document.querySelectorAll('#main h2[id^="trip-section-"]')) : [];
   var mediaSections = galleryMedia.map(function (media) {
     var heading = null;
     journalHeadings.forEach(function (candidate) {
@@ -131,6 +131,8 @@
   if ('IntersectionObserver' in window) {
     var lastY = scrollY, down = true, deferred = new Set(), recheck = null;
     var wanted = function (rect) {
+      // At the top let native lazy loading handle distant tiles until the first scroll.
+      if (onPhone && !scrollY && rect.top > innerHeight + 850) return false;
       return down ? rect.bottom > -innerHeight / 2 : rect.top < innerHeight * 1.5;
     };
     var warm = function (image) {
@@ -146,14 +148,14 @@
       });
     }, { rootMargin: imageAhead });
     window.addEventListener('scroll', function () {
-      var y = scrollY;
+      var y = scrollY, first = !lastY;
       if (y !== lastY) down = y > lastY;
       lastY = y;
       if (recheck || !deferred.size) return;
       recheck = setTimeout(function () {
         recheck = null;
         deferred.forEach(function (image) { if (wanted(image.getBoundingClientRect())) warm(image); });
-      }, 150);
+      }, first ? 0 : 150);
     }, { passive: true });
     images.forEach(function (image) {
       if (image.loading === 'lazy') imageWarmup.observe(image);
@@ -1271,7 +1273,7 @@
     var shell = document.createElement('div');
     var controls = document.createElement('div');
     var counter = document.createElement('div');
-    var tiles = Array.prototype.slice.call(gallery.querySelectorAll('.brick'));
+    var tiles = Array.from(gallery.querySelectorAll('.brick'));
     if (!tiles.length) return;
     gallery.setAttribute('role', 'list');
     gallery.setAttribute('aria-label', tiles.length + ' photos');

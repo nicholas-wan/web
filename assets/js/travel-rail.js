@@ -34,9 +34,9 @@
   if(playing.has(e))return playing.get(e);
   const a=e.art,k=key(e),at=OPEN[k]||0;a.classList.toggle('is-held',held);a.classList.add('is-active');
   const anims=a.getAnimations({subtree:true}).filter(x=>x.animationName);
-  const s={anims,extra:[],full:+a.dataset.duration||6200,rest:REST[k]||1500,passes:0,held,bursts:[],fx:[]};
+  const s={art:a,anims,extra:[],full:+a.dataset.duration||6200,rest:REST[k]||1500,passes:0,held,bursts:[],fx:[]};
   const seek=t=>anims.forEach(x=>{x.currentTime=t;x.play();});
-  s.loop=()=>{seek(0);if(++s.passes>=PASSES)s.ending=true;schedule(s);};
+  s.loop=()=>{seek(0);notify(s);if(++s.passes>=PASSES)s.ending=true;schedule(s);};
   if(at)seek(at);playing.set(e,s);
   if(held)freeze(s);else schedule(s);
   return s;
@@ -44,10 +44,12 @@
  // WebKit can resolve a pause a frame late against a bogus clock (seen 9 Nov 2026: Sydney's ferry paused at
  // 3s read -11s and vanished), so pin the time it paused at.
  const halt=x=>{const t=x.currentTime;x.pause();if(t!=null)x.currentTime=t;};
- function hold(s){clearTimeout(s.timer);s.resting=true;s.restAt=scrollY;s.anims.concat(s.extra).forEach(halt);}
- function freeze(s){clearTimeout(s.timer);s.bursts.forEach(clearTimeout);s.bursts=[];s.anims.forEach(x=>{x.playbackRate=1;});s.anims.concat(s.extra).forEach(halt);s.fx=s.fx.filter(x=>x.playState!=='finished');s.fx.forEach(halt);}
+ // A rewind or resume reuses the same animation objects without changing the scene class.
+ function notify(s){s.art.dispatchEvent(new Event('scene-clock',{bubbles:true}));}
+ function hold(s){clearTimeout(s.timer);s.resting=true;s.restAt=scrollY;s.anims.concat(s.extra).forEach(halt);notify(s);}
+ function freeze(s){clearTimeout(s.timer);s.bursts.forEach(clearTimeout);s.bursts=[];s.anims.forEach(x=>{x.playbackRate=1;});s.anims.concat(s.extra).forEach(halt);s.fx=s.fx.filter(x=>x.playState!=='finished');s.fx.forEach(halt);notify(s);}
  // play() rewinds an animation sitting at its end; leave those for the loop's own rewind.
- function resume(s){if(s.resting){s.resting=s.ending=false;s.passes=0;}s.anims.concat(s.extra).forEach(x=>{if(!(x.currentTime>=x.effect.getComputedTiming().endTime))x.play();});s.fx.forEach(x=>{if(x.playState==='paused')x.play();});schedule(s);}
+ function resume(s){if(s.resting){s.resting=s.ending=false;s.passes=0;}s.anims.concat(s.extra).forEach(x=>{if(!(x.currentTime>=x.effect.getComputedTiming().endTime))x.play();});s.fx.forEach(x=>{if(x.playState==='paused')x.play();});notify(s);schedule(s);}
  function stop(e){const s=playing.get(e);if(!s)return;freeze(s);s.extra.concat(s.fx).forEach(x=>{if(!x.animationName)x.cancel();});e.art.classList.remove('is-active','is-held');playing.delete(e);}
  function pick(e){if(focus!==e){focus?.art.classList.remove('is-focus');focus=e;e?.art.classList.add('is-focus');}}
 

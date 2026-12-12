@@ -62,12 +62,27 @@ test.describe('mobile reading animation',()=>{
   await page.clock.runFor(1000);
   expect((await anims(3)).every(a=>a.rate===1)).toBe(true);
   // Repeats rewind to frame 0 in place, not to the opening point, and the class list does not flap.
-  await scenes.nth(3).evaluate(el=>{window.sceneClassChanges=0;new MutationObserver(r=>{window.sceneClassChanges+=r.length;}).observe(el,{attributes:true,attributeFilter:['class']});});
-  // The first loop is due by about 20.5s of fake time (the beat's timers run on the fake clock too); real time only brings it sooner.
-  await page.clock.runFor(19430);
-  expect((await anims(3)).every(a=>a.t<1000&&a.state==='running')).toBe(true);
+  await scenes.nth(3).evaluate(el=>{
+   window.sceneClassChanges=0;window.rewinds=[];
+   new MutationObserver(r=>{window.sceneClassChanges+=r.length;}).observe(el,{attributes:true,attributeFilter:['class']});
+   // CSS time is real. Sample at the actual seek, before a busy runner can advance the drawing.
+   el.addEventListener('scene-clock',()=>{
+    const clocks=el.getAnimations({subtree:true}).filter(a=>a.animationName);
+    if(clocks.some(a=>a.playState==='running'))window.rewinds.push(clocks.map(a=>[Math.round(a.currentTime),a.playState]));
+   });
+  });
+  // Advance one timer at a time. Rendering thousands of intermediate frames under a fake
+  // clock can spend seconds of real time between a seek and a subsequent assertion.
+  const checkRewind=async count=>{
+   const passes=await page.evaluate(()=>window.rewinds);
+   expect(passes).toHaveLength(count);
+   expect(passes[count-1].length).toBeGreaterThan(0);
+   for(const [time,state] of passes[count-1]){expect(time).toBe(0);expect(state).toBe('running');}
+  };
+  await page.clock.fastForward(19430);await checkRewind(1);
+  await page.clock.fastForward(25500);await checkRewind(2);
   // After the second pass it plays on to a lit frame and rests there, still in colour with its ring.
-  await page.clock.runFor(36850);
+  await page.clock.fastForward(11350);
   expect(await states(3)).toEqual(['paused']);expect(await page.evaluate(()=>window.sceneClassChanges)).toBe(0);
   // WebKit once resolved this pause against a bogus clock and parked the ferry at -11s, off the tile.
   await page.waitForTimeout(100);expect((await anims(3)).every(a=>a.t>=0)).toBe(true);
@@ -79,6 +94,26 @@ test.describe('mobile reading animation',()=>{
   await page.emulateMedia({reducedMotion:'no-preference'});await expect(focus).toHaveCount(1);
   // The page's foot (photos and map) is off the rail since the journals lead the page (21 Nov 2026).
   await page.evaluate(()=>scrollTo(0,document.documentElement.scrollHeight));await page.waitForTimeout(100);await page.clock.runFor(200);await expect(active).toHaveCount(0);
+ });
+ test('Sydney wake follows the ferry after its animation clock finishes and rewinds',async({page})=>{
+  await page.setViewportSize({width:390,height:680});await page.goto('/travel');
+  const scene=rail(page).scenes.nth(3);
+  await expect(scene.locator('.dl-ferry')).toHaveCount(1);
+  await scene.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+  const wake=scene.locator('canvas.water-layer').first();
+  await expect(wake).toBeAttached();
+  // Force the clock to finish before the rail timer fires. The rail seeks the same
+  // objects back to zero, so neither class changes nor animationstart can be relied on.
+  await expect(scene).toHaveClass(/is-focus/);
+  await expect.poll(()=>scene.evaluate(el=>el.getAnimations({subtree:true}).find(a=>a.animationName==='dl-ferry-pass').currentTime)).toBeGreaterThan(7400);
+  await scene.evaluate(el=>{
+   const ferry=el.getAnimations({subtree:true}).find(a=>a.animationName==='dl-ferry-pass');
+   ferry.finish();
+  });
+  await expect.poll(()=>scene.evaluate(el=>el.getAnimations({subtree:true}).find(a=>a.animationName==='dl-ferry-pass').currentTime),{timeout:32000}).toBeLessThan(5000);
+  const position=()=>wake.evaluate(el=>el.style.transform);
+  const start=await position();
+  await expect.poll(position).not.toBe(start);
  });
  // The ferry starts where the still drawing has it, so starting the scene never makes it jump or pop in:
  // Sydney's ferry waits at the rail's opening point.

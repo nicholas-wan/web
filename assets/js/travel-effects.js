@@ -1,14 +1,17 @@
 // A small transparent surface follows each boat. The same renderer handles the rail and enlarged view.
+let random
 function water(art,svg){
 const ferry=!!svg.querySelector('.dl-ferry'),anchor=svg.querySelector('.wake-position')
 const {min,max,floor,abs,sin,cos,PI}=Math
 const length=ferry?23.1:11.1, tail=ferry?31:20, width=tail+length+4, span=ferry?145.97:140, period=ferry?25500:28600
 const canvas=document.createElement('canvas'), ctx=canvas.getContext('2d',{alpha:true})
 canvas.className="water-layer";art.append(canvas)
-let rate=0,buffer,last,scale=0,visible=true
-const random=new Float32Array(256*256)
+let rate=0,buffer,last,scale=0
+if(!random){
+random=new Float32Array(256*256)
 let seed=2071
 for(let k=0;k<random.length;k++){seed=(1664525*seed+1013904223)>>>0;random[k]=seed/2147483648-1}
+}
 function noise(x,y,mask=255){
  let a=floor(x),b=floor(y),i=a&mask,j=(a+1)&mask,k=(b&255)<<8,l=((b+1)&255)<<8
  x-=a;y-=b;x=x*x*(3-2*x);y=y*y*(3-2*y)
@@ -44,7 +47,9 @@ function paint(ms){
   const x=(i+.5)/rate-tail,aft=max(0,-x),u=sat(x/length),q=aft/tail
   const outside=max(0,x-length),fade=(1-q)**1.45*sat(1-outside/3)
   const bend=sin(u*PI),edge=ferry? .16+.21*bend : .24+.43*bend
-  const road=(ferry?.39:.22)+aft*(ferry?.045:.032)
+  // Prop wash spreads in uneven packets. Their centres drift astern relative to the boat.
+  const surge=ferry?sin(.63*x+17*t)+.55*sin(.92*x+22*t):0
+  const road=(.39+aft*.045)*(1+.19*surge)
   const stream= .1*sin(x*.56+13*t)+.06*cos(x*1.12+24*t)
   const dist=length-x
   const wake= (ferry?.042:.075)*dist
@@ -108,10 +113,10 @@ function paint(ms){
    }
    if(ferry){
     let d=sy/road
-    let turbulence=.45*b+.44*n+.35*h+.22*r+.21*wave1
+    let turbulence=.45*b+.44*n+.35*h+.22*r+.21*wave1+.17*surge
     let slurry=sat((1.03-d)*1.12+turbulence*.64)
     if(churn>0&&d<2.1){
-     over(145,189,184,churn*fade*sat(1.22-d*.67)*.79)
+     over(145,189,184,churn*fade*sat(1.22-d*.67)*(.74+.13*surge))
      over(234,243,235,churn*fade*slurry*(1.12+.34*chop))
      over(251,251,242,churn*fade*sat((turbulence-.08)*1.86)*sat(1.3-d))
     }
@@ -261,30 +266,33 @@ function bind(art){
   else if(lookup('pearl')||lookup('harbour'))effect=lights(svg,lookup)
   else if(svg.querySelector('.wake-position'))effect=water(art,svg)
   else return
-  state={art,svg,effect,last:-100}
+  state={art,effect}
   bindings.set(svg,state)
  }
  const [name,paint]=state.effect
  const clock=art.getAnimations({subtree:true}).find(a=>a.animationName===name)
  const ms=clock?.currentTime||0
  paint(ms,clock?.effect.getTiming().duration||+art.dataset.duration)
- if(clock&&visible.has(art)&&art.classList.contains('is-active')){
-  active.set(art,{clock,paint,last:ms})
+ active.delete(art)
+ if(clock?.playState==='running'&&visible.has(art)&&art.classList.contains('is-active')){
+  active.set(art,{clock,paint,last:ms,stamp:0})
   schedule()
  }
 }
 function schedule(){
  if(!frame&&!document.hidden&&active.size)frame=requestAnimationFrame(draw)
 }
-function draw(){
+function draw(now){
  frame=0
  for(const [art,s] of active){
   const t=s.clock.currentTime
   if(t==null||!art.isConnected||!art.classList.contains('is-active')){active.delete(art);continue}
-  if(Math.abs(t-s.last)>=32||t<s.last||s.clock.playState!=='running'&&t!==s.last){
-   s.paint(t,s.clock.effect.getTiming().duration);s.last=t
+  // Limit actual paints during the rail's accelerated entrance. Always sample the last frame.
+  const done=s.clock.playState!=='running'
+  if((now-s.stamp>=32&&t!==s.last)||t<s.last||done&&t!==s.last){
+   s.paint(t,s.clock.effect.getTiming().duration);s.last=t;s.stamp=now
   }
-  if(s.clock.playState==='finished')active.delete(art)
+  if(done)active.delete(art)
  }
  schedule()
 }
@@ -314,6 +322,7 @@ if(viewer)new MutationObserver(records=>{
   r.addedNodes.forEach(art=>visibility.observe(art))
  }
 }).observe(viewer,{childList:true})
+document.addEventListener('scene-clock',({target})=>{if(visible.has(target))bind(target)})
 document.addEventListener('animationstart',event=>{
  const art=event.target.closest('.scene-viewer .authored-scene')
  if(art&&visible.has(art)&&!active.has(art))bind(art)
