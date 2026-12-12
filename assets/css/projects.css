@@ -808,12 +808,16 @@ html .page-projects .portfolio-headline h1{color:#ecedf0}
 .page-projects .pj-note{display:inline-block;padding:.1rem .5rem;border:1px solid #e3b34173;border-radius:2em;background:#e3b34124;color:#e3b341}
 @media (min-width:481px){.page-projects .pj-note{position:absolute;bottom:100%;inset-inline:0;width:fit-content;margin:0 auto .3rem;font-size:.8rem}}
 
+.projects-picker{display:none}
 @media(max-width:736px){
- #side-projects .projects-picker{margin-top:12px}
- .projects-picker summary{min-height:39px;padding:0 12px;color:#e8eaed;border:1px solid #394148;border-radius:7px;background:#1b2025}
- .projects-picker ul{background:#1b2025;border:1px solid #394148}
- .projects-picker a{color:#f1f4f5}
- .projects-picker a:hover{background:#28343c}
+ .projects-picker{display:block;margin-top:18px}
+ ul.pj-go{display:grid;grid-template-columns:1fr 1fr;margin:0;padding:0;list-style:none;gap:1px;background:#2c3034;border:1px solid #34383b;border-radius:14px;overflow:hidden}
+ .pj-go li{padding:0;background:#191d21}
+ .pj-go a{display:flex;align-items:center;gap:9px;min-height:53px;padding:8px 11px;border:0;font:640 clamp(12px,3.42vw,15px)/1.18 Archivo,sans-serif;letter-spacing:-.02em;color:#f2f5f6}
+ .pj-go a:hover{background:#272e34;color:white}
+ .pj-go svg{width:21px;height:21px;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+ .pj-go i{margin-left:auto;color:#93a4ae;font:17px Arial}
  .page-projects .app-grid{margin-top:12px;padding-top:12px}
  .page-projects .app-card{scroll-margin-top:14px}
 }
+@media(max-width:370px){.pj-go a{gap:6px;padding:8px}.pj-go svg{width:18px}.pj-go i{display:none}}

@@ -648,11 +648,19 @@ function Add-SectionIntro([string]$Markup, [string]$Slug) {
         'experience' { '<div id="selected-work" class="portfolio-headline"><span class="page-opening-eyebrow">Experience</span><h1 id="portfolio-title">Selected work</h1></div>' }
         # Projects (8 Nov 2026) opens like Work, with a one-line lede under its title.
         'projects' {
+            # Discard source indentation while preserving whitespace between inline elements.
+            $Markup = $Markup -replace '(?m)^[ \t]+', ''
+            $glyphs = @{
+                'squashbot' = '<path stroke="#79c3ff" d="M4 20l6-6m-4 1 3 3M9 14C3 8 14-1 19 4s-4 16-10 10ZM18 18h.01M20 18a2 2 0 1 1-4 0 2 2 0 0 1 4 0"/>'
+                'nag-bot' = '<path stroke="#d4acff" d="M4 17h16l-2-3V9a6 6 0 0 0-12 0v5zM10 20q2 2 4 0M12 2v1"/>'
+                'finance-tracker' = '<path stroke="#70dec3" d="M3 6v12q0 2 2 2h15V7H5a2 2 0 0 1 0-4h12v4M21 11h-5a2 2 0 0 0 0 4h5z"/>'
+                'travel-packing' = '<path stroke="#ffbd7a" d="M5 7h14q2 0 2 2v9q0 2-2 2H5q-2 0-2-2V9q0-2 2-2ZM9 7V4h6v3M8 8v11M16 8v11"/>'
+            }
             $projects = foreach ($tab in [regex]::Matches($Markup, '(?s)<button class="app-rail__tab"[^>]*aria-controls="(?<id>[^"]+)"[^>]*>.*?</video><span><b>(?<title>[^<]+)</b>')) {
-                '<li><a href="#' + $tab.Groups['id'].Value + '">' + $tab.Groups['title'].Value + '</a></li>'
+                '<li><a href="#' + $tab.Groups['id'].Value + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + $glyphs[$tab.Groups['id'].Value] + '</svg>' + $tab.Groups['title'].Value + '<i aria-hidden="true">&#8250;</i></a></li>'
             }
             if (-not $projects) { throw 'Projects picker has no app tabs.' }
-            $picker = New-SectionPicker 'projects-picker' 'Jump to a project' ($projects -join '')
+            $picker = '<nav class="projects-picker" aria-label="Projects"><ul class="pj-go">' + ($projects -join '') + '</ul></nav>'
             '<div id="side-projects" class="portfolio-headline"><span class="page-opening-eyebrow">Projects</span><h1 id="portfolio-title">Side projects</h1><p class="projects-intro">Apps I&#8217;ve built in my own time, for my squash group and at home. Each demo is a simplified copy with sample data.</p>' + $picker + '</div>'
         }
         default { $null }
@@ -962,7 +970,7 @@ foreach ($file in $runtimeCssText.Keys) {
 }
 # Publish only runtime assets used by the generated Pages site; each ships
 # without its whole-line comments (Remove-JsCommentLines, common.ps1).
-$runtimeJs = @('game.js', 'listing-effects.js', 'journal-progress.js', 'gallery.js', 'travel-nav.js', 'travel-map.js', 'travel-discovery.js', 'personal-timeline.js', 'scramble-reveal.js', 'photo-search.js', 'page-transitions.js', 'anomaly-peek.js', 'internship-peek.js', 'travel-shortcuts.js', 'travel-rail.js', 'travel-chronology.js', 'projects.js', 'projects-laptop.js', 'projects-companions.js', 'place-card.js')
+$runtimeJs = @('game.js', 'listing-effects.js', 'journal-progress.js', 'gallery.js', 'travel-nav.js', 'travel-map.js', 'travel-discovery.js', 'personal-timeline.js', 'scramble-reveal.js', 'photo-search.js', 'page-transitions.js', 'anomaly-peek.js', 'internship-peek.js', 'travel-shortcuts.js', 'travel-rail.js', 'travel-effects.js', 'travel-chronology.js', 'projects.js', 'projects-laptop.js', 'projects-companions.js', 'place-card.js')
 $runtimeJsText = @{}
 foreach ($file in $runtimeJs) {
     $runtimeJsText[$file] = Remove-JsCommentLines (Read-SourceText (Join-Path $root "assets\js\$file"))
@@ -1463,7 +1471,7 @@ foreach ($page in $pages) {
     $listingEffectsScript = if ($slug -in @('skills', 'travel')) { "<script src=`"$(Get-AssetRef 'assets/js/listing-effects.js')`"></script>" } else { "" }
     $journalProgressScript = if ($tripOrder -contains $slug) { "<script src=`"$(Get-AssetRef 'assets/js/journal-progress.js')`"></script>" } else { "" }
     $canvasScript = if ($slug -eq 'index') { "<script src=`"$(Get-AssetRef 'assets/js/canvas-background.js')`"></script>" } else { "" }
-    $travelNavigationScripts = if ($slug -eq 'travel') { "<script src=`"$(Get-AssetRef 'assets/js/travel-shortcuts.js')`"></script>`n    <script src=`"$(Get-AssetRef 'assets/js/travel-rail.js')`"></script>`n    <script src=`"$(Get-AssetRef 'assets/js/travel-chronology.js')`"></script>" } else { "" }
+    $travelNavigationScripts = if ($slug -eq 'travel') { "<script src=`"$(Get-AssetRef 'assets/js/travel-shortcuts.js')`"></script>`n    <script src=`"$(Get-AssetRef 'assets/js/travel-rail.js')`"></script>`n    <script data-effects=`"$(Get-AssetRef 'assets/js/travel-effects.js')`" src=`"$(Get-AssetRef 'assets/js/travel-chronology.js')`"></script>" } else { "" }
     $optionalScripts = (@($gameScript, $listingEffectsScript, $journalProgressScript, $canvasScript, $galleryScript, $travelNavScript, $travelDiscoveryScript, $travelNavigationScripts, $personalTimelineScript, $scrambleRevealScript, $anomalyPeekScript, $projectsScript) | Where-Object { $_ }) -join "`n    "
     $bodyClass = if ($slug -eq 'index') { 'is-preload page-home' } elseif ($eventPages -contains $slug) { 'is-preload page-personal page-event' } elseif ($tripOrder -contains $slug) { 'is-preload page-travel-journal' } elseif ($slug -eq 'projects') { 'is-preload page-experience page-projects' } elseif ($activePage -in @('experience', 'skills', 'personal')) { "is-preload page-$activePage" } else { 'is-preload' }
     $routeStylesheets = @()

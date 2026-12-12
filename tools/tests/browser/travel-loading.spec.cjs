@@ -115,7 +115,9 @@ test('no JavaScript retains ten visible journal covers',async({browser})=>{
 // A short window keeps every scene off the first screen: with one on screen (390x844 since 21 Nov 2026) the file is fetched as soon as it shows.
 test('scene artwork waits for load on phones and fills each visible slot once',async({page})=>{
  const requests=[];page.on('request',r=>{if(r.url().includes('travel-scenes.svg'))requests.push(r.url());});
- await page.setViewportSize({width:390,height:520});await page.goto('/travel');
+ // The compact shortcut row puts the first scene at 517px. Keep this test below it so it exercises the load trigger.
+ await page.setViewportSize({width:390,height:430});await page.goto('/travel');
+ expect((await page.locator('.mobile-journal-list .authored-scene').first().boundingBox()).y).toBeGreaterThan(430);
  await expect(page.locator('.mobile-journal-list .authored-scene > svg')).toHaveCount(10);
  await expect(page.locator('.journal-chronology .authored-scene > svg')).toHaveCount(0);
  const timing=await page.evaluate(()=>({load:performance.getEntriesByType('navigation')[0].loadEventStart,scenes:performance.getEntriesByType('resource').find(e=>e.name.includes('travel-scenes.svg')).startTime}));

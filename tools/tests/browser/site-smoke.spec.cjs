@@ -11,7 +11,7 @@ test('nested missing URLs retain working assets and recovery links', async ({ pa
   await expect(page.locator('#main')).toBeVisible();
   expect(failures).toEqual([]);
   const links = page.locator('.homepage-link');
-  expect(await links.evaluateAll(items => items.map(a => new URL(a.href).pathname))).toEqual(['/index', '/experience', '/travel']);
+  expect(await links.evaluateAll(items => items.map(a => new URL(a.href).pathname))).toEqual(['/index', '/experience', '/projects', '/travel']);
   await links.first().click();
   await expect(page).toHaveURL(/\/index$/);
   await expect(page.locator('main')).toBeVisible();
@@ -471,15 +471,15 @@ for (const slug of ['house', 'prewed']) {
   });
 }
 
-test('the phone project picker jumps to a demo and closes', async ({ page }) => {
+test('the four phone links jump directly to a demo', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/projects');
   const picker = page.locator('.projects-picker');
-  await picker.locator('summary').click();
+  await expect(picker.getByRole('link')).toHaveCount(4);
   await picker.getByRole('link', { name: 'Finance tracker', exact: true }).click();
   await expect(page).toHaveURL(/#finance-tracker$/);
   await expect(page.locator('#finance-title')).toBeInViewport();
-  await expect(picker).not.toHaveAttribute('open', '');
+  await expect(picker).toBeVisible();
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(picker).toBeHidden();
 });
@@ -500,6 +500,6 @@ test('the phone journal picker uses the journal anchor landing', async ({ page }
 test('the lead Work demo fits on a short phone', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 700 });
   await page.goto('/experience');
-  const demo = page.getByRole('button', { name: 'Hunt from a report' });
+  const demo = page.getByRole('button', { name: 'Play the threat hunt' });
   await expect(demo).toBeInViewport({ ratio: 0.95 });
 });

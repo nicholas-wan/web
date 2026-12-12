@@ -294,9 +294,11 @@
    scenes-ready hands each one to the phone rail. */
 (()=>{
  const source=document.querySelector('.journal-chronology[data-scenes]');if(!source)return;let pending;
+ const effects=document.currentScript.dataset.effects;
  const load=()=>{if(pending)return;pending=(self.scenes||fetch(source.dataset.scenes)).then(r=>{if(!r.ok)throw r;return r.text();}).then(text=>{
   const t=document.createElement('template');t.innerHTML=text;const svgs=[...t.content.firstElementChild.children];
   source.querySelectorAll('.chronology-trip .authored-scene').forEach((art,i)=>svgs[i]&&art.append(svgs[i]));observer.disconnect();source.dispatchEvent(new Event('scenes-ready'));
+  import(new URL(effects,document.baseURI).href).catch(()=>{});
  },()=>{pending=self.scenes=null;});};
  // A failed fetch retries on the next scene on screen.
  const observer=new IntersectionObserver(items=>items.some(i=>i.isIntersecting)&&load());document.querySelectorAll('.authored-scene').forEach(a=>observer.observe(a));

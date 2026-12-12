@@ -202,7 +202,7 @@ test('agentic AI chart: a click docks it in its card on desktop, it plays one ~1
  await page.emulateMedia({reducedMotion:'reduce'});
  await page.goto('/experience');
  const root=peek(page,'agentic');
- await expect(chip(root)).toHaveText('Hunt from a report');
+ await expect(chip(root)).toHaveAccessibleName('Hunt from a report');
  // Desktop: a click opens it inside the card, in the page's flow (17 Nov 2026); a hover does not.
  await root.dispatchEvent('mouseenter');
  await expect(card(root)).not.toHaveClass(/is-open/);
@@ -422,7 +422,8 @@ test('agentic AI chart: phones and touch tablets keep the inline card, with no c
   if(width<737)await expect(c).toHaveClass(/is-spot/);
   else expect(await c.evaluate(e=>Math.round(e.getBoundingClientRect().width))).toBe(await page.locator('#agentic-ai').evaluate(a=>Math.min(736,Math.round(a.clientWidth-parseFloat(getComputedStyle(a).paddingLeft)-parseFloat(getComputedStyle(a).paddingRight)))));
   const h=await page.locator('#agentic-ai .internship-demo-hint').boundingBox(),k=await chip(root).boundingBox();
-  expect(h.y+h.height).toBeLessThan(k.y);
+  if(width<737){expect(h).toBeNull();await expect(chip(root)).toHaveAccessibleName('Play the threat hunt');}
+  else expect(h.y+h.height).toBeLessThan(k.y);
   await chip(root).tap();
   await expect(c).not.toHaveClass(/is-open/);
   await ctx.close();
@@ -505,7 +506,7 @@ test('internship rows invite a hover (or a tap on phones), and the first chip of
  await expect(hints).toHaveCount(2);
  await expect(hints.first()).toHaveText('Hover the chart to see it in action',{useInnerText:true});
  // The agentic chart opens from a click on a screen with a mouse (it pushes the page down, so a hover never opens it),
- // and its call to action sits beside the chip; on phones it sits above the chip, as on every other row.
+ // and its call to action sits beside the chip; phones use one self-contained play button.
  await expect(page.locator('#agentic-ai .internship-demo-hint')).toHaveText('Click the chart to see it in action',{useInnerText:true});
  {const h=await page.locator('#agentic-ai .internship-demo-hint').boundingBox(),c=await chip(peek(page,'agentic')).boundingBox();expect(h.x).toBeGreaterThan(c.x+c.width);expect(Math.abs((h.y+h.height/2)-(c.y+c.height/2))).toBeLessThan(3);}
  // At 1101px and wider with a mouse each internship row's hint sits beside its chips too, after the last one (26 Nov 2026).
@@ -523,8 +524,11 @@ test('internship rows invite a hover (or a tap on phones), and the first chip of
  await page.reload();
  await expect(hints.nth(1)).toHaveText('Tap a chart to see it in action',{useInnerText:true});
  {const h=await hints.nth(1).boundingBox(),c=await chip(peek(page,'league')).boundingBox();expect(h.y+h.height).toBeLessThan(c.y);}
- await expect(page.locator('#agentic-ai .internship-demo-hint')).toHaveText('Tap the chart to see it in action',{useInnerText:true});
- {const h=await page.locator('#agentic-ai .internship-demo-hint').boundingBox(),c=await chip(peek(page,'agentic')).boundingBox();expect(h.y+h.height).toBeLessThan(c.y);expect(Math.abs(h.x-c.x)).toBeLessThan(1);}
+ await expect(page.locator('#agentic-ai .internship-demo-hint')).toBeHidden();
+ await expect(chip(peek(page,'agentic'))).toHaveAccessibleName('Play the threat hunt');
+ await expect(chip(peek(page,'agentic')).locator('.internship-demo-peek__mini')).toBeHidden();
+ await page.setViewportSize({width:1366,height:768});
+ await expect(chip(peek(page,'agentic'))).toHaveAccessibleName('Hunt from a report');
 });
 
 test('smart zoom: a click near the bottom eases the whole card into view, keeps the chip on screen, and hover never scrolls',async({page})=>{

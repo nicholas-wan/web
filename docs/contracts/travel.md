@@ -1,5 +1,13 @@
 # Travel page contracts
 
+## Approved motion review · 12 December 2026
+
+- Keep the animated stack and moving route beside the labels in the two 70px phone shortcuts. Both labels and counts remain visible.
+- Two independent rounds favoured the Sydney ferry’s low churn, Perth’s entry and exit rings, Tianmen’s differing cloud banks, Guangzhou’s slow capsules and broken river reflection, Liberty’s harbour glints, and Golden Gate’s blue foreground and interrupted pier reflection. Keep the original bridge fog. Fuji uses quieter disturbed water and an offscreen turn of the loop.
+- Keep the earlier Paris sweep, Seoul flakes and Cologne rain. For Cologne retain the steady lamp reflection and small ground impacts.
+- The scene file stays in the existing deferred fetch. The optional travel-effects.js module binds to the existing CSS animation clocks after the artwork arrives. It must follow the shared mobile/desktop SVG and the viewer’s renamed IDs, stop rendering offscreen and honour reduced motion.
+
+
 The Travel page: the journals archive, the atlas, photo search and Discovery.
 
 Part of the site's behaviour contracts: recorded UX decisions that are intentional constraints. Read the README's [Owner preferences](../../README.md#owner-preferences) and [Dead ends](../../README.md#dead-ends-and-hidden-dependencies) first, and [site-wide.md](site-wide.md) for anything shared. Moved word for word from the README on 26 Nov 2026.

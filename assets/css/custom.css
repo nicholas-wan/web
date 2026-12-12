@@ -827,27 +827,6 @@
   letter-spacing: 0.01em;
 }
 
-/* The 404 cards' icons are masks; Home's are real elements (.homepage-link__icon). */
-.notfound .homepage-link::before {
-  position: absolute;
-  top: 1.1rem;
-  right: 1.2rem;
-  width: 1.6rem;
-  height: 1.6rem;
-  background-color: currentColor;
-  color: var(--color-brand-600);
-  content: "";
-  -webkit-mask: var(--homepage-card-icon) center / contain no-repeat;
-  mask: var(--homepage-card-icon) center / contain no-repeat;
-  opacity: 0.85;
-  transition: transform var(--motion-standard) var(--ease-standard);
-}
-
-.notfound .homepage-link:hover::before,
-.notfound .homepage-link:focus-visible::before {
-  transform: scale(1.18) rotate(-6deg);
-}
-
 .homepage-link__desc {
   color: #68727e;
   font-size: max(var(--text-floor), 0.86rem);
@@ -916,18 +895,30 @@
   #main > .notfound { padding-top: 1.5rem !important; }
 }
 
+/* Four compact recovery links on the 404 page. */
+.notfound .homepage-links {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 0;
+}
+
 .notfound .homepage-link {
-  /* Top-aligned: centred, a one-line description put About's title 9px lower
-     than its neighbours' on tablets (26 Nov 2026). */
   justify-content: flex-start;
-  min-height: 7rem;
+  min-height: 0;
+  padding: 14px 18px;
+  gap: 4px;
   background-image: none;
   box-shadow: none;
 }
 
-/* The header's margin sets the gap to the cards, as on the tab pages (the
-   phone cards were once pulled up under the old giant heading). */
-.notfound .homepage-links { margin-top: 0; }
+@media (max-width: 980px) {
+  .notfound .homepage-links { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 600px) {
+  .notfound .homepage-links { grid-template-columns: 1fr; }
+}
 
 /* The nav's line icons (partials/site-navigation.html, same paths and
    stroke) as masks, for the hero buttons, the home cards and these cards
@@ -948,9 +939,6 @@
 .line-icon--skills::before { --fa-icon: var(--line-skills); }
 .line-icon--personal::before { --fa-icon: var(--line-personal); }
 
-.notfound .homepage-link:nth-child(1)::before { --homepage-card-icon: var(--line-about); }
-.notfound .homepage-link:nth-child(2)::before { --homepage-card-icon: var(--line-work); }
-.notfound .homepage-link:nth-child(3)::before { --homepage-card-icon: var(--line-travel); }
 
 /* Scroll reveal */
 [data-reveal] {
@@ -11882,6 +11870,46 @@ html #main>.photo-explore{margin:16px 0 0!important;padding:0 var(--opening-gutt
 }
 /* Perth round 18 polish: breeze patches drift one way over the jetty view */
 .authored-scene.is-active .perthc2-g{animation:perthc2-g var(--scene-duration) linear both}@keyframes perthc2-g{to{transform:translateX(-160px)}}
+
+/* Travel studies, 12 December 2026 */
+#cdg stop:first-child{stop-color:#eeefeb}#cdg stop:nth-child(2){stop-color:#8497a6}#cdg stop:last-child{stop-color:#748797}
+#tg-gL stop:nth-child(2){stop-color:#818e98}#tg-gFace stop:first-child{stop-color:#9ba7af}
+#tg-gR stop:first-child{stop-color:#a6acb0}#tg-gCap stop:first-child{stop-color:#ffdaac}
+#cdy stop{stop-color:#ffe8be}
+
+.dl-tram-rear{display:none!important}.gz2-lat{opacity:.5!important}
+@keyframes catchlight{0%,69%,100%{opacity:0;}32%{opacity:.17;}}.authored-scene.is-active .sunlet{animation:catchlight ease-in-out infinite}@keyframes lakePass{0%{transform:translateX(-3.6px)}70.75%{transform:translateX(95.45px);animation-timing-function:step-end}70.76%{transform:translateX(-44.536px)}100%{transform:translateX(-3.6px)}}body .authored-scene.fjb-scene.is-active .fjb-b1{animation-name:lakePass}
+@keyframes water{0%,100%{opacity:.12;transform:translateX(0)}43%{opacity:.95}85%{opacity:0;transform:translateX(2.7px)}86%{opacity:0;transform:translateX(-.45px)}}.authored-scene.is-active .chop{animation:water var(--period) linear var(--phase) infinite;stroke:inherit}
+body .authored-scene.is-active .czf ellipse{animation:none!important;opacity:.82}
+.authored-scene.is-active .tapRain{animation:rainTap 3.1s linear infinite;opacity:0}@keyframes rainTap{0%{opacity:0;transform:scale(.25)}2%{opacity:.43}6%{opacity:.21}15%,100%{opacity:0;transform:scale(1)}}
+
+@keyframes stirring{0%,100%{opacity:.12;transform:translateX(-.5px)}50%{opacity:.6;transform:translateX(.56px)}}.authored-scene.is-active .surfaceA,.authored-scene.is-active .surfaceB{animation:stirring 3.1s ease-in-out infinite}.authored-scene.is-active .surfaceB{animation-delay:-1.24s}
+@keyframes refMoving{0%,100%{transform:translateX(-1px)}50%{transform:translate(1.3px,.37px)}}
+.authored-scene.is-active .shiver{animation:refMoving 3.1s ease-in-out infinite}
+@keyframes touching{0%,58.3%{opacity:0;transform:scale(.15)}60.5%{opacity:.82}70%{opacity:.46}83%,100%{opacity:0;transform:scale(6.3,5.4)}}
+@keyframes leaving{0%,76.6%{opacity:0;transform:scale(.15)}78.4%{opacity:.84}86%{opacity:.42}98.5%,100%{opacity:0;transform:scale(4.2,3.7)}}
+.authored-scene.is-active .touch{animation:touching 6.2s linear infinite}.authored-scene.is-active .lift{animation:leaving 6.2s linear infinite}
+@keyframes bayDrift{0%,100%{transform:translate(-1.6px,0);opacity:0}23%{opacity:.87}54%{opacity:.97}89%{opacity:0;transform:translate(1.7px,.26px)}}
+.authored-scene.is-active .gg-bay>g{animation:bayDrift var(--bay-period) linear var(--bay-delay) infinite}
+
+.authored-scene canvas.water-layer{position:absolute;top:0;left:0;pointer-events:none}
+.scene-viewer .authored-scene{position:relative}
+.authored-scene:not(.is-active) :is(.touch,.lift,.sunlet,.tapRain){opacity:0}
+@media(max-width:736px){
+.travel-timeline .travel-atlas__header .travel-portals .travel-portal{flex-direction:row;align-items:center;height:70px;min-height:0;padding:6px 7px;gap:7px}
+.travel-timeline .travel-atlas__header .travel-portals .portal-art{width:60px;flex:0 0 60px;height:48px}
+.travel-timeline .travel-atlas__header .portal-stack img{width:36px;height:28px;left:12px;top:8px;border-width:1.5px}
+.travel-timeline .travel-atlas__header .portal-label{font-size:14px;line-height:1.14}
+.travel-timeline .travel-atlas__header .portal-arrow{right:8px;bottom:15px;font-size:13px}
+.travel-timeline .travel-atlas__header .travel-portals{gap:10px}
+}
+@media(max-width:380px){
+.travel-timeline .travel-atlas__header .travel-portals .travel-portal{padding:5px;gap:4px}
+.travel-timeline .travel-atlas__header .travel-portals .portal-art{width:51px;flex-basis:51px}
+.travel-timeline .travel-atlas__header .portal-stack img{left:10px;width:31px;height:25px;top:9px}
+.travel-timeline .travel-atlas__header .portal-label{font-size:13px}
+.travel-timeline .travel-atlas__header .portal-arrow{right:6px}}
+@media(max-width:345px){.travel-timeline .travel-atlas__header .portal-arrow{display:none}.travel-timeline .travel-atlas__header .portal-label{font-size:12px}}
 /* Route bundle: travel-navigation:end */
 
 /* Route bundle: journal-polish:start */

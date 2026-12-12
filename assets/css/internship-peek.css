@@ -723,6 +723,30 @@
 }
 .page-experience #agentic-ai .internship-demo-peek__chip:focus-visible { outline-color: #28d7c5; }
 .page-experience #agentic-ai .internship-demo-peek__mini { background: #071315; box-shadow: inset 0 0 0 1px #24464b; }
+/* The lead phone demo has one action in place of the thumbnail and separate instruction. */
+.page-experience #agentic-ai .ag-label-phone { display: none; }
+@media screen and (max-width: 736px) {
+  .page-experience #agentic-ai .ag-label-wide,
+  .page-experience #agentic-ai .internship-demo-hint,
+  .page-experience #agentic-ai .internship-demo-peek__mini,
+  .page-experience #agentic-ai .internship-demo-peek__chip::after { display: none; }
+  .page-experience #agentic-ai .ag-label-phone { display: inline; }
+  .page-experience #agentic-ai .internship-demo-peek__chip {
+    min-height: 46px;
+    padding: 0.75rem 1.1rem;
+    gap: 0.75rem;
+    background: #133033;
+    box-shadow: inset 0 0 0 1px #22aba7;
+    font-size: 15px;
+  }
+  .page-experience #agentic-ai .internship-demo-peek__chip::before {
+    content: "";
+    width: 10px;
+    height: 12px;
+    background: #42dfcc;
+    clip-path: polygon(0 0, 100% 50%, 0 100%);
+  }
+}
 /* Phones and touch tablets open it inline, 46rem at most (wider than the other charts' 28rem: three steps side by side). */
 .page-experience #agentic-ai .internship-demo-card {
   width: min(46rem, 100%);
