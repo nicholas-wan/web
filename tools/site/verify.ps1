@@ -936,6 +936,7 @@ foreach ($cityLink in [regex]::Matches($travel, 'href="(travel_[^"#]+)#(trip-sec
 if ($travel -match 'travel-atlas__destinations|travel-atlas__journal|travel-atlas__thumb') { throw "Travel atlas must not duplicate the journal archive with a destination list." }
 if ($travel -match 'Photography &amp; stories|Trips, stories, and photography from 2019 to today') { throw "Travel page must not repeat a separate introductory banner above the destination atlas." }
 if ($travel -notmatch '<div class="travel-archive-heading">' -or $travel -notmatch 'All travel journals') { throw "Compact travel journal archive heading is missing or uses inherited header styling." }
+if ($travel -notmatch '<a class="photo-search__browse" href="#photo-explore-title">Browse photos' -or $travel -notmatch '<h2 id="photo-explore-title">Browse photos</h2>') { throw "The Travel photo search must link directly to the Browse photos heading." }
 foreach ($archiveImage in @('2026_chengdu_zhangjiajie/day2/red-panda-family.webp', '2025_japan/day14_hakone/hakone1.jpg', '2024_australia/melbourne_12apostles/apostles3.jpg', '2024_germany/dusseldorf/dusseldorf4.jpg', '2023_usa_canada/day9/falls2.jpg', '2023_perth/day1/bathers_bay_02.jpg', '2022_europe/day7/switzerland10.jpeg')) {
     if ($travel -notmatch [regex]::Escape("images/travel/$archiveImage")) { throw "Travel archive is missing in-journal thumbnail: $archiveImage" }
 }

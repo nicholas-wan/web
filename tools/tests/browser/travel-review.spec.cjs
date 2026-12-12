@@ -35,3 +35,25 @@ test('show all lives beside the heading and stays reversible', async ({ page }) 
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
 });
+
+test('the phone opening reaches the first trip title and links directly to photo topics', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/travel');
+  await page.evaluate(() => document.fonts.ready);
+  const browse = page.locator('.photo-search__browse');
+  const firstTrip = page.locator('.mobile-journal-row h2').first();
+  await expect(firstTrip).toBeInViewport({ ratio: 0.95 });
+  await browse.click();
+  await expect(page).toHaveURL(/#photo-explore-title$/);
+  await expect(page.getByRole('heading', { name: 'Browse photos' })).toBeInViewport();
+
+  await page.getByRole('searchbox').fill('Kyoto');
+  await expect(page.locator('.photo-hit').first()).toBeVisible();
+  await expect(browse).toBeHidden();
+  await page.getByRole('button', { name: 'Clear search' }).click();
+  await expect(browse).toBeVisible();
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(browse).toBeHidden();
+  await expect(page.locator('#photo-search-example')).toBeVisible();
+});
