@@ -210,19 +210,24 @@ test('agentic hunt shows evidence before review and explains uncertainty without
   await page.waitForTimeout(750);
   expect(await scene.evaluate(e=>e.getAnimations({subtree:true}).filter(a=>a.animationName?.startsWith('ag-')).every(a=>a.playbackRate===0.5))).toBe(true);
   const seek=ms=>scene.evaluate((e,t)=>e.getAnimations({subtree:true}).forEach(a=>{a.pause();a.currentTime=t;}),ms);
+  await expect(scene.locator('.voice > span')).toHaveText(['Hypothesis agent','Detection agent','Report agent']);
+  await seek(1850);
+  await expect(scene.locator('.checking')).toHaveCSS('opacity','1');
+  await expect(scene.locator('.checking + .arrive')).toHaveCSS('opacity','0');
   await seek(3000);
+  await expect(scene.locator('.checking')).toHaveCSS('opacity','0');
+  await expect(scene.locator('.checking + .arrive')).toHaveCSS('opacity','1');
   await expect(scene.locator('.pending')).toHaveCSS('opacity','1');
   await expect(scene.locator('.verdict')).toHaveCSS('opacity','0');
-  await expect(scene.locator('.reason')).toBeHidden();
+  const report=scene.locator('.voice p').last();
+  await expect(report).toHaveCSS('opacity','0');
+  const height=(await scene.boundingBox()).height;
   await seek(6500);
   await expect(scene.locator('.pending')).toHaveCSS('opacity','0');
   await expect(scene.locator('.verdict')).toHaveCSS('opacity','1');
-  const height=(await scene.boundingBox()).height;
-  await scene.locator('.reason').click();
-  await expect(scene.locator('#ag-explanation')).toBeVisible();
+  await expect(report).toHaveCSS('opacity','1');
+  await expect(report).toContainText('routine update');
   expect((await scene.boundingBox()).height).toBe(height);
-  await scene.locator('.reason').click();
-  await expect(scene.locator('#ag-explanation')).toBeHidden();
  }
 });
 
@@ -313,10 +318,10 @@ test('agentic AI chart docks on desktop: a click unfolds it in the flow without 
  await chip(root).click();
  await expect(control).toHaveText('Replay',{timeout:18000});
  await page.waitForTimeout(600);
- await expect(c.locator('.reason')).toBeVisible();
+ await expect(c.locator('.verdict')).toHaveCSS('opacity','1');
  await control.click();
  await expect(control).toHaveText('Pause');
- await expect(c.locator('.reason')).toBeHidden();
+ await expect(c.locator('.verdict')).toHaveCSS('opacity','0');
  await expect(c).toHaveClass(/is-open/);
 });
 // Phones and touch keep the shipped inline card: a tap opens it, with no close button, the hint above the chip.
@@ -359,7 +364,7 @@ test('phone walkthrough animates only the selected step and keeps controls in pl
    const steps=c.locator('.ag-step');
    for(let i=0;i<3;i++)await expect(steps.nth(i)).toBeVisible({visible:n===i});
    await expect(c.locator('.hunt-steps span')).toHaveText((n+1)+' of 3');
-   const states=()=>steps.evaluateAll(nodes=>nodes.map(step=>step.getAnimations({subtree:true}).some(a=>a.playbackRate===.5)));
+   const states=()=>steps.evaluateAll(nodes=>nodes.map(step=>step.getAnimations({subtree:true}).some(a=>a.playbackRate===.8)));
    await expect.poll(states).toEqual([0,1,2].map(i=>!reduced&&i===n));
    const hidden=c.locator('.ag-step[aria-hidden=true]');
    expect(await hidden.evaluateAll(nodes=>nodes.flatMap(el=>el.getAnimations({subtree:true})).length)).toBe(0);
@@ -376,8 +381,8 @@ test('phone walkthrough animates only the selected step and keeps controls in pl
    await control.click();
    await expect(control).toHaveText('Replay',{timeout:8000});
   }
-  await c.locator('.reason').click();
-  await expect(c.locator('#ag-explanation')).toBeVisible();
+  await expect(c.locator('.voice p').last()).toHaveCSS('opacity','1');
+  await expect(c.locator('.voice p').last()).toContainText('routine update');
   await at(2);
   if(!reduced){
    await control.click();

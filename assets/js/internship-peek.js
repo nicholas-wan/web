@@ -6,9 +6,8 @@
    every 10s on screen (longer if needed to hold the final frame for 3s),
    fading before each restart (a card's data-fade sets how long, in ms, for a
    scene that rewinds rather than fades); reduced motion holds the final frame.
-   A data-dock peek (the agentic chart) on a screen with a mouse instead opens
-   in the page's flow from a click, outside the hover slot, and folds from its
-   chip, its close button or Escape; phones and touch treat it like the rest. */
+   The Work walkthrough plays once and holds the result. Phones play only
+   the selected diagram. Desktop keeps the full sequence open on entry. */
 (() => {
   const roots = [...document.querySelectorAll('.internship-demo-peek')];
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -56,17 +55,9 @@
   function setupHandoff(c) {
     const scene = c.querySelector('.ag-scene');
     if (!scene) return;
-    const reason = scene.querySelector('.reason'), prompt = reason.textContent;
-    const [summary, detail] = scene.querySelectorAll('.ag-copy p');
-    function explain(open) {
-      reason.setAttribute('aria-expanded', String(open));
-      reason.textContent = open ? '← Back to the handoff' : prompt;
-      summary.setAttribute('aria-hidden', String(open));
-      detail.setAttribute('aria-hidden', String(!open));
-    }
-    reason.addEventListener('click', () => explain(reason.getAttribute('aria-expanded') !== 'true'));
     // Map the bar and evidence marker into the scene, including SVG letterboxing.
-    const [, search, report] = scene.querySelectorAll('svg');
+    const [team, search, report] = scene.querySelectorAll('.ag-step > svg');
+    const relay = scene.querySelector('.relay');
     const dot = scene.querySelector('.transfer');
     function route() {
       const box = scene.getBoundingClientRect();
@@ -75,12 +66,14 @@
         const p = new DOMPoint(x, y).matrixTransform(svg.getScreenCTM());
         return [p.x - box.left, p.y - box.top];
       }
+      const [a,b] = point(team,296,60), [d,e] = point(search,18,28);
+      relay.style.offsetPath = 'path("M' + a + ' ' + b + ' C' + (a+24) + ' ' + b + ' ' + (d-25) + ' ' + e + ' ' + d + ' ' + e + '")';
       const [x,y] = point(search, 271, 79), [u,v] = point(report, 20, 65);
       const path = 'M' + x + ' ' + y + ' C' + (x+32) + ' ' + (y+14) + ' ' + (u-39) + ' ' + (v-8) + ' ' + u + ' ' + v;
       dot.style.offsetPath = 'path("' + path + '")';
     }
     new ResizeObserver(route).observe(scene);
-    return () => { explain(false); route(); };
+    return route;
   }
 
   // All steps share the same clock, including the connector between diagrams.
@@ -100,7 +93,8 @@
     control.hidden = false;
     const ends = tracks.map(a => a.effect.getComputedTiming().endTime);
     const last = tracks[ends.indexOf(Math.max(...ends))];
-    tracks.forEach(a => { a.playbackRate = 0.5; });
+    const speed = step ? 0.8 : 0.5;
+    tracks.forEach(a => { a.playbackRate = speed; });
     const sync = () => {
       const running = !paused && !document.hidden && r.inView;
       for (const a of tracks) {

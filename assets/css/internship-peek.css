@@ -821,11 +821,6 @@
 #agentic-demo-card .ag-step b span { flex: none; color: #69e4cd; font: 500 13px Figtree,Arial; border: 1px solid #325553; border-radius: 50%; width: 27px; height: 27px; display: grid; place-items: center; }
 #agentic-demo-card .ag-step svg { display: block; width: 100%; max-width: 300px; margin: 22px auto; stroke: #446864; stroke-width: 1.5; overflow: visible; }
 #agentic-demo-card .ag-step p { font: inherit; color: #bfd3ce; text-align: left; text-wrap: pretty; margin: 0; }
-#agentic-demo-card .ag-copy { display: grid; }
-#agentic-demo-card .ag-copy p { grid-area: 1/1; }
-#agentic-demo-card .ag-copy [aria-hidden=true] { visibility: hidden; }
-#agentic-demo-card .reason { pointer-events: auto; min-width: 0; border-radius: 0; }
-#agentic-demo-card .reason:focus-visible { outline: 2px solid #80e8d4; }
 #agentic-demo-card text { font: 500 15px Figtree,Arial; text-anchor: middle; stroke: none; fill: #e7f3ef; }
 #agentic-demo-card .mint { fill: #71ead4; }
 #agentic-demo-card .amber { fill: #ffcb87; }
@@ -845,11 +840,9 @@
 #agentic-demo-card .waitline { stroke-dasharray: 100; animation: ag-waiting 3.91s both linear }
 #agentic-demo-card .scanlog { stroke-dasharray: 12 120; animation: ag-pass 1s 2.88s both }
 #agentic-demo-card .transfer { position: absolute; pointer-events: none; left: 0; top: 0; z-index: 3; width: 8px; height: 8px; background: #ffcc7b; border-radius: 50%; box-shadow: 0 0 10px #ffbc49; animation: ag-moveLead .61s 3.65s cubic-bezier(.52,.06,.3,.94) both }
-#agentic-demo-card .reason { display: block; font: 700 14px Figtree,Arial; color: #80e8d4 !important; letter-spacing: 0; text-transform: none; background: none; border: 0; box-shadow: none; height: 32px; padding: 0; text-align: left; cursor: pointer; animation: ag-offer .38s 5.88s both }
-#agentic-demo-card .reason:hover { text-decoration: underline }
 #agentic-demo-card .initialLabel { animation: ag-fadeWait .2s 4.44s both }
 #agentic-demo-card .verdict { animation: ag-revealElement .3s 4.64s both }
-#agentic-demo-card .probe { stroke-dasharray: 19 121; animation: ag-pass .65s 1.62s both }
+#agentic-demo-card .probe { stroke-dasharray: 19 121; animation: ag-pass .46s 1.62s both }
 #agentic-demo-card .role1 rect { animation-delay: 1.63s; animation-duration: 2.48s }
 #agentic-demo-card .role2 rect { animation-delay: 4.06s; animation-duration: 1.43s }
 @keyframes ag-grow { from { transform: scaleX(0) } }
@@ -861,7 +854,6 @@
 @keyframes ag-fadeWait { to { opacity: 0 } }
 @keyframes ag-waiting { from { stroke-dashoffset: 99 } to { stroke-dashoffset: 0 } }
 @keyframes ag-moveLead { 0% { offset-distance: 0%; opacity: 0 } 14%,85% { opacity: 1 } 100% { offset-distance: 100%; opacity: 0 } }
-@keyframes ag-offer { from { opacity: 0; visibility: hidden } to { opacity: 1; visibility: visible } }
 
 #agentic-demo-card .role0 rect { animation-delay: .98s; }
 #agentic-demo-card:not(.is-playing) .ag-scene *,
@@ -961,6 +953,69 @@
   #agentic-demo-card .hunt-steps { grid-template-columns: 1fr 76px 1fr; }
   #agentic-demo-card .hunt-steps span { text-align: center; }
   #agentic-demo-card .hunt-control:not([hidden]) ~ .hunt-steps span { opacity: 0; }
+}
+#agentic-demo-card .voice {
+  --ink: #83e9d6;
+  position: relative;
+  padding-left: 38px;
+  margin-top: 4px;
+}
+#agentic-demo-card .ag-step:nth-child(2) .voice { --ink: #97d4fa; }
+#agentic-demo-card .ag-step:nth-child(3) .voice { --ink: #ffd18b; }
+#agentic-demo-card .voice span {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--ink);
+  font: 700 14px/1.3 Figtree,Arial,sans-serif;
+}
+#agentic-demo-card .voice::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 29px;
+  height: 29px;
+  border: 1px solid color-mix(in srgb,var(--ink) 36%,transparent);
+  border-radius: 9px;
+  background: color-mix(in srgb,var(--ink) 9%,transparent);
+}
+#agentic-demo-card .voice svg {
+  position: absolute;
+  inset: 5px auto auto 5px;
+  margin: 0;
+  width: 19px;
+  height: 19px;
+  stroke: var(--ink);
+  stroke-width: 1.8;
+}
+#agentic-demo-card .ag-step .voice p { font-size: 14px; line-height: 1.35; }
+#agentic-demo-card .ag-step:nth-child(2) .runner { stroke: #92d8ff; }
+#agentic-demo-card .ag-step:nth-child(2) .column:not(.odd) { fill: #70c6e8; }
+#agentic-demo-card .ag-step .core { transform-origin: 103px 60px; }
+#agentic-demo-card .relay { position: absolute; width: 7px; height: 7px; border-radius: 50%; background: #9fddff; box-shadow: 0 0 10px #64ccff; left: 0; top: 0; pointer-events: none; opacity: 0; }
+#agentic-demo-card.is-playing .relay { animation: ag-moveLead .55s 1.49s ease-in-out both; }
+#agentic-demo-card.is-playing .ag-step .core { animation: ag-turn 1.56s .32s cubic-bezier(.24,.58,.19,1) both; }
+#agentic-demo-card.is-playing .ag-step .voice::before { animation: ag-speaker 1.75s var(--delay) ease both; }
+#agentic-demo-card.is-playing .ag-step .voice p { animation: ag-message .38s calc(var(--delay) + .3s) ease-out both; }
+#agentic-demo-card.is-playing .ag-step:nth-child(2) .voice p { animation-delay: 2.12s; }
+#agentic-demo-card.is-playing .ag-step:nth-child(3) .voice p { animation-delay: 4.75s; }
+#agentic-demo-card.is-playing .role rect { stroke-width: 1.7px; }
+#agentic-demo-card.is-playing .retry { stroke-dasharray: 100; animation: ag-branch .46s 2.13s ease-out both; }
+#agentic-demo-card .analyst-halo { opacity: 0; transform-box: fill-box; transform-origin: center; }
+#agentic-demo-card.is-playing .analyst-halo { animation: ag-ripple .78s 4.95s ease-out both; }
+#agentic-demo-card .checking { opacity: 0; }
+#agentic-demo-card.is-playing .checking { animation: ag-check .48s 1.62s both; }
+@keyframes ag-check { 20%,75% { opacity: 1; } }
+@keyframes ag-branch { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+@keyframes ag-turn { from { transform: rotate(-120deg); } to { transform: rotate(0); } }
+@keyframes ag-speaker { 0%,100% { transform: scale(1); } 24% { border-color: var(--ink); transform: scale(1.08); } }
+@keyframes ag-message { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+@media (max-width:736px) {
+  #agentic-demo-card.is-playing .ag-step[aria-hidden=true] *,
+  #agentic-demo-card.is-playing .ag-step[aria-hidden=true] .voice::before,
+  #agentic-demo-card.is-playing .relay { animation: none !important; }
+  #agentic-demo-card .ag-step .voice { margin-top: 14px; }
+  #agentic-demo-card .ag-step .voice p { font-size: 14px; }
 }
 /* agentic-glance:end */
 
