@@ -228,16 +228,22 @@ test('phone About is centred in its scene with a 3:4 photo', async ({ browser })
   }
 });
 
-test('phone hero keeps the name equal in size and the static contours under reduced motion', async ({ page }) => {
+test('hero keeps the stacked phone name, caps desktop type and holds contours still under reduced motion', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/index');
   const name = page.locator('#intro h1');
-  await expect(name.locator('em')).toHaveCSS('font-size', await name.evaluate(e => getComputedStyle(e).fontSize));
+  // WebKit returns fractional pixel sizes with more decimal places than Chromium.
+  const fontSize = locator => locator.evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+  expect(await fontSize(name)).toBeCloseTo(50.7);
+  expect(await fontSize(name.locator('em'))).toBeCloseTo(50.7);
   const contours = page.locator('#intro .hero-contour path');
   await expect(contours).toHaveCount(27);
   await expect(contours.first()).toHaveCSS('animation-name', 'none');
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(contours).toHaveCount(34);
+  expect(await fontSize(name)).toBeCloseTo(100.8);
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  expect(await fontSize(name)).toBeCloseTo(112);
 });
 
 // Each hero circle opens outwards from a fixed slot, so its icon and its neighbour stay where they are.

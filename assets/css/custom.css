@@ -12334,7 +12334,7 @@ html.place-card-open { overflow: hidden; overscroll-behavior: none; }
 @font-face { font-family: Display; font-display: swap; src: url(../fonts/archivo-latin.woff2); font-weight: 100 900 }
 @font-face { font-family: Book; font-display: swap; src: url(../fonts/merriweather-300-italic-latin.woff2) }
 body.page-home #intro { overflow: hidden; isolation: isolate; background: radial-gradient(ellipse at 80% 40%,#13695e38,transparent 70%); }
-body.page-home #intro h1 { font: 580 9vw/.88 Display,Arial,sans-serif; text-transform: none; letter-spacing: -.07em; }
+body.page-home #intro h1 { font: 580 clamp(76px, 7vw, 112px)/.88 Display,Arial,sans-serif; text-transform: none; letter-spacing: -.07em; }
 body.page-home #intro h1 em { font: normal .86em Book,serif; letter-spacing: -.08em; color: #9df4de; margin-left: .06em; }
 #intro .hero-contour { position: absolute; pointer-events: none; top: 50%; transform: translateY(-50%); z-index: -1; width: 105vw; right: -2.5vw; stroke: #4bd7c0; stroke-width: 1.85px; }
 #intro .hero-contour path { opacity: .21; }

@@ -30,6 +30,7 @@ Part of the site's behaviour contracts: recorded UX decisions that are intention
   - Headline: `I build agentic AI products for real-world security operations.`
   - Support: `Product direction · DSTA`
   - Approved 12 Dec 2026. Retain the sonar canvas and subtle unblurred contours. Set Nicholas in Archivo and Wan in mint italic Merriweather. At 980px and below stack the two at equal size. Keep the two-line Archivo scramble and its break after products. Reduced motion holds the contours still.
+  - 12 Dec 2026. Above 980px the name uses `clamp(76px, 7vw, 112px)` so it stops growing on wide desktops. Keep the stacked name at 13vw through 980px.
 - Headline is owner-approved: propose, never silently rewrite. No multi-line paragraph hero or hero skills list.
 - Exactly three scrambles via `assets/js/scramble-reveal.js`: homepage headline, both experience Outcome rows. Never add or remove one incidentally.
 - Scramble: once, ~1.2s, opening words readable from frame one, full-length width-matched noise, real text in the DOM, visual seeded with noise (no sentence flash). Reduced motion skips it.

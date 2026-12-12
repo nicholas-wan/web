@@ -17,6 +17,7 @@ Part of the site's behaviour contracts: recorded UX decisions that are intention
 - New-tab links need `rel="noopener noreferrer"`.
 - Skills (owner decisions): summaries have no links (no "View … case study"); details always visible; no phone toggles, eyebrows, tag lists or tool-logo lists (`verify.ps1` enforces).
 - Skills, Tech stack, Education headings: quiet left-aligned Merriweather; Skills is the page title and uses the shared opening scale. On phones under 421px the Tech stack is two columns and an odd last tile spans the row (14 Nov 2026), so Microsoft 365 no longer sits alone.
+- Skills copy (12 Dec 2026). Lead with the team result on hunt planning. Use one short first-person example per card, covering the handoff to analysts, model evaluation, full-stack engineering and anomaly review. Keep the examples public and omit internal names and evaluation results. Keep summaries within three lines on desktop.
 - Skills has no generated banner; its `Capabilities` eyebrow gives hierarchy.
 - One Skills hover (26 Nov 2026 consistency pass): capability cards, Tech stack tiles and Education cards all take the quiet border and surface tint (`#c8d2d0`, `#f5f7f5`, 220ms), with no lift; the Education cards' 3D pointer tilt in `listing-effects.js` (also on the old travel cards) was removed as close to the declined decorative effects, and `verify.ps1` now rejects it. The Tech stack heading keeps its panel and takes Education's 1.1 leading.
 - Page changes (owner-approved):
