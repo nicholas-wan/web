@@ -7574,11 +7574,15 @@ body.lightbox-open {
   grid-column: 1;
   grid-row: 1 / 4;
   align-self: start;
-  padding-right: clamp(1.5rem, 3.8vw, 3.5rem);
+  padding-right: 1.8rem;
 }
-.page-experience .case-study--work .case-study__company { margin: 0 0 1.5rem; }
+.page-experience .case-study--work .case-study__company { margin: 0 0 1.2rem; }
 .page-experience #agentic-ai .case-study__company-label { color: #e7f4f1; text-wrap: balance; }
 .page-experience #agentic-ai .case-study__company-meta { color: #aac4c2; }
+@media (max-width: 530px), (min-width: 981px) and (max-width: 1099px) {
+  .page-experience #agentic-ai .role-divider { display: none; }
+  .page-experience #agentic-ai .role-start { display: block; }
+}
 .page-experience .case-study__company-meta,
 .page-experience .case-study__company-role {
   font-family: Raleway, sans-serif;
@@ -7628,8 +7632,23 @@ body.lightbox-open {
   border: none;
   font-size: max(var(--text-floor), .76rem);
 }
-.page-experience #agentic-ai .case-study__tags { display: grid; grid-template-columns: max-content max-content; justify-content: start; justify-items: start; }
-.page-experience #agentic-ai .case-study__tags li { color: #b0dcd8; background: #ffffff0c; }
+.page-experience #agentic-ai .case-study__tags { gap: .35rem .5rem; margin-top: 1rem; }
+.page-experience #agentic-ai .case-study__tags li {
+  padding: 0;
+  color: #9bd6d0;
+  background: none;
+  font-size: max(var(--text-floor), .78rem);
+}
+.page-experience #agentic-ai .case-study__tags li + li::before {
+  content: "";
+  display: inline-block;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  margin: 0 .5rem .2rem 0;
+  background: currentColor;
+  opacity: .6;
+}
 .page-experience .internship-group__grid { gap: 0; }
 @media screen and (min-width: 981px) {
   .page-experience .case-study--work > :is(.case-study__writeup, .case-study__lede) {
@@ -9591,15 +9610,30 @@ html .page-projects :is(a, button):focus-visible { outline-color:#5fe0d2; }
   .page-experience #main .case-study--internship .internship-demo-card { left: auto; right: 0; }
 }
 @media (max-width: 736px) {
+  .page-experience .internship-group__grid { padding: 0 1rem; }
   .page-experience .case-study--internship {
     grid-template-columns: minmax(0, 1fr);
-    padding: 1.35rem 0;
-    row-gap: .95rem;
+    padding: 1rem 0;
+    row-gap: .6rem;
   }
-  .page-experience .case-study--internship .case-study__company-meta { margin-top: .55rem; }
+  .page-experience .case-study--internship .case-study__company { grid-template-columns: 3.85rem 1fr; }
+  .page-experience .case-study--internship .case-study__company-meta { margin-top: .35rem; line-height: 1.4; }
+  .page-experience .case-study--internship .case-study__company-place { white-space: nowrap; }
+  .page-experience .case-study--internship .case-study__company-meta br { display: none; }
+  .page-experience .case-study--internship .case-study__company-place::before { content: " \00b7  "; }
+  .page-experience .case-study--internship h2 { margin-bottom: .22rem; }
+  .page-experience .case-study--internship .case-study__lede { line-height: 1.45; }
+  .page-experience .case-study--internship .case-study__tags { margin-top: .38rem; }
+  .page-experience #main .case-study--internship .internship-demo-hint { margin-top: .62rem; }
+  .page-experience #main .case-study--internship .internship-demo-peek__chip {
+    min-height: 4.2rem;
+    padding-block: .38rem;
+    gap: .2rem;
+  }
 }
-@media (max-width: 400px) {
-  .page-experience #main .case-study--internship .internship-demo-peek__chip { min-height: 5.45rem; }
+@media (max-width: 365px) {
+  .page-experience .case-study--internship .case-study__company-place::before { content: none; }
+  .page-experience .case-study--internship .case-study__company-place { display: block; }
 }
 /* Route bundle: experience-internships:end */
 

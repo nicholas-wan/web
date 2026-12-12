@@ -70,16 +70,13 @@
     const dot = scene.querySelector('.transfer');
     function route() {
       const box = scene.getBoundingClientRect();
-      if (!box.width) return;
+      if (phone.matches || !box.width) return;
       function point(svg, x, y) {
         const p = new DOMPoint(x, y).matrixTransform(svg.getScreenCTM());
         return [p.x - box.left, p.y - box.top];
       }
       const [x,y] = point(search, 271, 79), [u,v] = point(report, 20, 65);
-      const edge = box.width - 6;
-      const path = phone.matches
-        ? 'M' + x + ' ' + y + ' Q' + edge + ' ' + y + ' ' + edge + ' ' + (y+28) + ' V' + (v-70) + ' Q' + edge + ' ' + v + ' ' + u + ' ' + v
-        : 'M' + x + ' ' + y + ' C' + (x+32) + ' ' + (y+14) + ' ' + (u-39) + ' ' + (v-8) + ' ' + u + ' ' + v;
+      const path = 'M' + x + ' ' + y + ' C' + (x+32) + ' ' + (y+14) + ' ' + (u-39) + ' ' + (v-8) + ' ' + u + ' ' + v;
       dot.style.offsetPath = 'path("' + path + '")';
     }
     new ResizeObserver(route).observe(scene);
@@ -89,9 +86,16 @@
   // All steps share the same clock, including the connector between diagrams.
   function runHunt(r) {
     const c = card(r), control = r.control;
-    const tracks = c.querySelector('.ag-scene').getAnimations({subtree: true})
+    const step = c.querySelector('.ag-step[aria-hidden=false]');
+    const tracks = (step || c.querySelector('.ag-scene')).getAnimations({subtree: true})
       .filter(a => a.animationName?.startsWith('ag-'));
     if (motion.matches || !tracks.length) { control.hidden = true; return; }
+    r.awaitingHunt = false;
+    if (step) {
+      // Reuse the desktop sequence, starting at this diagram's first event.
+      const start = Math.min(...tracks.map(a => a.effect.getTiming().delay));
+      for (const a of tracks) a.effect.updateTiming({delay: a.effect.getTiming().delay - start});
+    }
     let paused = false;
     control.hidden = false;
     const ends = tracks.map(a => a.effect.getComputedTiming().endTime);
@@ -111,9 +115,42 @@
       if (r.sync !== sync) return;
       r.sync = null;
       control.textContent = 'Replay';
-      control.onclick = () => play(r);
+      control.onclick = () => play(r, true);
     };
     sync();
+  }
+
+  // On a phone only one diagram is shown. All steps share a grid cell,
+  // so Back and Next stay put when captions wrap or details are opened.
+  function makeSteps(r) {
+    const c = card(r), steps = [...c.querySelectorAll('.ag-step')];
+    const row = document.createElement('div');
+    row.className = 'hunt-steps';
+    row.innerHTML = '<button type="button">Back</button><span aria-live="polite" aria-atomic="true"></span><button type="button">Next</button>';
+    c.append(row);
+    const [back, count, next] = row.children;
+    let index = 0;
+    function show(n) {
+      index = n;
+      steps.forEach((step, i) => {
+        if (phone.matches) step.setAttribute('aria-hidden', String(n !== i));
+        else step.removeAttribute('aria-hidden');
+      });
+      back.disabled = n === 0;
+      count.textContent = (n + 1) + ' of ' + steps.length;
+      next.textContent = n === steps.length - 1 ? 'Done' : 'Next';
+    }
+    function visit(n) { show(n); play(r, true); }
+    back.onclick = () => { if (index) visit(index - 1); };
+    next.onclick = () => {
+      if (index < steps.length - 1) visit(index + 1);
+      else {
+        pinned = null;
+        chip(r).focus({preventScroll: true});
+        close(r);
+      }
+    };
+    return () => show(0);
   }
 
   function prepareHunt(r) {
@@ -123,11 +160,11 @@
     control.className = 'hunt-control';
     control.hidden = true;
     c.prepend(control);
+    r.firstStep = makeSteps(r);
     // The page can suppress animation until its loading class clears.
     // Wait for the scene itself before collecting all timed tracks.
     c.querySelector('.ag-scene').addEventListener('animationstart', e => {
       if (r.awaitingHunt && e.animationName.startsWith('ag-')) {
-        r.awaitingHunt = false;
         runHunt(r);
       }
     });
@@ -148,15 +185,20 @@
     r.classList.add('is-ready');
   }
 
-  function play(r) {
+  function play(r, keepStep = false) {
     const c = card(r);
     c.classList.remove('is-playing', 'is-still', 'is-fading');
-    if (r.handoff) { r.sync = null; r.handoff(); }
+    if (r.handoff) { r.sync = null; if (!keepStep) r.firstStep(); r.handoff(); }
     void c.offsetWidth;
-    c.classList.add(motion.matches ? 'is-still' : 'is-playing');
+    const still = motion.matches;
+    c.classList.add(still ? 'is-still' : 'is-playing');
     if (r.handoff) {
-      r.awaitingHunt = !motion.matches;
-      r.control.hidden = motion.matches;
+      r.awaitingHunt = !still;
+      r.control.hidden = still;
+      if (!still && phone.matches) {
+        r.control.textContent = 'Pause';
+        requestAnimationFrame(() => { if (r.awaitingHunt && c.classList.contains('is-open')) runHunt(r); });
+      }
     }
   }
   function replay(r) {
@@ -175,9 +217,9 @@
   // (lock) until the mouse moves.
   const layoutTop = el => { const p = el.offsetParent; return (p ? p.getBoundingClientRect().top + p.clientTop : 0) + el.offsetTop; };
   const layoutLeft = el => { const p = el.offsetParent; return (p ? p.getBoundingClientRect().left + p.clientLeft : 0) + el.offsetLeft; };
-  const box = (el, gap) => { const cs = getComputedStyle(el), m = el.style.minHeight; return [
-    { paddingTop: '0px', paddingBottom: '0px', borderTopWidth: '0px', borderBottomWidth: '0px', marginTop: `${-gap}px`, ...m && { minHeight: '0px' } },
-    { paddingTop: cs.paddingTop, paddingBottom: cs.paddingBottom, borderTopWidth: cs.borderTopWidth, borderBottomWidth: cs.borderBottomWidth, marginTop: cs.marginTop, ...m && { minHeight: m } }]; };
+  const box = (el, gap) => { const cs = getComputedStyle(el); return [
+    { paddingTop: '0px', paddingBottom: '0px', borderTopWidth: '0px', borderBottomWidth: '0px', marginTop: `${-gap}px` },
+    { paddingTop: cs.paddingTop, paddingBottom: cs.paddingBottom, borderTopWidth: cs.borderTopWidth, borderBottomWidth: cs.borderBottomWidth, marginTop: cs.marginTop }]; };
   const zoom = window.peekZoom = { lock: false, stop() {}, top: layoutTop,
     grow(el, chipEl, inline, from, gap = 0) {
       if (from) {
@@ -247,7 +289,6 @@
   function close(r, swap) {
     if (!r) return;
     if (r === active) zoom.stop();
-    if (lit === card(r)) unspot();
     chip(r).setAttribute('aria-expanded', 'false');
     const c = card(r);
     if (r.grow) { r.grow.cancel(); r.grow = null; }
@@ -261,7 +302,7 @@
         clearTimeout(r.settle);
         r.settle = setTimeout(() => { if (!c.classList.contains('is-open')) c.classList.remove('is-playing', 'is-still', 'is-fading'); }, 240);
       } else c.classList.remove('is-open', 'is-playing', 'is-still', 'is-fading');
-      c.style.overflow = c.style.animation = c.style.minHeight = '';
+      c.style.overflow = c.style.animation = '';
     });
     c.inert = true;
     clearInterval(r.loop);
@@ -275,8 +316,11 @@
   // and card, else the card, measured at the card's final height.
   function reveal(r) {
     const c = card(r), grow = (r.finalHeight || c.offsetHeight) - c.offsetHeight, cardBottom = layoutTop(c) + c.offsetHeight + grow;
-    // A spotlit card's top to the top: 8px under the chip (its margin unfolds).
-    if (c.style.minHeight) return zoom.frame([[chip(r).getBoundingClientRect().bottom + 24, 1e5]], true);
+    if (r.handoff && phone.matches) {
+      const y = chip(r).getBoundingClientRect().top;
+      if (y < 0 || cardBottom > innerHeight - 12) zoom.frame([[y, cardBottom]], true);
+      return;
+    }
     const art = r.closest('.case-study'), hint = art && art.querySelector('.internship-demo-hint');
     const a = (art || chip(r)).getBoundingClientRect();
     const top = c.getBoundingClientRect().top, bottom = Math.max(cardBottom, chip(r).getBoundingClientRect().bottom);
@@ -303,45 +347,8 @@
     play(r);
     loop(r);
   }
-  // Phones: a tap makes a data-spotlight card a screen tall (fill), its top
-  // framed at the top. The page dims while it is on screen, lifting for good
-  // (spent) as it scrolls away or on a tap outside; is-top hides the Menu pill.
   const phone = matchMedia('(max-width: 736px)');
-  let lit = null, litRaf = 0, LIT = ['scroll', 'resize'];
-  const litCheck = () => {
-    litRaf = 0;
-    if (!lit) return;
-    const b = lit.getBoundingClientRect(), vh = innerHeight, fits = Math.min(b.height, vh);
-    const seen = Math.min(b.bottom, vh) - Math.max(b.top, 0);
-    lit.classList.toggle('is-top', b.top < 56 && b.bottom > 0);
-    if (lit.spent) return;
-    if (seen >= fits * 0.92) lit.classList.add('is-spot');
-    else if (lit.classList.contains('is-spot') && seen < fits * 0.88) lift();
-  };
-  const onLitScroll = () => { if (!litRaf) litRaf = requestAnimationFrame(litCheck); };
-  const fill = c => { c.style.minHeight = phone.matches && 'spotlight' in c.dataset ? innerHeight + 'px' : ''; };
-  const lift = () => { if (lit) { lit.classList.remove('is-spot'); lit.spent = 1; } };
-  function unspot() {
-    if (!lit) return;
-    lift();
-    lit.classList.remove('is-top');
-    lit = null;
-    LIT.forEach(e => removeEventListener(e, onLitScroll));
-  }
-  // Armed once grown (a half-grown card counts as all on screen), so it
-  // lights as the page's glide lands.
-  function spotlight(r) {
-    const c = card(r);
-    unspot();
-    if (!('spotlight' in c.dataset)) return;
-    lit = c;
-    c.spent = 0;
-    const arm = () => { if (lit !== c || active !== r) return; LIT.forEach(e => addEventListener(e, onLitScroll, { passive: true })); litCheck(); };
-    if (r.grow && r.grow.finished) r.grow.finished.then(arm, () => {});
-    else arm();
-  }
-  // (iOS sends no click for a tap on a plain gutter)
-  document.addEventListener('pointerup', e => { if (lit && !lit.contains(e.target)) lift(); }, true);
+  phone.addEventListener('change', () => { if (active?.handoff) play(active); });
   // A scene longer than REPLAY allows still holds its final frame for HOLD.
   // Off screen or in a hidden tab the scene and its replay clock both pause.
   function loop(r) {
@@ -440,7 +447,7 @@
     b.addEventListener('click', () => {
       if (isDock(r)) dock === r ? dockClose(r) : dockOpen(r);
       else if (pinned === r) { pinned = null; close(r); }
-      else { pinned = r; fill(card(r)); open(r); requestAnimationFrame(() => { if (active === r) { reveal(r); spotlight(r); } }); }
+      else { pinned = r; open(r); requestAnimationFrame(() => { if (active === r) reveal(r); }); }
     });
     r.addEventListener('focusout', e => { if (!isDock(r) && !r.contains(e.relatedTarget) && pinned !== r) close(r); });
   });

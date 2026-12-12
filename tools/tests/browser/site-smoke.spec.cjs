@@ -565,7 +565,7 @@ test('the phone journal picker uses the journal anchor landing', async ({ page }
 test('the lead Work demo fits on a short phone', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 700 });
   await page.goto('/experience');
-  const demo = page.getByRole('button', { name: 'Play the threat hunt' });
+  const demo = page.getByRole('button', { name: 'View the walkthrough' });
   await expect(demo).toBeInViewport({ ratio: 0.95 });
 });
 

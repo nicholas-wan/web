@@ -200,7 +200,7 @@ test('phone internship peeks open inline, swap on one tap, and keep the thumbnai
 
 test('agentic hunt shows evidence before review and explains uncertainty without shifting the card',async({page})=>{
  await page.emulateMedia({reducedMotion:'no-preference'});
- for(const width of [1366,390]){
+ for(const width of [1366,900]){
   await page.setViewportSize({width,height:844});
   await page.goto('/experience');
   const root=peek(page,'agentic'), c=card(root), scene=c.locator('.ag-scene');
@@ -329,10 +329,10 @@ test('agentic AI chart: phones and touch tablets keep the inline card, with no c
   await chip(root).tap();
   await expect(c).toHaveClass(/is-open/);
   await expect(c.locator('.ag-close')).toBeHidden();
-  if(width<737)await expect(c).toHaveClass(/is-spot/);
+  if(width<737)await expect(c.locator('.hunt-steps')).toBeVisible();
   else expect(await c.evaluate(e=>Math.round(e.getBoundingClientRect().width))).toBe(await page.locator('#agentic-ai').evaluate(a=>Math.min(736,Math.round(a.clientWidth-parseFloat(getComputedStyle(a).paddingLeft)-parseFloat(getComputedStyle(a).paddingRight)))));
   const h=await page.locator('#agentic-ai .internship-demo-hint').boundingBox(),k=await chip(root).boundingBox();
-  if(width<737){expect(h).toBeNull();await expect(chip(root)).toHaveAccessibleName('Play the threat hunt');}
+  if(width<737){expect(h).toBeNull();await expect(chip(root)).toHaveAccessibleName('View the walkthrough');}
   else expect(h.y+h.height).toBeLessThan(k.y);
   await chip(root).tap();
   await expect(c).not.toHaveClass(/is-open/);
@@ -340,40 +340,69 @@ test('agentic AI chart: phones and touch tablets keep the inline card, with no c
  }
 });
 // 10 Nov 2026 (owner: "fix", then "add the polish ones also", after a review that measured each of these on recordings).
-test('agentic AI chart: a short phone shows all of it, reduced motion keeps its edge on the card, and it pauses off screen',async({page})=>{
+test('phone walkthrough animates only the selected step and keeps controls in place', async({page})=>{
+ for (const [width,height,reducedMotion] of [[320,568,'no-preference'],[375,548,'reduce'],[390,844,'no-preference']]){
+  await page.setViewportSize({width,height});
+  await page.emulateMedia({reducedMotion});
+  await page.goto('/experience');
+  const root=peek(page,'agentic'), c=card(root);
+  await chip(root).click();
+  const reduced=reducedMotion==='reduce';
+  const control=c.locator('.hunt-control');
+  await expect(c).toHaveClass(reduced ? /is-still/ : /is-playing/);
+  await expect(control).toBeVisible({visible:!reduced});
+  await expect(c).toBeInViewport({ratio:.98});
+  await page.waitForTimeout(550);
+  const next=c.locator('.hunt-steps button').last(), back=c.locator('.hunt-steps button').first();
+  const top=await next.evaluate(e=>e.getBoundingClientRect().top+scrollY);
+  const at=async n=>{
+   const steps=c.locator('.ag-step');
+   for(let i=0;i<3;i++)await expect(steps.nth(i)).toBeVisible({visible:n===i});
+   await expect(c.locator('.hunt-steps span')).toHaveText((n+1)+' of 3');
+   const states=()=>steps.evaluateAll(nodes=>nodes.map(step=>step.getAnimations({subtree:true}).some(a=>a.playbackRate===.5)));
+   await expect.poll(states).toEqual([0,1,2].map(i=>!reduced&&i===n));
+   const hidden=c.locator('.ag-step[aria-hidden=true]');
+   expect(await hidden.evaluateAll(nodes=>nodes.flatMap(el=>el.getAnimations({subtree:true})).length)).toBe(0);
+   if(reduced) expect(await c.locator('.ag-scene').evaluate(el=>el.getAnimations({subtree:true}).length)).toBe(0);
+   expect(Math.abs(await next.evaluate(e=>e.getBoundingClientRect().top+scrollY)-top)).toBeLessThan(2);
+  };
+  await at(0); await expect(back).toBeDisabled();
+  await next.click(); await at(1);
+  await back.click(); await at(0);
+  await next.click(); await next.click(); await at(2);
+  if(!reduced){
+   await control.click();
+   await expect(control).toHaveText('Resume');
+   await control.click();
+   await expect(control).toHaveText('Replay',{timeout:8000});
+  }
+  await c.locator('.reason').click();
+  await expect(c.locator('#ag-explanation')).toBeVisible();
+  await at(2);
+  if(!reduced){
+   await control.click();
+   await expect(control).toHaveText('Pause');
+   await at(2);
+  }
+  await expect(next).toHaveText('Done');
+  await next.click();
+  await expect(chip(root)).toHaveAttribute('aria-expanded','false');
+  await expect(c).toBeHidden();
+ }
+});
+
+test('desktop walkthrough pauses while outside the viewport',async({page})=>{
  const root=peek(page,'agentic'), c=card(root), scene=c.locator('.ag-scene');
- // A short phone (375x548, an iPhone SE): the drawing narrows to fit the screen, so the lead card and the analyst are
- // on it (they sat 68px under the fold), and it never narrows below 85% of the card.
- await page.setViewportSize({width:375,height:548});
- await page.emulateMedia({reducedMotion:'reduce'});
- await page.goto('/experience');
- await chip(root).click();
- await expect.poll(async()=>Math.abs((await c.boundingBox()).y)).toBeLessThan(2);
- const sb=await scene.boundingBox(), cb=await c.boundingBox();
- expect(sb.y).toBeGreaterThanOrEqual(-1);
- expect(sb.y+sb.height).toBeLessThanOrEqual(549);
- expect(sb.width).toBeGreaterThan(cb.width*.85-1);
- // Reduced motion: the spotlight's edge is the card's own box (it drew 20px inside each side, through the step numbers).
- expect(await c.evaluate(e=>Math.abs(parseFloat(getComputedStyle(e,'::after').width)-e.getBoundingClientRect().width))).toBeLessThan(1);
- await expect(scene.locator('.pending')).toBeHidden();
- await expect(scene.locator('.verdict')).toBeVisible();
- await expect(scene.locator('.reason')).toBeVisible();
- // Off screen the run pauses, and goes on from the same frame when it is back.
- await page.setViewportSize({width:390,height:844});
+ await page.setViewportSize({width:1366,height:768});
  await page.emulateMedia({reducedMotion:'no-preference'});
  await page.goto('/experience');
- await chip(root).click();
- await expect(c).toHaveClass(/is-playing/);
- const count=state=>c.evaluate((e,s)=>e.getAnimations({subtree:true}).filter(a=>a.animationName&&a.playState===s).length,state);
- await page.waitForTimeout(1800);
- expect(await count('running')).toBeGreaterThan(0);
- // Since 26 Nov 2026 the chart sits right after the result, near the top of a phone, so the foot of the page takes it off screen.
+ const count=state=>scene.evaluate((e,s)=>e.getAnimations({subtree:true}).filter(a=>a.animationName&&a.playState===s).length,state);
+ await expect.poll(()=>count('running')).toBeGreaterThan(0);
  await page.evaluate(()=>scrollTo(0,document.documentElement.scrollHeight));
  await expect.poll(()=>count('running')).toBe(0);
  expect(await count('paused')).toBeGreaterThan(0);
- await c.evaluate(e=>e.scrollIntoView({block:'start'}));
- await expect.poll(()=>count('paused')).toBe(0);
- expect(await count('running')).toBeGreaterThan(0);
+ await c.evaluate(e=>e.scrollIntoView({block:'center'}));
+ await expect.poll(()=>count('running')).toBeGreaterThan(0);
 });
 
 test('phone charts stay open while the page scrolls and a finger lands elsewhere; the chip closes them',async({page})=>{
@@ -431,7 +460,7 @@ test('internship rows invite a hover (or a tap on phones), and the first chip of
  await expect(hints.nth(1)).toHaveText('Tap a chart to see it in action',{useInnerText:true});
  {const h=await hints.nth(1).boundingBox(),c=await chip(peek(page,'league')).boundingBox();expect(h.y+h.height).toBeLessThan(c.y);}
  await expect(page.locator('#agentic-ai .internship-demo-hint')).toBeHidden();
- await expect(chip(peek(page,'agentic'))).toHaveAccessibleName('Play the threat hunt');
+ await expect(chip(peek(page,'agentic'))).toHaveAccessibleName('View the walkthrough');
  await expect(chip(peek(page,'agentic')).locator('.internship-demo-peek__mini')).toBeHidden();
  await page.setViewportSize({width:1366,height:768});
  await expect(chip(peek(page,'agentic'))).toHaveAccessibleName('Hunt from a report');

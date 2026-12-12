@@ -68,30 +68,42 @@
   #agentic-demo-card .ag-step b { min-height: 2.5em; }
   #agentic-demo-card .ag-step svg { margin: 14px auto; }
 }
+#agentic-demo-card .hunt-steps { display: none; }
 @media (max-width:736px) {
-  #agentic-demo-card .internship-demo-card__plot { display: grid; align-items: center; min-height: 100svh; }
-  #agentic-demo-card .ag-scene { padding: 12px 4%; }
-  #agentic-demo-card .ag-flow { display: block; }
-  #agentic-demo-card .ag-title { font-size: 24px; padding-bottom: 12px; }
-  #agentic-demo-card .ag-step { padding: 1.2svh 0; }
-  #agentic-demo-card .ag-step b { font-size: 18px; }
-  #agentic-demo-card .ag-step svg { height: min(13.5svh,120px); margin: 6px auto; }
-}
-@media (max-width:736px) and (max-height:760px) {
-  #agentic-demo-card .ag-scene { font-size: 14px; padding-block: 6px; }
-  #agentic-demo-card .ag-step { padding: 5px 0; }
-  #agentic-demo-card .ag-step svg { height: 13svh; margin: 3px auto; }
-}
-@media (max-width:736px) and (max-height:700px) {
-  #agentic-demo-card .ag-step svg { max-width: 230px; height: auto; margin: 0 auto; }
+  #agentic-demo-card .ag-title { display: none; }
+  #agentic-demo-card .ag-scene { padding: 14px 10px 0; font-size: 14px; }
+  #agentic-demo-card .ag-flow { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  #agentic-demo-card .ag-step { grid-area: 1 / 1; border: 0; padding: 0; }
+  #agentic-demo-card .ag-step::before { display: none; animation: none; }
+  #agentic-demo-card .ag-step[aria-hidden=true] *,
+  #agentic-demo-card .role rect { animation: none; }
+  #agentic-demo-card :is(.transfer,.ping,.waitline) { display: none; animation: none; }
+  #agentic-demo-card .ag-step[aria-hidden="true"] { visibility: hidden; pointer-events: none; }
   #agentic-demo-card .ag-step b { font-size: 16px; }
-  #agentic-demo-card .ag-step b span { width: 22px; height: 22px; font-size: 12px; }
-}
-@media (max-width:736px) and (max-height:620px) {
-  #agentic-demo-card .ag-scene { font-size: 13px; padding-block: 3px; }
-  #agentic-demo-card .ag-step { padding: 4px 0; }
-  #agentic-demo-card .ag-title { font-size: 20px; padding-bottom: 6px; }
-  #agentic-demo-card .ag-step svg { max-width: 193px; }
+  #agentic-demo-card .ag-step svg { height: auto; margin: 12px auto; }
+  #agentic-demo-card .hunt-steps {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    border-top: 1px solid #294248;
+    font: 500 13px Figtree, Arial, sans-serif;
+    color: #bacdc9;
+    margin: 6px 10px 0;
+  }
+  #agentic-demo-card .hunt-steps button {
+    height: 44px;
+    padding: 0;
+    font: 700 15px Figtree, Arial, sans-serif;
+    text-transform: none;
+    text-align: left;
+    letter-spacing: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    color: #80e8d4 !important;
+  }
+  #agentic-demo-card .hunt-steps button:disabled { opacity: .55; }
+  #agentic-demo-card .hunt-steps button:focus-visible { outline: 2px solid #80e8d4; }
 }
 
 /* The full-width desktop example is present on first paint. Its controls
@@ -131,7 +143,19 @@
   #agentic-demo-card .ag-step { padding-top: 11px; }
   #agentic-demo-card .ag-step svg { margin: 12px auto; }
 }
+
 @media (max-width:736px) {
-  #agentic-demo-card .hunt-control { top: 0; right: 0; height: 34px; }
-  #agentic-demo-card .ag-title { font-size: clamp(16px,5.2vw,22px); }
+  .page-experience #agentic-ai #agentic-demo-card {
+    position: relative;
+    inset: auto;
+  }
+  #agentic-demo-card .hunt-control {
+    inset: auto auto 0 50%;
+    transform: translateX(-50%);
+    min-width: 76px;
+    height: 44px;
+  }
+  #agentic-demo-card .hunt-steps { grid-template-columns: 1fr 76px 1fr; }
+  #agentic-demo-card .hunt-steps span { text-align: center; }
+  #agentic-demo-card .hunt-control:not([hidden]) ~ .hunt-steps span { opacity: 0; }
 }
