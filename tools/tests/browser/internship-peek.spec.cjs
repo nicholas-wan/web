@@ -354,7 +354,7 @@ test('agentic AI chart: a short phone shows all of it, reduced motion keeps its 
  const count=state=>c.evaluate((e,s)=>e.getAnimations({subtree:true}).filter(a=>a.animationName&&a.playState===s).length,state);
  await page.waitForTimeout(1800);
  expect(await count('running')).toBeGreaterThan(0);
- // Since 26 Nov 2026 the chart sits right after the rail, near the top of a phone, so the foot of the page takes it off screen.
+ // Since 26 Nov 2026 the chart sits right after the result, near the top of a phone, so the foot of the page takes it off screen.
  await page.evaluate(()=>scrollTo(0,document.documentElement.scrollHeight));
  await expect.poll(()=>count('running')).toBe(0);
  expect(await count('paused')).toBeGreaterThan(0);
@@ -441,20 +441,45 @@ test('smart zoom: a click near the bottom eases the whole card into view, keeps 
  }
 });
 
-// DSTA cards (26 Nov 2026): on desktop the tags sit with their text, not at the foot of the rail;
-// on phones each card's charts follow the Problem / My role / Outcome rail, before the text.
-test('DSTA cards keep tags with their text and put the charts after the rail on phones',async({page})=>{
+test('Work pairs the role with the story on desktop and brings the demo forward on phones',async({page})=>{
  await page.goto('/experience');
+ await page.evaluate(()=>document.fonts.ready);
  for(const id of ['agentic-ai','cloud-analytics']){
-  const gap=await page.locator('#'+id).evaluate(c=>{const t=[...c.querySelectorAll('.case-study__writeup p, .case-study__lede')].pop().getBoundingClientRect();return c.querySelector('.case-study__tags').getBoundingClientRect().top-t.bottom;});
-  expect(gap,id+' text to tags').toBeLessThan(24);
+  const boxes=await page.locator('#'+id).evaluate(c=>['h2','.case-study__tags','.case-study__result','.case-study__writeup p, .case-study__lede','.internship-demo-peek__chip, .anomaly-peek'].map(sel=>c.querySelector(sel).getBoundingClientRect().toJSON()));
+  const [title,tags,result,story,demo]=boxes;
+  const agentic=id==='agentic-ai';
+  const tagGap=tags.top-(agentic?title:story).bottom;
+  expect(tagGap).toBeGreaterThan(0);
+  expect(tagGap).toBeLessThan(25);
+  expect(result.left).toBeGreaterThan(title.right);
+  const aboveDemo=agentic?story:result;
+  expect(Math.abs(aboveDemo.left-demo.left)).toBeLessThan(2);
+  expect(demo.top-aboveDemo.bottom).toBeGreaterThan(0);
+  expect(demo.top-aboveDemo.bottom).toBeLessThan(40);
  }
  await page.setViewportSize({width:390,height:844});
  await page.reload();
  for(const [id,peekSel,textSel] of [['agentic-ai','.internship-demo-peek','.case-study__writeup'],['cloud-analytics','.anomaly-peek','.case-study__lede']]){
-  const [afterRail,beforeText]=await page.locator('#'+id).evaluate((c,[p,t])=>{const rail=c.querySelector('.case-study__highlights').getBoundingClientRect(),pk=c.querySelector(p).getBoundingClientRect(),tx=c.querySelector(t).getBoundingClientRect();return [pk.top-rail.bottom,tx.top-pk.bottom];},[peekSel,textSel]);
-  expect(afterRail,id+' charts after the rail').toBeGreaterThan(0);
+  const [afterResult,beforeText]=await page.locator('#'+id).evaluate((c,[p,t])=>{const result=c.querySelector('.case-study__result').getBoundingClientRect(),pk=c.querySelector(p).getBoundingClientRect(),tx=c.querySelector(t).getBoundingClientRect();return [pk.top-result.bottom,tx.top-pk.bottom];},[peekSel,textSel]);
+  expect(afterResult,id+' charts after the result').toBeGreaterThan(0);
   expect(beforeText,id+' charts before the text').toBeGreaterThan(0);
  }
- expect(await page.locator('#agentic-ai .internship-demo-peek__chip').evaluate(e=>e.getBoundingClientRect().bottom+scrollY)).toBeLessThan(844);
+ expect(await page.locator('#agentic-ai .internship-demo-peek__chip').evaluate(e=>e.getBoundingClientRect().bottom+scrollY)).toBeLessThan(600);
+});
+
+test('each preview glow follows its trigger corners across layout changes',async({page})=>{
+ await page.goto('/experience');
+ for (const width of [1366,981,980,390,320]){
+  await page.setViewportSize({width,height:840});
+  const buttons=await page.locator('.peek-glow').evaluateAll(glows=>glows.map(glow=>{
+   const radius=e=>parseFloat(getComputedStyle(e).borderTopLeftRadius);
+   return {label:glow.parentElement.innerText,base:radius(glow.parentElement),
+    rings:[...glow.children].map(el=>radius(el)+parseFloat(getComputedStyle(el).left))};
+  }));
+  expect(buttons.some(b=>b.label.includes('Phishing domains'))).toBe(true);
+  for(const {label,base,rings} of buttons){
+   expect(rings).toHaveLength(6);
+   for(const radius of rings) expect(radius,width+' '+label).toBeCloseTo(base,1);
+  }
+ }
 });

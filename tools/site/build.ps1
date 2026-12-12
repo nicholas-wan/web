@@ -1456,7 +1456,7 @@ foreach ($page in $pages) {
     $travelNavScript = if ($tripOrder -contains $slug) { "<script src=`"$(Get-AssetRef 'assets/js/travel-nav.js')`"></script>" } else { "" }
     $travelDiscoveryScript = if ($slug -eq 'travel') { "<script src=`"$(Get-AssetRef 'assets/js/travel-discovery.js')`"></script>" } else { "" }
     $personalTimelineScript = if ($slug -eq 'personal') { "<script src=`"$(Get-AssetRef 'assets/js/personal-timeline.js')`"></script>" } else { "" }
-    $scrambleRevealScript = if ($slug -in @('index', 'experience')) { "<script src=`"$(Get-AssetRef 'assets/js/scramble-reveal.js')`"></script>" } else { "" }
+    $scrambleRevealScript = if ($slug -eq 'index') { "<script src=`"$(Get-AssetRef 'assets/js/scramble-reveal.js')`"></script>" } else { "" }
     $projectsScript = if ($slug -eq 'projects') { "<script src=`"$(Get-AssetRef 'assets/js/projects.js')`"></script>" } else { "" }
     $anomalyPeekScript = if ($slug -eq 'experience') { "<script src=`"$(Get-AssetRef 'assets/js/anomaly-peek.js')`"></script><script src=`"$(Get-AssetRef 'assets/js/internship-peek.js')`"></script>" } else { "" }
     $gameScript = if ($slug -eq 'index') { "<script src=`"$(Get-AssetRef 'assets/js/game.js')`"></script>" } else { "" }

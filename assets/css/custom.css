@@ -4559,59 +4559,6 @@ header.major .travel-journal__stats {
   text-align: left;
 }
 
-.case-study__highlights {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.7rem;
-  margin: 1rem 0 1.15rem;
-  padding: 0;
-  border: 0;
-  list-style: none;
-}
-
-.case-study__highlights li {
-  margin: 0;
-  padding: 0.8rem 0.9rem;
-  border: 1px solid var(--color-border-soft);
-  border-radius: var(--radius-compact);
-  background: var(--color-surface-subtle);
-}
-
-.case-study__highlights li:first-child {
-  border-left: 1px solid var(--color-border-soft);
-}
-
-.case-study__highlights li > span,
-.case-study__highlights strong {
-  display: block;
-}
-
-.case-study__highlights li > span {
-  margin-bottom: 0.25rem;
-  color: var(--color-brand-600);
-  font-family: var(--font-display);
-  font-size: max(var(--text-floor), 0.72rem);
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.case-study__highlights strong {
-  color: var(--color-ink-700);
-  font-size: 0.9rem;
-  line-height: 1.4;
-}
-
-/* No single word left on a heading or label line. */
-.page-experience .case-study h2,
-.page-experience .case-study__company-label { text-wrap: balance; }
-/* Outside WebKit only (16 Nov 2026): Safari re-wraps whole paragraphs, leaving ragged lines on phones. */
-@supports not (hanging-punctuation: first) {
-  .page-experience .case-study__highlights strong:not([data-scramble-row]) { text-wrap: pretty; }
-  /* Pretty broke "high-/volume" at the hyphen; this line keeps plain wrapping
-     (its text is pinned whole in verify.ps1, so no no-wrap span). */
-  .page-experience #cloud-analytics .case-study__highlights li:first-child strong { text-wrap: wrap; }
-}
 
 .case-study--internship {
   padding: 1.15rem;
@@ -4828,18 +4775,18 @@ header.major .travel-journal__stats {
 /* The chip row: its own row after the tags, unpositioned so the cards
    position against the card itself. */
 .page-experience #cloud-analytics .anomaly-peek {
-  grid-column: 1 / -1;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 0.45rem;
   margin: 0;
 }
+.page-experience #cloud-analytics .anomaly-card { grid-column: 1 / -1; }
 /* The call to action: one line above the chips, a bold teal invitation and
    a muted "hover/tap a chart" so it reads as something to do. */
 .page-experience #cloud-analytics .anomaly-peek__hint {
-  flex-basis: 100%;
-  margin: 0.25rem 0 0.2rem;
+  grid-column: 1 / -1;
+  margin: 0.15rem 0 0.25rem;
   color: #68727e;
   font-family: var(--font-display);
   font-size: max(var(--text-floor), 0.8rem);
@@ -4857,10 +4804,14 @@ header.major .travel-journal__stats {
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
+  flex-direction: column;
+  justify-content: flex-start;
+  min-width: 0;
+  gap: .3rem;
   height: auto;
-  padding: 0.3rem 0.75rem 0.3rem 0.4rem;
-  border-radius: 999px;
+  padding: .5rem .3rem .45rem;
+  --glow-r: .6rem;
+  border-radius: var(--glow-r);
   background: #ffffff;
   box-shadow: inset 0 0 0 1px #cfdcda, 0 1px 2px rgba(7, 19, 21, 0.06);
   color: var(--color-ink-900) !important;
@@ -4868,9 +4819,10 @@ header.major .travel-journal__stats {
   font-size: max(var(--text-floor), 0.78rem);
   font-weight: 700;
   letter-spacing: normal;
-  line-height: 1.3;
+  line-height: 1.2;
   text-transform: none;
-  white-space: nowrap;
+  white-space: normal;
+  text-align: center;
   cursor: pointer;
   transition: box-shadow var(--motion-fast) ease, transform var(--motion-fast) ease, color var(--motion-fast) ease;
 }
@@ -4883,37 +4835,6 @@ header.major .travel-journal__stats {
     box-shadow: inset 0 0 0 1px var(--color-brand-600), 0 4px 12px rgba(12, 102, 99, 0.14);
     color: var(--color-brand-700) !important;
     transform: translateY(-1px);
-  }
-}
-/* Wide desktops: three chips as wide as the widest one (equal 1fr columns
-   in a fit-content grid), thumbnail and label centred, and a small arrow at
-   the right that nudges on hover, a cue that the chip opens something. */
-@media screen and (min-width: 981px) {
-  .page-experience #cloud-analytics > .anomaly-peek {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    width: fit-content;
-    max-width: 100%;
-  }
-  .page-experience #cloud-analytics .anomaly-peek__hint { grid-column: 1 / -1; }
-  .page-experience #cloud-analytics .anomaly-peek__chip { min-width: 0; }
-  .page-experience #cloud-analytics .anomaly-peek__chip > .anomaly-peek__mini { margin-left: auto; }
-  .page-experience #cloud-analytics .anomaly-peek__chip::after {
-    content: "";
-    flex: none;
-    width: 0.4rem;
-    height: 0.4rem;
-    margin: 0 0.15rem 0 auto;
-    border-top: 1.6px solid currentColor;
-    border-right: 1.6px solid currentColor;
-    opacity: 0.5;
-    transform: rotate(45deg);
-    transition: transform var(--motion-fast) ease, opacity var(--motion-fast) ease;
-  }
-  .page-experience #cloud-analytics .anomaly-peek__chip:hover::after,
-  .page-experience #cloud-analytics .anomaly-peek__chip[aria-expanded="true"]::after {
-    opacity: 1;
-    transform: translateX(2px) rotate(45deg);
   }
 }
 .page-experience #cloud-analytics .anomaly-peek__chip:focus-visible {
@@ -4948,7 +4869,6 @@ header.major .travel-journal__stats {
    rules (internship-peek.css). */
 .page-experience #cloud-analytics .anomaly-peek__chip.is-breathing { animation: none; }
 .page-experience .peek-glow {
-  --glow-r: 999px;
   --glow-ring: var(--color-brand-600);
   --glow-halo: rgba(17, 128, 125, 0.14);
   position: absolute;
@@ -4957,9 +4877,7 @@ header.major .travel-journal__stats {
   pointer-events: none;
   animation-delay: inherit;
 }
-@media screen and (max-width: 980px) {
-  .page-experience .peek-glow { --glow-r: 0.6rem; }
-}
+
 .page-experience .peek-glow > i {
   position: absolute;
   inset: 0;
@@ -5151,34 +5069,8 @@ svg.is-drawing .peek-pulse { opacity: 0; animation: none; }
    and a tap opens that chart inline, straight below the chips, pushing the
    page down rather than covering anything. The row stays last in the card. */
 @media screen and (max-width: 736px) {
-  .page-experience #cloud-analytics > .anomaly-peek { grid-row: 6; }
   .anomaly-peek__hint-hover { display: none; }
   .anomaly-peek__hint-touch { display: inline; }
-}
-/* Phones and tablets: three equal tiles in one row, thumbnail above a
-   centred label, top aligned so the thumbnails line up when one label is a
-   line shorter. Wide desktops use equal-width chips instead. */
-@media screen and (max-width: 980px) {
-  .page-experience #cloud-analytics > .anomaly-peek {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    align-items: stretch;
-    gap: 0.45rem;
-  }
-  .page-experience #cloud-analytics .anomaly-peek__hint { grid-column: 1 / -1; margin: 0.15rem 0 0.25rem; }
-  .page-experience #cloud-analytics .anomaly-peek__chip::after { display: none; }
-  .page-experience #cloud-analytics .anomaly-peek__chip {
-    flex-direction: column;
-    justify-content: flex-start;
-    gap: 0.3rem;
-    min-width: 0;
-    padding: 0.5rem 0.3rem 0.45rem;
-    border-radius: 0.6rem;
-    line-height: 1.2;
-    white-space: normal;
-    text-align: center;
-  }
-  .page-experience #cloud-analytics .anomaly-card { grid-column: 1 / -1; }
 }
 /* Phone tiles are about 93px wide: a slightly smaller thumbnail keeps a margin. */
 @media screen and (max-width: 736px) {
@@ -6030,20 +5922,6 @@ body:not(.page-home) #wrapper.fade-in::before {
     padding: 1.3rem;
   }
 
-  .case-study__highlights {
-    grid-template-columns: 1fr;
-    gap: 0.55rem;
-    padding: 0;
-  }
-
-  .case-study__highlights li {
-    padding: 0.75rem 0.8rem;
-    border: 1px solid var(--color-border-soft);
-  }
-
-  .case-study__highlights li:first-child {
-    border-top: 1px solid var(--color-border-soft);
-  }
 
   .case-study--work {
     padding: 1.3rem;
@@ -7673,461 +7551,196 @@ body.lightbox-open {
 }
 
 /* Route bundle: experience-layout:start */
-/* --------------------------------------------------------------------------
-   Retained Work layouts from the earlier design exploration.
-   Visual styling elsewhere remains on the established site design.
-   -------------------------------------------------------------------------- */
-
 .page-experience .case-study-grid {
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.5rem;
 }
-
-.page-experience #agentic-ai {
+.page-experience .case-study--work {
+  --story-start: 45%;
   display: grid;
-  /* Company and header rows stay content-sized so the timeline's top padding
-     can align its first stop with the title; the writeup row absorbs any
-     slack the taller rail creates. */
-  grid-template-rows: auto auto 1fr auto auto;
-  grid-template-columns: minmax(0, 1.15fr) minmax(19rem, 0.85fr);
-  column-gap: clamp(2rem, 5vw, 5rem);
-  padding: clamp(2rem, 4vw, 3rem);
-  border-color: #24464b;
-  background:
-    radial-gradient(circle at 96% 0%, rgba(40, 215, 197, 0.11), transparent 23rem),
-    #071315;
-  color: #f4f2ea;
-  box-shadow: 0 1.5rem 3.5rem rgba(7, 19, 21, 0.2);
+  grid-template-columns: var(--story-start) minmax(0, 1fr);
+  text-align: left;
+  padding: clamp(1.8rem, 3vw, 2.75rem);
+  box-shadow: none;
 }
-
-.page-experience #agentic-ai .case-study__company,
-.page-experience #agentic-ai header {
+.page-experience #agentic-ai {
+  background: radial-gradient(ellipse at 15% 0, #103332 0, transparent 62%), #071315;
+  color: #f4f2ea;
+  border-color: #183f40;
+}
+.page-experience .case-study--work > * { min-width: 0; }
+.page-experience #agentic-ai .work-identity {
   grid-column: 1;
+  grid-row: 1 / 4;
+  align-self: start;
+  padding-right: clamp(1.5rem, 3.8vw, 3.5rem);
 }
-
-.page-experience #agentic-ai .case-study__company {
-  margin-bottom: 2rem;
+.page-experience .case-study--work .case-study__company { margin: 0 0 1.5rem; }
+.page-experience #agentic-ai .case-study__company-label { color: #e7f4f1; text-wrap: balance; }
+.page-experience #agentic-ai .case-study__company-meta { color: #aac4c2; }
+.page-experience .case-study__company-meta,
+.page-experience .case-study__company-role {
+  font-family: Raleway, sans-serif;
+  font-size: max(var(--text-floor), .82rem);
 }
-
-.page-experience #agentic-ai .case-study__company-label,
-.page-experience #agentic-ai h2,
-.page-experience #agentic-ai .case-study__highlights strong {
-  color: #f4f2ea;
+.page-experience .case-study__company-context {
+  color: var(--color-brand-700);
+  margin-bottom: .85rem;
 }
-
-.page-experience #agentic-ai .case-study__company-meta {
-  color: #9db4b3;
-}
-
-.page-experience #agentic-ai .case-study__highlights li > span {
-  /* The light card's Source Sans 700 (27 Nov 2026); it was the system monospace. */
-  color: #28d7c5;
-}
-
-/* 5.2rem top padding starts the first PROBLEM stop level with the title
-   band, so both columns begin on the same line and the company header
-   reads as a crown across the card. */
-.page-experience #agentic-ai .case-study__highlights {
-  position: relative;
-  grid-column: 2;
-  grid-row: 1 / span 3;
-  grid-template-columns: 1fr;
-  align-self: stretch;
-  gap: 0;
+.page-experience .case-study h2 {
+  font-family: var(--font-body);
+  font-weight: 700;
+  letter-spacing: -.025em;
+  text-transform: none;
+  text-wrap: pretty;
   margin: 0;
-  padding: 5.2rem 0 0 2.25rem;
+  font-size: clamp(1.4rem, 2vw, 1.85rem);
+  line-height: 1.27;
 }
-
-/* 5rem floor, not 7rem: the rail's minimum must not outgrow the card's
-   shortened left column, or the 1fr writeup row inherits the difference as
-   a void under the paragraph. Rows still stretch when the column is tall. */
-.page-experience #agentic-ai .case-study__highlights li {
-  position: relative;
-  display: block;
-  min-height: 5rem;
-  padding: 0.2rem 0 1.5rem;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
+.page-experience #agentic-ai h2 { color: #fff; }
+.page-experience .case-study--work > .case-study__result {
+  grid-column: 2;
+  grid-row: 1;
+  margin: 0 0 .7rem;
+  font: 700 1.18rem/1.45 var(--font-display);
+  color: var(--color-ink-900);
+  text-align: left;
+  text-wrap: pretty;
 }
-
-.page-experience #agentic-ai .case-study__highlights li::before {
-  position: absolute;
-  z-index: 1;
-  top: 0.18rem;
-  left: -2.2rem;
-  width: 1rem;
-  height: 1rem;
-  border-radius: 50%;
-  background: #28d7c5;
-  box-shadow: 0 0 0 0.35rem #071315;
-  transition: background-color 300ms ease-out;
-  content: "";
-}
-
-/* Connector segments run dot-centre to dot-centre so they track the
-   content instead of hard-coded offsets; each dot's dark ring masks the
-   line where they meet. Items are contiguous, so extending one dot-offset
-   past the item's bottom lands exactly on the next dot's centre. */
-.page-experience #agentic-ai .case-study__highlights li:not(:last-child)::after {
-  position: absolute;
-  top: 0.68rem;
-  bottom: -0.68rem;
-  left: calc(-1.7rem - 0.5px);
-  width: 1px;
-  background: #24464b;
-  content: "";
-}
-
-.page-experience #agentic-ai .case-study__highlights.is-complete li:last-child::before {
-  background: #ffb869;
-}
-
-/* Tags span both columns as a base strip (closing the corner under the
-   timeline), and the defence note sits under them as the card's last line. */
-.page-experience #agentic-ai .case-study__tags {
-  grid-column: 1 / -1;
-  align-self: end;
-  margin-top: 1.2rem;
-}
-
-.page-experience #agentic-ai .case-study__tags li {
-  border: 1px solid #24464b;
-  background: #0e2024;
-  color: #b8f2eb;
-}
-
-/* Both experience outcomes resolve once from noise into their card accents.
-   The real text
-   ships in the DOM and keeps the layout; scramble-reveal.js paints only an
-   aria-hidden layer above it, so the copy is visible before enhancement,
-   without JS, and under reduced motion. */
-.page-experience #agentic-ai .case-study__highlights [data-scramble-row],
-.page-experience #cloud-analytics .case-study__highlights [data-scramble-row] {
-  position: relative;
-  transition: color 300ms ease-out;
-}
-
-/* The outcome resolves into the same amber as its timeline dot, so the row
-   lands as one accent gesture instead of amber-dot-plus-teal-text.
-   #ffb869 clears AA on the #071315 card; --color-brand-600 does not. */
-.page-experience #agentic-ai .case-study__highlights.is-complete [data-scramble-row] {
-  color: #ffb869;
-}
-
-/* Label-free writeup block (the owner dropped the "How I built it" eyebrow).
-   Structure is generic; the colour rules are scoped to the dark #agentic-ai
-   card — reusing it on a light card needs its own palette pass first. */
-.case-study__writeup {
-  grid-column: 1 / -1;
-  min-width: 0;
-  margin: 0 0 1.35rem;
-}
-
-/* Merriweather ships at 300 and 700 only, so the longest text block on the
-   page cannot take a 400 weight; size and ink carry its presence instead. */
-.case-study__writeup-body {
-  margin: 0 0 0.55rem;
-  font-size: 1rem;
-  line-height: 1.75;
+.page-experience #agentic-ai .case-study__result { color: #eef7f6; }
+.page-experience .case-study .case-study__lede,
+.page-experience .case-study__writeup-body {
+  color: var(--color-ink-700);
+  margin: 0;
+  font: 400 1rem/1.6 "Raleway", sans-serif;
+  text-wrap: pretty;
   text-align: left;
 }
-
-/* Column 1 (not full width): fills the void under the lede beside the
-   three-row timeline instead of waiting below it. */
-.page-experience #agentic-ai .case-study__writeup {
-  grid-column: 1;
-  margin-bottom: 0.9rem;
+.page-experience #agentic-ai .case-study__writeup-body { color: #c1d4d3; }
+.page-experience .case-study--work .case-study__tags {
+  margin: 1.1rem 0 0;
+  align-self: start;
+  gap: .45rem;
 }
-
-.page-experience #agentic-ai .case-study__writeup-body { color: #a9bfbe; }
-
-/* Above phones the two DSTA cards' titles and body text step down
-   (Oct 2026): at 1680px+ the site's larger root made them 33px and 21px,
-   loud beside the rail. Phones keep their own sizes. */
-@media screen and (min-width: 737px) {
-  .page-experience #agentic-ai h2,
-  .page-experience #cloud-analytics h2 {
-    font-size: 1.35rem;
-  }
-
-  .page-experience #agentic-ai .case-study__writeup-body,
-  .page-experience #cloud-analytics .case-study__lede {
-    font-size: 0.94rem;
-  }
+.page-experience .case-study--work .case-study__tags li {
+  padding: .2rem .58rem;
+  border: none;
+  font-size: max(var(--text-floor), .76rem);
 }
-
-/* The support card mirrors the hero's shape at a smaller scale: context
-   strip on top, title and lede in the wide left column, a light-theme dot
-   timeline as the right rail, tags across the base. Auto-placement handles
-   header/rail columns; single-column widths inherit the same order. */
-.page-experience #cloud-analytics {
-  display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(16rem, 0.85fr);
-  align-items: start;
-  gap: 1.25rem 3rem;
-  padding: 1.8rem 2rem;
-}
-
-.page-experience #cloud-analytics .case-study__company-context,
-.page-experience #cloud-analytics header,
-.page-experience #cloud-analytics .case-study__highlights,
-.page-experience #cloud-analytics .case-study__tags {
-  margin: 0;
-}
-
-.page-experience #cloud-analytics .case-study__company-context {
-  grid-column: 1 / -1;
-  margin-bottom: 0.3rem;
-}
-
-.page-experience #cloud-analytics .case-study__highlights {
-  position: relative;
-  grid-template-columns: 1fr;
-  gap: 0;
-  padding-left: 1.6rem;
-}
-
-.page-experience #cloud-analytics .case-study__highlights li {
-  position: relative;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-  padding: 0 0 0.7rem;
-}
-
-.page-experience #cloud-analytics .case-study__highlights li:last-child {
-  padding-bottom: 0;
-}
-
-.page-experience #cloud-analytics .case-study__highlights li::before {
-  content: "";
-  position: absolute;
-  z-index: 1;
-  left: -1.6rem;
-  top: 0.3rem;
-  width: 0.7rem;
-  height: 0.7rem;
-  border-radius: 50%;
-  background: var(--color-brand-600);
-  box-shadow: 0 0 0 0.25rem #ffffff;
-  transition: background-color 300ms ease-out;
-}
-
-.page-experience #cloud-analytics .case-study__highlights li:not(:last-child)::after {
-  content: "";
-  position: absolute;
-  left: calc(-1.3rem + 0.5px);
-  top: 0.75rem;
-  bottom: -0.4rem;
-  width: 1px;
-  background: #d7e4e2;
-}
-
-/* Amber marks the completed Outcome, echoing the hero rail; #a05e12 clears
-   AA on the white card where the hero's #ffb869 cannot. */
-.page-experience #cloud-analytics .case-study__highlights.is-complete li:last-child::before {
-  background: #e8963f;
-}
-
-.page-experience #cloud-analytics .case-study__highlights.is-complete [data-scramble-row] {
-  color: #a05e12;
-}
-
-.page-experience #cloud-analytics .case-study__tags {
-  grid-column: 1 / -1;
-}
-
-/* Desktop: the Problem/Role/Outcome rail can be taller than the lede, so
-   the tags sit under the lede and the rail spans beside both, rather than
-   the tags waiting below the rail. (A spacer row for the rail's extra
-   height doubled the row gap above the chips; the columns now match.) */
+.page-experience #agentic-ai .case-study__tags { display: grid; grid-template-columns: max-content max-content; justify-content: start; justify-items: start; }
+.page-experience #agentic-ai .case-study__tags li { color: #b0dcd8; background: #ffffff0c; }
+.page-experience .internship-group__grid { gap: 0; }
 @media screen and (min-width: 981px) {
-  .page-experience #cloud-analytics > header {
-    grid-column: 1;
+  .page-experience .case-study--work > :is(.case-study__writeup, .case-study__lede) {
+    grid-column: 2;
     grid-row: 2;
   }
-
-  .page-experience #cloud-analytics > .case-study__highlights {
+  /* Give the trigger a stable row beside the role. The expanded demo
+     spans both columns in its own row without resizing the text above. */
+  html .page-experience #agentic-ai > .internship-demo-peek { display: contents; }
+  .page-experience #agentic-ai .ag-row {
     grid-column: 2;
-    grid-row: 2 / 4;
-  }
-
-  .page-experience #cloud-analytics > .case-study__tags {
-    grid-column: 1;
     grid-row: 3;
+    margin-top: 1.3rem;
   }
-
-  .page-experience #cloud-analytics > .anomaly-peek {
+  .page-experience #agentic-ai .internship-demo-card {
+    grid-column: 1 / -1;
     grid-row: 4;
   }
 }
-
-.page-experience .internship-group__grid {
-  gap: 0.8rem;
+.page-experience #cloud-analytics {
+  grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr);
+  column-gap: clamp(2rem, 4vw, 4rem);
+  background: linear-gradient(106deg, white 50%, #f2f9f8);
+}
+.page-experience #cloud-analytics .case-study__company-context { margin-bottom: .6rem; }
+.page-experience #cloud-analytics h2 { font-size: clamp(1.42rem, 2.15vw, 1.95rem); margin-bottom: .85rem; }
+.page-experience #cloud-analytics .case-study__tags { gap: .4rem .65rem; margin-top: 1rem; }
+.page-experience #cloud-analytics .case-study__tags li {
+  padding: 0;
+  color: var(--color-brand-700);
+  background: none;
+  font-size: max(var(--text-floor), .85rem);
+}
+.page-experience #cloud-analytics .case-study__tags li + li::before {
+  content: "";
+  display: inline-block;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  margin: 0 .65rem .2em 0;
+  background: currentColor;
+  opacity: .55;
+}
+.page-experience .detection-examples { align-self: center; }
+.page-experience #cloud-analytics .case-study__result {
+  display: grid;
+  gap: .55rem;
+  justify-items: center;
+  margin: 0 0 1.2rem;
+  text-align: center;
+}
+.page-experience #cloud-analytics .case-study__result span {
+  font: 700 max(var(--text-floor), .78rem)/1.3 var(--font-display);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--color-brand-700);
+}
+.page-experience #cloud-analytics .case-study__result strong {
+  font: 700 1.38rem/1.35 var(--font-body);
+  color: var(--color-ink-900);
+  text-wrap: balance;
+  letter-spacing: -.02em;
+}
+@media screen and (min-width: 981px) {
+  .page-experience #cloud-analytics .anomaly-peek__hint { text-align: center; }
 }
 
-/* No fixed height (was 18rem, Oct 2026) and tags follow the description:
-   the tallest card sets the row, and any spare height falls at the foot of
-   a shorter card rather than as a gap above its tags. */
-.page-experience .case-study--internship {
-  padding: 1rem;
-}
-
-.page-experience .case-study--internship .case-study__tags {
-  margin-top: 0;
-}
-
-.page-experience .case-study--internship .case-study__company {
-  min-height: 4.3rem;
-}
-
-.page-experience .case-study--internship h2 {
-  min-height: 0;
-}
 /* Route bundle: experience-layout:end */
-
 
 /* Route bundle: experience-responsive:start */
 @media screen and (max-width: 980px) {
-  .page-experience #agentic-ai,
-  .page-experience #cloud-analytics {
-    grid-template-columns: 1fr;
-    padding: 1.4rem 1.6rem;
+  .page-experience .case-study--work {
+    grid-template-columns: minmax(0, 1fr);
+    padding: clamp(1.3rem, 4vw, 2rem);
   }
-
-  /* Single column has six auto rows; the desktop row template would hand
-     the 1fr slack to the timeline instead of the writeup. */
-  .page-experience #agentic-ai {
-    grid-template-rows: none;
-  }
-
-  /* Single-column card: the rail no longer stretches beside three grid
-     rows, so drop the desktop stretch spacing (7rem rows, deep top pad)
-     and let each stop size to its one-line content. */
-  .page-experience #agentic-ai .case-study__highlights {
-    grid-column: 1;
-    grid-row: auto;
-    margin-top: 1.4rem;
-    padding-top: 0.5rem;
-  }
-
-  .page-experience #agentic-ai .case-study__highlights li {
-    min-height: 0;
-  }
-
-  /* Single column loses the desktop rail's stretch, which had supplied the
-     air before the writeup; without this the paragraph starts at the card's
-     tightest seam, right against the Outcome row. */
-  .page-experience #agentic-ai .case-study__writeup {
-    margin-top: 0.75rem;
-  }
-
-  .page-experience #cloud-analytics .case-study__tags {
-    grid-column: 1;
-  }
-}
-
-/* Tablets: three internship cards side by side left each date line a column
-   about 90px wide (4-5 lines), so they stack like the DSTA cards above. */
-@media screen and (max-width: 980px) {
-  .page-experience .internship-group__grid {
-    grid-template-columns: 1fr;
-  }
-
-  .page-experience .case-study--internship {
-    min-height: 0;
-  }
-}
-
-@media screen and (max-width: 736px) {
-  .page-experience #agentic-ai {
-    padding: 1.35rem;
-  }
-
-  /* Both DSTA cards use the same phone reading order: identity, title,
-     Problem/Role/Outcome rail, charts, supporting copy, then capabilities
-     (charts moved up 26 Nov 2026, owner: "ship shorter copy" from
-     lab/work-polish: the agentic chart was 1,085px down a 390px phone,
-     under the writeup; after the rail it is 688px, on the first screen). */
-  .page-experience #agentic-ai > .case-study__company,
-  .page-experience #cloud-analytics > .case-study__company-context {
-    grid-row: 1;
-  }
-
-  .page-experience #agentic-ai > header,
-  .page-experience #cloud-analytics > header > h2 {
-    grid-row: 2;
-  }
-
-  .page-experience #agentic-ai > .case-study__highlights,
-  .page-experience #cloud-analytics > .case-study__highlights {
+  .page-experience .work-identity { display: contents; }
+  .page-experience #cloud-analytics { grid-template-columns: minmax(0, 1fr); background: #fff; }
+  .page-experience #cloud-analytics .detection-examples { display: contents; }
+  .page-experience #cloud-analytics .case-study__result {
     grid-row: 3;
+    justify-items: start;
+    gap: .3rem;
+    text-align: left;
+    border-left: 2px solid #44b7ad;
+    padding-left: .85rem;
+    margin: .5rem 0 0;
   }
+  .page-experience #cloud-analytics .case-study__result strong { font-size: 1.1rem; }
+  .page-experience #cloud-analytics .case-study__tags { column-gap: .42rem; }
+  .page-experience #cloud-analytics .case-study__tags li + li::before { margin-right: .42rem; }
+  .page-experience #cloud-analytics .case-study__lede { grid-row: 5; margin-top: 1.25rem; }
 
-  html .page-experience #agentic-ai > .internship-demo-peek,
-  html .page-experience #cloud-analytics > .anomaly-peek {
-    grid-row: 4;
-  }
-
-  .page-experience #agentic-ai > .case-study__writeup,
-  .page-experience #cloud-analytics > header > .case-study__lede {
-    grid-row: 5;
-  }
-
-  .page-experience #agentic-ai > .case-study__tags,
-  .page-experience #cloud-analytics > .case-study__tags {
-    grid-row: 6;
-  }
-
-  html .page-experience #agentic-ai > .internship-demo-peek { margin-top: 1.25rem; }
-  html .page-experience #agentic-ai > .case-study__writeup { margin-top: 1.4rem; }
-  html .page-experience #agentic-ai > .case-study__tags { margin-top: 1rem; }
-  html .page-experience #cloud-analytics > .anomaly-peek { margin-top: 0.5rem; }
-  html .page-experience #cloud-analytics > header > .case-study__lede { margin-top: 1rem; }
-  /* 1rem from the text to its tags, less the card's 0.8rem gap. */
-  html .page-experience #cloud-analytics > .case-study__tags { margin-top: 0.2rem; }
-
-  .page-experience #cloud-analytics > header {
-    display: contents;
-  }
-
-  .page-experience #cloud-analytics > header > h2,
-  .page-experience #cloud-analytics > header > .case-study__lede {
+  .page-experience .case-study--work .case-study__company-meta { text-wrap: balance; }
+  .page-experience .case-study--work header { grid-row: 2; }
+  .page-experience .case-study--work > .case-study__result {
+    grid-row: 3;
     grid-column: 1;
+    font-size: 1.08rem;
+    margin: 1rem 0 0;
   }
-
-  .page-experience #cloud-analytics > header > .case-study__lede {
-    margin: 0;
+  html .page-experience #agentic-ai > .internship-demo-peek,
+  html .page-experience #cloud-analytics .anomaly-peek {
+    grid-row: 4;
+    margin-top: 1.05rem;
   }
-
-  .page-experience #agentic-ai .case-study__highlights {
-    padding-left: 2rem;
+  .page-experience .case-study--work > :is(.case-study__writeup, .case-study__lede) {
+    grid-row: 5;
+    margin-top: 1.25rem;
   }
-
-  /* Keep dots and connectors centred on each other when the list padding
-     narrows: dot left edge stays just inside the box, connector stays on
-     the dot centre. */
-  .page-experience #agentic-ai .case-study__highlights li::before {
-    left: -1.95rem;
-  }
-
-  .page-experience #agentic-ai .case-study__highlights li:not(:last-child)::after {
-    left: calc(-1.45rem - 0.5px);
-  }
-
-  .page-experience #cloud-analytics {
-    gap: 0.8rem;
-  }
-
-  .page-experience .internship-group__grid {
-    grid-template-columns: 1fr;
-  }
-
-  .page-experience .case-study--internship {
-    min-height: 0;
-  }
-
+  .page-experience .case-study--work .case-study__tags { grid-row: 6; }
+}
+@media screen and (max-width: 736px) {
   /* Earlier-projects box: .page-experience out-ranks the route bundle's
      desktop rules, which load after this shared file and otherwise win the
      tie. The 1.15rem side margin sits on the same gutter as the compact
@@ -8153,36 +7766,6 @@ body.lightbox-open {
      artwork carries lettering that a narrow side crop makes illegible. */
 }
 
-/* DSTA cards: tags sit with their text (26 Nov 2026, lab/work-polish). The
-   text ends with no margin of its own, so the gap above the tags is the
-   tags' own margin. On desktop the gap had been set by the rail beside the
-   text (43px on the agentic card and 50px on Cyber Detection at 1440, now
-   18px): the rail keeps its natural spacing, its last row drops the padding
-   that only the connector needs, and Cyber Detection's rail starts beside
-   "Also at DSTA", as the agentic rail starts beside the company line. */
-html .page-experience #agentic-ai > .case-study__writeup,
-html .page-experience #agentic-ai > .case-study__writeup p:last-child,
-html .page-experience #cloud-analytics > header > .case-study__lede { margin-bottom: 0; }
-@media screen and (min-width: 981px) {
-  html .page-experience #agentic-ai { grid-template-rows: auto auto auto minmax(0, 1fr) auto; }
-  html .page-experience #agentic-ai > .case-study__company { grid-row: 1; grid-column: 1; }
-  html .page-experience #agentic-ai > header { grid-row: 2; grid-column: 1; }
-  html .page-experience #agentic-ai > .case-study__writeup { grid-row: 3; grid-column: 1; }
-  html .page-experience #agentic-ai > .case-study__highlights { grid-row: 1 / span 4; align-self: start; }
-  html .page-experience #agentic-ai > .case-study__tags { grid-row: 4; grid-column: 1; align-self: start; margin-top: 1.1rem; }
-  html .page-experience #agentic-ai > .internship-demo-peek { grid-row: 5; }
-  html .page-experience #cloud-analytics { grid-template-rows: auto auto minmax(0, 1fr) auto; }
-  html .page-experience #cloud-analytics > .case-study__company-context { grid-column: 1; }
-  html .page-experience #cloud-analytics > .case-study__highlights { grid-row: 1 / 4; }
-  /* 1.1rem from the text, less the card's 1.25rem row gap. */
-  html .page-experience #cloud-analytics > .case-study__tags { align-self: start; margin-top: -0.15rem; }
-  html .page-experience :is(#agentic-ai, #cloud-analytics) .case-study__highlights li:last-child { padding-bottom: 0; min-height: 0; }
-}
-@media(max-width:736px){
- .page-experience #agentic-ai .case-study__highlights{margin-top:.65rem}
- .page-experience #agentic-ai .case-study__highlights li{padding-bottom:.75rem}
- .page-experience #agentic-ai .case-study__highlights li:last-child{padding-bottom:.25rem}
-}
 /* Route bundle: experience-responsive:end */
 
 
@@ -9915,12 +9498,12 @@ html .page-experience .case-study--internship h2 {
   min-height: 0;
   overflow-wrap: break-word;
   margin: 0 0 .5rem;
-  font-size: 1.15rem;
+  font-size: 1.2rem;
   line-height: 1.35;
 }
 html .page-experience .case-study--internship .case-study__lede {
   margin: 0;
-  font-size: max(var(--text-floor), .9rem);
+  font-size: 1rem;
   line-height: 1.65;
 }
 html .page-experience .case-study--internship .case-study__tags {
