@@ -9790,20 +9790,13 @@ body.page-home #nav {
   text-transform: none;
 }
 
-/* The claim is a sentence in the bio's reading serif. It breaks after
-   "products" on every width: a newline in the source, kept by pre-line
-   (the scramble keeps it too), so each clause holds its own line.
-   Sized like every other page's subtitle (27 Nov 2026, owner: "A"): 1.1rem,
-   0.9rem on phones (17.6 / 13.2px). It was 28px at 1440 and 37px above 1680px. */
+/* Preserve the line break after "products" during and after the scramble. */
 #intro .portfolio-hero__scramble-row {
   position: relative;
   display: block;
-  color: rgba(255, 255, 255, 0.9);
-  font-family: var(--font-body);
-  font-size: 1.1rem;
-  font-weight: 300;
-  letter-spacing: -0.005em;
-  line-height: 1.45;
+  color: #ebf1ee;
+  font: 450 clamp(17px, 1.6vw, 24px)/1.4 Display, Arial, sans-serif;
+  letter-spacing: -0.018em;
   white-space: pre-line;
 }
 
@@ -9836,11 +9829,6 @@ body.page-home #nav {
   #intro .portfolio-hero__summary {
     width: calc(100vw - 2.5rem);
     margin-top: 1rem;
-  }
-
-  #intro .portfolio-hero__scramble-row {
-    font-size: 0.9rem;
-    line-height: 1.5;
   }
 
   .portfolio-hero__scramble-support {
@@ -12340,4 +12328,44 @@ html.place-card-open { overflow: hidden; overscroll-behavior: none; }
   .page-experience .portfolio-overview {
     padding: 1.15rem !important;
   }
+}
+
+/* Home masthead */
+@font-face { font-family: Display; font-display: swap; src: url(../fonts/archivo-latin.woff2); font-weight: 100 900 }
+@font-face { font-family: Book; font-display: swap; src: url(../fonts/merriweather-300-italic-latin.woff2) }
+body.page-home #intro { overflow: hidden; isolation: isolate; background: radial-gradient(ellipse at 80% 40%,#13695e38,transparent 70%); }
+body.page-home #intro h1 { font: 580 9vw/.88 Display,Arial,sans-serif; text-transform: none; letter-spacing: -.07em; }
+body.page-home #intro h1 em { font: normal .86em Book,serif; letter-spacing: -.08em; color: #9df4de; margin-left: .06em; }
+#intro .hero-contour { position: absolute; pointer-events: none; top: 50%; transform: translateY(-50%); z-index: -1; width: 105vw; right: -2.5vw; stroke: #4bd7c0; stroke-width: 1.85px; }
+#intro .hero-contour path { opacity: .21; }
+@media (max-width:980px) {
+  body.page-home #intro h1 { font-size: 13vw; line-height: 1.1; }
+  body.page-home #intro h1 em { display: block; font-size: 1em; }
+  #intro .hero-contour { width: 210vw; right: -55vw; stroke-width: 1.55px; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  #intro .hero-contour path { animation: traceLight 8s calc(var(--n)*.14s - 8s) infinite ease-in-out }
+}
+@keyframes traceLight { 0%,100% { opacity: .17 } 50% { opacity: .30 }
+}
+#intro .hero-contour { mask-image: radial-gradient(ellipse 50% 50%,transparent 44%,#000 69%) }
+@media (max-width:980px) {
+  #intro .hero-contour { mask-image: radial-gradient(ellipse 50% 55%,transparent 39%,#000 61%) }
+}
+#intro .portfolio-hero__scramble-support { margin-top: 14px; color: #83d9c7 }
+#intro .leadmark { display: none }
+.portfolio-hero__caption { display: none }
+@media (min-width:981px) {
+  #intro .portfolio-hero__actions { gap: 2.6rem }
+  #intro .portfolio-hero__actions li { position: relative }
+  #intro .portfolio-hero__caption { position: absolute; left: 50%; top: calc(100% + 9px); transform: translateX(-50%); font: 600 14px Display,Arial; color: #e2eeeb; display: block; transition: opacity .2s }
+  #intro li:has(a:is(:hover,:focus-visible)) .portfolio-hero__caption { opacity: 0 }
+  #intro .portfolio-hero__actions li:first-child a { background: #9cebd8; box-shadow: none }
+  #intro .portfolio-hero__actions li:first-child a * { color: #082422 !important }
+}
+@media (max-width:980px) {
+  #intro .portfolio-hero__cta .leadmark { display: block; margin-left: 10px }
+  #intro .portfolio-hero__cta { border-radius: 24px !important; font: 600 15px Display,Arial !important }
+  #intro .portfolio-hero__actions li:first-child .portfolio-hero__cta { background: #99efdc; color: #082122 !important; box-shadow: none }
+  #intro .portfolio-hero__actions li:first-child .portfolio-hero__cta * { color: inherit !important }
 }

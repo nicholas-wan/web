@@ -228,6 +228,18 @@ test('phone About is centred in its scene with a 3:4 photo', async ({ browser })
   }
 });
 
+test('phone hero keeps the name equal in size and the static contours under reduced motion', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/index');
+  const name = page.locator('#intro h1');
+  await expect(name.locator('em')).toHaveCSS('font-size', await name.evaluate(e => getComputedStyle(e).fontSize));
+  const contours = page.locator('#intro .hero-contour path');
+  await expect(contours).toHaveCount(27);
+  await expect(contours.first()).toHaveCSS('animation-name', 'none');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(contours).toHaveCount(34);
+});
+
 // Each hero circle opens outwards from a fixed slot, so its icon and its neighbour stay where they are.
 test('hero buttons open outwards without moving each other', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });

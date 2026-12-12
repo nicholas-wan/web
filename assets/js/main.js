@@ -253,6 +253,33 @@
 })();
 
 /*Canvas*/
+// Draw the contour field once per layout. Only opacity changes during playback.
+(function () {
+  var field = document.querySelector('.hero-contour');
+  if (!field) return;
+  var phone = window.matchMedia('(max-width: 736px)');
+  function drawContours() {
+    var count = phone.matches ? 27 : 34;
+    var paths = document.createDocumentFragment();
+    for (var j = 0; j < count; j++) {
+      var i = 13 + 34 * j / (count - 1), d = '';
+      for (var k = 0; k < 480; k++) {
+        var a = k * Math.PI / 240;
+        var r = 21 + i * 4 + Math.sin(a * 3 + i * .065) * i * .7 + Math.cos(a * 5 - i * .03) * i * .25;
+        d += (k ? 'L' : 'M') + (260 + r * Math.cos(a)).toFixed(2) + ' ' + (260 + r * Math.sin(a)).toFixed(2);
+      }
+      var path = document.createElementNS(field.namespaceURI, 'path');
+      path.setAttribute('d', d + 'Z');
+      path.setAttribute('vector-effect', 'non-scaling-stroke');
+      path.style.setProperty('--n', j);
+      paths.appendChild(path);
+    }
+    field.replaceChildren(paths);
+  }
+  drawContours();
+  phone.addEventListener('change', drawContours);
+})();
+
 /* Hunt lens with sonar (11 Nov 2026, owner: "port A5", lab/index-motion A5),
    built on the owner-approved canvas: the drifting network and its signal hop
    stay. A faint lens (the pointer; a slow drift on touch, a tap aims it)

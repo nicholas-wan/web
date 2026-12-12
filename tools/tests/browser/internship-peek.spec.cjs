@@ -194,141 +194,32 @@ test('phone internship peeks open inline, swap on one tap, and keep the thumbnai
  }
 });
 
-test('agentic AI chart: a click docks it in its card on desktop, it plays one ~16 s hunt in three narrative steps and replays, reduced motion holds the final frame, and phones get the stacked drawing',async({page})=>{
- const scene=root=>card(root).locator('svg.ag-scene:not(.ag-scene--m)');
- const phoneScene=root=>card(root).locator('svg.ag-scene--m');
- const shown=loc=>loc.evaluate(e=>+getComputedStyle(e).opacity);
- await page.setViewportSize({width:1366,height:768});
- await page.emulateMedia({reducedMotion:'reduce'});
- await page.goto('/experience');
- const root=peek(page,'agentic');
- await expect(chip(root)).toHaveAccessibleName('Hunt from a report');
- // Desktop: a click opens it inside the card, in the page's flow (17 Nov 2026); a hover does not.
- await root.dispatchEvent('mouseenter');
- await expect(card(root)).not.toHaveClass(/is-open/);
- await chip(root).click();
- await expect(card(root)).toHaveClass(/is-open/);
- await expect(card(root)).toHaveClass(/is-still/);
- await expect(card(root)).toHaveCSS('position','relative');
- await expect(scene(root)).toBeVisible();
- await expect(phoneScene(root)).toBeHidden();
- // Reduced motion holds the final frame: all three steps, the human and the second search's find shown; nothing
- // transient (the first query, the notes, glows, beams, Detection's old wire) is left on screen; the second query, the logs with their one lit result and the supervisor's wire to Detection stay. The dotted outline Detection leaves (owner) goes, with the line from it, as the new wire finishes half a second after Detection lands (7 Nov 2026, rounds 2 and 3: a lasting empty box read as a missing agent).
- for(const s of ['.ag-s0','.ag-s1','.ag-s2','.ag-ana','.ag-odo','.ag-tl-out','.ag-ring','.ag-qw','.ag-card','.ag-decides','.ag-wire2','.ag-q1'])expect(await shown(scene(root).locator(s))).toBe(1);
- for(const s of ['.ag-n0','.ag-pk','.ag-q0','.ag-gl0','.ag-gl1','.ag-wire-det','.ag-slot','.ag-ln1','.ag-cft'])expect(await shown(scene(root).locator(s))).toBe(0);
- for(const o of await scene(root).locator('.ag-b-glow, .ag-halo, .ag-beam, .ag-bar, .ag-tm, .ag-hk').evaluateAll(es=>es.map(e=>+getComputedStyle(e).opacity)))expect(o).toBe(0);
- // The final frame shows the second query typed out: its cover wiped away and its caret gone (it showed an empty strip until 5 Nov 2026).
- expect(await scene(root).locator('.ag-q1 .ag-qc').evaluate(e=>e.getBoundingClientRect().width)).toBeLessThan(1);
- expect(await shown(scene(root).locator('.ag-q1 .ag-qk'))).toBe(0);
- // The other 31 found stay faintly lit (5 Nov 2026; .25, the chart's waiting level, since 7 Nov 2026), so the unusual one reads as one of the 32.
- for(const o of await scene(root).locator('.ag-tl:not(.ag-tl-out)').evaluateAll(es=>es.map(e=>+getComputedStyle(e).opacity)))expect(o).toBeCloseTo(.25,2);
- // The count steps 4 a column with the beam (7 Nov 2026), each number right-aligned beside one "found" drawn once, so
- // nothing moves as it counts; it rests on 32. The logs are three opacity-only rects a tile, 32 tiles.
- await expect(scene(root).locator('.ag-odo .ag-cnv')).toHaveCount(8);
- await expect(scene(root).locator('.ag-odo .ag-cnv').last()).toHaveText('32');
- await expect(scene(root).locator('.ag-odo .ag-fd')).toHaveText('found');
- expect(await scene(root).locator('.ag-odo .ag-cnv').evaluateAll(es=>es.every(e=>e.getAttribute('text-anchor')==='end'))).toBe(true);
- await expect(scene(root).locator('.ag-logs .ag-t')).toHaveCount(32);
- const words=await scene(root).textContent();
- for(const s of ['Agentic Threat Hunting','From a ransomware report to one lead','Purpose-built agents','Equipped to adapt','Surface to the analyst','Supervisor','Hypothesis','Detection','Reporting','Ransomware report','Event logs','A local model does best with one job, so','each narrow agent gets only the tools','and context that job needs.','Only a human','No results can mean a bad query, not a','safe network. So the agent rewrites it,','checks the fix and searches again.','Fields and syntax checked','1 unusual','Agents flag what looks suspicious, with','analyst makes the call.','Scheduled Task','ATT&CK T1053.005','Analyst decides','A known attacker trick'])expect(words).toContain(s);
- const label=await scene(root).getAttribute('aria-label');
- expect(label.startsWith('An illustrative hunt.')).toBe(true);
- // The hunter's specifics are in the label, not on the chart.
- for(const s of ['schtasks.exe','event 4698','\\WinTaskUpdate','human analyst'])expect(label).toContain(s);
- // Generic and unquestionable: no real malware, internal component names, product names, counts of hits,
- // a root-level path as the reason, or the card's days-to-hours claim.
- const forbidden=/prime[- ]?th|SysUpdate|Evidence found|SPL crafter|Post-query|Splunk|root-level|days to hours|\bdays\b|\d+ hits|tokens?\b/i;
- expect(words).not.toMatch(forbidden);
- expect(label).not.toMatch(forbidden);
- // The card takes the text column's full width (990px at 1366: the floating 46rem card drew its sentences at 12px) and the drawing fills it.
- const c=await card(root).boundingBox(),d=await scene(root).boundingBox(),col=await page.locator('#agentic-ai').evaluate(a=>{const s=getComputedStyle(a);return a.clientWidth-parseFloat(s.paddingLeft)-parseFloat(s.paddingRight);});
- expect(Math.abs(c.width-d.width)).toBeLessThan(2);
- expect(Math.abs(c.width-col)).toBeLessThan(2);
- expect(c.width).toBeGreaterThan(960);
- await chip(root).click();
- await expect(card(root)).not.toHaveClass(/is-open/);
- // Playing: one hunt told as cause and effect, replayed by the shared loop once the final frame has held; no button, no story panel.
+test('agentic hunt shows evidence before review and explains uncertainty without shifting the card',async({page})=>{
  await page.emulateMedia({reducedMotion:'no-preference'});
- await chip(root).click();
- await expect(card(root)).toHaveClass(/is-playing/);
- const end=await card(root).evaluate(c=>Math.max(...c.getAnimations({subtree:true}).map(a=>a.effect.getComputedTiming().endTime).filter(Number.isFinite)));
- expect(end).toBeGreaterThan(11000);
- expect(end).toBeLessThan(17000);
- expect(await shown(scene(root).locator('.ag-s2'))).toBeLessThan(1);
- await expect(card(root).locator('.hsk-ctl')).toHaveCount(0);
- // The replay fades only what the run made: the report, the supervisor and the agents stay on screen through the seam (7 Nov 2026).
- await card(root).evaluate(c=>c.classList.add('is-fading'));
- await expect.poll(()=>scene(root).locator('.ag-run').first().evaluate(e=>+getComputedStyle(e).opacity)).toBe(0);
- for(const s of ['.ag-rep','.ag-hub','.ag-bh','.ag-br'])expect(await shown(scene(root).locator(s))).toBeGreaterThan(.5);
- await page.keyboard.press('Escape');
- await expect(chip(root)).toHaveAttribute('aria-expanded','false');
- // Phones: a tap opens it inline with the stacked drawing, and nothing scrolls sideways.
- await page.setViewportSize({width:390,height:844});
- await page.goto('/experience');
- await chip(root).click();
- // (in the flow, not floating; positioned, so its veil and edge take its own box: 10 Nov 2026)
- await expect(card(root)).toHaveCSS('position','relative');
- await expect(phoneScene(root)).toBeVisible();
- await expect(scene(root)).toBeHidden();
- // Phones draw the same full pictures above the words, stacked, and the whole drawing fits one phone screen
- // (owner, 1 Nov 2026, on an iPhone 16: "the whole animation is too long and cannot find the screen entirely").
- // (owner, 8 Nov 2026: "Should it take up slightly more of the screen to be readable?": it runs to the card's edges, as
- // wide as the article, and still fits an iPhone 16's 659px Safari viewport, less the 8px the page's framing keeps)
- // The card grows from scale(.92); visibility can resolve before that transition finishes.
- await expect.poll(async()=>{
-  const phone=await phoneScene(root).boundingBox(), article=await page.locator('#agentic-ai').boundingBox();
-  return phone.width-(article.width-4);
- }).toBeGreaterThan(0);
- const pb=await phoneScene(root).boundingBox(), ab=await page.locator('#agentic-ai').boundingBox();
- expect(pb.height).toBeGreaterThan(pb.width*1.5);
- expect(pb.width).toBeGreaterThan(ab.width-4);
- expect(pb.height*393/390).toBeLessThan(651);
- // The spotlight: once the tap has framed it, the rest of the page dims; scrolling it away lifts the dim for good.
- const spot=card(root);
- await expect(spot).toHaveClass(/is-spot/);
- // It takes the whole screen (owner, 8 Nov 2026: "needs to scroll a bit lower as doesnt take the full page"): a screen tall,
- // its top at the top; and it reads as lit ("the dim makes the screen a bit too dark. spotlight needs to be obvious"): a
- // lighter veil and a teal edge.
- await expect.poll(async()=>Math.abs((await spot.boundingBox()).y)).toBeLessThan(2);
- expect((await spot.boundingBox()).height).toBeGreaterThan(843);
- expect(await spot.evaluate(c=>getComputedStyle(c,'::before').boxShadow)).toContain('0.62');
- await expect.poll(()=>spot.evaluate(c=>+getComputedStyle(c,'::after').opacity)).toBe(1);
- expect(await spot.evaluate(c=>getComputedStyle(c,'::after').boxShadow)).toContain('rgba(40, 215, 197');
- // (8 Nov 2026 review: a phone-wide card hid a 1px .5 hairline, so the edge is 2px at .85; on a tall screen the drawing
- // sat at the top over about 200px of empty card, so it is centred)
- // (once its one swell of light on landing has settled)
- await expect.poll(()=>spot.evaluate(c=>getComputedStyle(c,'::after').boxShadow)).toMatch(/^rgba\(40, 215, 197, 0\.85\) 0px 0px 0px 2px inset/);
- const sb=await spot.boundingBox(), db=await phoneScene(root).boundingBox();
- expect(Math.abs((db.y-sb.y)-(sb.y+sb.height-db.y-db.height))).toBeLessThan(4);
- await page.evaluate(()=>scrollBy(0,400));
- await expect(spot).not.toHaveClass(/is-spot/);
- await page.evaluate(()=>scrollBy(0,-400));
- await page.waitForTimeout(300);
- await expect(spot).not.toHaveClass(/is-spot/);
- await expect(spot).toHaveClass(/is-open/);
- // The Menu pill stays away while the open card is under it, though the light has lifted (it had come back over the
- // chart's title on a scroll up).
- await expect(page.locator('#navPanelToggle')).toBeHidden();
- // A tap on the dimmed gutter beside the card lifts it (pointerup: iOS sends no click there).
- await chip(root).click();
- await chip(root).click();
- await expect(spot).toHaveClass(/is-spot/);
- await page.mouse.click(4, 420);
- await expect(spot).not.toHaveClass(/is-spot/);
- await expect(spot).toHaveClass(/is-open/);
- await expect(phoneScene(root).locator('.ag-t')).toHaveCount(32);
- await expect(phoneScene(root).locator('.ag-logo')).toHaveCount(1);
- // Phones join the steps on a spine (owner, 1 Nov 2026: "the connectivity between panels is not good on mobile"): three
- // numbers on it, the two runs between them that fill as each step's move travels, and Detection's traveller (the result
- // grows into the card itself, 7 Nov 2026), which shows only while it moves.
- await expect(phoneScene(root).locator('.ag-nd')).toHaveCount(3);
- await expect(phoneScene(root).locator('.ag-tk')).toHaveCount(2);
- await expect(phoneScene(root).locator('.ag-tv')).toHaveCount(1);
- for(const o of await phoneScene(root).locator('.ag-tv').evaluateAll(es=>es.map(e=>+getComputedStyle(e).opacity)))expect(o).toBe(0);
- expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+ for(const width of [1366,390]){
+  await page.setViewportSize({width,height:844});
+  await page.goto('/experience');
+  const root=peek(page,'agentic'), c=card(root), scene=c.locator('.ag-scene');
+  await chip(root).click();
+  await expect(c).toHaveClass(/is-playing/);
+  await page.waitForTimeout(750);
+  const seek=ms=>scene.evaluate((e,t)=>e.getAnimations({subtree:true}).forEach(a=>{a.pause();a.currentTime=t;}),ms);
+  await seek(3000);
+  await expect(scene.locator('.pending')).toHaveCSS('opacity','1');
+  await expect(scene.locator('.verdict')).toHaveCSS('opacity','0');
+  await expect(scene.locator('.reason')).toBeHidden();
+  await seek(6500);
+  await expect(scene.locator('.pending')).toHaveCSS('opacity','0');
+  await expect(scene.locator('.verdict')).toHaveCSS('opacity','1');
+  const height=(await scene.boundingBox()).height;
+  await scene.locator('.reason').click();
+  await expect(scene.locator('#ag-explanation')).toBeVisible();
+  expect((await scene.boundingBox()).height).toBe(height);
+  await scene.locator('.reason').click();
+  await expect(scene.locator('#ag-explanation')).toBeHidden();
+ }
 });
-// 17 Nov 2026 (owner: "do all", hunt-inline on lab/open-decisions): on a screen with a mouse the chart opens inside the
-// dark card, in the flow, pushing the next case study down; nothing dims, and it stays open beside the hover charts.
+
 test('agentic AI chart docks on desktop: a click unfolds it in the flow without a scroll jump, the chip, its close button or Escape folds it, other charts leave it open, and it replays',async({page})=>{
  const root=peek(page,'agentic'), c=card(root), next=page.locator('#cloud-analytics');
  await page.setViewportSize({width:1440,height:900});
@@ -401,7 +292,7 @@ test('agentic AI chart docks on desktop: a click unfolds it in the flow without 
  await page.setViewportSize({width:700,height:900});
  await expect(c).not.toHaveClass(/is-open/);
  await page.setViewportSize({width:1440,height:900});
- // It replays like the other charts: the run, a 3 s hold, the rewind, and again.
+ // It replays like the other charts: the run, a 3 s hold, the fade, and again.
  await chip(root).click();
  await expect(c).toHaveClass(/is-playing/);
  await expect(c).toHaveClass(/is-fading/,{timeout:25000});
@@ -431,7 +322,7 @@ test('agentic AI chart: phones and touch tablets keep the inline card, with no c
 });
 // 10 Nov 2026 (owner: "fix", then "add the polish ones also", after a review that measured each of these on recordings).
 test('agentic AI chart: a short phone shows all of it, reduced motion keeps its edge on the card, and it pauses off screen',async({page})=>{
- const root=peek(page,'agentic'), c=card(root), scene=c.locator('svg.ag-scene--m');
+ const root=peek(page,'agentic'), c=card(root), scene=c.locator('.ag-scene');
  // A short phone (375x548, an iPhone SE): the drawing narrows to fit the screen, so the lead card and the analyst are
  // on it (they sat 68px under the fold), and it never narrows below 85% of the card.
  await page.setViewportSize({width:375,height:548});
@@ -445,17 +336,9 @@ test('agentic AI chart: a short phone shows all of it, reduced motion keeps its 
  expect(sb.width).toBeGreaterThan(cb.width*.85-1);
  // Reduced motion: the spotlight's edge is the card's own box (it drew 20px inside each side, through the step numbers).
  expect(await c.evaluate(e=>Math.abs(parseFloat(getComputedStyle(e,'::after').width)-e.getBoundingClientRect().width))).toBeLessThan(1);
- // A phone draws its two smallest strings at the labels' size; desktop keeps 9.
- for(const s of [/^Ransomware report$/,/^ATT&CK T1053\.005$/]){
-  await expect(scene.locator('text',{hasText:s})).toHaveAttribute('font-size','10');
-  await expect(c.locator('svg.ag-scene:not(.ag-scene--m) text',{hasText:s})).toHaveAttribute('font-size','9');
- }
- // The rewind brings a phone's faint Detection back in place in step 1; its lit copy stays out of it (it rose back over
- // the faint one and greyed after: a doubled badge, then a teal flash, on every loop).
- await c.evaluate(e=>e.classList.add('is-fading'));
- await page.waitForTimeout(450);
- expect(await scene.locator('.ag-tv1').evaluate(e=>+getComputedStyle(e).opacity)).toBe(0);
- expect(await scene.locator('.ag-det1').evaluate(e=>getComputedStyle(e).animationName)).toBe('ag-unghost');
+ await expect(scene.locator('.pending')).toBeHidden();
+ await expect(scene.locator('.verdict')).toBeVisible();
+ await expect(scene.locator('.reason')).toBeVisible();
  // Off screen the run pauses, and goes on from the same frame when it is back.
  await page.setViewportSize({width:390,height:844});
  await page.emulateMedia({reducedMotion:'no-preference'});

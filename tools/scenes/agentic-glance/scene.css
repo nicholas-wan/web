@@ -1,248 +1,95 @@
-/* The Agentic AI glance chart (tools/scenes/agentic-glance/build.cjs; docs/contracts/work.md "Agentic AI glance chart"). Base styles
-   are the final frame; motion only under .is-playing (internship-peek.js plays, fades and replays it; .is-still holds). */
-.internship-demo-card__plot > svg.ag-scene:not(.ag-scene--m) { aspect-ratio: 640 / 266; }
-.internship-demo-card__plot > svg.ag-scene--m { aspect-ratio: 360 / 654.1; }
-@media screen and (max-width: 736px) { .internship-demo-card__plot > svg.ag-scene:not(.ag-scene--m) { display: none; } }   /* (phones show the --m drawing: phone-scenes block) */
-/* (the frame is the card's own outline, on its own 12px corners: the drawing's frame, at 1.15 px a unit, had rounder
-   corners than the card and left a wedge of the card outside it; a phone shows none, its card bounded by the page) */
-@media screen and (min-width: 737px) { .page-experience #agentic-ai .internship-demo-card { outline: 1px solid #24464b; outline-offset: -1px; } }
-svg.ag-scene > rect:first-child { stroke-opacity: 0; }
-svg.ag-scene { --ag-ink: #d8e6e4; --ag-mute: #8ba7a6; --ag-dim: #4f6f6e; --ag-teal: #28d7c5; }
-svg.ag-scene text { font-family: "Figtree", var(--font-display); }
-svg.ag-scene text:not([font-weight]) { font-weight: 400; }   /* (two weights, 400 and 700; scoped, so a font-weight attribute still makes its text bold) */
-svg.ag-scene text.ag-qt { font-family: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; }
-svg.ag-scene .ag-i { fill: none; stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; }
-svg.ag-scene .ag-logo path { fill: var(--ag-ink); }
-svg.ag-scene :is(.ag-b, .ag-cf, .ag-ana, .ag-hub, .ag-det, .ag-rep, .ag-hunch, .ag-n0, .ag-t, .ag-ring, .ag-halo, .ag-slot, .ag-qok, .ag-cpen, .ag-bi, .ag-logs, .ag-cc) { transform-box: fill-box; transform-origin: center; }
-svg.ag-scene :is(.ag-cpen, .ag-bi) { transform-origin: 10% 90%; }   /* (a pen turns on its nib) */
-svg.ag-scene:not(.ag-scene--m) .ag-hunch { transform-origin: 20% 0; }   /* (the hunch drops out of Hypothesis, not the middle of the row) */
-svg.ag-scene--m .ag-hunch { transform-origin: 50% 0; }
-svg.ag-scene .ag-qc { transform-box: fill-box; transform-origin: 100% 50%; }
-svg.ag-scene .ag-hem { transform-box: fill-box; transform-origin: 0 50%; }
-svg.ag-scene :is(.ag-wire, .ag-wire2, .ag-ln, .ag-rep-link, .ag-qx) { stroke-dasharray: 1 2; }   /* (drawn: the dash covers the path; undrawn, it sits before the start) */
-svg.ag-scene :is(.ag-hpath, .ag-fan) { stroke-dasharray: .12 2; stroke-opacity: 0; }
-svg.ag-scene .ag-hglow { opacity: .25; }
-svg.ag-scene .ag-wash { opacity: 0; }
-svg.ag-scene { --ag-sh1: 0s; --ag-sh2: 0s; }
-svg.ag-scene--m { --ag-sh1: 0.28s; --ag-sh2: 0.24s; }   /* (a phone's two longer moves: everything after each waits for it) */
-svg.ag-scene .ag-tk { stroke-dasharray: 1 2; stroke-opacity: 0.55; stroke-width: 1.5; }
-svg.ag-scene .ag-tv { opacity: 0; transform-box: fill-box; transform-origin: center; }   /* (Detection in flight on a phone: hidden but while it moves) */
-svg.ag-scene .ag-det { transform: translateX(var(--dx)); }
-svg.ag-scene .ag-cnv:not(:last-child) { opacity: 0; }
-svg.ag-scene .ag-rep { opacity: .75; }
-svg.ag-scene .ag-hunch { opacity: .75; }
-svg.ag-scene .ag-logs rect { width: 9px; height: 9px; rx: 2px; fill: var(--ag-dim); fill-opacity: .55; }
-svg.ag-scene .ag-logs .ag-tm { fill: var(--ag-mute); fill-opacity: .3; opacity: 0; }   /* (the empty sweep only glances: nothing it passes should look found) */
-svg.ag-scene .ag-logs .ag-tl { fill: var(--ag-teal); fill-opacity: .9; opacity: .25; }   /* (the 32 found stay faintly lit, so the one unusual reads as one of 32) */
-svg.ag-scene .ag-logs .ag-tl-out { fill-opacity: 1; opacity: 1; }
-/* the final frame: the supervisor's wire to where Detection works (owner, 5 Nov 2026: the rewire at the very end read as
-   the chart going back to Detection). Desktop's dotted outline and the line from it go as the new wire finishes, half a
-   second after Detection lands (a lasting empty box read as a missing agent); a phone keeps its old wire and the outline
-   with Detection faint in it, its name too (round 3: without it blind viewers read an empty dashed box), since its two
-   places are on separate steps */
-svg.ag-scene:not(.ag-scene--m) :is(.ag-wire-det, .ag-slot, .ag-ln1) { opacity: 0; }
-svg.ag-scene--m .ag-det1 { opacity: 0.4; }
-svg.ag-scene--m .ag-nd { transform-box: fill-box; transform-origin: center; }
-/* transient marks: hidden in the final frame */
-svg.ag-scene :is(.ag-hf, .ag-cft) { opacity: 0; }
-svg.ag-scene :is(.ag-b-glow, .ag-n0, .ag-gl, .ag-beam, .ag-bar, .ag-halo, .ag-q0, .ag-pk, .ag-hk, .ag-qf) { opacity: 0; }
-svg.ag-scene .ag-q1 .ag-qc { transform: scaleX(0); }   /* (the final frame shows the second query typed out: the cover wiped away, the caret gone) */
-svg.ag-scene .ag-q1 .ag-qk { opacity: 0; }
-/* the replay, a rewind of 760 ms (the card's data-fade): what the run made fades right to left, step 3, then step 2,
-   then the hunch and Detection's wire, and the waiting steps' words dim with their step; Detection glides home the way
-   it came, its place's outline coming back to meet it, and greys as it lands. The report, the supervisor, its wires and
-   the agents stay, so the next run starts from what is on screen. */
-.internship-demo-card.is-fading .internship-demo-card__plot > svg.ag-scene { opacity: 1; }
-.internship-demo-card.is-fading svg.ag-scene .ag-run { opacity: 0; transition: opacity 220ms cubic-bezier(.4,0,.2,1); }
-.internship-demo-card.is-fading svg.ag-scene .ag-r2 { transition-delay: 100ms; }
-.internship-demo-card.is-fading svg.ag-scene .ag-r1 { transition-delay: 200ms; }
-/* (round 3: the waiting steps' words dim inside the same stagger, step 3's with step 3, step 2's with step 2, on an
-   animation of their own rather than a transition, which a recording caught as a one-frame snap) */
-.internship-demo-card.is-fading svg.ag-scene :is(.ag-sw1, .ag-sw2) { animation: ag-dimcap .32s cubic-bezier(.4,0,.2,1) both; }
-.internship-demo-card.is-fading svg.ag-scene .ag-sw1 { animation-delay: .1s; }
-.internship-demo-card.is-fading svg.ag-scene:not(.ag-scene--m) .ag-det { animation: ag-return .52s cubic-bezier(.22,.8,.32,1) .22s both; }
-.internship-demo-card.is-fading svg.ag-scene:not(.ag-scene--m) .ag-slot { animation: ag-on .22s cubic-bezier(.4,0,.2,1) .22s both; }
-.internship-demo-card.is-fading svg.ag-scene:not(.ag-scene--m) .ag-wire-det { animation: ag-on .22s cubic-bezier(.4,0,.2,1) .5s both; }
-.internship-demo-card.is-fading svg.ag-scene :is(.ag-bd, .ag-det1 .ag-b) > rect:not(.ag-b-glow) { animation: ag-unlit-s .32s cubic-bezier(.4,0,.2,1) .42s both; }
-.internship-demo-card.is-fading svg.ag-scene :is(.ag-bd, .ag-det1 .ag-b) .ag-i { animation: ag-unlit-i .32s cubic-bezier(.4,0,.2,1) .42s both; }
-.internship-demo-card.is-fading svg.ag-scene :is(.ag-bd, .ag-det1 .ag-b) text { animation: ag-unlit-t .32s cubic-bezier(.4,0,.2,1) .42s both; }   /* (round 3: :is() so it outranks the playing rule; desktop's name had stayed teal and snapped grey at the replay) */
-/* (10 Nov 2026: on a phone the faint Detection left in step 1 comes back in place, to full strength as it greys, badge
-   and name together. Its lit copy used to rise back over it first and grey over the next .3 s: a recording showed a
-   doubled badge, then a bright teal one for about .2 s, a flash on every loop.) */
-.internship-demo-card.is-fading svg.ag-scene--m .ag-det1 { animation: ag-unghost .32s cubic-bezier(.4,0,.2,1) .42s both; }
-@keyframes ag-return { from { transform: translateX(var(--dx)); } to { transform: none; } }
-@keyframes ag-unghost { from { opacity: 0.4; } to { opacity: 1; } }
-@keyframes ag-dimcap { from { opacity: 1; } to { opacity: 0.4; } }
-@keyframes ag-unlit-s { from { stroke: #28d7c5; } to { stroke: #4f6f6e; } }   /* (keyframes take the colours as values: WebKit ignored var() in them) */
-@keyframes ag-unlit-i { from { stroke: #28d7c5; } to { stroke: #8ba7a6; } }
-@keyframes ag-unlit-t { from { fill: #28d7c5; } to { fill: #8ba7a6; } }
-@keyframes ag-fade { from { opacity: 0; } }
-@keyframes ag-pop { from { opacity: 0; transform: scale(.88); } }
-@keyframes ag-grow { from { opacity: 0; transform: scale(.96); } }
-@keyframes ag-draw { from { stroke-dashoffset: 1.05; } }
-@keyframes ag-wake { from { opacity: 0.4; } }   /* (the waiting steps' words at .4, 2.6:1, legible while they wait; they were .25, round 3) */
-@keyframes ag-send { 0% { opacity: .75; transform: none; } 35% { opacity: 1; transform: translateX(3px); } 100% { opacity: .75; transform: none; } }
-@keyframes ag-bump { 50% { transform: scale(1.25); } }
-@keyframes ag-glow { 0%, 100% { opacity: 0; } 12%, 88% { opacity: 1; } }
-@keyframes ag-hunch { from { opacity: 0; transform: translateY(-8px) scale(.9); } to { opacity: 1; transform: none; } }
-@keyframes ag-hunchgo { from { opacity: 1; } to { opacity: .75; } }
-@keyframes ag-work { 0% { opacity: 0; } 15%, 85% { opacity: .55; } 100% { opacity: 0; } }
-@keyframes ag-pulse { 0% { stroke-dashoffset: .12; stroke-opacity: 0; } 12% { stroke-opacity: 1; } 88% { stroke-dashoffset: -.88; stroke-opacity: 1; } 100% { stroke-dashoffset: -.88; stroke-opacity: 0; } }
-@keyframes ag-slide { 0% { transform: none; } 15% { transform: translateX(-3px); } 100% { transform: translateX(var(--dx)); } }   /* (a breath back before it goes) */
-@keyframes ag-recv { 40% { transform: scale(1.06); } }
-@keyframes ag-flash { 0% { opacity: 0; } 30% { opacity: 1; } 100% { opacity: 0; } }
-@keyframes ag-on { from { opacity: 0; } to { opacity: 1; } }
-@keyframes ag-dimto { from { opacity: 1; } to { opacity: .25; } }
-@keyframes ag-write { from { opacity: 0; transform: translate(-4px, 4px) rotate(-14deg); } 60% { opacity: 1; transform: translate(1px, -1px) rotate(4deg); } to { opacity: 1; transform: none; } }
-@keyframes ag-scribble { 0%, 100% { transform: none; } 30% { transform: translate(-1px, 1px) rotate(-12deg); } 60% { transform: translate(1px, -1px) rotate(5deg); } }   /* (Reporting's own pen, writing as the card's does) */
-@keyframes ag-back { from { opacity: 1; } to { opacity: .75; } }
-@keyframes ag-fwd { from { opacity: .75; } to { opacity: 1; } }
-@keyframes ag-show { from { opacity: 0; } to { opacity: 1; } }
-@keyframes ag-keep { from, to { opacity: 1; } }
-@keyframes ag-hide { from { opacity: 1; } to { opacity: 0; } }
-@keyframes ag-ghost { from { opacity: 1; } to { opacity: 0.4; } }
-@keyframes ag-wipe { from { opacity: 1; transform: scaleX(1); } to { opacity: 1; transform: scaleX(0); } }
-@keyframes ag-unwipe { from { opacity: 1; transform: scaleX(0); } to { opacity: 1; transform: scaleX(1); } }
-@keyframes ag-caret { to { transform: translateX(var(--w)); } }
-@keyframes ag-caretback { from { transform: translateX(var(--w)); } to { transform: none; } }
-@keyframes ag-shake { 0% { opacity: 0; transform: scale(1.15); } 35% { opacity: 1; transform: none; animation-timing-function: cubic-bezier(.4,0,.2,1); } 50% { transform: translateX(-2px); animation-timing-function: cubic-bezier(.4,0,.2,1); } 65% { transform: translateX(2px); animation-timing-function: cubic-bezier(.4,0,.2,1); } 80% { transform: translateX(-1px); animation-timing-function: cubic-bezier(.4,0,.2,1); } 100% { opacity: 1; transform: none; } }
-@keyframes ag-glint { 0%, 100% { opacity: 0; } 15%, 75% { opacity: 1; } }
-@keyframes ag-rise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
-@keyframes ag-drop { from { opacity: 0; transform: translateY(-8px) scale(.96); } to { opacity: 1; transform: none; } }
-@keyframes ag-leave { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(-2px); } }
-@keyframes ag-say { from { opacity: 0; transform: translateY(4px); } }
-@keyframes ag-beam { 0% { opacity: 0; } 15%, 75% { opacity: 1; } 100% { opacity: 0; } }
-@keyframes ag-bar { 0% { opacity: 0; transform: none; } 10%, 85% { opacity: 1; } 100% { opacity: 0; transform: translateX(var(--w)); } }
-@keyframes ag-miss { 0%, 100% { opacity: 0; } 30% { opacity: 1; } }
-@keyframes ag-light { from { opacity: 0; } }
-@keyframes ag-lit-s { from { stroke: #4f6f6e; } }
-@keyframes ag-lit-i { from { stroke: #8ba7a6; } }
-@keyframes ag-lit-t { from { fill: #8ba7a6; } }
-@keyframes ag-ring { from { opacity: 0; transform: scale(.4); } 35% { opacity: 1; } to { opacity: 1; transform: none; } }   /* (one overshoot: the spring runs the whole way) */
-@keyframes ag-spring { from { opacity: 0; transform: scale(.85); } to { opacity: 1; transform: none; } }
-@keyframes ag-halo { 0% { opacity: .85; transform: scale(1); } 30% { opacity: .25; } 100% { opacity: 0; transform: scale(2.1); } }
-@keyframes ag-trace { from { stroke-dashoffset: 1; } }   /* (the spine's run to the next number, filled as the move travels) */
-@keyframes ag-nd { 50% { transform: scale(1.35); stroke-opacity: 1; } }
-@keyframes ag-pk { 0% { opacity: 0; transform: none; } 12%, 88% { opacity: 1; } 100% { opacity: 0; transform: translateX(var(--dx)); } }
-@keyframes ag-cfo { 0% { opacity: 0; } 1%, 100% { opacity: 1; } }   /* (hidden until it lifts, so no speck of it shows earlier) */
-@keyframes ag-morph-d { 0% { x: 352.75px; y: 100.25px; width: 7.5px; height: 7.5px; rx: 1.25px; animation-timing-function: cubic-bezier(.22,.8,.32,1); } 25% { x: 351.175px; y: 98.675px; width: 10.65px; height: 10.65px; rx: 1.95px; animation-timing-function: cubic-bezier(.4,0,.2,1); } 100% { x: 432px; y: 75.5px; width: 98px; height: 57px; rx: 7px; } }
-@keyframes ag-morph-d-t { 0%, 25% { opacity: 1; } 40% { opacity: .45; } 58.75%, 100% { opacity: 0; } }
-@keyframes ag-morph-m { 0% { x: 560.75px; y: -91.75px; width: 7.5px; height: 7.5px; rx: 1.25px; animation-timing-function: cubic-bezier(.22,.8,.32,1); } 18.18% { x: 559.625px; y: -92.875px; width: 9.75px; height: 9.75px; rx: 1.75px; animation-timing-function: cubic-bezier(.4,0,.2,1); } 38.18% { x: 559.625px; y: -85.256px; width: 9.75px; height: 9.75px; rx: 1.75px; animation-timing-function: linear; } 43.18% { x: 531.25px; y: 99.125px; width: 9.75px; height: 9.75px; rx: 1.75px; animation-timing-function: cubic-bezier(.4,0,.2,1); } 100% { x: 432px; y: 75.5px; width: 109px; height: 57px; rx: 7px; } }
-@keyframes ag-morph-m-o { 0% { opacity: 0; } 1%, 18.18% { opacity: 1; animation-timing-function: cubic-bezier(.4,0,.2,1); } 38.18%, 43.18% { opacity: 0; animation-timing-function: cubic-bezier(.22,.8,.32,1); } 60.23%, 100% { opacity: 1; } }
-@keyframes ag-morph-m-t { 0%, 43.18% { opacity: 1; } 54.55% { opacity: .45; } 68.75%, 100% { opacity: 0; } }
-@keyframes ag-tv1 { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(8px) scale(.96); } }
-/* step 1: the report is sent, the supervisor hands each agent its part, the hunch is carried to Detection, which moves on */
-.is-playing svg.ag-scene .ag-rep { animation: ag-send 0.48s cubic-bezier(.4,0,.2,1) 0.5s none; }
-.is-playing svg.ag-scene .ag-hub { animation: ag-bump 0.32s cubic-bezier(.34,1.56,.64,1) 0.72s none; }
-.is-playing svg.ag-scene .ag-fan0 { animation: ag-pulse 0.32s linear 0.82s none; }
-.is-playing svg.ag-scene .ag-fan1 { animation: ag-pulse 0.32s linear 0.9s none; }
-.is-playing svg.ag-scene .ag-fan2 { animation: ag-pulse 0.32s linear 0.98s none; }   /* (a pulse down each wire, landing on its agent) */
-.is-playing svg.ag-scene .ag-bh { animation: ag-recv 0.32s cubic-bezier(.4,0,.2,1) 1.03s none; }
-.is-playing svg.ag-scene .ag-bd { animation: ag-recv 0.32s cubic-bezier(.4,0,.2,1) 1.19s none, ag-recv 0.32s cubic-bezier(.4,0,.2,1) 3.37s none, ag-recv 0.32s cubic-bezier(.4,0,.2,1) calc(5.45s + var(--ag-sh1)) none, ag-recv 0.32s cubic-bezier(.4,0,.2,1) calc(9.7s + var(--ag-sh1)) none; }   /* (it gets its part, takes the hunch, then sends each search, with a small press) */
-.is-playing svg.ag-scene .ag-bh .ag-b-glow { animation: ag-glow 1.55s linear 1.16s none; }
-.is-playing svg.ag-scene .ag-hunch { animation: ag-hunch 0.48s cubic-bezier(.22,.8,.32,1) 1.45s both, ag-hunchgo 0.32s cubic-bezier(.4,0,.2,1) 3.3s forwards; }
-.is-playing svg.ag-scene .ag-hk { animation: ag-glint 2s cubic-bezier(.4,0,.2,1) calc(4.85s + var(--ag-sh1)) none; }   /* ("scheduled tasks" lights in the hunch while "schtasks" is typed) */
-.is-playing svg.ag-scene .ag-hpath { animation: ag-pulse 0.8s linear 2.65s none; }
-.is-playing svg.ag-scene .ag-hf { animation: ag-flash 0.52s cubic-bezier(.4,0,.2,1) 2.6s none; }   /* (the hunch carried along the wires: up to the supervisor, down to Detection) */
-.is-playing svg.ag-scene .ag-det { animation: ag-slide 0.52s cubic-bezier(.4,0,.2,1) 3.6s both, ag-back 0.32s cubic-bezier(.4,0,.2,1) calc(11.95s + var(--ag-sh1)) forwards, ag-fwd 0.48s cubic-bezier(.4,0,.2,1) calc(15.15s + var(--ag-sh1) + var(--ag-sh2)) forwards; }   /* (straight along the line; it steps back as Reporting takes over) */
-/* Detection is neutral until the hunch lands on it, then lights (cause before effect; a blind continuity review) */
-.is-playing svg.ag-scene :is(.ag-bd, .ag-det1 .ag-b) > rect:not(.ag-b-glow) { animation: ag-lit-s 0.32s cubic-bezier(.4,0,.2,1) 3.37s both; }
-.is-playing svg.ag-scene :is(.ag-bd, .ag-det1 .ag-b) .ag-i { animation: ag-lit-i 0.32s cubic-bezier(.4,0,.2,1) 3.37s both; }
-.is-playing svg.ag-scene :is(.ag-bd, .ag-det1 .ag-b) text { animation: ag-lit-t 0.32s cubic-bezier(.4,0,.2,1) 3.37s both; }
-.is-playing svg.ag-scene .ag-bd .ag-b-glow { animation: ag-glow 5.08s linear 3.37s none; }
-/* (as Detection moves, its old wire fades while the new one draws after it: the supervisor re-routes to where it works;
-   on desktop the dotted outline it left, and the line from it, go as the new wire finishes, the end of the one move) */
-.is-playing svg.ag-scene:not(.ag-scene--m) .ag-wire-det { animation: ag-keep 3.45s linear 0.5s both, ag-hide 0.32s cubic-bezier(.4,0,.2,1) 3.95s forwards; }
-.is-playing svg.ag-scene:not(.ag-scene--m) .ag-slot { animation: ag-keep 3.8s linear 0.5s both, ag-hide 0.32s cubic-bezier(.4,0,.2,1) calc(4.3s + var(--ag-sh1)) forwards; }
-.is-playing svg.ag-scene:not(.ag-scene--m) .ag-ln1 { animation: ag-draw 0.52s cubic-bezier(.4,0,.2,1) 3.6s both, ag-keep 3.8s linear 0.5s both, ag-hide 0.32s cubic-bezier(.4,0,.2,1) calc(4.3s + var(--ag-sh1)) forwards; }
-.is-playing svg.ag-scene .ag-wire2 { animation: ag-draw 0.6s cubic-bezier(.4,0,.2,1) 3.85s both; }
-/* the team steps back while Detection works; Reporting readies as "1 unusual" settles (it lights, glows and presses),
-   writes the lead with its own pen in step with the card's, and all come forward with "Analyst decides" */
-.is-playing svg.ag-scene .ag-team { animation: ag-back 0.32s cubic-bezier(.4,0,.2,1) 3.95s forwards, ag-fwd 0.48s cubic-bezier(.4,0,.2,1) calc(15.15s + var(--ag-sh1) + var(--ag-sh2)) forwards; }
-.is-playing svg.ag-scene .ag-repb { animation: ag-back 0.32s cubic-bezier(.4,0,.2,1) 3.95s forwards, ag-fwd 0.32s cubic-bezier(.4,0,.2,1) calc(11.55s + var(--ag-sh1)) forwards; }
-.is-playing svg.ag-scene .ag-br .ag-b-glow { animation: ag-glow 1.82s linear calc(11.55s + var(--ag-sh1)) none; }   /* (from when it readies until its pen has written) */
-.is-playing svg.ag-scene .ag-br { animation: ag-recv 0.32s cubic-bezier(.4,0,.2,1) 1.11s none, ag-recv 0.32s cubic-bezier(.4,0,.2,1) calc(11.6s + var(--ag-sh1)) none, ag-recv 0.32s cubic-bezier(.4,0,.2,1) calc(12.64s + var(--ag-sh1) + var(--ag-sh2)) none; }   /* (it gets its part, readies, then presses as it writes the lead) */
-.is-playing svg.ag-scene .ag-br .ag-bi { animation: ag-scribble 0.48s cubic-bezier(.4,0,.2,1) calc(12.69s + var(--ag-sh1) + var(--ag-sh2)) none; }
-/* the step captions: the acting step bright, a finished one stepped back, the next one waiting; the light follows */
-.is-playing svg.ag-scene .ag-s0 { animation: ag-back 0.48s cubic-bezier(.4,0,.2,1) 4.07s forwards, ag-fwd 0.48s cubic-bezier(.4,0,.2,1) calc(15.15s + var(--ag-sh1) + var(--ag-sh2)) forwards; }
-.is-playing svg.ag-scene .ag-s1 { animation: ag-wake 0.48s cubic-bezier(.22,.8,.32,1) 4.07s both, ag-back 0.48s cubic-bezier(.4,0,.2,1) calc(11.95s + var(--ag-sh1)) forwards, ag-fwd 0.48s cubic-bezier(.4,0,.2,1) calc(15.15s + var(--ag-sh1) + var(--ag-sh2)) forwards; }
-.is-playing svg.ag-scene .ag-s2 { animation: ag-wake 0.48s cubic-bezier(.22,.8,.32,1) calc(11.95s + var(--ag-sh1)) both; }
-.is-playing svg.ag-scene .ag-wash0 { animation: ag-on 0.48s cubic-bezier(.22,.8,.32,1) 0.5s forwards, ag-hide 0.48s cubic-bezier(.4,0,.2,1) 4.07s forwards; }
-.is-playing svg.ag-scene .ag-wash1 { animation: ag-on 0.48s cubic-bezier(.22,.8,.32,1) 4.07s forwards, ag-hide 0.48s cubic-bezier(.4,0,.2,1) calc(11.95s + var(--ag-sh1)) forwards; }
-.is-playing svg.ag-scene .ag-wash2 { animation: ag-on 0.48s cubic-bezier(.22,.8,.32,1) calc(11.95s + var(--ag-sh1)) forwards, ag-hide 0.48s cubic-bezier(.4,0,.2,1) calc(15.15s + var(--ag-sh1) + var(--ag-sh2)) forwards; }
-.is-playing svg.ag-scene--m .ag-s0 { animation: ag-back 0.48s cubic-bezier(.4,0,.2,1) 3.65s forwards, ag-fwd 0.48s cubic-bezier(.4,0,.2,1) calc(15.15s + var(--ag-sh1) + var(--ag-sh2)) forwards; }
-.is-playing svg.ag-scene--m .ag-s1 { animation: ag-wake 0.48s cubic-bezier(.22,.8,.32,1) 3.65s both, ag-back 0.48s cubic-bezier(.4,0,.2,1) calc(11.95s + var(--ag-sh1)) forwards, ag-fwd 0.48s cubic-bezier(.4,0,.2,1) calc(15.15s + var(--ag-sh1) + var(--ag-sh2)) forwards; }
-.is-playing svg.ag-scene--m .ag-s2 { animation: ag-wake 0.48s cubic-bezier(.22,.8,.32,1) calc(11.95s + var(--ag-sh1)) both; }
-.is-playing svg.ag-scene--m .ag-wash0 { animation: ag-on 0.48s cubic-bezier(.22,.8,.32,1) 0.5s forwards, ag-hide 0.48s cubic-bezier(.4,0,.2,1) 3.65s forwards; }
-.is-playing svg.ag-scene--m .ag-wash1 { animation: ag-on 0.48s cubic-bezier(.22,.8,.32,1) 3.65s forwards, ag-hide 0.48s cubic-bezier(.4,0,.2,1) calc(11.95s + var(--ag-sh1)) forwards; }
-.is-playing svg.ag-scene--m .ag-wash2 { animation: ag-on 0.48s cubic-bezier(.22,.8,.32,1) calc(11.95s + var(--ag-sh1)) forwards, ag-hide 0.48s cubic-bezier(.4,0,.2,1) calc(15.15s + var(--ag-sh1) + var(--ag-sh2)) forwards; }
-/* step 2: the logs; a query, a sweep that finds nothing; struck, backspaced, retyped, checked; a sweep that finds 32, one unusual */
-.is-playing svg.ag-scene .ag-lg { animation: ag-fade 0.32s cubic-bezier(.4,0,.2,1) calc(4.35s + var(--ag-sh1)) both; }
-.is-playing svg.ag-scene .ag-logs { animation: ag-grow 0.32s cubic-bezier(.22,.8,.32,1) calc(4.4s + var(--ag-sh1)) both; }   /* (the logs grow in as their tiles cascade) */
-.is-playing svg.ag-scene .ag-q { animation: ag-fade 0.32s cubic-bezier(.4,0,.2,1) calc(4.6s + var(--ag-sh1)) both; }
-.is-playing svg.ag-scene .ag-q0 { animation: ag-show 0.01s linear calc(4.6s + var(--ag-sh1)) both, ag-hide 0.01s linear calc(8.25s + var(--ag-sh1)) forwards; }   /* (a cut to the second query, round 3: the prompt and caret stand in the same place in both, and a crossfade dipped them) */
-.is-playing svg.ag-scene .ag-q0 .ag-qt { animation: ag-back 0.22s cubic-bezier(.4,0,.2,1) calc(7.15s + var(--ag-sh1)) forwards; }   /* (struck, it steps back but stays readable) */
-/* (jump-none: the last step lands before the end, since a plain steps() held forwards can stop a step short) */
-.is-playing svg.ag-scene .ag-q0 .ag-qc { animation: ag-wipe 0.6s steps(24, jump-none) calc(4.75s + var(--ag-sh1)) both, ag-unwipe 0.24s steps(24, jump-none) calc(7.95s + var(--ag-sh1)) forwards; }
-.is-playing svg.ag-scene .ag-q0 .ag-qk { animation: ag-caret 0.6s steps(24, jump-none) calc(4.75s + var(--ag-sh1)) both, ag-hide 0.1s linear calc(5.4s + var(--ag-sh1)) forwards, ag-show 0.02s linear calc(7.95s + var(--ag-sh1)) forwards, ag-caretback 0.24s steps(24, jump-none) calc(7.95s + var(--ag-sh1)) forwards; }
-.is-playing svg.ag-scene .ag-qx { animation: ag-draw 0.22s cubic-bezier(.22,.8,.32,1) calc(7.15s + var(--ag-sh1)) both; }   /* (the strike, then .8 s to read what was struck before it is erased) */
-.is-playing svg.ag-scene .ag-q1 { animation: ag-show 0.01s linear calc(8.25s + var(--ag-sh1)) both; }
-.is-playing svg.ag-scene .ag-q1 .ag-qc { animation: ag-wipe 0.6s steps(22, jump-none) calc(8.25s + var(--ag-sh1)) both; }
-.is-playing svg.ag-scene .ag-q1 .ag-qk { animation: ag-keep 0.65s linear calc(8.25s + var(--ag-sh1)) both, ag-caret 0.6s steps(22, jump-none) calc(8.25s + var(--ag-sh1)) both, ag-hide 0.1s linear calc(8.9s + var(--ag-sh1)) forwards; }
-.is-playing svg.ag-scene .ag-qok { animation: ag-pop 0.32s cubic-bezier(.22,.8,.32,1) calc(8.9s + var(--ag-sh1)) both; }
-.is-playing svg.ag-scene .ag-beam0 { animation: ag-beam 0.9s linear calc(5.5s + var(--ag-sh1)) none; }
-.is-playing svg.ag-scene .ag-bar0 { animation: ag-bar 0.8s linear calc(5.55s + var(--ag-sh1)) none; }
-.is-playing svg.ag-scene .ag-t { animation: ag-fade .32s cubic-bezier(.22,.8,.32,1) calc(4.4s + var(--c) * .03s + var(--ag-sh1)) both; }   /* (the logs cascade in by column) */
-.is-playing svg.ag-scene .ag-tm { animation: ag-miss .48s cubic-bezier(.4,0,.2,1) calc(5.612s + var(--c) * 0.1s + var(--ag-sh1)) none; }   /* (the first sweep: each column flickers grey as the beam crosses it) */
-.is-playing svg.ag-scene .ag-tl:not(.ag-tl-out) { animation: ag-on .32s cubic-bezier(.22,.8,.32,1) calc(9.863s + var(--c) * 0.1s + var(--ag-sh1)) both, ag-dimto 0.32s cubic-bezier(.4,0,.2,1) calc(10.75s + (5 - var(--d)) * .06s + var(--ag-sh1)) forwards; }   /* (the second: each column lights as the beam crosses it, then they dim from the far edge inward, closing on the unusual one) */
-.is-playing svg.ag-scene .ag-tl-out { animation: ag-light .32s cubic-bezier(.22,.8,.32,1) calc(10.363s + var(--ag-sh1)) both; }
-.is-playing svg.ag-scene .ag-n0 { animation: ag-shake 0.48s cubic-bezier(.22,.8,.32,1) calc(6.45s + var(--ag-sh1)) both, ag-hide 0.22s cubic-bezier(.4,0,.2,1) calc(7.95s + var(--ag-sh1)) forwards; }
-/* (round 4: one .2 s fade in, where a .32 s rise read as faint, then full; out on a .28 s fade lifting 2, where a .22 s
-   fade read as a vanish) */
-.is-playing svg.ag-scene .ag-gl0 { animation: ag-on 0.2s cubic-bezier(.4,0,.2,1) calc(6.5s + var(--ag-sh1)) forwards, ag-leave 0.28s cubic-bezier(.4,0,.2,1) calc(8.17s + var(--ag-sh1)) forwards; }
-.is-playing svg.ag-scene .ag-gl1 { animation: ag-on 0.2s cubic-bezier(.4,0,.2,1) calc(8.95s + var(--ag-sh1)) forwards, ag-leave 0.28s cubic-bezier(.4,0,.2,1) calc(10.67s + var(--ag-sh1)) forwards; }
-.is-playing svg.ag-scene .ag-beam1 { animation: ag-beam 0.9s linear calc(9.75s + var(--ag-sh1)) none; }
-.is-playing svg.ag-scene .ag-bar1 { animation: ag-bar 0.8s linear calc(9.8s + var(--ag-sh1)) none; }
-/* (the count steps 4 a column as the beam lights each column, 4, 8 ... 32, landing as the beam leaves; "found" stays put) */
-/* (round 3: each number cuts to the next; a 60 ms crossfade blended two right-aligned numbers into a blur) */
-.is-playing svg.ag-scene .ag-fd { animation: ag-on .01s linear calc(9.863s + var(--ag-sh1)) both; }
-.is-playing svg.ag-scene .ag-cnv { animation: ag-on .01s linear calc(9.863s + var(--j) * 0.1s + var(--ag-sh1)) both, ag-hide .01s linear calc(9.863s + (var(--j) + 1) * 0.1s + var(--ag-sh1)) forwards; }
-.is-playing svg.ag-scene .ag-cnv:last-child { animation: ag-on .01s linear calc(10.563s + var(--ag-sh1)) both; }
-.is-playing svg.ag-scene .ag-ring { animation: ag-ring 0.48s cubic-bezier(.34,1.56,.64,1) calc(11.05s + var(--ag-sh1)) both; }
-.is-playing svg.ag-scene .ag-qf { animation: ag-flash 0.32s cubic-bezier(.4,0,.2,1) calc(5.45s + var(--ag-sh1)) none, ag-work 1.85s cubic-bezier(.4,0,.2,1) calc(7.15s + var(--ag-sh1)) none, ag-flash 0.32s cubic-bezier(.4,0,.2,1) calc(9.7s + var(--ag-sh1)) none; }   /* (sent; lit while it is rewritten; sent again) */
-.is-playing svg.ag-scene .ag-qw { animation: ag-say 0.32s cubic-bezier(.22,.8,.32,1) calc(11.25s + var(--ag-sh1)) both; }
-/* step 3: the unusual result lifts and grows into the lead card (one object: the card's frame starts as the tile), its
-   words writing in line by line as it lands while Reporting's pen and the card's write together; then the packet runs
-   the dashed line, uncovering it, and the analyst lights */
-.is-playing svg.ag-scene:not(.ag-scene--m) .ag-ln2 { animation: ag-draw 0.32s cubic-bezier(.4,0,.2,1) calc(12.05s + var(--ag-sh1) + var(--ag-sh2)) both; }
-.is-playing svg.ag-scene:not(.ag-scene--m) .ag-cf { animation: ag-cfo 0.01s linear calc(11.95s + var(--ag-sh1)) both; }
-.is-playing svg.ag-scene--m .ag-cf { animation: ag-morph-m-o 0.88s linear calc(11.95s + var(--ag-sh1)) both; }   /* (it fades between its tile and the card's end) */
-.is-playing svg.ag-scene:not(.ag-scene--m) .ag-cfg { animation: ag-morph-d 0.64s linear calc(11.95s + var(--ag-sh1)) both; }
-.is-playing svg.ag-scene:not(.ag-scene--m) .ag-cft { animation: ag-morph-d 0.64s linear calc(11.95s + var(--ag-sh1)) both, ag-morph-d-t 0.64s linear calc(11.95s + var(--ag-sh1)) both; }
-.is-playing svg.ag-scene--m .ag-cfg { animation: ag-morph-m 0.88s linear calc(11.95s + var(--ag-sh1)) both; }
-.is-playing svg.ag-scene--m .ag-cft { animation: ag-morph-m 0.88s linear calc(11.95s + var(--ag-sh1)) both, ag-morph-m-t 0.88s linear calc(11.95s + var(--ag-sh1)) both; }
-/* (the card's words write in .1 s after it lands, as its pen and Reporting's write; the caption once it has its words) */
-.is-playing svg.ag-scene .ag-cc0 { animation: ag-say 0.32s cubic-bezier(.22,.8,.32,1) calc(12.69s + var(--ag-sh1) + var(--ag-sh2)) both; }
-.is-playing svg.ag-scene .ag-cc1 { animation: ag-say 0.32s cubic-bezier(.22,.8,.32,1) calc(12.75s + var(--ag-sh1) + var(--ag-sh2)) both; }
-.is-playing svg.ag-scene .ag-cc2 { animation: ag-say 0.32s cubic-bezier(.22,.8,.32,1) calc(12.81s + var(--ag-sh1) + var(--ag-sh2)) both; }
-.is-playing svg.ag-scene .ag-cpen { animation: ag-write 0.48s cubic-bezier(.22,.8,.32,1) calc(12.59s + var(--ag-sh1) + var(--ag-sh2)) both; }   /* (the pen writes its mark as the card lands, Reporting's pulse arriving on it) */
-.is-playing svg.ag-scene .ag-trick { animation: ag-say 0.32s cubic-bezier(.22,.8,.32,1) calc(12.95s + var(--ag-sh1) + var(--ag-sh2)) both; }   /* (the caption last, then read alone for a second before the packet goes) */
-.is-playing svg.ag-scene .ag-hem { animation: ag-unwipe 0.52s cubic-bezier(.4,0,.2,1) calc(13.95s + var(--ag-sh1) + var(--ag-sh2)) both; }   /* (the line's mask widens in step with the packet, so the line extends behind it) */
-.is-playing svg.ag-scene .ag-pk { animation: ag-pk 0.52s cubic-bezier(.4,0,.2,1) calc(13.95s + var(--ag-sh1) + var(--ag-sh2)) none; }
-.is-playing svg.ag-scene .ag-ana { animation: ag-spring 0.48s cubic-bezier(.34,1.56,.64,1) calc(14.35s + var(--ag-sh1) + var(--ag-sh2)) both; }
-.is-playing svg.ag-scene .ag-halo { animation: ag-halo 0.8s cubic-bezier(.22,.8,.32,1) calc(14.6s + var(--ag-sh1) + var(--ag-sh2)) none; }
-.is-playing svg.ag-scene .ag-decides { animation: ag-say 0.32s cubic-bezier(.22,.8,.32,1) calc(15.15s + var(--ag-sh1) + var(--ag-sh2)) both; }   /* (once the halo has spread, so it never crosses it; the resolve comes with it) */
-/* phones: once step 2's words have lit, Detection hands over in place: it drifts down out of step 1 and fades, the
-   spine's run to step 2's number fills, and it drops into its place in step 2 as the number pulses; the result hops the
-   same way, its tile to the card's right end, the run to step 3's number filling, and grows into the card in place */
-.is-playing svg.ag-scene--m .ag-tk1 { animation: ag-trace 0.6s cubic-bezier(.4,0,.2,1) 3.8s both; }
-.is-playing svg.ag-scene--m .ag-tv1 { animation: ag-tv1 0.32s cubic-bezier(.4,0,.2,1) 3.8s forwards; }   /* (forwards only: its first keyframe is visible) */
-.is-playing svg.ag-scene--m .ag-s1 .ag-nd { animation: ag-nd 0.32s cubic-bezier(.4,0,.2,1) 4.1s none; }   /* (step 2's number pulses as Detection drops in) */
-.is-playing svg.ag-scene--m .ag-det { animation: ag-drop 0.35s cubic-bezier(.22,.8,.32,1) 4.05s both, ag-back 0.32s cubic-bezier(.4,0,.2,1) calc(11.95s + var(--ag-sh1)) forwards, ag-fwd 0.48s cubic-bezier(.4,0,.2,1) calc(15.15s + var(--ag-sh1) + var(--ag-sh2)) forwards; }   /* (it drops into place as its copy in step 1 fades; it steps back as Reporting takes over) */
-.is-playing svg.ag-scene--m .ag-det .ag-bd { animation: ag-recv 0.32s cubic-bezier(.4,0,.2,1) calc(5.45s + var(--ag-sh1)) none, ag-recv 0.32s cubic-bezier(.4,0,.2,1) calc(9.7s + var(--ag-sh1)) none; }
-.is-playing svg.ag-scene--m .ag-det .ag-bd .ag-b-glow { animation: ag-glow 4.28s linear 4.45s none; }   /* (its glow comes up once it has landed) */
-.is-playing svg.ag-scene--m .ag-tk2 { animation: ag-trace 0.47s cubic-bezier(.4,0,.2,1) calc(12.06s + var(--ag-sh1)) both; }   /* (the spine's run to step 3 fills as the result hops) */
-.is-playing svg.ag-scene--m .ag-s2 .ag-nd { animation: ag-nd 0.32s cubic-bezier(.4,0,.2,1) calc(12.28s + var(--ag-sh1)) none; }   /* (step 3's number pulses as the card blooms) */
-.is-playing svg.ag-scene--m .ag-wire-det { animation: none; }   /* (a phone keeps Detection's old wire, to its faint outline, throughout) */
-.is-playing svg.ag-scene--m .ag-det1 { animation: ag-ghost 0.22s cubic-bezier(.4,0,.2,1) 3.8s both; }
-.is-playing svg.ag-scene--m .ag-det1 .ag-b { animation: ag-recv 0.32s cubic-bezier(.4,0,.2,1) 1.19s none, ag-recv 0.32s cubic-bezier(.4,0,.2,1) 3.37s none; }   /* (it gets its part with the other two, then takes the hunch) */
+#agentic-demo-card { outline: 1px solid #234346; }
+#agentic-demo-card .ag-scene {
+  position: relative;
+  text-align: left;
+  padding: 24px 3%;
+  color: #edf9f4;
+  font: 400 15px/1.34 Figtree,Arial,sans-serif;
+  transition: opacity 240ms;
+}
+#agentic-demo-card.is-fading .ag-scene { opacity: 0; }
+#agentic-demo-card .ag-title { font: bold 26px Figtree,Arial; letter-spacing: -.85px; padding-bottom: 20px; }
+#agentic-demo-card small { display: block; font: 400 15px/1.32 Figtree,Arial; color: #bacdc9; letter-spacing: 0; margin-top: 4px; }
+#agentic-demo-card .ag-flow { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: clamp(14px,2vw,28px); }
+#agentic-demo-card .ag-step { border-top: 1px solid #294248; padding: 16px 0 0; position: relative; --wait: 0s; }
+#agentic-demo-card .ag-step::before { content: ""; position: absolute; top: -1px; left: 0; width: 100%; height: 2px; background: #43d8c3; transform-origin: left; animation: ag-grow 1.65s var(--delay) linear both; }
+#agentic-demo-card .ag-step:nth-child(2)::before { animation-duration: 2.4s; }
+#agentic-demo-card .ag-step b { display: flex; align-items: center; gap: 10px; font: 700 clamp(15px,1.55vw,18px) Figtree,Arial; letter-spacing: -.4px; color: #edf9f4; }
+#agentic-demo-card .ag-step b span { flex: none; color: #69e4cd; font: 500 13px Figtree,Arial; border: 1px solid #325553; border-radius: 50%; width: 27px; height: 27px; display: grid; place-items: center; }
+#agentic-demo-card .ag-step svg { display: block; width: 100%; max-width: 300px; margin: 22px auto; stroke: #446864; stroke-width: 1.5; overflow: visible; }
+#agentic-demo-card .ag-step p { font: inherit; color: #bfd3ce; text-align: left; text-wrap: pretty; margin: 0; }
+#agentic-demo-card .ag-copy { display: grid; }
+#agentic-demo-card .ag-copy p { grid-area: 1/1; }
+#agentic-demo-card .ag-copy [aria-hidden=true] { visibility: hidden; }
+#agentic-demo-card .reason { pointer-events: auto; min-width: 0; border-radius: 0; }
+#agentic-demo-card .reason:focus-visible { outline: 2px solid #80e8d4; }
+#agentic-demo-card text { font: 500 15px Figtree,Arial; text-anchor: middle; stroke: none; fill: #e7f3ef; }
+#agentic-demo-card .mint { fill: #71ead4; }
+#agentic-demo-card .amber { fill: #ffcb87; }
+#agentic-demo-card .pane { fill: #0e2729; stroke: #2c5151; }
+#agentic-demo-card .glyph { stroke: #70efd5; stroke-width: 1.8; }
+#agentic-demo-card .route { stroke: #375e5a; stroke-width: 2 }
+#agentic-demo-card .runner { stroke-width: 3; stroke: #68ffe1; stroke-dasharray: 21 121; animation: ag-pass var(--length) ease-in-out both; filter: drop-shadow(0 0 3px #52ebcd) }
+#agentic-demo-card .runner.gold { stroke: #ffca76; filter: drop-shadow(0 0 3px #ffbf69) }
+#agentic-demo-card .ping { stroke: #67e8cf; transform-origin: center; transform-box: fill-box; animation: ag-ripple .76s ease-out both }
+#agentic-demo-card .arrive { animation: ag-revealElement .45s cubic-bezier(.2,.7,.2,1) both }
+#agentic-demo-card .column { fill: #49cdb9; stroke: none; transform-origin: bottom; transform-box: fill-box; animation: ag-plotBar .4s cubic-bezier(.19,.8,.2,1) both }
+#agentic-demo-card .column.odd { fill: #ffc16c }
+#agentic-demo-card svg :is(.runner,.arrive,.column,.ping) { animation-delay: calc(var(--delay) + var(--wait)) }
+#agentic-demo-card .role rect { animation: ag-lit var(--run) var(--active) ease both }
+#agentic-demo-card svg .pending text { fill: #9eb8b4; font-size: 14px }
+#agentic-demo-card .pending { animation: ag-fadeWait .26s 3.91s both }
+#agentic-demo-card .waitline { stroke-dasharray: 100; animation: ag-waiting 3.91s both linear }
+#agentic-demo-card .scanlog { stroke-dasharray: 12 120; animation: ag-pass 1s 2.88s both }
+#agentic-demo-card .transfer { position: absolute; pointer-events: none; left: 0; top: 0; z-index: 3; width: 8px; height: 8px; background: #ffcc7b; border-radius: 50%; box-shadow: 0 0 10px #ffbc49; animation: ag-moveLead .61s 3.65s cubic-bezier(.52,.06,.3,.94) both }
+#agentic-demo-card .reason { display: block; font: 700 14px Figtree,Arial; color: #80e8d4 !important; letter-spacing: 0; text-transform: none; background: none; border: 0; box-shadow: none; height: 32px; padding: 0; text-align: left; cursor: pointer; animation: ag-offer .38s 5.88s both }
+#agentic-demo-card .reason:hover { text-decoration: underline }
+#agentic-demo-card .initialLabel { animation: ag-fadeWait .2s 4.44s both }
+#agentic-demo-card .verdict { animation: ag-revealElement .3s 4.64s both }
+#agentic-demo-card .probe { stroke-dasharray: 19 121; animation: ag-pass .65s 1.62s both }
+#agentic-demo-card .role1 rect { animation-delay: 1.63s; animation-duration: 2.48s }
+#agentic-demo-card .role2 rect { animation-delay: 4.06s; animation-duration: 1.43s }
+@keyframes ag-grow { from { transform: scaleX(0) } }
+@keyframes ag-pass { from { stroke-dashoffset: 22 } to { stroke-dashoffset: -101 } }
+@keyframes ag-revealElement { from { opacity: 0; transform: translateY(4px) } }
+@keyframes ag-ripple { 0% { transform: scale(.65); opacity: 0 } 15% { opacity: .96 } 100% { transform: scale(2.5); opacity: 0 } }
+@keyframes ag-plotBar { from { transform: scaleY(0) } }
+@keyframes ag-lit { 0%,100% { stroke: #315756; fill: #10292b } 20%,78% { stroke: #60efd1; fill: #154641 } }
+@keyframes ag-fadeWait { to { opacity: 0 } }
+@keyframes ag-waiting { from { stroke-dashoffset: 99 } to { stroke-dashoffset: 0 } }
+@keyframes ag-moveLead { 0% { offset-distance: 0%; opacity: 0 } 14%,85% { opacity: 1 } 100% { offset-distance: 100%; opacity: 0 } }
+@keyframes ag-offer { from { opacity: 0; visibility: hidden } to { opacity: 1; visibility: visible } }
+
+#agentic-demo-card .role0 rect { animation-delay: .98s; }
+#agentic-demo-card:not(.is-playing) .ag-scene *,
+#agentic-demo-card:not(.is-playing) .ag-step::before { animation: none; }
+#agentic-demo-card:not(.is-playing) :is(.ping,.pending,.runner,.transfer,.probe,.initialLabel,.scanlog) { display: none; }
+@media (min-width:737px) and (max-width:1024px) {
+  #agentic-demo-card .ag-step b { min-height: 2.5em; }
+  #agentic-demo-card .ag-step svg { margin: 14px auto; }
+}
+@media (max-width:736px) {
+  #agentic-demo-card .internship-demo-card__plot { display: grid; align-items: center; min-height: 100svh; }
+  #agentic-demo-card .ag-scene { padding: 12px 4%; }
+  #agentic-demo-card .ag-flow { display: block; }
+  #agentic-demo-card .ag-title { font-size: 24px; padding-bottom: 12px; }
+  #agentic-demo-card .ag-step { padding: 1.2svh 0; }
+  #agentic-demo-card .ag-step b { font-size: 18px; }
+  #agentic-demo-card .ag-step svg { height: min(13.5svh,120px); margin: 6px auto; }
+}
+@media (max-width:736px) and (max-height:760px) {
+  #agentic-demo-card .ag-scene { font-size: 14px; padding-block: 6px; }
+  #agentic-demo-card .ag-step { padding: 5px 0; }
+  #agentic-demo-card .ag-step svg { height: 13svh; margin: 3px auto; }
+}
+@media (max-width:736px) and (max-height:700px) {
+  #agentic-demo-card .ag-step svg { max-width: 230px; height: auto; margin: 0 auto; }
+  #agentic-demo-card .ag-step b { font-size: 16px; }
+  #agentic-demo-card .ag-step b span { width: 22px; height: 22px; font-size: 12px; }
+}
+@media (max-width:736px) and (max-height:620px) {
+  #agentic-demo-card .ag-scene { font-size: 13px; padding-block: 3px; }
+  #agentic-demo-card .ag-step { padding: 4px 0; }
+  #agentic-demo-card .ag-title { font-size: 20px; padding-bottom: 6px; }
+  #agentic-demo-card .ag-step svg { max-width: 193px; }
+}

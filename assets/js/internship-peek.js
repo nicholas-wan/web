@@ -53,9 +53,43 @@
     breathers.forEach(r => io.observe(chip(r)));
   }
 
+  function setupHandoff(c) {
+    const scene = c.querySelector('.ag-scene');
+    if (!scene) return;
+    const reason = scene.querySelector('.reason'), prompt = reason.textContent;
+    const [summary, detail] = scene.querySelectorAll('.ag-copy p');
+    function explain(open) {
+      reason.setAttribute('aria-expanded', String(open));
+      reason.textContent = open ? '← Back to the handoff' : prompt;
+      summary.setAttribute('aria-hidden', String(open));
+      detail.setAttribute('aria-hidden', String(!open));
+    }
+    reason.addEventListener('click', () => explain(reason.getAttribute('aria-expanded') !== 'true'));
+    // Map the bar and evidence marker into the scene, including SVG letterboxing.
+    const [, search, report] = scene.querySelectorAll('svg');
+    const dot = scene.querySelector('.transfer');
+    function route() {
+      const box = scene.getBoundingClientRect();
+      if (!box.width) return;
+      function point(svg, x, y) {
+        const p = new DOMPoint(x, y).matrixTransform(svg.getScreenCTM());
+        return [p.x - box.left, p.y - box.top];
+      }
+      const [x,y] = point(search, 271, 79), [u,v] = point(report, 20, 65);
+      const edge = box.width - 6;
+      const path = phone.matches
+        ? 'M' + x + ' ' + y + ' Q' + edge + ' ' + y + ' ' + edge + ' ' + (y+28) + ' V' + (v-70) + ' Q' + edge + ' ' + v + ' ' + u + ' ' + v
+        : 'M' + x + ' ' + y + ' C' + (x+32) + ' ' + (y+14) + ' ' + (u-39) + ' ' + (v-8) + ' ' + u + ' ' + v;
+      dot.style.offsetPath = 'path("' + path + '")';
+    }
+    new ResizeObserver(route).observe(scene);
+    return () => { explain(false); route(); };
+  }
+
   function play(r) {
     const c = card(r);
     c.classList.remove('is-playing', 'is-still', 'is-fading');
+    if (r.handoff) r.handoff();
     void c.offsetWidth;
     c.classList.add(motion.matches ? 'is-still' : 'is-playing');
   }
@@ -248,10 +282,15 @@
     const per = Math.max(REPLAY, HOLD + fadeOf(c) + Math.max(0, ...all().map(a => a.effect.getComputedTiming().endTime).filter(Number.isFinite)));
     let ran = 0, on = true;
     clearInterval(r.loop);
+    if (r.handoff && motion.matches) return;
     r.loop = setInterval(() => {
       const now = !document.hidden && onScreen(c);
       if (now !== on) all().forEach(a => { if (now) { if (a.playState === 'paused') a.play(); } else if (a.playState === 'running') a.pause(); });
       on = now;
+      if (r.handoff && c.querySelector('.reason:is(:focus, :hover, [aria-expanded="true"])')) {
+        ran = 0;
+        return;
+      }
       if (on && (ran += TICK) >= per) { ran = 0; replay(r); }
     }, TICK);
   }
@@ -321,6 +360,7 @@
 
   roots.forEach(r => {
     const b = chip(r), x = card(r).querySelector('.ag-close');
+    r.handoff = setupHandoff(card(r));
     if (x) x.addEventListener('click', () => { if (dock === r) { dockClose(r); b.focus({ preventScroll: true }); } });
     r.addEventListener('mouseenter', () => { if (zoom.lock || isDock(r)) return; hovered = r; if (!touch.matches) open(r); });
     r.addEventListener('mouseleave', () => { if (isDock(r)) return; if (hovered === r) hovered = null; if (!touch.matches) scheduleLeave(); });
