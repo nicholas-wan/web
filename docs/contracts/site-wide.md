@@ -80,3 +80,5 @@ Part of the site's behaviour contracts: recorded UX decisions that are intention
 - Width-only work (card measurement, gallery scroll cues, intro swipe `measure()`, canvas bitmap) ignores height-only (URL-bar) resizes.
 
 - 12 Dec 2026. Desktop density pass. Keep the shared heading positions on Work and Skills. On Travel, count the grid gap and section padding once. Personal keeps room for Today and the first year. House and Pre-wedding start their dates closer to the bar.
+
+- 12 Dec 2026. Show Email, GitHub and LinkedIn alongside their icons in the phone menu and from 737px in the footer. The narrow footer keeps the icon row. Keep the full contact targets and use text colour alone for footer hover. Desktop nav uses brighter inactive tab and contact text. Personal now opens with photos in the shared gutters.

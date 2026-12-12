@@ -13,7 +13,8 @@
     return event.querySelector('.personal-event-card__image--slideshow');
   });
   var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  var singleRail = window.matchMedia('(max-width: 736px)');
+  var singleRail = window.matchMedia('(max-width: 980px)');
+  var stackedPhotos = window.matchMedia('(max-width: 736px)');
   var scrollFrame = null;
   var pageLoaded = document.readyState === 'complete';
   var focusedEvent = null;
@@ -161,6 +162,8 @@
 
       if (singleRail.matches) {
         dimmed = event !== focusEvent;
+        // Three galleries in a row share a reading position on tablets.
+        if (!stackedPhotos.matches && event.classList.contains('personal-memory')) dimmed = false;
       } else {
         dimmed = event.classList.contains('is-dimmed');
         if (eventBounds[index].bottom < dimAbove) dimmed = true;
@@ -208,6 +211,7 @@
 
   window.addEventListener('scroll', requestProgressUpdate, { passive: true });
   window.addEventListener('resize', requestProgressUpdate);
+  stackedPhotos.addEventListener('change', requestProgressUpdate);
   singleRail.addEventListener('change', requestProgressUpdate);
   window.addEventListener('load', function () {
     pageLoaded = true;
