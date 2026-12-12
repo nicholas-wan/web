@@ -68,6 +68,8 @@ Part of the site's behaviour contracts: recorded UX decisions that are intention
 - Section links use the sticky-toolbar correction in `assets/js/travel-nav.js` (date above heading, if any). One horizontally scrollable row.
 - Desktop strip arrows get `hidden` without overflow (not dimmed); phones keep the right-edge fade; ResizeObserver refreshes them. Scrollspy centres only the strip.
 
+- Phone chapter picker (approved 12 Dec 2026): Journals with multiple chapters show a Chapters menu beside the trip stats. The build takes its links from the existing section strip. Selecting a chapter closes the menu and uses the journal's normal anchor landing.
+
 ## Journal scrolling contract
 
 - Applies to every journal, all sizes.

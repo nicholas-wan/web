@@ -3330,6 +3330,20 @@ body.is-map-fullscreen .travel-atlas__layout {
 
 /* Route bundle: travel-map:end */
 
+/* Phone pickers share disclosure geometry. Their colours follow each page. */
+.section-picker{display:none}
+@media(max-width:736px){
+ .section-picker{position:relative;display:block;text-align:left;font:700 14px/1.25 var(--font-display)}
+ .section-picker[open]{z-index:15}
+ .section-picker summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer}
+ .section-picker summary::-webkit-details-marker{display:none}
+ .section-picker summary::after{content:"";width:7px;height:7px;flex:none;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin-top:-3px}
+ .section-picker[open] summary::after{transform:rotate(225deg);margin-top:3px}
+ .section-picker ul{position:absolute;top:calc(100% + 5px);inset-inline:0;z-index:1;list-style:none;margin:0;padding:4px;border-radius:9px;box-shadow:0 8px 22px #16262230}
+ .section-picker li{margin:0;padding:0}
+ .section-picker a{display:block;padding:12px;border:0;border-radius:5px;line-height:1.3}
+}
+
 /* Route bundle: journal-guangzhou:start */
 /* Guangzhou journal */
 .page-travel-journal header.major > .date {
@@ -3428,7 +3442,7 @@ body.is-map-fullscreen .travel-atlas__layout {
    words, between hairlines the banner's width, under the banner. Its lower hairline stands in for
    the first day's divider, so the two never stack. The list starts one gap left of the line, and
    each stat's dot sits in its own gap, so the line clips the dot of a stat that starts a row. */
-header.major > .travel-journal__stats {
+header.major .travel-journal__stats {
   margin: 1.25rem 0 0;
   padding: 0.55rem 0;
   overflow: hidden;
@@ -3438,6 +3452,18 @@ header.major > .travel-journal__stats {
   font-size: 0.85rem;
   font-style: normal;
   line-height: 1.6;
+}
+
+.travel-journal__quick-nav{display:contents}
+@media(max-width:736px){
+ .travel-journal__quick-nav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:1.25rem;border-block:1px solid var(--color-border-soft)}
+ header.major .travel-journal__quick-nav>.travel-journal__stats{min-width:0;margin:0;border:0}
+ .travel-journal__quick-nav .travel-journal__stats-list{justify-content:flex-start}
+ .chapter-picker{flex:none}
+ .chapter-picker summary{min-height:34px;padding:7px 9px;border:1px solid #bad3cf;color:#17645f;background:#f5fafa;border-radius:7px;font-size:13px}
+ .chapter-picker ul{inset-inline-start:auto;min-width:146px;width:max-content;max-width:calc(100vw - 32px);max-height:min(45vh,320px);overflow:auto;background:white;border:1px solid #c6d9d7}
+ .chapter-picker a{color:#204f4b}
+ .chapter-picker a:hover{background:#ecf5f2}
 }
 
 .has-trip-stats {
@@ -8522,6 +8548,11 @@ html .page-experience #cloud-analytics > header > .case-study__lede { margin-bot
   /* 1.1rem from the text, less the card's 1.25rem row gap. */
   html .page-experience #cloud-analytics > .case-study__tags { align-self: start; margin-top: -0.15rem; }
   html .page-experience :is(#agentic-ai, #cloud-analytics) .case-study__highlights li:last-child { padding-bottom: 0; min-height: 0; }
+}
+@media(max-width:736px){
+ .page-experience #agentic-ai .case-study__highlights{margin-top:.65rem}
+ .page-experience #agentic-ai .case-study__highlights li{padding-bottom:.75rem}
+ .page-experience #agentic-ai .case-study__highlights li:last-child{padding-bottom:.25rem}
 }
 /* Route bundle: experience-responsive:end */
 

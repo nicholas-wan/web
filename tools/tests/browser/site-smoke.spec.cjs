@@ -470,3 +470,36 @@ for (const slug of ['house', 'prewed']) {
     expect(errors).toEqual([]);
   });
 }
+
+test('the phone project picker jumps to a demo and closes', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/projects');
+  const picker = page.locator('.projects-picker');
+  await picker.locator('summary').click();
+  await picker.getByRole('link', { name: 'Finance tracker', exact: true }).click();
+  await expect(page).toHaveURL(/#finance-tracker$/);
+  await expect(page.locator('#finance-title')).toBeInViewport();
+  await expect(picker).not.toHaveAttribute('open', '');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(picker).toBeHidden();
+});
+
+test('the phone journal picker uses the journal anchor landing', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/travel_2025_japan');
+  const picker = page.locator('.chapter-picker');
+  await picker.locator('summary').click();
+  await picker.getByRole('link', { name: 'Tokyo', exact: true }).click();
+  await expect(page).toHaveURL(/#trip-section-5$/);
+  await expect(page.locator('#trip-section-5')).toBeInViewport();
+  await expect(picker).not.toHaveAttribute('open', '');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(picker).toBeHidden();
+});
+
+test('the lead Work demo fits on a short phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.goto('/experience');
+  const demo = page.getByRole('button', { name: 'Hunt from a report' });
+  await expect(demo).toBeInViewport({ ratio: 0.95 });
+});

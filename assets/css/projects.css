@@ -807,3 +807,13 @@ html .page-projects .portfolio-headline h1{color:#ecedf0}
 /* Finance's figures are invented: a chip outside the phone says so (owner, 2 Dec 2026; see docs/contracts/projects.md). */
 .page-projects .pj-note{display:inline-block;padding:.1rem .5rem;border:1px solid #e3b34173;border-radius:2em;background:#e3b34124;color:#e3b341}
 @media (min-width:481px){.page-projects .pj-note{position:absolute;bottom:100%;inset-inline:0;width:fit-content;margin:0 auto .3rem;font-size:.8rem}}
+
+@media(max-width:736px){
+ #side-projects .projects-picker{margin-top:12px}
+ .projects-picker summary{min-height:39px;padding:0 12px;color:#e8eaed;border:1px solid #394148;border-radius:7px;background:#1b2025}
+ .projects-picker ul{background:#1b2025;border:1px solid #394148}
+ .projects-picker a{color:#f1f4f5}
+ .projects-picker a:hover{background:#28343c}
+ .page-projects .app-grid{margin-top:12px;padding-top:12px}
+ .page-projects .app-card{scroll-margin-top:14px}
+}

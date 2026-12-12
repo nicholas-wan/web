@@ -639,11 +639,22 @@ function Add-PageNavigation([string]$Markup, [string]$Slug) {
     return $Markup.Insert($closingIndex, "$navigation`n")
 }
 
+function New-SectionPicker([string]$Class, [string]$Label, [string]$Links) {
+    return '<details class="section-picker ' + $Class + '"><summary>' + $Label + '</summary><ul>' + $Links + '</ul></details>'
+}
+
 function Add-SectionIntro([string]$Markup, [string]$Slug) {
     $intro = switch ($Slug) {
         'experience' { '<div id="selected-work" class="portfolio-headline"><span class="page-opening-eyebrow">Experience</span><h1 id="portfolio-title">Selected work</h1></div>' }
         # Projects (8 Nov 2026) opens like Work, with a one-line lede under its title.
-        'projects' { '<div id="side-projects" class="portfolio-headline"><span class="page-opening-eyebrow">Projects</span><h1 id="portfolio-title">Side projects</h1><p class="projects-intro">Apps I&#8217;ve built in my own time, for my squash group and at home. Each demo is a simplified copy with sample data.</p></div>' }
+        'projects' {
+            $projects = foreach ($tab in [regex]::Matches($Markup, '(?s)<button class="app-rail__tab"[^>]*aria-controls="(?<id>[^"]+)"[^>]*>.*?</video><span><b>(?<title>[^<]+)</b>')) {
+                '<li><a href="#' + $tab.Groups['id'].Value + '">' + $tab.Groups['title'].Value + '</a></li>'
+            }
+            if (-not $projects) { throw 'Projects picker has no app tabs.' }
+            $picker = New-SectionPicker 'projects-picker' 'Jump to a project' ($projects -join '')
+            '<div id="side-projects" class="portfolio-headline"><span class="page-opening-eyebrow">Projects</span><h1 id="portfolio-title">Side projects</h1><p class="projects-intro">Apps I&#8217;ve built in my own time, for my squash group and at home. Each demo is a simplified copy with sample data.</p>' + $picker + '</div>'
+        }
         default { $null }
     }
     if (-not $intro) { return $Markup }
@@ -772,6 +783,15 @@ function Add-TripStats([string]$Markup, [string]$Slug) {
         "<span class=`"travel-journal__stat`">$dot$($stats[$i])</span>"
     }
     $line = "`n    <p class=`"travel-journal__stats`"><span class=`"travel-journal__stats-list`">" + ($items -join ' ') + '</span></p>'
+    $nav = [regex]::Match($Markup, '(?s)<nav class="travel-section-nav".*?</nav>').Value
+    $sectionLinks = [regex]::Matches($nav, '(?s)<a[^>]*href="(?<href>#trip-section-\d+)"([^>]*)>(?<label>.*?)</a>')
+    if ($sectionLinks.Count -gt 1) {
+        $chapters = foreach ($link in $sectionLinks) {
+            '<li><a href="' + $link.Groups['href'].Value + '">' + $link.Groups['label'].Value + '</a></li>'
+        }
+        $picker = New-SectionPicker 'chapter-picker' 'Chapters' ($chapters -join '')
+        $line = '<div class="travel-journal__quick-nav">' + $line + $picker + '</div>'
+    }
     # The banner ends every journal's hero, so the line goes just before the hero's </header>
     # (Australia's banner nests a div: its first </div> was inside the banner).
     $banner = [regex]::Match($Markup, '(?s)<div class="[^"]*\b(?:travel|guangzhou)-journal__hero-image\b[^"]*">.*?</header>')

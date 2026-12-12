@@ -207,10 +207,11 @@
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(correct);
   };
 
-  window.addEventListener('hashchange', function () {
+  function landSection() {
     manualSinceNav = false;
     startAnchorLanding(true);
-  });
+  }
+  window.addEventListener('hashchange', landSection);
   window.addEventListener('pageshow', function () { startAnchorLanding(); });
   window.addEventListener('load', function () {
     if (window.location.hash) startAnchorLanding();
@@ -266,10 +267,11 @@
   }
 
   var links = Array.prototype.slice.call(nav.querySelectorAll('a[href^="#trip-section-"]'));
-  links.forEach(function (link) {
-    link.addEventListener('click', function () {
-      requestAnimationFrame(function () { manualSinceNav = false; startAnchorLanding(true); });
-    });
+  document.addEventListener('click', function (event) {
+    if (event.target.closest('a[href^="#trip-section-"]')) {
+      event.target.closest('.chapter-picker')?.removeAttribute('open');
+      requestAnimationFrame(landSection);
+    }
   });
   var sections = links.map(function (link) {
     return document.getElementById(link.getAttribute('href').slice(1));

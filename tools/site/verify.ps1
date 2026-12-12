@@ -550,7 +550,8 @@ if ($chronologySource -notmatch 'pending=\(self\.scenes\|\|fetch\(source\.datase
 # 43 -> 44 (18 Nov 2026, owner): the Trip.com price mark and the full-bleed page's desktop strip hairline (44,083 bytes).
 # 44 -> 45 (19 Nov 2026, owner: "do the recommended"): the phone caption band G (left-aligned Source Sans, 50px with names on one line, 37px for one-line galleries, Chinese top lines) and its font stack over the Raleway rules (45,302 bytes).
 # 45 -> 46 (27 Nov 2026, owner-approved from lab/visual-ideas): every journal's editorial opening (Japan's rules widened to all ten) and the desktop lead photo per day.
-Assert-FileSizeBudget 'assets\css\travel-journal.css' 46
+# 46 -> 47 (12 Dec 2026): the phone chapter picker beside the trip stats.
+Assert-FileSizeBudget 'assets\css\travel-journal.css' 47
 # Photo search styles live in their own route bundle because travel-map-page.css
 # sits within a few hundred bytes of its cap (Oct 2026).
 # 10 -> 11: partial-match reason line, Oct 2026.
@@ -574,7 +575,8 @@ Assert-FileSizeBudget 'assets\css\skills-page.css' 19
 # 77 -> 78 (26 Nov 2026): SquashBot's chat wallpaper inlined as a data URI. It was the
 # page's largest paint and only requested once projects.js drew the chat: phone LCP
 # 4.2 s to 1.7 s on a priority-ordered Slow 4G server, 2.6 s to 2.1 s under DevTools.
-Assert-FileSizeBudget 'assets\css\projects.css' 78
+# 78 -> 79 (12 Dec 2026): the phone project picker.
+Assert-FileSizeBudget 'assets\css\projects.css' 79
 # 69 -> 70 (9 Nov 2026): the loader for Travel Packing's laptop; the page stays under 80 KB.
 # 70 -> 71 (17 Nov 2026): the More features page counter and arrows (owner-approved that day); the page stays under its 80 KB code ceiling.
 Assert-FileSizeBudget 'assets\js\projects.js' 71
@@ -1104,6 +1106,10 @@ if ($travelNavJs -notmatch '(?s)var cleanup = function \(\) \{.*?cancelled = tru
 foreach ($journalName in $journalPageNames) {
     $journalMarkup = Get-Content -LiteralPath (Join-Path $dist $journalName) -Raw -Encoding UTF8
     $sectionNav = [regex]::Match($journalMarkup, '(?s)<nav class="travel-section-nav".*?</nav>').Value
+    $chapters = [regex]::Match($journalMarkup, '(?s)<details class="section-picker chapter-picker">.*?</details>').Value
+    $chapterTargets = @([regex]::Matches($chapters, 'href="#trip-section-\d+"') | ForEach-Object Value)
+    $stripTargets = @([regex]::Matches($sectionNav, 'href="#trip-section-\d+"') | ForEach-Object Value)
+    if ($stripTargets.Count -gt 1 -and ($chapterTargets -join ' ') -ne ($stripTargets -join ' ')) { throw "$journalName must list the same chapters in the phone picker and section strip." }
     foreach ($heading in [regex]::Matches($journalMarkup, '<h2 id="(trip-section-\d+)"[^>]*>(.*?)</h2>')) {
         if ($sectionNav -notmatch ('href="#' + $heading.Groups[1].Value + '"')) { throw "$journalName has an unreachable journal section: $($heading.Groups[1].Value)" }
     }
@@ -1268,6 +1274,10 @@ $flatProjectsCss = [regex]::Replace($flatProjectsCss, '@(?:media|supports)[^{}]*
 if ($flatProjectsCss -match '\{[^{}]*\{') { throw 'Projects CSS must stay unnested for iOS 16.' }
 # Projects: four equal interactive sample demos, route-only assets and no household source links.
 $projectsHtml = Get-Content -LiteralPath (Join-Path $dist 'projects.html') -Raw -Encoding UTF8
+$projectPicker = [regex]::Match($projectsHtml, '(?s)<details class="section-picker projects-picker">.*?</details>').Value
+$projectTargets = @([regex]::Matches($projectPicker, 'href="#([^"]+)"') | ForEach-Object { $_.Groups[1].Value })
+$projectTabs = @([regex]::Matches($projectsHtml, 'class="app-rail__tab"[^>]*aria-controls="([^"]+)"') | ForEach-Object { $_.Groups[1].Value })
+if ($projectTargets.Count -ne 4 -or ($projectTargets -join ' ') -ne ($projectTabs -join ' ')) { throw 'The phone project picker must match the four app tabs.' }
 if ($projectsHtml -notmatch '<meta property="og:image" content="https://nicholaswan.me/images/projects/share.jpg" />' -or $projectsHtml -notmatch 'twitter:card" content="summary_large_image' -or $projectsHtml -notmatch '<body class="is-preload page-experience page-projects">' -or [regex]::Matches($projectsHtml, 'class="app-card"').Count -ne 4 -or [regex]::Matches($projectsHtml, 'data-demo="(?:squash|nag|finance|packing)"').Count -ne 4 -or $projectsHtml -notmatch [regex]::Escape((Get-DistAssetRef 'assets/js/projects.js')) -or $projectsHtml -match 'assets/js/(?:internship-peek|scramble-reveal).js') { throw "Projects must carry four interactive demos, its own script and its own share-preview image (images/projects/share.jpg)." }
 # Owner, 9 Nov 2026: no Sample label on Finance (its figures are invented and scaled down instead).
 if ($projectsHtml -match 'WeeYingxian/avery|lab/projects|This site|class="f-sample"') { throw "Projects must keep household repositories unlinked and Finance without a Sample label." }
