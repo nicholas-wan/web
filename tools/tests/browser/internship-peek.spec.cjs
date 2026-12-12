@@ -314,8 +314,9 @@ test('agentic AI chart docks on desktop: a click unfolds it in the flow without 
  await page.setViewportSize({width:700,height:900});
  await expect(c).not.toHaveClass(/is-open/);
  await page.setViewportSize({width:1440,height:900});
+ await expect(chip(root)).toBeHidden();
+ await expect(c).toHaveClass(/is-open/);
  // The last frame stays until the reader replays the sequence.
- await chip(root).click();
  await expect(control).toHaveText('Replay',{timeout:18000});
  await page.waitForTimeout(600);
  await expect(c.locator('.verdict')).toHaveCSS('opacity','1');
@@ -323,6 +324,32 @@ test('agentic AI chart docks on desktop: a click unfolds it in the flow without 
  await expect(control).toHaveText('Pause');
  await expect(c.locator('.verdict')).toHaveCSS('opacity','0');
  await expect(c).toHaveClass(/is-open/);
+});
+test('the Work walkthrough follows layout changes without overriding a desktop dismissal',async({page})=>{
+ const root=peek(page,'agentic'), c=card(root);
+ const resize=width=>page.setViewportSize({width,height:960});
+ await resize(390);
+ await page.goto('/experience');
+ await chip(root).click();
+ await c.getByRole('button',{name:'Next'}).click();
+ await expect(c.locator('.ag-step:visible')).toHaveCount(1);
+ await resize(1366);
+ await expect(chip(root)).toBeHidden();
+ await expect(c.locator('.ag-step:visible')).toHaveCount(3);
+ await expect(c.locator('.ag-step[aria-hidden]')).toHaveCount(0);
+ await resize(390);
+ await expect(c).toBeHidden();
+ await resize(900);
+ await expect(chip(root)).toHaveAccessibleName('Hunt from a report');
+ await resize(981);
+ await expect(c).toBeVisible();
+ await expect(chip(root)).toBeHidden();
+ await c.locator('.ag-close').click();
+ await resize(390);
+ await expect(chip(root)).toHaveAccessibleName('View the walkthrough');
+ await resize(1366);
+ await expect(chip(root)).toHaveAccessibleName('Hunt from a report');
+ await expect(c).toBeHidden();
 });
 // Phones and touch keep the shipped inline card: a tap opens it, with no close button, the hint above the chip.
 test('agentic AI chart: phones and touch tablets keep the inline card, with no close button',async({browser})=>{
@@ -468,7 +495,8 @@ test('internship rows invite a hover (or a tap on phones), and the first chip of
  await expect(chip(peek(page,'agentic'))).toHaveAccessibleName('View the walkthrough');
  await expect(chip(peek(page,'agentic')).locator('.internship-demo-peek__mini')).toBeHidden();
  await page.setViewportSize({width:1366,height:768});
- await expect(chip(peek(page,'agentic'))).toHaveAccessibleName('Hunt from a report');
+ await expect(page.locator('#agentic-demo-card')).toBeVisible();
+ await expect(chip(peek(page,'agentic'))).toBeHidden();
 });
 
 test('smart zoom: a click near the bottom eases the whole card into view, keeps the chip on screen, and hover never scrolls',async({page})=>{

@@ -11,6 +11,7 @@
 (() => {
   const roots = [...document.querySelectorAll('.internship-demo-peek')];
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  const desktop = matchMedia('(min-width: 981px) and (hover: hover)');
   const touch = matchMedia('(max-width: 736px), (hover: none)');
   const REPLAY = 10000, HOLD = 3000, FADE = 240, GRACE = 130, TICK = 250;
   const fadeOf = c => +c.dataset.fade || FADE;
@@ -167,15 +168,33 @@
       r.sync?.();
     }, {threshold: [0, 0.35]}).observe(c);
     document.addEventListener('visibilitychange', () => r.sync?.());
-    // Render in place on wide layouts. Only user-triggered opens may scroll.
-    if (isDock(r) && matchMedia('(min-width: 981px)').matches) {
+    // Match the initial desktop layout on return from phone or tablet.
+    // A layout change should neither scroll to the chip nor count as a dismissal.
+    function syncLayout() {
+      if (active === r && !touch.matches) {
+        pinned = null;
+        close(r, true);
+      }
+      if (dock === r && (touch.matches || (!desktop.matches && r.classList.contains('is-featured')))) {
+        dock = null;
+        r.classList.remove('is-featured');
+        close(r, true);
+      }
+      if (!desktop.matches || r.dismissed) return;
+      r.classList.add('is-featured');
+      if (dock === r) return;
+      if (r.grow) { r.grow.cancel(); r.grow = null; }
+      c.style.overflow = '';
       dock = r;
       c.inert = false;
-      r.classList.add('is-featured');
       c.classList.add('is-open');
       chip(r).setAttribute('aria-expanded','true');
+      breathe();
       play(r);
     }
+    touch.addEventListener('change', syncLayout);
+    desktop.addEventListener('change', syncLayout);
+    syncLayout();
     r.classList.add('is-ready');
   }
 
@@ -342,7 +361,7 @@
     loop(r);
   }
   const phone = matchMedia('(max-width: 736px)');
-  phone.addEventListener('change', () => { if (active?.handoff) play(active); });
+  phone.addEventListener('change', () => { if (touch.matches && active?.handoff) play(active); });
   // A scene longer than REPLAY allows still holds its final frame for HOLD.
   // Off screen or in a hidden tab the scene and its replay clock both pause.
   function loop(r) {
@@ -374,6 +393,7 @@
   // top is measured first) and the page eases only as far as its foot needs,
   // never taking the chip above 88px. A fold from past the chip brings it back.
   function dockOpen(r) {
+    r.dismissed = false;
     const c = card(r);
     if (active) { pinned = null; close(active); }
     if (r.grow) r.grow.cancel();
@@ -396,6 +416,7 @@
     });
   }
   function dockClose(r) {
+    r.dismissed = true;
     r.sync = null;
     r.classList.remove('is-featured');
     zoom.stop();
@@ -465,9 +486,6 @@
     close(active);
   });
   motion.addEventListener('change', () => [active, dock].forEach(r => { if (r) { play(r); loop(r); } }));
-  // Across 737px (or a mouse arriving) a docked card and its phone form are
-  // different layouts: whichever is open closes.
-  touch.addEventListener('change', () => { if (dock) dockClose(dock); if (active && 'dock' in active.dataset) { pinned = null; close(active); } });
   // A floating card closes once its chip is well off screen (it watches the
   // chip: a peek in a shared row has no box). Inline cards stay open while the
   // page scrolls (owner: phone charts must not close on scrolling).
