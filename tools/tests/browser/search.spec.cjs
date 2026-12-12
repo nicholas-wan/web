@@ -85,7 +85,7 @@ test('index failure is visible even with an empty field', async ({ page }) => {
   await page.goto('/travel');
   await page.getByRole('searchbox').focus();
   await expect(page.locator('#photo-search-status')).toHaveText('Photo search is unavailable right now.');
-  await expect(page.locator('.travel-grid')).toBeVisible();
+  await expect(page.locator('.journal-chronology')).toBeVisible();
 });
 
 test('cold postcard click survives a delayed index, reload avoids its previous topics', async ({ page }) => {

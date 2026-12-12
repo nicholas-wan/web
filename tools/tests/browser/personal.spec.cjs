@@ -40,6 +40,7 @@ test('skills summaries stay visible and link-free at every breakpoint', async ({
     await expect(detail).toBeVisible();
     await expect(detail).not.toHaveAttribute('inert', '');
     // Owner decision (Oct 2026): the summaries no longer link to case studies.
+    await expect(page.locator('.toolkit-card svg, .toolkit-card i')).toHaveCount(0);
     await expect(page.locator('.toolkit-card__detail a')).toHaveCount(0);
     if (width > 980) {
       await page.evaluate(() => document.fonts.ready);

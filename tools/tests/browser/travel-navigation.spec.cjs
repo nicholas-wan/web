@@ -25,7 +25,7 @@ for (const width of [375, 1366]) {
     await page.locator('.travel-portal[data-portal="journals"]').click();
     await expect(page.getByRole('searchbox')).toHaveValue('');
     await expect(page.locator('#photo-results')).toBeHidden();
-    await expect(page.locator(width===375?'.mobile-journal-list':'.travel-grid')).toBeVisible();
+    await expect(page.locator(width===375?'.mobile-journal-list':'.journal-chronology')).toBeVisible();
     await expect(page.locator('.travel-grid')).not.toHaveAttribute('inert');
     await expect(page.locator('#travel-archive-title')).toBeFocused();
     await expect(page.locator('#travel-archive-title')).toBeInViewport();
@@ -34,9 +34,8 @@ for (const width of [375, 1366]) {
       await expect(page.locator('.journal-chronology')).toBeHidden();
     } else {
       await expect(page.locator('.journal-chronology')).toBeVisible();
-      const cells = await page.locator('.travel-grid > .travel-card').evaluateAll(es => es.map(e => getComputedStyle(e).gridArea));
-      expect(new Set(cells).size).toBe(1);
-      await expect(page.locator('.travel-grid > .travel-card.preview-selected')).toHaveCount(1);
+      await expect(page.locator('.journal-chronology .chronology-trip')).toHaveCount(10);
+      await expect(page.locator('.travel-grid')).toBeHidden();
     }
   });
 }
@@ -51,7 +50,7 @@ test('phone map shortcut opens the atlas and its close control restores browsing
   expect(await page.locator('.travel-atlas').first().evaluate(el => el.scrollTop)).toBe(0);
 });
 
-for (const width of [737, 768, 844, 981, 1366, 1920]) {
+for (const width of [737, 768, 844, 981, 1024, 1280, 1366, 1920]) {
   test(`timeline endpoints fit and trip selection finds the matching journal at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 1080 });
     await page.goto('/travel');
@@ -60,6 +59,7 @@ for (const width of [737, 768, 844, 981, 1366, 1920]) {
     await expect(timeline).toBeVisible();
     const trips = timeline.locator('.chronology-trip');
     await expect(trips).toHaveCount(10);
+    await expect(trips.locator('.chronology-note:visible')).toHaveCount(10);
     await expect(timeline.locator('.authored-scene > svg')).toHaveCount(10);
     // Polled: under a loaded machine the scene was once measured before it was laid out.
     await expect.poll(() => timeline.locator('.cr-liberty-glint').evaluate(glint => {
@@ -84,23 +84,22 @@ for (const width of [737, 768, 844, 981, 1366, 1920]) {
     const scenes = await trips.evaluateAll(es => es.map(trip => {
       const art = trip.querySelector('.authored-scene').getBoundingClientRect();
       const scroll = trip.closest('.chronology-track').getBoundingClientRect();
-      const bounds = trip.getBoundingClientRect();
-      const connector = getComputedStyle(trip, '::before');
-      const connectorTop = bounds.top + parseFloat(connector.top);
-      const connectorBottom = connectorTop + parseFloat(connector.height);
-      const gap = trip.classList.contains('lane-1')
-        ? trip.querySelector('.chronology-name').getBoundingClientRect().top - connectorBottom
-        : connectorTop - trip.querySelector('.chronology-date').getBoundingClientRect().bottom;
-      return { width: art.width, height: art.height, fits: art.left >= scroll.left - 1 && art.right <= scroll.right + 1 && art.top >= scroll.top - 1 && art.bottom <= scroll.bottom + 1, gap };
+      return {x:art.x, y:art.y, width:art.width, height:art.height, fits:art.left >= scroll.left - 1 && art.right <= scroll.right + 1 && art.top >= scroll.top - 1 && art.bottom <= scroll.bottom + 1};
     }));
+    const rows = new Map();
     for (const scene of scenes) {
-      if(width>=1366){expect(scene.width).toBeCloseTo(152,0);expect(scene.height).toBeCloseTo(101,0);}
-      else if(width>=981){expect(scene.width).toBeGreaterThanOrEqual(136);expect(scene.width).toBeLessThanOrEqual(152);expect(scene.height).toBeCloseTo(Math.round(scene.width*2/3),0);}
-      // 99 at 737px since the /5.8 fit (15 Nov 2026) left room between neighbouring scenes.
-      else {expect(scene.width).toBeGreaterThanOrEqual(99);expect(scene.width).toBeLessThanOrEqual(136);expect(scene.height).toBeCloseTo(Math.round(scene.width*2/3),0);}
+      expect(scene.width).toBeGreaterThanOrEqual(150);
+      if (width >= 1280) expect(scene.width).toBeGreaterThanOrEqual(185);
+      if (width >= 1024) expect(scene.width).toBeLessThanOrEqual(245);
+      expect(scene.width / scene.height).toBeCloseTo(1.5, 1);
       expect(scene.fits).toBe(true);
-      expect(scene.gap).toBeGreaterThanOrEqual(5);
+      const y = Math.round(scene.y);
+      if (!rows.has(y)) rows.set(y, []);
+      const row = rows.get(y);
+      if (row.length) expect(scene.x).toBeGreaterThan(row.at(-1).x + row.at(-1).width);
+      row.push(scene);
     }
+    expect([...rows.values()].map(row => row.length)).toEqual(width >= 1024 ? [5, 5] : width >= 900 ? [3, 4, 3] : [2, 3, 3, 2]);
     const hrefs = await trips.evaluateAll(es => es.map(e => e.getAttribute('href')));
     const cardHrefs = await page.locator('.travel-grid .travel-card__image').evaluateAll(es => es.map(e => e.getAttribute('href')));
     expect([...hrefs].sort()).toEqual([...cardHrefs].sort());
@@ -128,6 +127,17 @@ for (const width of [737, 768, 844, 981, 1366, 1920]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
   });
 }
+
+test('the laptop opening fits all ten journals and their short captions', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('/travel');
+  await page.evaluate(() => document.fonts.ready);
+  const notes = page.locator('.journal-chronology .chronology-note');
+  await expect(notes).toHaveCount(10);
+  await expect(notes.last()).toBeInViewport({ ratio: 1 });
+  expect(await notes.evaluateAll(els => els.every(el =>
+    el.offsetHeight <= Math.ceil(parseFloat(getComputedStyle(el).lineHeight))))).toBe(true);
+});
 
 test('timeline dates stay unadorned and open their matching journal', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 1080 });
@@ -170,61 +180,164 @@ test('a phone tap on a cover scene or its name opens the journal', async ({ page
 test.describe('destination scene interactions', () => {
   test.use({ reducedMotion: 'no-preference' });
 
-  test('visible timeline tours each destination rightward, rests, and repeats', async ({ page }) => {
+  test('visible gallery tours clockwise, rests, and repeats without reordering links', async ({ page }) => {
     await page.clock.install();
-    // The pulse is a real-time WAAPI animation the test clock cannot hold. Start
-    // it paused, so a busy machine cannot let its 650ms end before it is read.
-    await page.addInitScript(() => {
-      const animate = Element.prototype.animate;
-      Element.prototype.animate = function (...args) {
-        const animation = animate.apply(this, args);
-        if (this.classList.contains('chronology-pulse')) animation.pause();
-        return animation;
-      };
-    });
-    await page.setViewportSize({ width: 1920, height: 1080 });
+    // Freeze before the tour starts so the loop boundary is exact.
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+    await page.setViewportSize({ width: 1366, height: 1500 });
     await page.goto('/travel');
     await page.mouse.move(0, 0);
     await page.locator('.journal-chronology').scrollIntoViewIfNeeded();
     const scenes = page.locator('.journal-chronology .authored-scene');
     const active = page.locator('.journal-chronology .authored-scene.is-active');
-    const pulse = page.locator('.chronology-pulse');
-    await expect(scenes.first()).toHaveClass(/is-active/);
-    // Pause from the page's own clock, far enough ahead that a slow round trip
-    // cannot ask it to pause in the past.
-    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 400));
+    await expect(page.locator('.journal-chronology .in-gallery-view')).toHaveCount(10);
+    await page.clock.runFor(500);
     const durations = await scenes.evaluateAll(es => es.map(e => Number(e.dataset.duration)));
-    for (let index = 0; index < durations.length; index++) {
+    const clockwise = [0, 1, 2, 3, 4, 9, 8, 7, 6, 5];
+    for (const index of clockwise) {
       await expect(scenes.nth(index)).toHaveClass(/is-active/);
       await expect(active).toHaveCount(1);
       await page.clock.runFor(durations[index] + 160);
       await expect(active).toHaveCount(0);
-      if (index < durations.length - 1) {
-        await expect(pulse).toBeVisible();
-        const movement = await pulse.evaluate(el => {
-          const animation = el.getAnimations()[0];
-          if (!animation) return null;
-          const frames = animation.effect.getKeyframes();
-          return { duration: animation.effect.getTiming().duration, start: new DOMMatrix(frames[0].transform).m41, end: new DOMMatrix(frames.at(-1).transform).m41 };
-        });
-        expect(movement).not.toBeNull();
-        expect(movement.duration).toBe(650);
-        expect(movement.end).toBeGreaterThan(movement.start);
-        // The test clock controls scheduler timers, not the browser's WAAPI
-        // timeline. Complete the verified pulse to advance its real callback.
-        await pulse.evaluate(async el => {
-          const animation = el.getAnimations()[0];
-          animation.finish();
-          await animation.finished;
-        });
-      }
+      if (index !== clockwise.at(-1)) await page.clock.runFor(650);
     }
-    await expect(pulse).toBeHidden();
     await page.clock.runFor(1999);
     await expect(active).toHaveCount(0);
     await page.clock.runFor(1);
     await expect(scenes.first()).toHaveClass(/is-active/);
     await expect(active).toHaveCount(1);
+  });
+
+  test('the next visible row takes over after scrolling away from the playing trip', async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 960 });
+    await page.goto('/travel');
+    await page.mouse.move(0, 0);
+    const scenes = page.locator('.journal-chronology .authored-scene');
+    await expect(scenes.first()).toHaveClass(/is-active/);
+    await expect(scenes.nth(5)).toHaveClass(/in-gallery-view/);
+    await scenes.first().evaluate(el => scrollBy({ top: el.getBoundingClientRect().bottom, behavior: 'instant' }));
+    await expect(scenes.first()).not.toHaveClass(/is-active/);
+    await expect(scenes.nth(5)).toHaveClass(/is-active/);
+  });
+
+  for (const width of [1024, 1366]) {
+    test(`outer turns connect the outer sides of the illustrations at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/travel');
+      const gallery = page.locator('.journal-chronology');
+      const trips = gallery.locator('.chronology-trip');
+      for (const [from, to] of [[4, 9], [5, 0]]) {
+        for (const index of [from, to]) {
+          await trips.nth(index).hover();
+          await expect(trips.nth(index).locator('.authored-scene')).toHaveClass(/is-active/);
+        }
+        const dots = gallery.locator('.journal-flight circle');
+        for (const [i, index] of [from, to].entries()) {
+          const tile = await trips.nth(index).locator('.authored-scene').boundingBox();
+          const dot = await dots.nth(i).boundingBox();
+          expect(dot.x + dot.width / 2).toBeCloseTo(from === 4 ? tile.x + tile.width + 11 : tile.x - 11, 0);
+          expect(dot.y + dot.height / 2).toBeCloseTo(tile.y + tile.height / 2, 0);
+        }
+        const mid = await gallery.locator('.journal-plane').evaluate(el => {
+          const flight = el.getAnimations()[0];
+          flight.pause();
+          flight.currentTime = flight.effect.getTiming().duration / 2;
+          return el.getBoundingClientRect().toJSON();
+        });
+        const tile = await trips.nth(from).boundingBox();
+        if (from === 4) expect(mid.left).toBeGreaterThan(tile.x + tile.width);
+        else expect(mid.right).toBeLessThan(tile.x);
+        expect(mid.left).toBeGreaterThan(0);
+        expect(mid.right).toBeLessThan(width);
+      }
+    });
+  }
+
+  test('flights follow the gap, yield to photos and respect reduced motion', async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 850 });
+    await page.goto('/travel');
+    const gallery = page.locator('.journal-chronology');
+    const trips = gallery.locator('.chronology-trip');
+    const plane = gallery.locator('.journal-plane');
+    await trips.first().hover();
+    await expect(trips.first().locator('.authored-scene')).toHaveClass(/is-active/);
+    const checkDestination = async index => {
+      const tile = trips.nth(index);
+      const target = await tile.boundingBox();
+      const centre = await gallery.locator('.journal-flight circle').last().evaluate(dot => {
+        const box = dot.getBoundingClientRect();
+        return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+      });
+      expect(Math.abs(centre.x - (target.x + target.width / 2))).toBeLessThan(1);
+      expect(Math.min(Math.abs(centre.y - target.y), Math.abs(centre.y - target.y - target.height))).toBeCloseTo(11, 0);
+      await expect(tile.locator('.authored-scene')).toHaveClass(/is-active/);
+    };
+    await expect(plane).toHaveCount(0);
+    await trips.nth(2).hover();
+    await expect(trips.nth(2).locator('.authored-scene')).toHaveClass(/is-active/);
+    await checkDestination(2);
+    await expect(plane).toHaveCount(1);
+    const positions = await plane.evaluate(el => {
+      const movement = el.getAnimations()[0];
+      movement.pause();
+      return [.2, .5, .8].map(progress => {
+        movement.currentTime = movement.effect.getTiming().duration * progress;
+        return el.getBoundingClientRect().toJSON();
+      });
+    });
+    expect(positions[0].x).toBeLessThan(positions[1].x);
+    expect(positions[1].x).toBeLessThan(positions[2].x);
+    expect(positions[1].y).toBeLessThan(positions[0].y);
+    const row = await trips.first().boundingBox();
+    expect(positions.every(r => r.bottom <= row.y)).toBe(true);
+    await trips.nth(6).hover();
+    await expect(trips.nth(6).locator('.authored-scene')).toHaveClass(/is-active/);
+    await checkDestination(6);
+    const mid = await plane.evaluate(el => {
+      const movement = el.getAnimations()[0];
+      movement.pause();
+      movement.currentTime = movement.effect.getTiming().duration / 2;
+      return el.getBoundingClientRect().toJSON();
+    });
+    expect(mid.top).toBeGreaterThan(row.y + row.height);
+    expect(mid.bottom).toBeLessThan((await trips.nth(6).boundingBox()).y);
+    await trips.nth(1).hover();
+    await expect(trips.nth(1).locator('.authored-scene')).toHaveClass(/is-active/);
+    const upper = await trips.nth(1).locator('.authored-scene').boundingBox();
+    const middleStop = await gallery.locator('.journal-flight circle').last().boundingBox();
+    expect(middleStop.x + middleStop.width / 2).toBeCloseTo(upper.x + upper.width + 6, 0);
+    expect(middleStop.y + middleStop.height / 2).toBeCloseTo(upper.y + upper.height / 2, 0);
+    const toggle = page.locator('.journal-show-all');
+    await toggle.click();
+    await expect(plane).toHaveCount(0);
+    await expect(gallery.locator('.is-active')).toHaveCount(0);
+    await trips.nth(4).hover();
+    await expect(gallery.locator('.scene-loupe')).toBeHidden();
+    await toggle.click();
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await trips.first().hover();
+    await expect(plane).toHaveCount(0);
+  });
+
+  test('background details yield to interaction and reduced motion', async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 1500 });
+    await page.goto('/travel');
+    const gallery = page.locator('.journal-chronology');
+    await gallery.scrollIntoViewIfNeeded();
+    await page.mouse.move(0, 0);
+    const details = () => gallery.locator('.authored-scene:not(.is-active)').evaluateAll(scenes =>
+      scenes.filter(scene => scene.getAnimations({ subtree: true }).some(a =>
+        a.animationName && a.playState === 'running')).length);
+    await expect.poll(details).toBe(5);
+    await gallery.locator('.chronology-trip').first().hover();
+    await expect.poll(details).toBe(0);
+    await page.mouse.move(0, 0);
+    await page.keyboard.press('Tab');
+    await gallery.locator('.chronology-trip').nth(1).focus();
+    await expect.poll(details).toBe(0);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(gallery.locator('.is-active')).toHaveCount(0);
+    await expect.poll(details).toBe(0);
   });
 
   test('hover and keyboard focus share one finite active scene', async ({ page }) => {
@@ -236,7 +349,7 @@ test.describe('destination scene interactions', () => {
     await trips.first().locator('.chronology-name').hover();
     await expect(trips.first().locator('.authored-scene')).toHaveClass(/is-active/);
     await expect(active).toHaveCount(1);
-    await expect(page.locator('.chronology-pulse')).toBeHidden();
+    await expect(page.locator('.journal-chronology')).not.toHaveClass(/is-touring/);
     await page.mouse.move(0, 0);
     await page.keyboard.press('Tab');
     await trips.nth(1).focus();
@@ -247,7 +360,7 @@ test.describe('destination scene interactions', () => {
     // Keyboard focus retains manual control after its finite scene ends.
     await page.waitForTimeout(2200);
     await expect(active).toHaveCount(0);
-    await expect(page.locator('.chronology-pulse')).toBeHidden();
+    await expect(page.locator('.journal-chronology')).not.toHaveClass(/is-touring/);
     expect(await page.locator('.journal-chronology .authored-scene').evaluateAll(es => es.flatMap(e => e.getAnimations({ subtree: true })).filter(a => a.playState === 'running').length)).toBe(0);
   });
 
@@ -286,6 +399,7 @@ test.describe('destination scene interactions', () => {
     // Since 20 Nov 2026 the scene is the trip's cover: already large, so the loupe stays hidden on phones.
     await expect(page.locator('.mobile-journal-row .authored-scene.is-focus')).toHaveCount(1, { timeout: 8000 });
     await expect(page.locator('.mobile-journal-row .scene-loupe')).toBeHidden();
+    await expect(page.locator('.mobile-journal-row .chronology-note:visible')).toHaveCount(0);
     await expect.poll(() => page.locator('.mobile-journal-row .authored-scene.is-focus').evaluate(e => getComputedStyle(e).boxShadow)).toContain('22px');
   });
 

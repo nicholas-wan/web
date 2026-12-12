@@ -104,7 +104,7 @@ test('the lazy module itself can be retried', async ({ page }) => {
   expect(requests).toBe(2);
 });
 
-// Browse photos follows the journals since 21 Nov 2026, so its postcards are never on the first screen and stay lazy.
+// Tall windows can show the first strip of postcards below the compact gallery.
 test('postcards below the journals stay lazy and high-density previews select larger images', async ({ browser }) => {
   // Four columns have narrower slots; DPR 3 requires a source above 480px.
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 3, reducedMotion: 'reduce' });
@@ -113,8 +113,12 @@ test('postcards below the journals stay lazy and high-density previews select la
   await page.goto('/travel');
   const images = page.locator('.photo-explore__cards img');
   await expect(images).toHaveCount(4);
-  const loading = await images.evaluateAll(es => es.map(e => [e.loading, e.getBoundingClientRect().top >= innerHeight]));
-  expect(loading.every(([value, below]) => value === 'lazy' && below)).toBe(true);
+  await page.evaluate(() => document.fonts.ready);
+  const journalBottom = await page.locator('.journal-chronology').evaluate(e => e.getBoundingClientRect().bottom);
+  const loading = await images.evaluateAll(es => es.map(e => [e.loading, e.getBoundingClientRect().top]));
+  expect(loading.every(([value, top]) => value === 'lazy' && top >= journalBottom)).toBe(true);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  expect(await images.evaluateAll(es => es.every(e => e.getBoundingClientRect().top >= innerHeight))).toBe(true);
   expect(await page.locator('script[src*="photo-search"]').count()).toBe(0);
   const responsive = page.locator('.photo-explore__cards img[srcset]').first();
   await responsive.scrollIntoViewIfNeeded();

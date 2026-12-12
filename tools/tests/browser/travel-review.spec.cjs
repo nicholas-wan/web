@@ -24,16 +24,116 @@ test('empty searches offer concrete populated subjects without counts', async ({
   await expect(page.locator('.photo-hit').first()).toBeVisible();
 });
 
-test('show all lives beside the heading and stays reversible', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 1000 });
+for (const width of [844, 1024, 1366, 1920]) {
+  test(`journal photos and illustrations occupy identical frames at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/travel');
+    await page.evaluate(() => document.fonts.ready);
+    const toggle = page.locator('.travel-archive-heading .journal-show-all');
+    const photos = page.locator('.journal-chronology .journal-cover.is-ready');
+    const measure = () => page.locator('.journal-chronology .chronology-name, .photo-explore').evaluateAll(els =>
+      els.map(el => el.getBoundingClientRect().toJSON()));
+    const original = await measure();
+    await expect(toggle).toHaveAccessibleName('Show photo grid');
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    await expect(toggle).toHaveAccessibleName('Show illustrations');
+    await expect(photos).toHaveCount(10);
+    await expect(photos.first()).toHaveCSS('opacity', '1');
+    expect(await measure()).toEqual(original);
+    expect(await photos.evaluateAll(images => images.every(image => {
+      const scene = image.closest('.authored-scene');
+      const cover = image.getBoundingClientRect();
+      const art = scene.querySelector('svg').getBoundingClientRect();
+      return ['x', 'y', 'width', 'height'].every(key => Math.abs(cover[key] - art[key]) < 1);
+    }))).toBe(true);
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await expect(photos.first()).toHaveCSS('opacity', '0');
+    expect(await measure()).toEqual(original);
+  });
+}
+
+for (const [width, first, last] of [[844, 1, 8], [950, 2, 7], [1366, 4, 5]]) {
+  test(`both photo switches cascade from the toggle across whole frames at ${width}px`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.setViewportSize({ width, height: 850 });
+    await page.goto('/travel');
+    const photos = page.locator('.journal-cover.is-ready');
+    await expect(photos).toHaveCount(10);
+    for (const open of [true, false]) {
+      const frames = await photos.evaluateAll(images => {
+        document.querySelector('.journal-show-all').click();
+        return images.map(cover => {
+          const { effect } = cover.getAnimations()[0];
+          const { delay, duration } = effect.getTiming();
+          const keys = effect.getKeyframes();
+          const rect = cover.getBoundingClientRect();
+          return { delay, duration, x: rect.x, y: rect.y, opacity: keys.map(k => Number(k.opacity)),
+            fixed: keys.every(k => !k.maskImage && !k.transform) };
+        });
+      });
+      expect(frames[first].delay).toBe(0);
+      expect(frames[last].delay).toBeGreaterThan(180);
+      for (const frame of frames) {
+        expect(frame.delay + frame.duration).toBeLessThan(450);
+        expect(frame.fixed).toBe(true);
+        expect(frame.opacity).toEqual(open ? [0, 1] : [1, 0]);
+        for (const other of frames) {
+          if (other.y === frame.y && other.x > frame.x) expect(other.delay).toBeLessThan(frame.delay);
+          if (other.x === frame.x && other.y > frame.y) expect(other.delay).toBeGreaterThan(frame.delay);
+        }
+      }
+      await expect.poll(() => photos.evaluateAll(es => es.every(e => !e.getAnimations().length))).toBe(true);
+      await expect(photos.nth(last)).toHaveCSS('opacity', open ? '1' : '0');
+    }
+  });
+}
+
+test('reversing a cascade preserves the visible blend and reduced motion skips the wave', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.setViewportSize({ width: 1366, height: 850 });
   await page.goto('/travel');
-  const toggle = page.locator('.travel-archive-heading .journal-show-all');
-  await expect(toggle).toBeVisible();
+  const photos = page.locator('.journal-cover.is-ready');
+  await expect(photos).toHaveCount(10);
+  const toggle = page.locator('.journal-show-all');
+  const result = await photos.evaluateAll(images => {
+    const button = document.querySelector('.journal-show-all');
+    const sample = () => images.map(img => Number(getComputedStyle(img).opacity));
+    button.click();
+    images.forEach(img => {
+      const animation = img.getAnimations()[0];
+      animation.pause();
+      animation.currentTime = 155;
+    });
+    const before = sample();
+    button.click();
+    return { before, after: sample() };
+  });
+  expect(result.before.some(o => o > .1 && o < .9)).toBe(true);
+  result.after.forEach((o, i) => expect(o).toBeCloseTo(result.before[i], 3));
+  await expect.poll(() => photos.evaluateAll(es => es.every(e => !e.getAnimations().length && getComputedStyle(e).opacity === '0'))).toBe(true);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-  await expect(page.locator('.travel-grid')).toHaveClass(/journals-expanded/);
-  await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  expect(await photos.evaluateAll(es => es.every(e => !e.getAnimations().length && getComputedStyle(e).opacity === '1'))).toBe(true);
+});
+
+test('a late cover keeps the illustration until decoded and a failed one leaves it intact', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 900 });
+  let release;
+  const pending = new Promise(resolve => { release = resolve; });
+  await page.route('**/red-panda-family-480.*', async route => { await pending; await route.continue(); });
+  await page.route('**/pearl-river-view-480.*', route => route.abort());
+  await page.goto('/travel', { waitUntil: 'domcontentloaded' });
+  const scenes = page.locator('.journal-chronology .authored-scene');
+  try {
+    await page.locator('.journal-show-all').click();
+    await expect(scenes.nth(2).locator('.journal-cover.is-ready')).toHaveCSS('opacity', '1');
+    await expect(scenes.first().locator('.journal-cover')).toHaveCSS('opacity', '0');
+    await expect(scenes.nth(1).locator('.journal-cover')).toHaveCount(0);
+    for (const i of [0, 1]) await expect(scenes.nth(i).locator('svg')).toBeVisible();
+  } finally { release(); }
+  await expect(scenes.first().locator('.journal-cover')).toHaveCSS('opacity', '1');
 });
 
 test('the phone opening reaches the first trip title and links directly to photo topics', async ({ page }) => {

@@ -44,9 +44,9 @@ for (const [width, height] of [[320, 568], [390, 844], [844, 390], [768, 1024], 
     await page.setViewportSize({ width, height });
     await page.goto('/travel');
     await page.evaluate(() => document.fonts.ready);
-    const grid = page.locator(width<=736?'.mobile-journal-list':'.travel-grid');
+    const grid = page.locator(width<=736?'.mobile-journal-list':'.journal-chronology');
     await grid.scrollIntoViewIfNeeded();
-    if(width>736) expect(await grid.evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(width>=1100?3:1);
+    if(width>736) await expect(grid.locator('.chronology-trip')).toHaveCount(10);
     else await expect(grid.locator('.mobile-journal-row')).toHaveCount(10);
     expect(await page.locator('.travel-card').count()).toBe(10);
     if (width <= 600 && !half) {

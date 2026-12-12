@@ -254,6 +254,11 @@ function prepareBridge(art) {
 const bindings=new WeakMap(),visible=new Set(),active=new Map()
 let frame=0
 function bind(art){
+ // Do not initialise water, lights or mist on tiles just passing through the viewport.
+ if(!art.classList.contains('is-active') && art.closest('.mobile-journal-row')){
+  active.delete(art)
+  return
+ }
  const svg=art.querySelector('svg')
  if(!svg)return
  const lookup=id=>svg.querySelector('#'+id+',#zoom-'+id)

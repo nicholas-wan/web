@@ -10,13 +10,14 @@ test('opening layout and four postcards exist before external scripts arrive',as
 });
 for(const width of [320,390,1366])test(`travel deferred photos and no tour controls at ${width}`,async({page})=>{
  await page.setViewportSize({width,height:844});await page.goto('/travel');
- const hidden=page.locator(width<=736?'.travel-grid > .travel-card img':'.mobile-journal-card img');
+ const hidden=page.locator('.travel-grid > .travel-card img');
  expect(await hidden.evaluateAll(es=>es.every(e=>!e.getAttribute('src')))).toBe(true);
  // Tour controls were removed (20 Oct 2026); the tour stops for hover, focus, hidden tabs and reduced motion.
  await expect(page.locator('.travel-tour-controls')).toHaveCount(0);
  // Phones (20 Nov 2026): each row is the scene as the trip's cover, with no photo; photos stay in the journal.
- if(width<=736)await expect(page.locator('.mobile-journal-card img')).toHaveCount(0);
- else{const photo=page.locator('.travel-card.preview-selected img').filter({visible:true}).first();
+ if(width<=736)await expect(page.locator('.mobile-journal-card img, .journal-cover, .journal-flight')).toHaveCount(0);
+ else{await expect(page.locator('.journal-cover.is-ready')).toHaveCount(10);
+ await page.locator('.journal-show-all').click();const photo=page.locator('.journal-cover').first();
  await photo.scrollIntoViewIfNeeded();await expect.poll(()=>photo.evaluate(e=>e.naturalWidth)).toBeGreaterThan(0);}
  expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
  // The text under each cover is one link to the journal, at least 44px tall, with a readable Read journal line.
@@ -30,33 +31,35 @@ test('a phone journal row needs no photo: a failed cover photo leaves its scene,
 
 test.describe('mobile reading animation',()=>{
  test.use({hasTouch:true,reducedMotion:'no-preference'});
- // The clock is paused, so performance.now() stands still and every programmatic scroll reads as a flick:
- // the scroll holds scenes, and the 140ms settle timer is the stop. CSS animation time stays real, so
- // these checks read play states and rates rather than exact scene times (except a held opening frame).
+ // The fake clock controls settling and replays. CSS animation time stays real.
  const rail=page=>{
   const scenes=page.locator('.mobile-journal-list .authored-scene');
-  // A 1px lead-in first: the first scroll event after a pause measures its speed over the whole pause.
-  const scroll=async how=>{await page.evaluate(async how=>{const once=()=>new Promise(r=>addEventListener('scroll',r,{once:true}));let p=once();scrollBy(0,1);await p;p=once();
+  const scroll=async how=>{await page.evaluate(async how=>{const p=new Promise(r=>addEventListener('scroll',r,{once:true}));
    how.by?scrollBy(0,how.by):document.querySelectorAll('.mobile-journal-list .authored-scene')[how.to].scrollIntoView({block:'center'});await p;},how);await page.waitForTimeout(100);await page.clock.runFor(32);};
   const anims=i=>scenes.nth(i).evaluate(el=>el.getAnimations({subtree:true}).filter(a=>a.animationName).map(a=>({t:Math.round(a.currentTime),state:a.playState,rate:a.playbackRate})));
   const states=async i=>[...new Set((await anims(i)).map(a=>a.state))];
-  return {scenes,scroll,anims,states,active:page.locator('.mobile-journal-list .is-active'),focus:page.locator('.mobile-journal-list .is-focus'),held:page.locator('.mobile-journal-list .is-held')};
+  return {scenes,scroll,anims,states,active:page.locator('.mobile-journal-list .is-active'),focus:page.locator('.mobile-journal-list .is-focus')};
  };
- test('a flick holds scenes on their opening frame; the stop starts them; two passes, then a rest',async({page})=>{
+ test('a drag leaves incoming scenes static; the stop starts them; two passes, then a rest',async({page})=>{
   await page.clock.install();await page.setViewportSize({width:390,height:844});await page.goto('/travel');
-  const {scenes,scroll,anims,states,active,focus,held}=rail(page);
+  const {scenes,scroll,anims,states,active,focus}=rail(page);
   await expect(page.locator('.mobile-journal-list .authored-scene > svg')).toHaveCount(10);
   // The journals lead the page (21 Nov 2026), so the first scene is on the opening screen and the only one playing.
   await page.clock.pauseAt(Date.now()+1000);await expect(active).toHaveCount(1);await expect(scenes.nth(0)).toHaveClass(/is-active/);
-  // Mid-flick: Australia is set on its opening frame (5.625s into its 25.5s pass) and held at a lighter tint; no ring yet.
+  // Keep the still artwork through a drag, even if a frame takes longer than 140ms.
+  await page.evaluate(()=>dispatchEvent(Object.assign(new Event('touchstart'),{touches:[{}]})));
   await scroll({to:3});
-  await expect(scenes.nth(3)).toHaveClass(/is-active/);await expect(scenes.nth(3)).toHaveClass(/is-held/);await expect(focus).toHaveCount(0);
-  expect(await anims(3)).toEqual(expect.arrayContaining([expect.objectContaining({t:5625,state:'paused'})]));
-  expect(await states(3)).toEqual(['paused']);
-  await expect.poll(()=>scenes.nth(3).evaluate(el=>getComputedStyle(el,'::before').opacity)).toBe('0.92');
-  // The stop: no scene is held, the ring is on, and the top scene opens fast, then eases back to normal speed.
-  await page.clock.runFor(120);
-  await expect(held).toHaveCount(0);await expect(focus).toHaveCount(1);await expect(scenes.nth(3)).toHaveClass(/is-focus/);
+  await page.clock.runFor(250);
+  await expect(scenes.nth(3)).not.toHaveClass(/is-active/);
+  await expect(focus).toHaveCount(0);
+  expect(await anims(3)).toEqual([]);
+  expect(await states(0)).toEqual(['paused']);
+  await page.evaluate(()=>dispatchEvent(Object.assign(new Event('touchend'),{touches:[]})));
+  await page.clock.runFor(125);
+  expect(await anims(3)).toEqual([]);
+  // On release wait for stillness, then play the focused scene at its opening speed.
+  await page.clock.runFor(27);
+  await expect(focus).toHaveCount(1);await expect(scenes.nth(3)).toHaveClass(/is-focus/);
   expect(await states(3)).toEqual(['running']);
   expect(await page.locator('.mobile-journal-list .is-active').evaluateAll(es=>Math.max(...es.flatMap(e=>e.getAnimations({subtree:true}).map(a=>a.playbackRate))))).toBe(3);
   await page.clock.runFor(1000);
@@ -90,7 +93,7 @@ test.describe('mobile reading animation',()=>{
   await scroll({by:60});await page.clock.runFor(200);expect(await states(3)).toEqual(['paused']);
   await scroll({by:140});await page.clock.runFor(200);expect(await states(3)).toEqual(['running']);
   // Reduced motion clears every scene; scrolling the rail away stops them.
-  await page.emulateMedia({reducedMotion:'reduce'});await expect(active).toHaveCount(0);await expect(focus).toHaveCount(0);await expect(held).toHaveCount(0);
+  await page.emulateMedia({reducedMotion:'reduce'});await expect(active).toHaveCount(0);await expect(focus).toHaveCount(0);
   await page.emulateMedia({reducedMotion:'no-preference'});await expect(focus).toHaveCount(1);
   // The page's foot (photos and map) is off the rail since the journals lead the page (21 Nov 2026).
   await page.evaluate(()=>scrollTo(0,document.documentElement.scrollHeight));await page.waitForTimeout(100);await page.clock.runFor(200);await expect(active).toHaveCount(0);
@@ -123,7 +126,7 @@ test.describe('mobile reading animation',()=>{
   await expect(page.locator('.mobile-journal-list .authored-scene > svg')).toHaveCount(10);
   await page.clock.pauseAt(Date.now()+1000);
   await scenes.nth(i).evaluate(el=>el.scrollIntoView({block:'center'}));const still=await boat.boundingBox();
-  await scroll({to:i-1});await scroll({to:i});await expect(scenes.nth(i)).toHaveClass(/is-held/);
+  await scroll({to:i-1});await scroll({to:i});await expect(scenes.nth(i)).not.toHaveClass(/is-active/);
   const held=await boat.boundingBox();expect(Math.abs(held.x-still.x)).toBeLessThan(1);
  });
  // main.css switches every animation off under body.is-preload for about 100ms after load. A scene the rail started

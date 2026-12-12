@@ -1,11 +1,8 @@
 /* Phone travel rail: which destination scenes play, and how (9 Nov 2026; lab/travel-motion-r2 has the
    comparison, measurements and reviews). travel-chronology.js builds the rows and hands each update here.
    - Every scene at least half on screen plays; the one nearest 40% down is the focus (ring, loupe).
-   - Mid-flick (over 900px/s) playing scenes freeze, and arrivals are set on their opening frame and held at
-     a lighter tint, so the frame on screen is exactly where each carries on. On the stop (or below 400px/s)
-     they start top to bottom, 70ms apart: the sky comes up to full and the scene runs its own animation
-     fast for half a second (the Liberty ferry pulls away, Seoul's doors swing open, Cologne lights, night falls on Paris).
-     Small movers can't be seen mid-flick, so this puts the motion where the eye is, and keeps flicks smooth.
+   - While scrolling, pause current scenes and leave incoming artwork static.
+     Only construct animation clocks once the viewport has settled.
    - A scene opens just before its own main moment, on its first pass only; repeats run from 0, since each
      scene's last frame matches its first. Two passes, then it plays on to a lit frame and rests there until
      the page scrolls about a row. */
@@ -13,13 +10,13 @@
  'use strict';
  const OPEN={australia:5625,germany:150,usacanada:300};
  const REST={chengdu_zhangjiajie:1600,guangzhou:2400,japan:1800,australia:11250,germany:2400,usacanada:2700,perth:2300,europe:1800,siliconvalley:3400,seoul:2400};
- const FAST=900,SLOW=400,SETTLE=140,NUDGE=150,STAGGER=70,PASSES=2;
+ const SETTLE=140,NUDGE=150,STAGGER=70,PASSES=2;
  const BURST=[[3,250],[2,150],[1.4,150]];// rate, ms
  const STEADY=new Set(['mm-flag']);// sped up, Perth's flag shows how stiff its wave is
  const ease='cubic-bezier(.3,.6,.3,1)',key=e=>(e.icon.getAttribute('href')||'').replace(/^.*?travel_\d{4}_/,'');
  // The Eiffel Tower's hourly sparkle, on every other light (all of them turned the tower white).
  const SPARKLE=[{opacity:0,transform:'scale(1)'},{opacity:1,transform:'scale(1.7)',offset:.2},{opacity:.8,transform:'scale(1.2)',offset:.6}];
- const playing=new Map();let ctx,focus=null,flicking=false,lastY=scrollY,lastT=performance.now(),speed=0,settleTimer,wait;
+ const playing=new Map();let ctx,focus=null,scrolling=false,touching=false,settleTimer,wait;
 
  // The slowest animation: Perth's flag skips the beat's speed-up, so it runs behind the rest.
  const clock=s=>s.anims.length?Math.min(...s.anims.map(a=>a.currentTime||0)):0;
@@ -30,15 +27,15 @@
   s.bursts.push(setTimeout(()=>{rate(1);schedule(s);},t));// the scene clock ran ahead
   if(key(e)==='europe')e.art.querySelectorAll('.mm-star').forEach((el,i)=>{if(i%2===0)s.fx.push(el.animate(SPARKLE,{duration:900,delay:delay+100+i*2,easing:ease,fill:'backwards'}));});
  }
- function start(e,held){
+ function start(e){
   if(playing.has(e))return playing.get(e);
-  const a=e.art,k=key(e),at=OPEN[k]||0;a.classList.toggle('is-held',held);a.classList.add('is-active');
+  const a=e.art,k=key(e),at=OPEN[k]||0;a.classList.add('is-active');
   const anims=a.getAnimations({subtree:true}).filter(x=>x.animationName);
-  const s={art:a,anims,extra:[],full:+a.dataset.duration||6200,rest:REST[k]||1500,passes:0,held,bursts:[],fx:[]};
+  const s={art:a,anims,extra:[],full:+a.dataset.duration||6200,rest:REST[k]||1500,passes:0,bursts:[],fx:[]};
   const seek=t=>anims.forEach(x=>{x.currentTime=t;x.play();});
   s.loop=()=>{seek(0);notify(s);if(++s.passes>=PASSES)s.ending=true;schedule(s);};
   if(at)seek(at);playing.set(e,s);
-  if(held)freeze(s);else schedule(s);
+  schedule(s);
   return s;
  }
  // WebKit can resolve a pause a frame late against a bogus clock (seen 9 Nov 2026: Sydney's ferry paused at
@@ -50,7 +47,7 @@
  function freeze(s){clearTimeout(s.timer);s.bursts.forEach(clearTimeout);s.bursts=[];s.anims.forEach(x=>{x.playbackRate=1;});s.anims.concat(s.extra).forEach(halt);s.fx=s.fx.filter(x=>x.playState!=='finished');s.fx.forEach(halt);notify(s);}
  // play() rewinds an animation sitting at its end; leave those for the loop's own rewind.
  function resume(s){if(s.resting){s.resting=s.ending=false;s.passes=0;}s.anims.concat(s.extra).forEach(x=>{if(!(x.currentTime>=x.effect.getComputedTiming().endTime))x.play();});s.fx.forEach(x=>{if(x.playState==='paused')x.play();});notify(s);schedule(s);}
- function stop(e){const s=playing.get(e);if(!s)return;freeze(s);s.extra.concat(s.fx).forEach(x=>{if(!x.animationName)x.cancel();});e.art.classList.remove('is-active','is-held');playing.delete(e);}
+ function stop(e){const s=playing.get(e);if(!s)return;freeze(s);s.extra.concat(s.fx).forEach(x=>{if(!x.animationName)x.cancel();});e.art.classList.remove('is-active');playing.delete(e);}
  function pick(e){if(focus!==e){focus?.art.classList.remove('is-focus');focus=e;e?.art.classList.add('is-focus');}}
 
  function update(c){
@@ -58,30 +55,41 @@
   // body.is-preload (main.css) turns all animation off; a scene started then holds none.
   if(document.body.classList.contains('is-preload')){clearTimeout(wait);wait=setTimeout(()=>update(c),120);return;}
   if(!media.matches||reduced.matches||document.hidden||list.hidden){[...playing.keys()].forEach(stop);pick(null);return;}
+  if(scrolling)return;
   let nearest=null,distance=Infinity;const shown=[];
   entries.forEach(e=>{const box=e.art.getBoundingClientRect(),visible=Math.min(innerHeight,box.bottom)-Math.max(0,box.top);if(!box.height||visible<box.height/2)return;shown.push(e);const d=Math.abs((box.top+box.bottom)/2-innerHeight*.4)-(e===focus?28:0);if(d<distance){nearest=e;distance=d;}});
   [...playing.keys()].forEach(e=>{if(!shown.includes(e))stop(e);});
-  if(flicking){pick(null);shown.forEach(e=>start(e,true));return;}
-  let k=0;shown.forEach(e=>{if(!playing.has(e))beat(e,start(e,false),Math.min(300,k++*STAGGER));});
+  let k=0;
+  shown.forEach(e=>{
+   const s=playing.get(e);
+   if(!s)beat(e,start(e),Math.min(300,k++*STAGGER));
+   else if(s.frozen&&(!s.resting||Math.abs(scrollY-s.restAt)>=NUDGE)){s.frozen=false;resume(s);}
+  });
   pick(nearest);
  }
  function settle(){
-  speed=0;const was=flicking;flicking=false;if(!ctx)return;
-  // A rested scene stays put until the page has moved about a row, flick or not.
-  const due=s=>!s.resting||Math.abs(scrollY-s.restAt)>=NUDGE;
-  if(was){let k=0;[...playing].sort((a,b)=>a[0].art.getBoundingClientRect().top-b[0].art.getBoundingClientRect().top).forEach(([e,s])=>{
-   if(due(s))resume(s);if(s.held){s.held=false;e.art.classList.remove('is-held');beat(e,s,Math.min(300,k++*STAGGER));}});}
-  else playing.forEach(s=>{if(s.resting&&due(s))resume(s);});
-  update(ctx);
+  scrolling=false;
+  if(ctx)update(ctx);
  }
  addEventListener('scroll',()=>{
-  const now=performance.now();speed=speed*.5+Math.abs(scrollY-lastY)/Math.max(8,now-lastT)*500;lastY=scrollY;lastT=now;
-  if(!flicking&&speed>FAST&&ctx&&!ctx.reduced.matches){flicking=true;playing.forEach(freeze);}
+  if(!ctx||!ctx.media.matches||ctx.reduced.matches||ctx.list.hidden)return;
+  if(!scrolling){
+   scrolling=true;
+   pick(null);
+   playing.forEach(s=>{if(!s.frozen){s.frozen=true;freeze(s);}});
+  }
   clearTimeout(settleTimer);
-  if(flicking&&speed<SLOW)settle();else settleTimer=setTimeout(settle,SETTLE);
+  if(!touching)settleTimer=setTimeout(settle,SETTLE);
  },{passive:true});
+ // A finger can hold a scroll still for longer than the settle delay.
+ function contact(e){
+  touching=e.touches.length>0;
+  clearTimeout(settleTimer);
+  if(!touching&&scrolling)settleTimer=setTimeout(settle,SETTLE);
+ }
+ ['touchstart','touchend','touchcancel'].forEach(type=>addEventListener(type,contact,{passive:true}));
  // A page restored from the back-forward cache picks its scenes up again.
- addEventListener('pageshow',e=>{if(e.persisted&&ctx){flicking=false;[...playing.keys()].forEach(stop);update(ctx);}});
+ addEventListener('pageshow',e=>{if(e.persisted&&ctx){touching=scrolling=false;[...playing.keys()].forEach(stop);update(ctx);}});
  // reset: the artwork just moved or arrived, so playing scenes start again with their animations.
  window.travelRail={update,reset:()=>[...playing.keys()].forEach(stop)};
 })();

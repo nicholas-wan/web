@@ -12,11 +12,15 @@ for (const width of [320, 375, 1366]) {
   test(`page openings share title placement and typography at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     const titles = [];
+    let galleryLeft;
     for (const [route, selector] of openings) {
       await page.goto(route);
       await page.evaluate(() => document.fonts.ready);
       const title = page.locator(selector);
       await expect(title).toBeVisible();
+      if (route === '/travel' && width > 980) {
+        galleryLeft = (await page.locator('.journal-chronology .chronology-trip').first().boundingBox()).x;
+      }
       titles.push(await title.evaluate(el => {
         const box = el.getBoundingClientRect();
         const style = getComputedStyle(el);
@@ -27,9 +31,12 @@ for (const width of [320, 375, 1366]) {
       }));
     }
     for (let i = 1; i < titles.length; i++) {
-      expect(Math.abs(titles[i].x - titles[0].x), openings[i][0] + ' title left edge').toBeLessThanOrEqual(1);
-      // Desktop Projects opens beside its demo phone (17 Nov 2026): its label sits 2rem down, not 2.75rem, to share the phone's top line.
-      const lift = openings[i][0] === '/projects' && width > 980 ? 12 : 0;
+      // Desktop Travel shares the wider journal grid's left edge. Its opening
+      // and the Projects demo both start 2rem below the navigation at 1366px.
+      const desktopTravel = openings[i][0] === '/travel' && width > 980;
+      const left = desktopTravel ? galleryLeft : titles[0].x;
+      expect(Math.abs(titles[i].x - left), openings[i][0] + ' title left edge').toBeLessThanOrEqual(1);
+      const lift = desktopTravel || (openings[i][0] === '/projects' && width > 980) ? 12 : 0;
       expect(Math.abs(titles[i].y + lift - titles[0].y), openings[i][0] + ' title top edge').toBeLessThanOrEqual(1);
       // Projects is the one dark page (owner, 9 Nov 2026), so only its title colour differs.
       const [want, got] = openings[i][0] === '/projects'

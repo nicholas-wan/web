@@ -24,7 +24,7 @@
     link.addEventListener('pointerenter', describe);
     link.addEventListener('focus', () => {
       describe();
-      // Reveal the label, which extends beyond the dot's anchor box.
+      // Keep the whole label visible when moving between journals.
       const label = link.querySelector('.chronology-name').getBoundingClientRect();
       const bounds = scroller.getBoundingClientRect();
       if (label.left < bounds.left + 4) scroller.scrollLeft += label.left - bounds.left - 4;
@@ -59,43 +59,128 @@
   'use strict';
   const section = document.querySelector('.journal-chronology');
   if (!section) return;
-  const track = section.querySelector('.chronology-track');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const entries = [];
-  const pulse = document.createElement('span');
-  pulse.className = 'chronology-pulse';
-  pulse.setAttribute('aria-hidden', 'true');
-  pulse.hidden = true;
-  track.append(pulse);
-  let active = null, hovered = null, inView = false, nextIndex = 0, keyboardPaused = false;
-  let guideTimer, guideAnimation, guideRun = 0;
+  let active = null, hovered = null, inView = false, lastPlayed = null, keyboardPaused = false;
+  let guideTimer;
+  // The illustrations stay in place. Only the plane moves, on the same path as its dotted route.
+  const track = section.querySelector('.chronology-track');
+  const desktop = matchMedia('(min-width:1024px)');
+  let flight = null, previous = null;
+  // Only the tour changes direction. Links and tab order stay newest first.
+  function tourOrder() {
+    if (!desktop.matches || entries.length !== 10 || !entries[0].visible || !entries[5].visible) return entries;
+    return entries.slice(0, 5).concat(entries.slice(5).reverse());
+  }
+  function clearFlight() {
+    flight?.remove();
+    flight = null;
+    previous = null;
+  }
+  function flyTo(entry) {
+    if (!desktop.matches || entry === previous || !CSS.supports('offset-path', 'path("M0 0 L1 1")')) return;
+    const bounds = track.getBoundingClientRect();
+    const to = entry.trip.getBoundingClientRect();
+    const from = previous?.visible ? previous.trip.getBoundingClientRect() : null;
+    clearFlight();
+    previous = entry;
+    if (!from || to.top < 40 || to.top >= innerHeight) return;
+
+    // Horizontal legs run above the artwork. Vertical legs leave from its side.
+    const sameRow = from.top === to.top;
+    const sameColumn = from.left === to.left;
+    const left = Math.abs(to.left - bounds.left) < 1;
+    const right = Math.abs(to.right - bounds.right) < 1;
+    let startX = from.left - bounds.left + from.width / 2;
+    let x = to.left - bounds.left + to.width / 2;
+    let startY = from.top - bounds.top - 11;
+    let y = to.top - bounds.top - 11;
+    const dx = x - startX;
+    let route;
+    if (sameRow) {
+      route = `M${startX} ${startY} Q${startX + dx / 2} ${y - 23} ${x} ${y}`;
+    } else if (sameColumn) {
+      const halfHeight = entry.art.getBoundingClientRect().height / 2;
+      startY = from.top - bounds.top + halfHeight;
+      y = to.top - bounds.top + halfHeight;
+      const mid = (startY + y) / 2;
+      if (left || right) {
+        // Bow out into the margin, mirrored on the return leg.
+        startX = x = left ? -11 : bounds.width + 11;
+        const controlX = x + (left ? -40 : 40);
+        route = `M${startX} ${startY} Q${controlX} ${mid} ${x} ${y}`;
+      } else {
+        // A manual jump in an interior column banks back towards the image.
+        const gap = parseFloat(getComputedStyle(track).columnGap);
+        if (gap < 24) return;
+        const side = to.right - bounds.left + gap / 2;
+        startX = x = to.right - bounds.left + 6;
+        route = `M${startX} ${startY} C${side} ${startY} ${side} ${startY} ${side} ${mid} S${side} ${y} ${x} ${y}`;
+      }
+    } else {
+      // Diagonal hover or focus changes stay between rows, clear of the text.
+      if (from.top < to.top) startY = from.bottom - bounds.top + 11;
+      else y = to.bottom - bounds.top + 11;
+      route = `M${startX} ${startY} C${startX + dx * .4} ${startY} ${x - dx * .4} ${y} ${x} ${y}`;
+    }
+
+    const layer = document.createElement('span');
+    layer.className = 'journal-flight';
+    layer.setAttribute('aria-hidden', 'true');
+    layer.innerHTML = `<svg width="100%" height="100%">
+      <path d="${route}" fill="none" stroke="currentColor" stroke-dasharray="3 5" stroke-linecap="round" stroke-width="1.5" opacity=".6"/>
+      <circle cx="${startX}" cy="${startY}" r="2.6" fill="currentColor"/>
+      <circle cx="${x}" cy="${y}" r="3" fill="white" stroke="currentColor" stroke-width="1.5"/>
+    </svg>
+    <svg class="journal-plane" width="22" height="21" viewBox="0 0 26 24">
+      <path fill="currentColor" stroke="white" stroke-width="3" paint-order="stroke" d="M25 12c0-1.1-2.6-1.65-4-1.65h-5.2L9.3 1H6.7l3.5 9.35-6 .6L1.7 8H.4l1.1 4-1.1 4h1.3l2.5-2.95 6 .6L6.7 23h2.6l6.5-9.35H21c1.4 0 4-.55 4-1.65Z"/>
+    </svg>`;
+    const plane = layer.querySelector('.journal-plane');
+    plane.style.offsetPath = `path("${route}")`;
+    track.append(layer);
+    flight = layer;
+    const distance = layer.querySelector('path').getTotalLength();
+    const duration = Math.min(2100, 1000 + distance * 1.1);
+    plane.animate([
+      { offsetDistance: '0%', opacity: 0 },
+      { offsetDistance: '8%', opacity: 1, offset: .13 },
+      { offsetDistance: '92%', opacity: 1, offset: .87 },
+      { offsetDistance: '100%', opacity: 0 }
+    ], { duration, easing: 'ease-in-out', fill: 'forwards' });
+    const fade = layer.animate([{ opacity: 0 }, { opacity: 1, offset: .1 },
+      { opacity: 1, offset: .82 }, { opacity: 0 }], duration + 120);
+    fade.onfinish = () => {
+      layer.remove();
+      if (flight === layer) flight = null;
+    };
+  }
+  window.addEventListener('resize', clearFlight);
+
   const stop = entry => {
     if (!entry) return;
     clearTimeout(entry.timer);
     clearTimeout(entry.intent);
     entry.run++;
-    entry.art.classList.remove('is-active');
-    // Cancel motion only; transitions let the sky fade back to its resting strength.
-    entry.art.getAnimations({ subtree: true }).forEach(animation => animation.animationName && animation.cancel());
+    // Cancel only the outgoing animation. Removing is-active may start ambient motion.
+    if (entry.art.classList.contains('is-active')) {
+      entry.art.getAnimations({ subtree: true }).forEach(animation => animation.animationName && animation.cancel());
+      entry.art.classList.remove('is-active');
+    }
     if (active === entry) active = null;
   };
   const stopGuide = (preserve = null) => {
     clearTimeout(guideTimer);
     guideTimer = null;
-    guideRun++;
-    if (guideAnimation) guideAnimation.cancel();
-    guideAnimation = null;
-    pulse.hidden = true;
+    section.classList.remove('is-touring');
     if (active && active.automatic && active !== preserve) stop(active);
   };
-  const stopAll = () => { stopGuide(); entries.forEach(stop); };
-  section.addEventListener('tour-pause', () => { stopAll(); schedule(500); });
+  const stopAll = () => { clearFlight(); stopGuide(); entries.forEach(stop); };
   // Pointer focus can stay on an icon after the mouse leaves; only keyboard
   // focus keeps the tour paused once hover ends.
-  const canGuide = () => inView && !section.hidden && !document.hidden && !reduced.matches && !hovered && !keyboardPaused && !section.classList.contains('tour-paused');
+  const canGuide = () => inView && !section.hidden && !section.hasAttribute('data-photos') && !document.hidden && !reduced.matches && !hovered && !keyboardPaused;
   const play = (entry, automatic = false) => {
     entries.forEach(item => clearTimeout(item.intent));
-    if (!entry.visible || document.hidden || reduced.matches || section.hidden) return false;
+    if (!entry.visible || document.hidden || reduced.matches || section.hidden || section.hasAttribute('data-photos')) return false;
     // Taking over the currently playing scene must not reset its pose.
     if (active === entry && !automatic) { entry.automatic = false; return true; }
     if (active && active !== entry) stop(active);
@@ -103,57 +188,40 @@
     active = entry;
     entry.automatic = automatic;
     entry.endsAt = performance.now() + entry.duration + 80;
-    nextIndex = (entries.indexOf(entry) + 1) % entries.length;
+    lastPlayed = entry;
     const run = entry.run;
+    flyTo(entry);
     entry.art.classList.add('is-active');
-    if (automatic) section.dispatchEvent(new CustomEvent('timeline-destination', { detail: { href: entry.trip.getAttribute('href') } }));
     entry.timer = setTimeout(() => {
       if (entry.run === run) stop(entry);
     }, entry.duration + 80);
     return true;
   };
-  const position = entry => {
-    const dot = entry.trip.querySelector('.chronology-dot').getBoundingClientRect();
-    return dot.left + dot.width / 2 - track.getBoundingClientRect().left;
-  };
+  const restTime = () => lastPlayed === tourOrder().at(-1) ? 2000 : 650;
   const schedule = delay => {
     clearTimeout(guideTimer);
-    if (active && !active.automatic) delay = Math.max(delay, active.endsAt - performance.now() + (nextIndex === 0 ? 2000 : 650));
+    if (active && !active.automatic) delay = Math.max(delay, active.endsAt - performance.now() + restTime());
     if (canGuide()) guideTimer = setTimeout(() => { guideTimer = null; startSequence(); }, delay);
   };
   function startSequence() {
     if (!canGuide()) return;
-    const visible = entries.slice(nextIndex).concat(entries.slice(0, nextIndex)).filter(entry => entry.visible);
+    const order = tourOrder();
+    const nextIndex = order.indexOf(lastPlayed) + 1;
+    const visible = order.slice(nextIndex).concat(order.slice(0, nextIndex)).filter(entry => entry.visible);
     if (!visible.length) return;
-    const run = ++guideRun;
-    let previous = position(visible[0]);
+    section.classList.add('is-touring');
     const step = index => {
-      if (run !== guideRun || !canGuide()) return;
-      if (index === visible.length) { pulse.hidden = true; schedule(2000); return; }
       const entry = visible[index];
-      if (!entry.visible) { stopGuide(); schedule(2000); return; }
-      const next = position(entry);
-      pulse.hidden = false;
-      const perform = () => {
-        if (run !== guideRun || !canGuide()) return;
-        pulse.style.transform = 'translateX(' + next + 'px)';
-        if (guideAnimation) guideAnimation.cancel();
-        guideAnimation = null;
-        previous = next;
-        if (!play(entry, true)) { stopGuide(); schedule(2000); return; }
-        guideTimer = setTimeout(() => { guideTimer = null; step(index + 1); }, entry.duration + 160);
-      };
-      // A chronological wrap fades to the first stop; never sweep backwards
-      // across the dated line as if returning through time.
-      if (!index) perform();
-      else if (next <= previous) guideTimer = setTimeout(perform, 2000);
-      else {
-        guideAnimation = pulse.animate([
-          { transform: 'translateX(' + previous + 'px)' },
-          { transform: 'translateX(' + next + 'px)' }
-        ], { duration: 650, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' });
-        guideAnimation.finished.then(perform).catch(() => {});
+      if (!canGuide() || !entry.visible || !play(entry, true)) {
+        stopGuide();
+        schedule(2000);
+        return;
       }
+      const last = index === visible.length - 1;
+      guideTimer = setTimeout(() => {
+        if (last) schedule(2000);
+        else guideTimer = setTimeout(() => step(index + 1), 650);
+      }, entry.duration + 160);
     };
     step(0);
   }
@@ -161,13 +229,17 @@
     const entry = entries.find(candidate => candidate.art === item.target);
     if (!entry) return;
     entry.visible = item.isIntersecting && item.intersectionRatio > .5;
+    entry.art.classList.toggle('in-gallery-view', entry.visible);
     if (!entry.visible) {
-      if (active === entry && entry.automatic) stopGuide();
-      stop(entry);
+      if (active === entry && entry.automatic) {
+        // The next row may already be visible, with no new observer event to restart it.
+        stopGuide();
+        schedule(500);
+      } else stop(entry);
     }
     if (entry.visible && document.activeElement === entry.trip && active !== entry) {
       stopGuide(); play(entry);
-    } else if (entry.visible && !active && !guideTimer && pulse.hidden) schedule(500);
+    } else if (entry.visible && !active && !guideTimer) schedule(500);
   }), { threshold: [0, .5, 1] });
   section.querySelectorAll('.authored-scene').forEach(art => {
     const trip = art.closest('.chronology-trip');
@@ -187,75 +259,145 @@
       // Leaving a pointer interaction explicitly hands control back to the tour.
       keyboardPaused = false;
       clearTimeout(entry.intent);
-      schedule(nextIndex === 0 ? 2000 : 650);
+      schedule(restTime());
     });
     trip.addEventListener('focus', () => { keyboardPaused = trip.matches(':focus-visible'); stopGuide(entry); play(entry); });
   });
-  section.addEventListener('focusout', () => { keyboardPaused = false; setTimeout(() => schedule(nextIndex === 0 ? 2000 : 650), 0); });
+  section.addEventListener('focusout', () => { keyboardPaused = false; setTimeout(() => schedule(restTime()), 0); });
   section.querySelector('.chronology-scroll').addEventListener('scroll', () => {
     stopGuide(); schedule(2000);
   }, { passive: true });
   new IntersectionObserver(items => {
     const wasInView = inView;
-    inView = items[0].isIntersecting && items[0].intersectionRatio >= .5;
+    inView = items[0].isIntersecting;
     if (inView && !wasInView) schedule(500);
     else if (!inView) stopAll();
   }, { threshold: [0, .5, 1] }).observe(section);
   new MutationObserver(() => {
-    if (section.hidden) stopAll(); else schedule(500);
-  }).observe(section, { attributes: true, attributeFilter: ['hidden'] });
+    if (section.hidden || section.hasAttribute('data-photos')) stopAll(); else schedule(500);
+  }).observe(section, { attributes: true, attributeFilter: ['hidden', 'data-photos'] });
   reduced.addEventListener('change', () => { stopAll(); schedule(2000); });
   document.addEventListener('visibilitychange', () => { stopAll(); if (!document.hidden) schedule(2000); });
   window.addEventListener('pagehide', stopAll);
 })();
 
-(()=>{
- const root=document.documentElement;
- const timeline=document.querySelector('.journal-chronology');
- const track=timeline.querySelector('.chronology-track');
- const links=[...track.querySelectorAll('.chronology-trip')];
- // Fit all ten stops within one view; dates carry time, spacing carries order.
- const scroller=timeline.querySelector('.chronology-scroll');
- // Year marks start each year's run, so the alternating lanes still read in order.
- const years=links.map((link,i)=>{const year=link.dataset.start.slice(0,4);if(i&&links[i-1].dataset.start.startsWith(year))return null;const mark=document.createElement('span');mark.className='chronology-year';mark.setAttribute('aria-hidden','true');mark.textContent=year;track.append(mark);return mark;});
- let previousWidth=0;
- function fit(){
-  const available=scroller.clientWidth;if(!available||available===previousWidth)return;previousWidth=available;
-  const width=Math.min(152,Math.floor((available-16)/5.8)),height=Math.round(width*2/3),inset=width/2+8;
-  root.style.setProperty('--timeline-icon-width',width+'px');root.style.setProperty('--timeline-icon-height',height+'px');
-  root.style.setProperty('--timeline-line',(height+(matchMedia('(max-width:980px)').matches?100:76))+'px');root.style.setProperty('--timeline-inset',inset+'px');
-  track.style.minWidth='0';
-  links.forEach((link,i)=>{const fraction=i/(links.length-1),left='calc('+fraction*100+'% + '+(inset-2*inset*fraction)+'px)';link.style.left=left;if(years[i])years[i].style.left=left;});
- }
- new ResizeObserver(fit).observe(scroller);fit();
- // The atlas already sits below the journals: travel.html moves it inline as the page parses.
- const grid=document.querySelector('.travel-grid');
- if(grid){
-  const cards=[...grid.querySelectorAll('.travel-card')];
-  grid.classList.add('compact-journals');grid.id='journal-preview';
-  const toolbar=document.createElement('div');toolbar.className='journal-preview-controls';
-  const label=document.createElement('label');label.textContent='Journal preview';
-  const select=document.createElement('select');select.setAttribute('aria-label','Preview a journal');
-  cards.forEach((card,i)=>{const option=document.createElement('option');option.value=String(i);option.textContent=card.querySelector('h2').textContent+' · '+card.querySelector('.date').textContent.trim();select.append(option);});label.append(select);
-  const expand=document.createElement('button');expand.type='button';expand.textContent='Show all 10 journals';expand.setAttribute('aria-expanded','false');expand.setAttribute('aria-controls',grid.id);
-  toolbar.append(label,expand);grid.after(toolbar);
-  const ordered=links.map(link=>cards.find(c=>c.querySelector('.travel-card__image').getAttribute('href')===link.getAttribute('href'))).filter(Boolean);
-  const neighbours=[-1,1].map(step=>{const button=document.createElement('button');button.type='button';button.className='journal-neighbour '+(step<0?'journal-earlier':'journal-later');grid.append(button);return {button,step,card:null};});
-  neighbours.forEach(n=>n.button.addEventListener('click',()=>{if(n.card)show(n.card);}));
-  function show(card){if(card.classList.contains('preview-selected'))return;const hadSelection=cards.some(c=>c.classList.contains('preview-selected'));cards.forEach(c=>c.classList.toggle('preview-selected',c===card));select.value=String(cards.indexOf(card));const href=card.querySelector('.travel-card__image').getAttribute('href');links.forEach(link=>{const chosen=link.getAttribute('href')===href;link.classList.toggle('journal-is-selected',chosen);const cue=link.querySelector('.chronology-preview-cue');if(cue)cue.textContent=chosen?'Showing below ↓':'Preview ↓';});
-   neighbours.forEach(n=>{n.card=ordered[ordered.indexOf(card)+n.step];n.button.replaceChildren();n.button.disabled=!n.card;n.button.classList.toggle('is-empty',!n.card);if(!n.card){n.button.setAttribute('aria-label',n.step<0?'No newer journal':'No older journal');return;}const img=n.card.querySelector('img').cloneNode(true);img.alt='';img.classList.remove('journal-photo-pending','journal-photo-failed');img.sizes='(min-width:1100px) 220px, 45vw';const direction=document.createElement('span');direction.className='neighbour-direction';direction.textContent=n.step<0?'← Newer trip':'Older trip →';const title=document.createElement('span');title.className='neighbour-title';title.textContent=n.card.querySelector('h2').textContent.trim();n.button.append(img,direction,title);n.button.setAttribute('aria-label','Preview '+title.textContent);});
-   if(hadSelection&&!grid.classList.contains('journals-expanded')&&matchMedia('(min-width:1100px) and (prefers-reduced-motion:no-preference)').matches)neighbours.forEach(n=>{if(n.card)n.button.animate([{opacity:.3,transform:'translateY(4px)'},{opacity:1,transform:'translateY(0)'}],{duration:300,easing:'cubic-bezier(.2,.8,.2,1)'});});
+/* Switch between the illustrated journals and their photos. */
+(() => {
+  const timeline = document.querySelector('.journal-chronology');
+  const grid = document.querySelector('.travel-grid');
+  const archive = document.querySelector('.travel-archive-heading');
+  if (!timeline || !grid || !archive) return;
+  grid.classList.add('compact-journals');
+  // Leave the fallback grid intact for the phone rail and no-script links.
+  // Put the photographs inside the desktop scenes so neither captions nor links move.
+  const wide = matchMedia('(min-width:737px)');
+  const covers = new Map([...grid.querySelectorAll('.travel-card__image')].map(link =>
+    [link.getAttribute('href'), link.querySelector('img[data-journal-src]')]));
+  function preparePhotos(intent) {
+    if (!wide.matches || timeline.hidden || document.hidden) return;
+    const connection = navigator.connection;
+    if (!intent && (connection?.saveData || /2g|3g/.test(connection?.effectiveType))) return;
+    for (const trip of timeline.querySelectorAll('.chronology-trip')) {
+      const scene = trip.querySelector('.authored-scene');
+      const existing = scene.querySelector('.journal-cover');
+      if (existing) {
+        if (intent && !existing.complete) existing.fetchPriority = 'high';
+        continue;
+      }
+      const source = covers.get(trip.getAttribute('href'));
+      if (!source) continue;
+      const image = source.cloneNode(false);
+      const { journalSrc, journalSrcset } = image.dataset;
+      delete image.dataset.journalSrc;
+      delete image.dataset.journalSrcset;
+      image.className = 'journal-cover';
+      image.loading = 'eager';
+      image.fetchPriority = intent ? 'high' : 'low';
+      image.addEventListener('error', () => image.remove(), { once: true });
+      image.addEventListener('load', async () => {
+        try { await image.decode(); } catch { if (!image.naturalWidth) return; }
+        image.classList.add('is-ready');
+        if (timeline.hasAttribute('data-photos') && wide.matches && !reduced.matches) {
+          const delay = Math.max(0, (revealAt.get(image) || 0) - performance.now());
+          fade(image, 0, 1, delay);
+        }
+      });
+      scene.append(image);
+      image.srcset = journalSrcset;
+      image.src = journalSrc;
+    }
   }
-  select.addEventListener('change',()=>show(cards[Number(select.value)]));
-  expand.addEventListener('click',()=>{const open=grid.classList.toggle('journals-expanded');expand.setAttribute('aria-expanded',String(open));expand.textContent=open?'Collapse journals':'Show all 10 journals';});
-  let hoverIntent;
-  links.forEach(link=>{const card=cards.find(c=>c.querySelector('.travel-card__image').getAttribute('href')===link.getAttribute('href'));if(!card)return;link.setAttribute('aria-controls',grid.id);link.setAttribute('aria-describedby','journal-preview-help');const cue=document.createElement('span');cue.className='chronology-preview-cue';cue.textContent='Preview ↓';link.querySelector('.chronology-name').append(cue);link.addEventListener('pointerenter',()=>{clearTimeout(hoverIntent);hoverIntent=setTimeout(()=>show(card),250);});link.addEventListener('pointerleave',()=>clearTimeout(hoverIntent));link.addEventListener('focus',()=>{clearTimeout(hoverIntent);show(card);});});
-  timeline.addEventListener('timeline-destination',event=>{const card=cards.find(c=>c.querySelector('.travel-card__image').getAttribute('href')===event.detail.href);if(card){clearTimeout(hoverIntent);show(card);}});
-  show(cards[0]);
-  const archive=document.querySelector('.travel-archive-heading');archive.querySelector('h2').textContent='Travel journals';archive.querySelector('p').replaceWith(expand);expand.className='journal-show-all';archive.querySelector('span').remove();
-  const help=document.createElement('p');help.id='journal-preview-help';help.className='journal-preview-help';help.textContent='Hover a trip to preview its journal; click to open it.';timeline.prepend(help);
-  const sync=()=>toolbar.hidden=grid.hidden;new MutationObserver(sync).observe(grid,{attributes:true,attributeFilter:['hidden']});sync();
- }
+  const warm = () => {
+    if (!wide.matches) return;
+    if (window.requestIdleCallback) requestIdleCallback(() => preparePhotos(false), { timeout: 900 });
+    else setTimeout(() => preparePhotos(false), 200);
+  };
+  if (document.readyState === 'complete') warm();
+  else window.addEventListener('load', warm, { once: true });
+  wide.addEventListener('change', warm);
+
+  // Start beside the switch and let whole frames follow diagonally.
+  // Use the actual positions so the stagger follows the shorter tablet rows too.
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const track = timeline.querySelector('.chronology-track');
+  const revealAt = new WeakMap();
+  const stopFades = () => {
+    timeline.querySelectorAll('.journal-cover').forEach(cover => {
+      cover.getAnimations().forEach(animation => animation.cancel());
+      revealAt.delete(cover);
+    });
+  };
+  reduced.addEventListener('change', stopFades);
+  wide.addEventListener('change', stopFades);
+
+  function fade(cover, from, to, delay) {
+    if (from === to) return;
+    cover.animate({ opacity: [from, to] }, {
+      delay, duration: 164, easing: 'cubic-bezier(.5,.04,.24,1)', fill: 'backwards'
+    });
+  }
+
+  function cascade(showPhotos) {
+    if (reduced.matches || !wide.matches) return;
+    const bounds = track.getBoundingClientRect();
+    if (!bounds.width || !bounds.height) return;
+    const desktop = matchMedia('(min-width:1024px)').matches;
+    const start = performance.now();
+    const covers = [...track.querySelectorAll('.journal-cover')].map(cover => {
+      const rect = cover.getBoundingClientRect();
+      const across = (bounds.right - rect.right) / bounds.width;
+      const down = (rect.top - bounds.top) / bounds.height;
+      const delay = Math.max(0, Math.round(desktop ? across * 220 + down * 128 : across * 94 + down * 236));
+      return { cover, delay, opacity: Number(getComputedStyle(cover).opacity) };
+    });
+    // On a second click, turn smoothly from the currently visible blend.
+    const interrupted = covers.some(({ cover }) => cover.getAnimations().length);
+    for (const { cover, delay, opacity } of covers) {
+      cover.getAnimations().forEach(animation => animation.cancel());
+      const wait = interrupted ? 0 : delay;
+      if (cover.classList.contains('is-ready')) fade(cover, opacity, Number(showPhotos), wait);
+      else if (showPhotos) revealAt.set(cover, start + wait);
+    }
+  }
+
+  const toggle = document.createElement('button');
+  toggle.type = 'button';
+  toggle.className = 'journal-show-all';
+  toggle.textContent = 'Show photo grid';
+  toggle.setAttribute('aria-pressed', 'false');
+  toggle.addEventListener('pointerenter', () => preparePhotos(true));
+  toggle.addEventListener('focus', () => preparePhotos(true));
+  toggle.addEventListener('click', () => {
+    const open = !timeline.hasAttribute('data-photos');
+    if (open) preparePhotos(true);
+    cascade(open);
+    timeline.toggleAttribute('data-photos', open);
+    toggle.setAttribute('aria-pressed', String(open));
+    toggle.textContent = open ? 'Show illustrations' : 'Show photo grid';
+  });
+  archive.querySelector('h2').textContent = 'Travel journals';
+  archive.querySelector('p').replaceWith(toggle);
+  archive.querySelector('span').remove();
 })();
 
 (()=>{
@@ -264,7 +406,7 @@
  const entries=[...source.querySelectorAll('.chronology-trip')].map((trip,i)=>{
   const original=[...grid.querySelectorAll('.travel-card')].find(c=>c.querySelector('a').getAttribute('href')===trip.getAttribute('href'));if(!original)return null;
   const row=document.createElement('article');row.className='mobile-journal-row';const icon=trip.cloneNode(true);icon.removeAttribute('aria-controls');icon.hidden=false;
-  icon.querySelector('.chronology-preview-cue')?.remove();icon.classList.remove('journal-is-selected');icon.removeAttribute('aria-describedby');
+
   const art=icon.querySelector('.authored-scene');art.classList.remove('is-active');
   // One copy of each scene: the phone row borrows the desktop SVG instead of duplicating it.
   const home=trip.querySelector('.authored-scene');art.querySelector('svg')?.remove();
@@ -333,6 +475,7 @@
  new MutationObserver(list=>list.forEach(m=>{if(phone.matches&&m.target.classList.contains('is-focus')&&m.target.closest('.mobile-journal-row'))place(m.target);}))
   .observe(document.querySelector('.mobile-journal-list')||document.body,{subtree:true,attributes:true,attributeFilter:['class']});
  loupe.addEventListener('click',()=>{if(!scene)return;const trip=scene.closest('.chronology-trip'),art=scene.cloneNode(true);
+  art.querySelector('.journal-cover')?.remove();
   art.style.background=getComputedStyle(scene,'::before').backgroundImage;
   // The original may sit in a hidden presentation, so paint-server IDs must be the clone's own.
   // Index once. Walking every path for each gradient made the loupe slow on dense drawings.
@@ -356,23 +499,6 @@
  viewer.children[0].addEventListener('click',()=>viewer.close());
  viewer.addEventListener('click',e=>{if(e.target===viewer)viewer.close();});
  viewer.addEventListener('close',()=>{clearInterval(loop);box.replaceChildren();});
-})();
-
-/* Keep photos outside the reading area inert, including the hidden presentation.
-   After load they start one screen ahead (at 200px, iPhone list photos were blank 3-5% of their time on
-   slow 4G); before load, 200px, as a screen ahead added ~80 KB alongside the opening photos (Nov 2026). */
-(() => {
- const images=new Set(document.querySelectorAll('img[data-journal-src]')),ahead=()=>document.readyState==='complete'?innerHeight:200;
- // Measure every pending photo before loading any, so the writes cannot force a layout per photo.
- function warm(){[...images].filter(img=>{if(!img.isConnected||!img.dataset.journalSrc){observer.unobserve(img);images.delete(img);return false;}const r=img.getBoundingClientRect();return r.width&&r.top<=innerHeight+ahead()&&r.bottom>=-ahead()&&getComputedStyle(img).visibility!=='hidden';}).forEach(img=>{
-  img.classList.add('journal-photo-pending');const done=()=>{img.classList.remove('journal-photo-pending');if(!img.naturalWidth)img.classList.add('journal-photo-failed');};img.addEventListener('load',done,{once:true});img.addEventListener('error',done,{once:true});
-  if(img.dataset.journalSrcset)img.srcset=img.dataset.journalSrcset;
-  img.src=img.dataset.journalSrc;delete img.dataset.journalSrc;delete img.dataset.journalSrcset;observer.unobserve(img);images.delete(img);
- });}
- const observer=new IntersectionObserver(warm,{rootMargin:'100%'});images.forEach(img=>observer.observe(img));
- const grid=document.querySelector('.travel-grid');
- new MutationObserver(()=>{grid.querySelectorAll('img[data-journal-src]').forEach(img=>{if(!images.has(img)){images.add(img);observer.observe(img);}});warm();}).observe(grid,{subtree:true,childList:true,attributes:true,attributeFilter:['class']});
- let frame=0;window.addEventListener('resize',()=>{if(!frame)frame=requestAnimationFrame(()=>{frame=0;warm();});});addEventListener('load',warm);warm();
 })();
 
 /* CSS backgrounds ignore loading=lazy: attach the full vector map on approach. */

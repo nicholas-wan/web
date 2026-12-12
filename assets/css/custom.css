@@ -161,155 +161,7 @@
   text-transform: none;
 }
 
-.skills-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
-  gap: 1rem;
-  margin-bottom: 2.5rem;
-}
-
-.toolkit-card {
-  position: relative;
-  min-height: 7.2rem;
-  min-width: 0;
-  padding: 1.1rem 1.2rem;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-card);
-  transition: border-color var(--motion-standard) ease,
-    box-shadow var(--motion-standard) ease,
-    transform var(--motion-standard) var(--ease-standard);
-}
-
-.toolkit-card:hover,
-.toolkit-card:focus-within {
-  border-color: var(--color-brand-200);
-  box-shadow: var(--shadow-card-hover);
-  transform: translateY(-2px);
-  z-index: 2;
-}
-
-/* The summary is a real disclosure <button>; the resets out-rank the
-   theme's global button chrome (inset box-shadow, fixed height, caps). */
-.toolkit-card__summary {
-  appearance: none;
-  -webkit-appearance: none;
-  position: relative;
-  display: flex;
-  align-items: center;
-  /* The ≤600px tap-target rule centres bare <button>s; that made each card
-     centre its icon+title as a unit, so shorter titles pushed their icon
-     rightward and the four cards never lined up. Pin the row left. */
-  justify-content: flex-start;
-  gap: 0.85rem;
-  width: 100%;
-  height: auto;
-  min-height: 5rem;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 0.35rem;
-  background: transparent;
-  box-shadow: none;
-  color: inherit;
-  font-family: inherit;
-  font-size: inherit;
-  font-weight: inherit;
-  letter-spacing: normal;
-  line-height: inherit;
-  text-align: left;
-  text-transform: none;
-  white-space: normal;
-}
-
-.toolkit-card__summary:hover,
-.toolkit-card__summary:active {
-  background: transparent;
-  box-shadow: none;
-  color: inherit;
-}
-
-.toolkit-card__logo {
-  display: grid;
-  flex: 0 0 3.1rem;
-  width: 3.1rem;
-  height: 3.1rem;
-  place-items: center;
-  border-radius: 0.85rem;
-  background: var(--color-brand-100);
-  color: var(--color-brand-600);
-  font-size: 1.25rem;
-}
-
-.toolkit-card--ai .toolkit-card__logo {
-  background: #edf0fa;
-  color: #5a68a5;
-}
-
-.toolkit-card--technical .toolkit-card__logo {
-  background: #fff2df;
-  color: #bd7621;
-}
-
-.toolkit-card--security .toolkit-card__logo {
-  background: #f8e9eb;
-  color: #a34e5b;
-}
-
-.toolkit-card__summary-copy {
-  display: block;
-  min-width: 0;
-}
-
-.toolkit-card__title {
-  display: block;
-  color: var(--color-ink-900);
-  font-family: var(--font-display);
-  font-size: 1.2rem;
-  font-weight: 900;
-  line-height: 1.2;
-  text-align: left;
-}
-
-/* The card details are plain, always-visible content. The phone disclosure
-   (toggle button, eyebrow, hint, tag list and logo grid) was hidden at every
-   width by the quiet Skills treatment, so its markup, CSS and main.js code
-   path were removed (Oct 2026). */
-@media (prefers-reduced-motion: reduce) {
-  .toolkit-card,
-  .tech-stack__grid li {
-    transition: none !important;
-  }
-
-  .toolkit-card:hover,
-  .toolkit-card:focus-within,
-  .tech-stack__grid li:hover {
-    transform: none;
-  }
-}
-
-.toolkit-card__detail > p {
-  margin: 0 0 1.2rem;
-  color: var(--color-ink-600);
-  font-size: 0.88rem;
-  line-height: 1.6;
-  text-align: left;
-}
-
-/* Outside WebKit only (16 Nov 2026): Safari re-wraps whole paragraphs, leaving ragged lines on phones. */
-@supports not (hanging-punctuation: first) {
-  .toolkit-card__detail > p { text-wrap: pretty; }
-}
-
-.tech-stack {
-  margin-top: 0.5rem;
-  padding: 1.5rem;
-  border: 1px solid var(--color-border-soft);
-  border-radius: var(--radius-card);
-  background: var(--color-surface-subtle);
-}
+.tech-stack { margin-top: .5rem; }
 
 .tech-stack__heading {
   margin: 0 0 1.15rem;
@@ -337,44 +189,23 @@
 .tech-stack__grid li {
   display: flex;
   min-width: 0;
-  min-height: 7rem;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.65rem;
-  margin: 0;
-  padding: 0.8rem 0.45rem;
-  border: 1px solid var(--color-border);
+  gap: .65rem;
+  padding: 1.15rem .2rem;
+  background: var(--color-surface-subtle);
   border-radius: var(--radius-compact);
-  background: var(--color-surface);
-  box-shadow: 0 0.2rem 0.7rem rgba(3, 14, 30, 0.05);
   text-align: center;
-  transition: border-color var(--motion-standard) ease,
-    box-shadow var(--motion-standard) ease,
-    transform var(--motion-standard) var(--ease-standard);
 }
-
-.tech-stack__grid li:hover {
-  border-color: var(--color-brand-200);
-  box-shadow: var(--shadow-card);
-  transform: translateY(-2px);
-}
-
-/* One Skills hover (26 Nov 2026): the tiles and the Education cards take the capability cards'
-   quiet border and surface tint, without the 2px lift or the 3D pointer tilt (listing-effects.js
-   tilted the Education cards); Skills cards are static, not links. */
-.page-skills .tech-stack__grid li,
 .page-skills .education-card {
   transition: border-color var(--motion-standard) ease, background-color var(--motion-standard) ease;
 }
-
-.page-skills .tech-stack__grid li:hover,
 .page-skills .education-card:hover {
   border-color: #c8d2d0;
   background: #f5f7f5;
   transform: none;
 }
-
 .tech-stack__grid li > i {
   color: var(--color-brand-600);
   font-size: 1.65rem;
@@ -384,15 +215,15 @@
 .tech-stack__grid strong {
   color: var(--color-ink-600);
   font-family: var(--font-display);
-  font-size: 0.72rem;
+  font-size: max(.8rem, 12px);
   font-weight: 700;
   line-height: 1.25;
 }
 
 @media screen and (max-width: 1100px) {
-  .tech-stack__grid {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
+  .tech-stack__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tech-stack__grid li { flex-direction: row; justify-content: flex-start; padding: .75rem; }
+  .tech-stack__grid li > i { font-size: 1.2rem; width: 1.4rem; }
 }
 
 @media all and (max-width: 736px) {
@@ -401,14 +232,7 @@
     font-size: 2.15rem !important;
   }
 
-  .skills-grid {
-    grid-template-columns: 1fr;
-  }
 
-  .toolkit-card {
-    min-height: 6.8rem;
-    padding: 0.95rem 1rem;
-  }
 }
 
 @media all and (max-width: 600px) {
@@ -8551,8 +8375,7 @@ html .page-experience #cloud-analytics > header > .case-study__lede { margin-bot
     padding: 1.5rem 1.15rem 2rem;
   }
 
-  .page-skills .education-grid,
-  .page-skills .skills-grid {
+  .page-skills .education-grid {
     grid-template-columns: 1fr;
   }
 
@@ -8597,18 +8420,7 @@ html .page-experience #cloud-analytics > header > .case-study__lede { margin-bot
     line-height: 1.4;
   }
 
-  .tech-stack {
-    padding: 1.15rem;
-  }
-
-  .tech-stack__grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.55rem;
-  }
-
-  .tech-stack__grid li {
-    min-height: 5.75rem;
-  }
+  .tech-stack__grid { gap: 0.55rem; }
 
   .page-skills .tech-stack__grid strong {
     font-size: 0.9rem;
@@ -9686,83 +9498,9 @@ body.page-home #nav {
     display: none;
   }
 
-  .page-skills .skills-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    align-self: start;
-    align-items: stretch;
-    gap: 0.7rem;
-    margin: 0 0 2rem;
-  }
-
-  .page-skills .toolkit-card {
-    display: flex;
-    min-height: 8rem;
-    flex-direction: column;
-    align-items: center;
-    gap: 0.55rem;
-    padding: 0.8rem;
-    border: 1px solid #d7dddd;
-    border-radius: var(--radius-card);
-    background: #f8f9f7;
-    box-shadow: none;
-    transform: none;
-    transition: border-color var(--motion-standard) ease, background-color var(--motion-standard) ease;
-  }
-
-  .page-skills .toolkit-card:hover,
-  .page-skills .toolkit-card:focus-within {
-    border-color: #c8d2d0;
-    background: #f5f7f5;
-    box-shadow: none;
-    transform: none;
-  }
-
-  .page-skills .toolkit-card__summary {
-    min-height: 2rem;
-    gap: 0.5rem;
-    margin: 0;
-    padding: 0;
-  }
-
-  .page-skills .toolkit-card__logo {
-    flex-basis: 2rem;
-    width: 2rem;
-    height: 2rem;
-    border: 1px solid rgba(20, 117, 114, 0.1);
-    border-radius: 0.5rem;
-    background: #edf2f0;
-    color: #147572;
-    font-size: 0.82rem;
-  }
-
-  .page-skills .toolkit-card__title {
-    font-family: var(--font-display);
-    font-size: max(var(--text-floor), 0.88rem);
-    font-weight: 900;
-    letter-spacing: 0;
-    line-height: 1.25;
-    text-transform: none;
-  }
-
-  .page-skills .toolkit-card__detail > p {
-    margin: 0;
-    color: var(--color-ink-600);
-    font-family: "Raleway", Helvetica, sans-serif;
-    font-size: 0.76rem;
-    font-weight: 400;
-    line-height: 1.48;
-    text-align: left;
-  }
-
   .page-skills .tech-stack {
     grid-column: 1 / -1;
     margin-top: 0;
-  }
-}
-
-@media screen and (min-width: 737px) and (max-width: 980px) {
-  .page-skills .skills-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -9811,60 +9549,48 @@ body.page-home #nav {
     text-align: left;
   }
 
-  .page-skills .toolkit-card {
-    min-height: 6.5rem;
-    padding: 0.8rem;
-    border-color: #d7dddd;
-    border-radius: var(--radius-card);
-    background: #f8f9f7;
-    box-shadow: none;
-    transform: none;
-  }
+}
 
-  .page-skills .toolkit-card:hover,
-  .page-skills .toolkit-card:focus-within {
-    border-color: #c8d2d0;
-    background: #f5f7f5;
-    box-shadow: none;
-    transform: none;
-  }
-
-  .page-skills .toolkit-card__summary {
-    min-height: 2rem;
-    gap: 0.5rem;
-    margin: 0 0 0.55rem;
-    padding: 0;
-  }
-
-  .page-skills .toolkit-card__logo {
-    flex-basis: 2rem;
-    width: 2rem;
-    height: 2rem;
-    border: 1px solid rgba(20, 117, 114, 0.1);
-    border-radius: 0.5rem;
-    background: #edf2f0;
-    color: #147572;
-    font-size: 0.82rem;
-  }
-
-  .page-skills .toolkit-card__title {
-    font-family: var(--font-display);
-    font-size: max(var(--text-floor), 0.88rem);
-    font-weight: 900;
-    letter-spacing: 0;
-    line-height: 1.25;
-    text-transform: none;
-  }
-
-  .page-skills .toolkit-card__detail > p {
-    margin: 0;
-    color: var(--color-ink-600);
-    font-family: "Raleway", Helvetica, sans-serif;
-    font-size: max(0.8rem, 12px);
-    font-weight: 400;
-    line-height: 1.48;
-    text-align: left;
-  }
+.page-skills .skills-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: clamp(2rem, 5vw, 5rem);
+  margin: .25rem 0 1.6rem;
+}
+.toolkit-card {
+  display: grid;
+  align-content: start;
+  gap: .38rem 1.05rem;
+  padding: 1.45rem 0;
+  border-top: 1px solid var(--color-border-soft);
+}
+.page-skills .toolkit-card__title {
+  margin: 0;
+  color: var(--color-ink-900) !important;
+  font-family: var(--font-display);
+  font-size: max(1.22rem, 17px);
+  font-weight: 700;
+  line-height: 1.28;
+  letter-spacing: -.01em;
+  text-transform: none;
+}
+.page-skills .toolkit-card__detail > p {
+  margin: 0;
+  color: var(--color-ink-600);
+  font-family: "Raleway", Helvetica, sans-serif;
+  font-size: max(.94rem, 14px);
+  font-weight: 400;
+  line-height: 1.55;
+  text-align: left;
+}
+@media screen and (max-width: 980px) {
+  .toolkit-card { gap: .25rem .8rem; padding: 1.15rem 0; }
+  .page-skills .toolkit-card__detail > p { font-size: max(.9rem, 13px); }
+  .page-skills .toolkit-card__title { font-size: 1.15rem; }
+}
+@media screen and (max-width: 736px) {
+  .page-skills .skills-grid { grid-template-columns: 1fr; margin: 1.35rem 0 1rem; }
+  .toolkit-card { padding: 1rem 0; }
 }
 /* Route bundle: skills-polish:end */
 
@@ -10979,7 +10705,6 @@ html .page-skills #main > .post { border-top:0; }
 @media(prefers-reduced-motion:reduce){.authored-scene[data-depth="seoul-gate-b"] *{animation:none!important}}
 
 /* Local full-page sizing and small-scale motion. */
-.journal-neighbour{display:none}
 html.travel-timeline{--timeline-icon-width:152px;--timeline-icon-height:101px;--timeline-line:177px;--timeline-inset:84px}
 .travel-timeline .authored-scene,.travel-timeline .authored-scene>svg{width:var(--timeline-icon-width);height:var(--timeline-icon-height);flex-shrink:0}
 .travel-timeline .chronology-track{height:calc(var(--timeline-icon-height)*2 + 168px)}
@@ -11001,72 +10726,9 @@ html.travel-timeline{--timeline-icon-width:152px;--timeline-icon-height:101px;--
 .travel-timeline .da-paris-light{stroke:#ba842c;stroke-width:1.35}
 
 @media(prefers-reduced-motion:reduce){.travel-timeline .authored-scene *{animation:none!important}}
-.travel-timeline #main>.journal-preview-controls{display:flex;align-items:end;justify-content:space-between;gap:20px;padding:14px 40px!important;border-top:0}
-.journal-preview-controls label{margin:0;font-size:12px;color:#42695f;flex:1;max-width:470px}
-.journal-preview-controls select{margin-top:5px;height:42px;font-size:14px}
-.journal-preview-controls button{height:42px;line-height:40px;white-space:nowrap}
-.travel-timeline #main>.compact-journals:not(.journals-expanded){display:block!important;padding:0 40px 24px!important;border-top:0}
-.compact-journals:not(.journals-expanded)>.travel-card:not(.preview-selected){display:none!important}
-.travel-timeline .compact-journals:not(.journals-expanded)>.travel-card.preview-selected{display:grid;grid-template-columns:240px 1fr;grid-template-rows:auto auto;min-height:160px;width:100%!important;max-width:900px;margin:0;transform:none;opacity:1}
-.travel-timeline .compact-journals:not(.journals-expanded) .travel-card__image{grid-column:1;grid-row:1/3;aspect-ratio:auto;height:160px}
-.travel-timeline .compact-journals:not(.journals-expanded) .travel-card header{grid-column:2;grid-row:1;padding:18px 24px 0}
-.travel-timeline .compact-journals:not(.journals-expanded) .travel-card header:after{content:'Read journal →';display:block;font:700 13px var(--font-display);color:#286957;margin-top:12px}
-.travel-timeline .compact-journals:not(.journals-expanded) .travel-card>p{display:block;grid-column:2;grid-row:2;padding:4px 24px 16px;font-size:13px}
-.journal-preview-controls[hidden]{display:none!important}
 @media(min-width:737px){
- /* The panel takes the page's 2rem edge (was 40px), so the heading's rule no longer overhangs it; the panel's own border replaces the rule. */
  .travel-timeline #main>.travel-archive-heading{border-bottom:0}
- .travel-timeline #main>.journal-chronology{background:#f3f7f3;border:1px solid #dce7de!important;border-bottom:0!important;margin:0 2rem!important;border-radius:10px 10px 0 0;padding:16px 12px 0!important}
- .journal-preview-help{font:12px/1.5 var(--font-body)!important;margin:0 12px 4px!important;color:#42685b!important}
  .travel-timeline .chronology-detail{display:none}
- /* Leave room for the lower labels and their keyboard-focus outline inside the scrollport. */
- .travel-timeline .chronology-track{height:calc(var(--timeline-icon-height)*2 + 140px)}
- .travel-timeline .chronology-line{top:var(--timeline-line)}
- .travel-timeline .chronology-trip{top:calc(var(--timeline-line) - 8px)}
- .travel-timeline .chronology-name{top:calc(-1 * var(--timeline-icon-height) - 53px)}
- .travel-timeline .chronology-pulse{top:calc(var(--timeline-line) - 3px)}
- .travel-timeline #main>.journal-preview-controls{margin:0 2rem 24px;padding:8px 24px 12px!important;justify-content:flex-end;background:#f3f7f3;border:1px solid #dce7de;border-top:0;border-radius:0 0 10px 10px}
- .travel-timeline .journal-preview-controls label{display:none}
- .travel-timeline .journal-preview-controls button{border:0;box-shadow:none;text-transform:none;letter-spacing:0;height:32px;line-height:30px;min-height:32px;padding:0;font-size:12px}
- /* All previews contribute to one shared row height; only the selected card is visible.
-    This also reserves room for longer text at narrower desktop widths. */
- .travel-timeline #main>.compact-journals:not(.journals-expanded){display:grid!important;grid-template-columns:minmax(0,1fr);gap:0;width:auto!important;margin:0 2rem;padding:16px 24px 0!important;background:#f3f7f3;border:1px solid #dce7de;border-top:0;border-bottom:0;border-radius:0;overflow-anchor:none}
- .travel-timeline .compact-journals:not(.journals-expanded)>.travel-card{display:grid!important;grid-area:1/1;grid-template-rows:auto auto;min-height:160px;width:100%!important;max-width:900px;margin:0 auto!important;transform:none;overflow-anchor:none}
- .travel-timeline .compact-journals:not(.journals-expanded)>.travel-card:not(.preview-selected){pointer-events:none}
- .travel-timeline .compact-journals:not(.journals-expanded)>.travel-card.preview-selected{margin:0 auto!important}
- .travel-timeline .chronology-preview-cue{display:none}
- .travel-timeline .journal-is-selected .chronology-name{background:rgba(255,255,255,.72);border-radius:7px;box-shadow:0 0 0 1px #d5e2d9}
- .travel-timeline .journal-is-selected .chronology-preview-cue{color:#174d3b}
- .travel-timeline .journal-is-selected .chronology-dot{box-shadow:0 0 0 3px #a8c8b6}
- .travel-timeline .chronology-name:hover .chronology-preview-cue{text-decoration:underline}
-}
-@media(max-width:736px){.travel-timeline #main>.journal-preview-controls{padding:12px 18px!important;flex-wrap:wrap;gap:12px}.journal-preview-controls label{flex-basis:100%;max-width:none}.travel-timeline #main>.compact-journals:not(.journals-expanded){padding:0 18px 20px!important}.travel-timeline .compact-journals:not(.journals-expanded)>.travel-card.preview-selected{grid-template-columns:110px 1fr;min-height:150px}.travel-timeline .compact-journals:not(.journals-expanded) .travel-card__image{height:100%;min-height:150px}.travel-timeline .compact-journals:not(.journals-expanded) .travel-card header{padding:12px 14px 0}.travel-timeline .compact-journals:not(.journals-expanded) .travel-card>p{padding:4px 14px 12px;font-size:12px}.travel-timeline .travel-archive-heading>p{display:none}}
-@media(min-width:1100px){
- .travel-timeline #main>.compact-journals:not(.journals-expanded){grid-template-columns:150px minmax(0,1fr) 150px;column-gap:22px;align-items:center}
- .travel-timeline .compact-journals:not(.journals-expanded)>.travel-card{grid-area:1/2;grid-template-columns:minmax(170px,38%) minmax(0,1fr)}
- .travel-timeline .compact-journals:not(.journals-expanded)>.journal-neighbour{display:flex;flex-direction:column;align-items:stretch;align-self:center;grid-area:1/1;height:auto;background:transparent;border:0;border-radius:5px;box-shadow:none;text-align:left;text-transform:none;letter-spacing:0;white-space:normal;line-height:1.3;color:#35594b;cursor:pointer}
- .travel-timeline .compact-journals:not(.journals-expanded)>.journal-later{grid-area:1/3}
- .travel-timeline .journal-neighbour img{display:block;width:150px;height:82px;object-fit:cover;border-radius:4px;opacity:.65;filter:saturate(.65);transition:opacity .18s}
- .travel-timeline .journal-neighbour:hover img,.travel-timeline .journal-neighbour:focus-visible img{opacity:1;filter:none}
- .travel-timeline .journal-neighbour:focus-visible{outline:2px solid #347d6c;outline-offset:5px}
- .travel-timeline .neighbour-direction{font:700 12px/1.4 var(--font-display);margin-top:7px}
- .travel-timeline .neighbour-title{font:700 14px/1.35 var(--font-body);margin-top:3px}
- .travel-timeline .compact-journals:not(.journals-expanded)>.journal-neighbour.is-empty{visibility:hidden}
-}
-@media(prefers-reduced-motion:reduce){.travel-timeline .journal-neighbour img{transition:none}}
-@media(min-width:1100px){
- .travel-timeline .compact-journals:not(.journals-expanded)>.journal-neighbour{padding:0!important;width:150px!important;min-width:0;margin:0!important}
- .travel-timeline .compact-journals:not(.journals-expanded)>.travel-card.preview-selected{grid-template-columns:minmax(170px,38%) minmax(0,1fr)}
-}
-/* Crossfade in the shared grid cell so selection never animates page height. */
-@media(min-width:737px){
- .travel-timeline .compact-journals:not(.journals-expanded)>.travel-card{animation:none!important;transition:opacity 300ms ease,transform 300ms cubic-bezier(.2,.8,.2,1),visibility 0s linear 300ms!important}
- .travel-timeline .compact-journals:not(.journals-expanded)>.travel-card:not(.preview-selected){opacity:0!important;transform:translateY(6px)!important;visibility:hidden;z-index:0}
- .travel-timeline .compact-journals:not(.journals-expanded)>.travel-card.preview-selected{opacity:1!important;transform:translateY(0)!important;visibility:visible;z-index:1;transition-delay:0s!important}
-}
-@media(prefers-reduced-motion:reduce){
- .travel-timeline .compact-journals:not(.journals-expanded)>.travel-card,
- .travel-timeline .compact-journals:not(.journals-expanded)>.travel-card:not(.preview-selected){transition:none!important;transform:none!important}
 }
 /* Keep discovery useful, but let the journal timeline lead the page. */
 .travel-timeline .travel-atlas__header{row-gap:16px!important;margin-bottom:18px!important}
@@ -11081,7 +10743,6 @@ html.travel-timeline{--timeline-icon-width:152px;--timeline-icon-height:101px;--
 .travel-timeline #main>.travel-archive-heading{padding-top:20px!important;padding-bottom:18px!important}
 @media(min-width:737px){
  .travel-timeline #main>.journal-chronology{position:relative;padding-top:12px!important}
- .travel-timeline .journal-preview-help{padding-right:100px;font-size:12px!important}
  .travel-timeline .chronology-intro{position:absolute;right:24px;top:12px;margin:0}
  .travel-timeline .chronology-intro>span{font-size:12px}
 }
@@ -11144,7 +10805,7 @@ html.travel-timeline{--timeline-icon-width:152px;--timeline-icon-height:101px;--
 
 .mobile-journal-list{display:none}
 @media(max-width:736px){
- .travel-timeline #main>.journal-chronology,.travel-timeline #main>.journal-preview-controls,.travel-timeline #main>.compact-journals,.travel-timeline #main>.compact-journals:not(.journals-expanded){display:none!important}
+ .travel-timeline #main>.journal-chronology,.travel-timeline #main>.compact-journals{display:none!important}
  .travel-timeline #main>.mobile-journal-list{display:flex;flex-direction:column;padding:16px var(--opening-gutter)!important;border:0}
  .mobile-journal-list[hidden]{display:none!important}
  .mobile-journal-card{position:relative;min-width:0;margin:0;padding:0;border:0;box-shadow:none;background:transparent;opacity:1;transform:none}
@@ -11228,7 +10889,6 @@ html.travel-timeline{--timeline-icon-width:152px;--timeline-icon-height:101px;--
 
 /* Search results temporarily replace both journal presentations. */
 .travel-timeline #main>.compact-journals[hidden],
-.travel-timeline #main>.compact-journals.journals-expanded[hidden],
 .travel-timeline #main>.mobile-journal-list[hidden]{display:none!important}
 @media(min-width:737px){.travel-timeline .chronology-trip.lane-1 .chronology-name{top:26px}}
 /* Reserve the offscreen map without painting its background during opening. */
@@ -11271,24 +10931,6 @@ img[data-journal-src],img.journal-photo-pending,img.journal-photo-failed{opacity
 @keyframes fjb-rp{to{stroke-dashoffset:40}}
 @keyframes fjb-gl{0%,100%{transform:translateX(0);opacity:1}50%{transform:translateX(1.4px);opacity:.75}}
 @keyframes fjb-m1{0%{transform:translateX(0)}70.75%{transform:translateX(86.32px);animation-timing-function:step-end}70.76%{transform:translateX(-35.68px)}to{transform:translateX(0)}}
-/* Journal card crops (20 Oct 2026): a fixed 4:3 photo box (213x160) keeps half or more of each portrait cover, framed by the
-   per-cover focal point in the markup (--focus; --thumb-focus for the wider neighbour thumbnails). Show all uses the same
-   focal points. Phones keep their centred crop. */
-@media(min-width:737px){
-.travel-timeline .compact-journals:not(.journals-expanded)>.travel-card,.travel-timeline .compact-journals:not(.journals-expanded)>.travel-card.preview-selected{grid-template-columns:213px minmax(0,1fr)}
-.travel-timeline .compact-journals:not(.journals-expanded) .travel-card__image{width:213px;height:160px}
-.travel-timeline .compact-journals .travel-card__image img{object-position:var(--focus,50% 50%)}
-.travel-timeline .journal-neighbour img{object-position:var(--thumb-focus,var(--focus,50% 50%))}
-}
-/* From 900px (1100px until 24 Oct 2026, which left ~1024px screens with a short photo beside empty space): a taller 4:3 photo (267x200) fills the empty strip under short excerpts; Show all rises into the
-   space under the right-hand neighbour, so the whole preview block keeps its height. */
-@media(min-width:900px){
-.travel-timeline .compact-journals:not(.journals-expanded)>.travel-card,.travel-timeline .compact-journals:not(.journals-expanded)>.travel-card.preview-selected{grid-template-columns:267px minmax(0,1fr)!important;min-height:200px!important;grid-template-rows:1fr auto auto 1fr!important}
-.travel-timeline .compact-journals:not(.journals-expanded)>.travel-card>header{grid-row:2}
-.travel-timeline .compact-journals:not(.journals-expanded)>.travel-card>p{grid-row:3;padding-top:12px!important}
-.travel-timeline .compact-journals:not(.journals-expanded)>.travel-card>.travel-card__image{grid-row:1/5!important}
-.travel-timeline .compact-journals:not(.journals-expanded) .travel-card__image{width:267px;height:200px}
-}
 /* Scene motion layers and phone tiles (20 Oct 2026; ported from the v5 motion prototype). Each scene carries one
    journal-grounded motion in its SVG (.mm-fx). Particles keep their own period (6.2s / n) so they are back in phase when a
    scene repeats; particle groups fade in once. Phones show 128x96 tiles on the sage tint, cropped to each landmark with the
@@ -11329,11 +10971,8 @@ img[data-journal-src],img.journal-photo-pending,img.journal-photo-failed{opacity
  .travel-timeline.travel-phone-rail .mobile-journal-row .authored-scene>svg{position:relative}
  .mobile-journal-row .mm-dusk-tile{opacity:.84;transition:opacity .5s cubic-bezier(.2,.7,.2,1)}
  .travel-timeline.travel-phone-rail .mobile-journal-row .authored-scene.is-active::before,.travel-timeline.travel-phone-rail .mobile-journal-row .authored-scene.is-active .mm-dusk-tile{opacity:1}
- /* Held mid-flick on its opening frame: a lighter tint (the resting 55% read as unloaded images), full on the stop.
-    Paris at night held nearer full, as 78% of its navy read slate grey. */
- .travel-timeline.travel-phone-rail .mobile-journal-row .authored-scene.is-active.is-held::before,.travel-timeline.travel-phone-rail .mobile-journal-row .authored-scene.is-active.is-held .mm-dusk-tile{opacity:.92}
- .travel-timeline.travel-phone-rail .mobile-journal-row .authored-scene.is-active.is-held[data-scene="2"]::before{opacity:.96}
  /* Every scene on screen plays (9 Nov 2026); a soft sage glow marks the one on the reading line (20 Nov 2026, owner). */
+ .mobile-journal-row .authored-scene:not(.is-active) .water-layer{display:none}
  .travel-timeline.travel-phone-rail .mobile-journal-row .authored-scene.is-focus{box-shadow:0 0 0 2px #fff,0 0 0 4px #86bba5,0 0 22px 3px rgba(63,140,110,.42)}
  /* Small movers drawn bigger on the phone tiles so they read on a flick. Each scales its inner
     drawing (or r / stroke-width), never the animated element, so its path is unchanged. */
@@ -11497,13 +11136,10 @@ html #main>.photo-explore{margin:16px 0 0!important;padding:0 var(--opening-gutt
 .travel-timeline .travel-atlas--map .photo-explore__map-heading{margin-top:46px;padding-top:0;border-top:0}
 @media(min-width:737px){html #main>.photo-explore{margin-top:63px!important}.travel-timeline.travel-timeline #main>.travel-archive-heading{padding-top:11px!important;padding-bottom:6px!important}.travel-timeline .travel-atlas--map .photo-explore__map-heading{margin-top:32px}}
 @media(min-width:981px){.travel-map:not(.is-fullscreen) .travel-map__place{font-size:.625rem}}
-/* Desktop: the timeline is on the first screen, so it opens at its final size. Before travel-chronology.js runs,
-   the heading drops its static label and "Newest first" and keeps the Show all button's 48px, and the timeline keeps
-   the help line's 22px: the runtime's swap then moves nothing (CLS 0.027, from the heading and help line, before). */
+/* Reserve the photo grid switch before the chronology script runs. */
 @media(min-width:737px){
 .travel-timeline #main>.travel-archive-heading:not(:has(.journal-show-all))>div>span,.travel-timeline #main>.travel-archive-heading:not(:has(.journal-show-all))>p{display:none}
 .travel-timeline #main>.travel-archive-heading:not(:has(.journal-show-all))::after{content:"\a0";height:48px;font:700 max(var(--text-floor),.85rem)/44px var(--font-display)}
-.travel-timeline .journal-chronology:not(:has(>.journal-preview-help))>.chronology-scroll{margin-top:22px}
 }
 @media(max-width:736px){.travel-timeline .travel-atlas__header{display:flex;flex-direction:column;align-items:stretch}.travel-timeline .travel-atlas__header>*{min-width:0;max-width:100%}.travel-timeline .travel-atlas__header>.photo-search{order:1}.travel-timeline .travel-atlas__header>.travel-portals{order:2;margin:1rem 0 0}}
 /* Travel scenes round 2 (21 Nov 2026, lab/travel-anim2, blind-reviewed): Liberty holds one blue hour with drifting cloud and harbour chop;
@@ -11619,6 +11255,175 @@ body .authored-scene.is-active .czf ellipse{animation:none!important;opacity:.82
 .travel-timeline .travel-atlas__header .portal-label{font-size:13px}
 .travel-timeline .travel-atlas__header .portal-arrow{right:6px}}
 @media(max-width:345px){.travel-timeline .travel-atlas__header .portal-arrow{display:none}.travel-timeline .travel-atlas__header .portal-label{font-size:12px}}
+
+/* Illustrated journal index. Phone rows already have a longer caption. */
+.chronology-note { display: none; }
+@media (min-width:737px) {
+  .travel-timeline #main > .compact-journals,
+  .journal-chronology[data-photos] .scene-loupe { display: none !important; }
+  .journal-chronology .journal-cover {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: var(--focus,50% 50%);
+    opacity: 0;
+    pointer-events: none;
+  }
+  .journal-chronology[data-photos] .journal-cover.is-ready { opacity: 1; }
+  .travel-timeline #main > .journal-chronology {
+    margin: 0 2rem !important;
+    padding: 0 !important;
+    border: 0 !important;
+  }
+  .travel-timeline .journal-chronology :is(.chronology-line,.chronology-year,.chronology-pulse,.chronology-dot,.chronology-intro),
+  .travel-timeline .journal-chronology .chronology-trip::before { display: none; }
+  .travel-timeline .journal-chronology .chronology-scroll { padding: 0; overflow: visible; }
+  .travel-timeline .journal-chronology .chronology-track {
+    min-width: 0;
+    height: auto;
+    display: grid;
+    grid-template-columns: repeat(5,minmax(0,1fr));
+    gap: 1.35rem clamp(15px,1.8vw,26px);
+  }
+  .travel-timeline .journal-chronology .chronology-trip,
+  .travel-timeline .journal-chronology .chronology-name {
+    position: static;
+    width: 100%;
+    height: auto;
+    padding: 0;
+    margin: 0;
+    transform: none;
+    background: transparent;
+    box-shadow: none;
+  }
+  .travel-timeline .journal-chronology .chronology-name {
+    display: flex;
+    flex-direction: column;
+    gap: .2rem;
+    align-items: flex-start;
+    justify-content: flex-start;
+    text-align: left;
+  }
+  .travel-timeline .journal-chronology .authored-scene,
+  .travel-timeline .journal-chronology .authored-scene > svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 3/2;
+    margin: 0;
+    border-radius: var(--radius-compact);
+  }
+  /* Match Personal's date, title and caption hierarchy. */
+  .travel-timeline .journal-chronology .chronology-date {
+    margin-top: .38rem;
+    font: 700 clamp(12px,.89vw,14px)/1.35 var(--font-display);
+    letter-spacing: .055em;
+    text-transform: uppercase;
+    max-width: none;
+    color: var(--color-brand-600);
+  }
+  .travel-timeline .journal-chronology .chronology-label {
+    margin: 0;
+    font: 700 clamp(15px,1.32vw,20px)/1.25 var(--font-body);
+    letter-spacing: -.03em;
+    text-wrap: balance;
+    color: var(--color-ink-900);
+  }
+  .travel-timeline .journal-chronology .chronology-note {
+    display: block;
+    font: 300 clamp(12px,.96vw,15px)/1.4 var(--font-body);
+    color: var(--color-ink-600);
+    text-wrap: balance;
+  }
+  .travel-timeline .journal-chronology .chronology-trip:is(:hover,:focus-visible) .chronology-label {
+    color: var(--color-brand-700);
+  }
+}
+@media (min-width:737px) and (prefers-reduced-motion:no-preference) {
+  .journal-chronology.is-touring:not(.is-paused) .in-gallery-view:not(.is-active) .gz2-lat { animation: gz2-lat 12s ease-in-out infinite; }
+  .journal-chronology.is-touring:not(.is-paused) .in-gallery-view:not(.is-active) .fjb-bob { animation: fjb-y1 8s ease-in-out infinite; }
+  .journal-chronology.is-touring:not(.is-paused) .in-gallery-view:not(.is-active) .seould2-o { animation: seould2-o 10s linear infinite; }
+  .journal-chronology.is-touring:not(.is-paused) .in-gallery-view:not(.is-active) .gg8-f { animation: gg8-f 15s -2s linear infinite; }
+  .journal-chronology.is-touring:not(.is-paused) .in-gallery-view:not(.is-active) .mm-star:nth-child(3n) { animation: mm-twinkle var(--d) ease-in-out var(--del) infinite; }
+}
+@media (min-width: 981px) {
+  .travel-timeline .travel-atlas__header {
+    grid-template-columns: minmax(0,1fr) minmax(300px,min(38%,425px));
+    row-gap: .5rem !important;
+  }
+  .travel-timeline .travel-atlas__header > div { grid-column: 1; }
+  .travel-timeline .travel-atlas__header > .photo-search { grid-area: 1 / 2 / 3; max-width: none; }
+  .travel-timeline .travel-atlas__header > .travel-portals {
+    grid-column: 1;
+    display: flex;
+    gap: 1.5rem;
+  }
+  .travel-timeline .travel-portals .travel-portal {
+    padding: 0;
+    min-height: 0;
+    border: none;
+    box-shadow: none;
+    background: none;
+    flex: none;
+    gap: .45rem;
+    color: var(--color-brand-700);
+  }
+  .travel-timeline .travel-portals .portal-art { display: none; }
+  .travel-timeline .travel-portals .portal-label small {
+    display: inline;
+    margin-left: .4rem;
+    font-size: .85rem;
+    font-weight: 500;
+  }
+  .travel-timeline .travel-portals .portal-label small::before { content: "· "; }
+  .travel-timeline .travel-portals .portal-arrow { position: static; }
+  .travel-timeline .travel-portals .travel-portal:hover .portal-label { text-decoration: underline; text-underline-offset: 4px; }
+  .travel-timeline #main { max-width: min(79rem,1408px); }
+
+  .travel-timeline #main > .travel-atlas:first-child { padding-top: 2rem !important; padding-bottom: 0 !important; }
+  .travel-timeline .travel-atlas__header > div:first-child { margin-bottom: .15rem !important; }
+  .travel-timeline #main > .photo-explore { margin-top: 3rem !important; }
+}
+@media (min-width:737px) and (max-width:1023px) {
+  .travel-timeline .journal-chronology .chronology-track { grid-template-columns: repeat(12,minmax(0,1fr)); }
+  .travel-timeline .journal-chronology .chronology-trip { grid-column: span 4; }
+}
+@media (min-width:900px) and (max-width:1023px) {
+  .travel-timeline .journal-chronology .chronology-trip:nth-of-type(n+4):nth-of-type(-n+7) { grid-column: span 3; }
+}
+@media (min-width:737px) and (max-width:899px) {
+  .travel-timeline .journal-chronology .chronology-trip:is(:nth-of-type(-n+2),:nth-of-type(n+9)) { grid-column: span 6; }
+}
+@media (min-width:981px) and (max-height:800px) {
+  .travel-timeline #main > .travel-atlas:first-child { padding-top: 1.5rem !important; }
+}
+/* Desktop flights take the space above the destination row. */
+.journal-flight { display: none; }
+@media (min-width:1024px) and (prefers-reduced-motion:no-preference) {
+  .travel-timeline #main > .travel-archive-heading:has(.journal-show-all) { padding-top: 5px !important; }
+  .travel-timeline .journal-chronology .chronology-track {
+    gap: 40px clamp(24px,2.5vw,36px);
+  }
+  .travel-timeline .journal-chronology .chronology-scroll { padding-top: 15px; }
+  .journal-chronology .chronology-trip .authored-scene.is-active ~ .chronology-label { color: var(--color-brand-700); }
+  .journal-flight {
+    display: block;
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    color: var(--color-brand-600);
+    z-index: 2;
+  }
+  .journal-flight svg {
+    position: absolute;
+    top: 0;
+    left: 0;
+    overflow: visible;
+  }
+}
 /* Route bundle: travel-navigation:end */
 
 /* Route bundle: journal-polish:start */
