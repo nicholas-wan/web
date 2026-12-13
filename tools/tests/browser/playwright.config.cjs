@@ -2,15 +2,14 @@ const { defineConfig } = require('@playwright/test');
 // PW_PORT moves the preview server off 4321 when another checkout already
 // serves there; reusing that server would test the other checkout's dist.
 const port = process.env.PW_PORT || '4321';
-// PW_SPLIT runs one third of the suite, so CI can run the thirds on three
-// machines at once (26 Nov 2026: one runner took about 6 of CI's 7.5 minutes).
-// Groups are by file, sized from measured run times (test-seconds, 4 workers);
-// Playwright's own --shard keeps file order, which put every travel geometry
-// sweep in one shard. 'c' is every file not named in 'a' or 'b', so a new spec
-// file always runs somewhere.
+// Balance elapsed time with four workers per runner. Playwright's --shard
+// grouped the slow travel sweeps together. Files outside a and b always run
+// in c, including new specs. Group a also uploads the Pages artifact.
+// In December the median browser step took 201 / 169 / 333 seconds before
+// moving discovery to a and travel loading and route photos to b.
 const SPLITS = {
-  a: ['travel', 'travel-navigation'], // about 240 s
-  b: ['projects', 'internship-peek'] // about 230 s; c, the rest, about 250 s
+  a: ['travel', 'travel-navigation', 'discovery', 'discovery-mix'],
+  b: ['projects', 'internship-peek', 'travel-loading', 'journal-route-photos']
 };
 const files = names => `[\\\\/](?:${names.map(n => n.replace(/[-.]/g, '\\$&')).join('|')})\\.spec\\.cjs$`;
 const split = process.env.PW_SPLIT;

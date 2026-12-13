@@ -13,7 +13,7 @@
 	var mobileNav = window.matchMedia('(max-width: 980px)');
 
 	// Keep the static masks as a no-script fallback. Reuse the tab artwork
-	// in the two desktop hero circles before the tabs move to the phone sheet.
+	// in both hero links before the tabs move to the phone sheet.
 	document.querySelectorAll('#intro .portfolio-hero__cta-icon').forEach(function(slot) {
 		var name = slot.classList.contains('line-icon--work') ? 'work' : 'projects';
 		slot.appendChild(nav.querySelector('[data-icon="' + name + '"]').cloneNode(true));
@@ -21,7 +21,7 @@
 
 	// The same anchors move into the phone sheet. Animate their artwork
 	// once per interaction, without waiting for it before following the link.
-	var artwork = document.querySelectorAll('#nav .nav-icon, #nav .site-mark, #header .site-mark, #nav .nav-social__icon, #intro .nav-icon, #intro .leadmark');
+	var artwork = document.querySelectorAll('#nav .nav-icon, #nav .site-mark, #header .site-mark, #nav .nav-social__icon, #intro .nav-icon');
 	// A layout or motion preference change can hide an icon before the
 	// first animation frame, in which case animationcancel never fires.
 	function resetArtwork() {
@@ -32,8 +32,7 @@
 		var link = icon.closest('a');
 		var hoverTimer;
 		function play() {
-			// The hero has distinct phone and desktop drawings. A hidden SVG
-			// would never receive animationend and could play on a later resize.
+			// Hidden icons cannot receive animationend after a layout change.
 			if (!reducedMotion.matches && icon.getBoundingClientRect().width) icon.classList.add('is-moving');
 		}
 		function respond(event) {

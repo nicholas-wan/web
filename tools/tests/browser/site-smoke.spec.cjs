@@ -404,7 +404,7 @@ const pressArtwork = icon => icon.evaluate(el => {
   return el.getAnimations({ subtree: true }).filter(a => !(a instanceof CSSTransition)).length;
 });
 
-test('hero icons reuse the Work and Projects gestures with distinct phone artwork', async ({ page }) => {
+test('hero icons reuse the Work and Projects gestures on desktop and phones', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/index');
@@ -414,7 +414,6 @@ test('hero icons reuse the Work and Projects gestures with distinct phone artwor
     const button = buttons.nth(i), desktop = button.locator('.nav-icon');
     await button.hover();
     await expect(desktop.locator(part)).toHaveCSS('animation-name', name);
-    await expect(button.locator('.leadmark')).not.toHaveClass(/is-moving/);
     await expect(desktop).not.toHaveClass(/is-moving/);
     await expect(button.locator('.portfolio-hero__cta-label')).toHaveCSS('opacity', '1');
     await page.mouse.move(5, 5);
@@ -424,14 +423,18 @@ test('hero icons reuse the Work and Projects gestures with distinct phone artwor
   await buttons.nth(1).focus();
   await expect(buttons.nth(1).locator('.nav-icon .code-slash')).toHaveCSS('animation-name', 'nav-type');
   await page.setViewportSize({ width: 390, height: 844 });
-  for (const button of await buttons.all()) {
-    await expect(button.locator('.leadmark')).toBeVisible();
-    expect(await pressArtwork(button.locator('.leadmark'))).toBeGreaterThan(1);
-    await expect(button.locator('.nav-icon')).not.toHaveClass(/is-moving/);
+  for (const [i, name] of ['work', 'projects'].entries()) {
+    const button = buttons.nth(i);
+    const icon = button.locator('.nav-icon[data-icon="' + name + '"]');
+    await expect(icon).toBeVisible();
+    const label = await button.locator('.portfolio-hero__cta-label').boundingBox();
+    expect((await icon.boundingBox()).x).toBeGreaterThan(label.x + label.width);
+    await expect(icon).not.toHaveClass(/is-moving/);
+    expect(await pressArtwork(icon)).toBeGreaterThan(1);
   }
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(buttons.locator('.is-moving')).toHaveCount(0);
-  expect(await pressArtwork(buttons.first().locator('.leadmark'))).toBe(0);
+  expect(await pressArtwork(buttons.first().locator('.nav-icon'))).toBe(0);
 });
 
 test('header artwork responds once per hover or press, respects reduced motion and keeps labels still', async ({page}) => {

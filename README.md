@@ -19,7 +19,7 @@ npm run test:unit   # search and lightbox logic
 npm test            # Playwright layout checks (PW_PORT=4398 if 4321 is taken: an existing server there is reused)
 ```
 
-CI splits the browser tests across three Windows runners at once with `PW_SPLIT=a|b|c` (`playwright.config.cjs`: a is the travel map and navigation files, b Projects and the Work peeks, c every other file, so a new spec always runs). On one runner they took about 6 of CI's 7.5 minutes. Set `PW_SPLIT` locally only to rerun one third; the groups are by file, sized from measured run times, so rebalance them there if one third grows much longer than the others.
+CI runs browser tests on three Windows runners with `PW_SPLIT=a|b|c`. The groups in `tools/tests/browser/playwright.config.cjs` balance elapsed time across the runners. Group `a` also uploads the site. Group `c` picks up every file outside `a` and `b`, including new specs. Leave `PW_SPLIT` unset locally to run the full suite. When rebalancing, compare several recent runs and verify that `playwright test --list` for the three groups covers the full list exactly once.
 
 ## Layout
 

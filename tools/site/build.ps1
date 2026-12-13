@@ -52,10 +52,6 @@ function Write-Utf8([string]$Path, [string]$Content) {
     [System.IO.File]::WriteAllText($Path, $Content, $utf8)
 }
 
-function Add-AttributeToImgTag([string]$Tag, [string]$Attribute) {
-    (($Tag -replace '\s*/?>$', '') + ' ' + $Attribute + ' />')
-}
-
 function Get-WebpDimensions([string]$Path) {
     # System.Drawing cannot decode WebP, so it returns nothing for these files.
     # That silently cost every .webp image its intrinsic width/height (layout
@@ -110,7 +106,11 @@ function Get-TileVariantSuffix([string]$Path, [hashtable]$Index) {
     return '.jpg'
 }
 
+# The catalog and markup use the same source snapshot. Validate each disk
+# cache entry only once per build, even for photos shared by several pages.
+$script:resolvedDimensions = @{}
 function Get-CachedImageDimensions([string]$Path, [hashtable]$SourceIndex) {
+    if ($script:resolvedDimensions.ContainsKey($Path)) { return $script:resolvedDimensions[$Path] }
     $info = Get-SourceImageInfo $Path $SourceIndex
     if (-not $info) { return $null }
     $key = $info.FullName.ToLowerInvariant()
@@ -119,7 +119,9 @@ function Get-CachedImageDimensions([string]$Path, [hashtable]$SourceIndex) {
     # throw on the [int] cast or emit width="0".
     if ($cached -and $cached.Length -eq $info.Length -and $cached.LastWriteTicks -eq $info.LastWriteTimeUtc.Ticks -and
             "$($cached.Width)" -match '^[1-9]\d*$' -and "$($cached.Height)" -match '^[1-9]\d*$') {
-        return @{ Width = [int]$cached.Width; Height = [int]$cached.Height }
+        $dimensions = @{ Width = [int]$cached.Width; Height = [int]$cached.Height }
+        $script:resolvedDimensions[$Path] = $dimensions
+        return $dimensions
     }
 
     try {
@@ -137,6 +139,7 @@ function Get-CachedImageDimensions([string]$Path, [hashtable]$SourceIndex) {
             finally { $stream.Dispose() }
         }
         if ($dimensions) {
+            $script:resolvedDimensions[$Path] = $dimensions
             $script:imageDimensionCache[$key] = [pscustomobject]@{
                 Path = $key
                 Length = $info.Length
@@ -203,6 +206,8 @@ function Add-ImagePerformanceAttributes([string]$Markup, [string]$ImageRoot, [ha
             }
         }
         $dimensions = Get-CachedImageDimensions $path $SourceIndex
+        # Collect missing attributes and rewrite each image tag once.
+        $attributes = [System.Collections.Generic.List[string]]::new()
         if ($dimensions) {
             # Emit intrinsic width/height on every image, including masonry
             # bricks. With CSS `.content-image { width: 100% }` and height auto,
@@ -210,8 +215,8 @@ function Add-ImagePerformanceAttributes([string]$Markup, [string]$ImageRoot, [ha
             # each image's space before it loads. Without this the banner jumps
             # ~500px on load, masonry columns rebalance as lazy images arrive,
             # and anchor jumps drift on long journals.
-            if ($tag -notmatch '\bwidth=') { $tag = Add-AttributeToImgTag $tag ('width="{0}"' -f $dimensions.Width) }
-            if ($tag -notmatch '\bheight=') { $tag = Add-AttributeToImgTag $tag ('height="{0}"' -f $dimensions.Height) }
+            if ($tag -notmatch '\bwidth=') { $attributes.Add('width="{0}"' -f $dimensions.Width) }
+            if ($tag -notmatch '\bheight=') { $attributes.Add('height="{0}"' -f $dimensions.Height) }
             if ($relative -match '\.(jpg|jpeg|webp)$' -and $tag -notmatch '\bsrcset=') {
                 # Follow the RESOLVED file, not the reference: a .jpg ref that fell
                 # back to a webp replacement must look for -480.webp, not -480.jpg.
@@ -219,16 +224,14 @@ function Add-ImagePerformanceAttributes([string]$Markup, [string]$ImageRoot, [ha
                 $tileSuffix = Get-TileVariantSuffix $path $SourceIndex
                 $originalSource = "$($srcMatch.Groups[1].Value) $($dimensions.Width)w"
                 $sources = @()
-                $variant480 = [IO.Path]::Combine([IO.Path]::GetDirectoryName($path), ([IO.Path]::GetFileNameWithoutExtension($path) + '-480' + $tileSuffix))
-                $variant800 = [IO.Path]::Combine([IO.Path]::GetDirectoryName($path), ([IO.Path]::GetFileNameWithoutExtension($path) + '-800' + $tileSuffix))
-                $has480 = $dimensions.Width -gt 480 -and [bool](Get-SourceImageInfo $variant480 $SourceIndex)
-                $has800 = $dimensions.Width -gt 800 -and [bool](Get-SourceImageInfo $variant800 $SourceIndex)
+                $stem = [IO.Path]::Combine([IO.Path]::GetDirectoryName($path), [IO.Path]::GetFileNameWithoutExtension($path))
+                $has480 = $dimensions.Width -gt 480 -and [bool](Get-SourceImageInfo ($stem + '-480' + $tileSuffix) $SourceIndex)
+                $has800 = $dimensions.Width -gt 800 -and [bool](Get-SourceImageInfo ($stem + '-800' + $tileSuffix) $SourceIndex)
                 # Journal banners carry a -1200 tier: their truthful 100vw phone
                 # slot needs ~1170 device px on a DPR-3 phone, which skipped -800
                 # and fetched the full 1470-1920 px original (make-responsive-variants.py).
                 # --webp-tiers switches a banner's -1200 with its other tiers (6 Nov 2026).
-                $variant1200 = [IO.Path]::Combine([IO.Path]::GetDirectoryName($path), ([IO.Path]::GetFileNameWithoutExtension($path) + '-1200' + $tileSuffix))
-                $has1200 = $has800 -and $dimensions.Width -gt 1200 -and [bool](Get-SourceImageInfo $variant1200 $SourceIndex)
+                $has1200 = $has800 -and $dimensions.Width -gt 1200 -and [bool](Get-SourceImageInfo ($stem + '-1200' + $tileSuffix) $SourceIndex)
                 if ($has480) {
                     $sources += "$($srcMatch.Groups[1].Value -replace '\.(jpg|jpeg|webp)$', ('-480' + $tileSuffix)) 480w"
                 }
@@ -241,7 +244,7 @@ function Add-ImagePerformanceAttributes([string]$Markup, [string]$ImageRoot, [ha
                 }
                 if ($has480) { $sources += $originalSource }
                 if ($sources.Count -gt 1) {
-                    $tag = Add-AttributeToImgTag $tag ('srcset="{0}"' -f ($sources -join ', '))
+                    $attributes.Add('srcset="{0}"' -f ($sources -join ', '))
                     if ($tag -notmatch '\bsizes=') {
                         # The earlier phone cap used the -800 tier for galleries. A
                         # truthful 100vw slot makes a DPR-3 phone (~390 CSS px ->
@@ -284,16 +287,17 @@ function Add-ImagePerformanceAttributes([string]$Markup, [string]$ImageRoot, [ha
                         # 160px density-capped slot at DPR <= 3. The lightbox selects
                         # its own fitted source; zoom still uses the original.
                         $sizes = if ($isJournalBanner) { '(max-width: 736px) and (min-resolution: 2.5dppx) 266px, (max-width: 736px) 100vw, (max-width: 1024px) calc(100vw - 176px), (max-width: 1680px) 1024px, 1366px' } elseif ($JournalGallery -and $tag -match '\bdata-lead\b') { Get-LeadJournalTileSizes $dimensions } elseif ($JournalGallery) { $journalTileSizes } else { '(max-width: 736px) 250px, 800px' }
-                        $tag = Add-AttributeToImgTag $tag ('sizes="{0}"' -f $sizes)
+                        $attributes.Add('sizes="{0}"' -f $sizes)
                     }
                 }
             }
         }
-        if ($tag -notmatch '\bdecoding=') { $tag = Add-AttributeToImgTag $tag 'decoding="async"' }
+        if ($tag -notmatch '\bdecoding=') { $attributes.Add('decoding="async"') }
         if ($tag -notmatch '\bloading=') {
-            if ($isJournalBanner -or $state.Counter -eq 0) { $tag = Add-AttributeToImgTag $tag 'loading="eager" fetchpriority="high"' }
-            else { $tag = Add-AttributeToImgTag $tag 'loading="lazy"' }
+            if ($isJournalBanner -or $state.Counter -eq 0) { $attributes.Add('loading="eager" fetchpriority="high"') }
+            else { $attributes.Add('loading="lazy"') }
         }
+        if ($attributes.Count) { $tag = ($tag -replace '\s*/?>$', '') + ' ' + ($attributes -join ' ') + ' />' }
         $state.Counter++
         if ($isJournalBanner -and $dimensions) { $tag = Add-PhoneBannerSource $tag $path $srcMatch.Groups[1].Value $SourceIndex }
         return $tag
@@ -388,7 +392,8 @@ function Copy-ReferencedImages([string]$OutputRoot, [string]$ImageRoot, [string]
     $references = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
     # .json covers the photo search index, so every src and thumb it names is
     # published even when no generated page happens to reference that file.
-    $scanFiles = Get-ChildItem -LiteralPath $OutputRoot -Recurse -File | Where-Object { $_.Extension -in @('.html', '.css', '.js', '.webmanifest', '.json') }
+    $scanExtensions = @('.html', '.css', '.js', '.webmanifest', '.json')
+    $publishedImageIndex = @{}
     $patterns = @(
         '(?i)(?:src|href|content)=["''][^"'']*(images/[^"''?#]+)["'']',
         '(?i)url\(["'']?[^\)"'']*(images/[^\)"''?#]+)',
@@ -398,7 +403,12 @@ function Copy-ReferencedImages([string]$OutputRoot, [string]$ImageRoot, [string]
 
     # The extension test runs before unescaping (no page percent-encodes an image
     # extension), so the ~8,000 matches that are not images skip it (26 Nov 2026).
-    foreach ($file in $scanFiles) {
+    # Index published images here to avoid walking 2,900 files twice on rebuilds.
+    foreach ($file in Get-ChildItem -LiteralPath $OutputRoot -Recurse -File) {
+        if ($file.Extension -notin $scanExtensions) {
+            $publishedImageIndex[$file.FullName] = $file
+            continue
+        }
         $content = [IO.File]::ReadAllText($file.FullName)
         foreach ($pattern in $patterns) {
             foreach ($match in [regex]::Matches($content, $pattern)) {
@@ -413,10 +423,7 @@ function Copy-ReferencedImages([string]$OutputRoot, [string]$ImageRoot, [string]
     if (-not ('SiteBuild.HardLink' -as [type])) {
         Add-Type -Namespace SiteBuild -Name HardLink -MemberDefinition '[DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] public static extern bool CreateHardLink(string lpFileName, string lpExistingFileName, IntPtr lpSecurityAttributes);'
     }
-    $publishedImageIndex = @{}
-    foreach ($publishedFile in Get-ChildItem -LiteralPath $destinationRoot -Recurse -File -ErrorAction SilentlyContinue) {
-        $publishedImageIndex[$publishedFile.FullName.ToLowerInvariant()] = $publishedFile
-    }
+    $createdDirectories = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
     $copied = 0
     $missing = [System.Collections.Generic.List[string]]::new()
 
@@ -425,7 +432,7 @@ function Copy-ReferencedImages([string]$OutputRoot, [string]$ImageRoot, [string]
     $imageBase = $ImageRoot.TrimEnd('\') + '\'
     $outputBase = $OutputRoot.TrimEnd('\') + '\'
     foreach ($reference in ($references | Sort-Object)) {
-        $relative = $reference.Substring('images/'.Length) -replace '/', '\\'
+        $relative = $reference.Substring('images/'.Length).Replace('/', '\')
         $source = $null
         $webpCandidate = if ($webpBase) { $webpBase + $relative } else { $null }
         $imageCandidate = $imageBase + $relative
@@ -442,8 +449,8 @@ function Copy-ReferencedImages([string]$OutputRoot, [string]$ImageRoot, [string]
             continue
         }
 
-        $destination = $outputBase + ($reference -replace '/', '\\')
-        $destinationInfo = $publishedImageIndex[[IO.Path]::GetFullPath($destination).ToLowerInvariant()]
+        $destination = [IO.Path]::GetFullPath($outputBase + $reference)
+        $destinationInfo = $publishedImageIndex[$destination]
         $copyRequired = -not $destinationInfo
         if (-not $copyRequired) {
             $copyRequired = $sourceInfo.Length -ne $destinationInfo.Length -or
@@ -458,7 +465,8 @@ function Copy-ReferencedImages([string]$OutputRoot, [string]$ImageRoot, [string]
             # or whenever the link path fails. A stale destination is never a link to
             # this source (it would match its length and time), so clearing its
             # read-only flag, which Delete needs, leaves the source alone.
-            [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($destination))
+            $directory = [IO.Path]::GetDirectoryName($destination)
+            if ($createdDirectories.Add($directory)) { [void][IO.Directory]::CreateDirectory($directory) }
             $linked = $false
             try {
                 if ($destinationInfo -and [IO.File]::Exists($destination)) {
