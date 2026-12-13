@@ -2,9 +2,8 @@
    Analytics card, kept small until asked for (Oct 2026, owner-approved after
    a lab trial). Work page only.
    - A call to action sits above three chips (Phishing domains, Statistical
-     baseline, Graph analysis), each with a tiny live preview. On arrival the
-     previews play for about four seconds, rest on their amber flags, and each
-     chip glows once; at most every 20s, and every 15s while on screen.
+     baseline, Graph analysis), each with a tiny live preview. As the row arrives,
+     the thumbnails play from left to right and hold their findings.
    - Hovering, focusing or tapping a chip opens only that chart, in a card
      below the chips (never over the writeup). A click or tap pins it and
      eases the page to frame it; leaving, Escape or a tap elsewhere closes it
@@ -421,7 +420,7 @@
   }
 
   // ---- Mini previews inside the chips ----
-  // Each plays for RUN ms; when its anomaly is caught, one ring marks it.
+  // Shared chart time. The preview sequencer below scales it to fit each turn.
   var RUN = 4200, RING = 900;
   function ringAt(ring, p, f) {
     var on = f > 0 && f < 1;
@@ -561,51 +560,46 @@
   charts.series.chart.setPaused(true);
 
   var onScreen = false;
-  // Minis: play each time the card comes into view, then rest (and loop).
+  // A single five-second pass. Only the visible thumbnail in turn repaints.
+  // No hover, scroll, focus, or expansion is simulated.
+  var step = -1, loopTimer = 0, lastReplay = -Infinity;
+  function canPreview() {
+    return chipOnScreen && !reduce && !document.hidden &&
+      !keys.some(function (k) { return charts[k].state.open; });
+  }
+  function finishPreview() {
+    if (step < 0) { return; }
+    step = -1;
+    keys.forEach(function (k) {
+      charts[k].chip.classList.remove('is-previewing');
+      charts[k].mini.rest();
+    });
+  }
+  function beginPreview() {
+    if (!canPreview() || step >= 0) { return; }
+    window.clearTimeout(loopTimer);
+    lastReplay = performance.now();
+    step = 0;
+    keys.forEach(function (k) { charts[k].mini.replay(); });
+    charts[keys[0]].chip.classList.add('is-previewing');
+    wake(miniTicker);
+  }
   var miniTicker = {
-    live: function () {
-      var active = onScreen && !document.hidden && !reduce && keys.some(function (k) { return !charts[k].mini.done(); });
-      if (!active) { keys.forEach(function (k) { if (reduce || charts[k].mini.done()) { charts[k].mini.rest(); } }); }
-      return active;
-    },
+    live: function () { return step >= 0 && canPreview(); },
     tick: function (dt) {
-      keys.forEach(function (k) { if (!charts[k].mini.done()) { charts[k].mini.tick(dt); } });
-      if (keys.every(function (k) { return charts[k].mini.done(); })) {
-        if (nudgePending) { nudgePending = false; nudge(); }
-        loopLater();
+      var c = charts[keys[step]];
+      c.mini.tick(dt * 2.8);
+      if (!c.mini.done()) { return; }
+      c.chip.classList.remove('is-previewing');
+      c.mini.rest();
+      if (++step === keys.length) {
+        step = -1;
+        loopTimer = window.setTimeout(beginPreview, 15000);
+      } else {
+        charts[keys[step]].chip.classList.add('is-previewing');
       }
     }
   };
-  // On screen they replay every 15s, without the glow.
-  var loopTimer = 0;
-  function loopLater() {
-    window.clearTimeout(loopTimer);
-    loopTimer = window.setTimeout(function () {
-      if (!onScreen || reduce) { return; }
-      if (document.hidden || keys.some(function (k) { return charts[k].state.open; })) { loopLater(); return; }
-      lastReplay = performance.now();
-      keys.forEach(function (k) { charts[k].mini.replay(); });
-      resume();
-    }, 15000);
-  }
-  // When the previews come to rest, each chip glows once (CSS), unless one
-  // is already open: the reader has found them.
-  var nudgePending = false;
-  function nudge() {
-    if (keys.some(function (k) { return charts[k].state.open; })) { return; }
-    keys.forEach(function (k) {
-      var chip = charts[k].chip;
-      if (chip.classList.contains('is-breathing')) { return; }
-      chip.classList.remove('is-nudging');
-      void chip.offsetWidth;
-      chip.classList.add('is-nudging');
-      chip.addEventListener('animationend', function done(e) {
-        if (e.animationName !== 'peek-nudge') { return; }
-        chip.classList.remove('is-nudging');
-        chip.removeEventListener('animationend', done);
-      });
-    });
-  }
   // Each open chart animates while open and on screen.
   keys.forEach(function (k) {
     var c = charts[k];
@@ -637,13 +631,18 @@
   // do; the card's top edge alone kept it breathing below the fold.
   var chipOnScreen = !('IntersectionObserver' in window);
   if (!chipOnScreen) {
-    new IntersectionObserver(function (es) { chipOnScreen = es[es.length - 1].isIntersecting; breathe(); }, { threshold: 0.5 }).observe(charts[keys[0]].chip);
+    new IntersectionObserver(function (es) {
+      chipOnScreen = es[es.length - 1].intersectionRatio >= 0.5;
+      breathe();
+      resume();
+    }, { threshold: 0.5 }).observe(charts[keys[0]].chip);
   }
   function update() {
     var want = keys.filter(function (k) { var s = charts[k].state; return !s.dismissed && (s.hovering || s.focus); });
     if (!want.length) { want = keys.filter(function (k) { var s = charts[k].state; return !s.dismissed && s.pinned; }); }
     want.sort(function (x, y) { return charts[y].state.touched - charts[x].state.touched; });
     var show = want[0] || null;
+    if (show) { finishPreview(); }
     // A swap grows the new card from the old one's height.
     var from = 0;
     if (show) { keys.forEach(function (k) { if (k !== show && charts[k].state.open) { from = charts[k].pop.offsetHeight; } }); }
@@ -662,6 +661,7 @@
       }
     });
     breathe();
+    if (!show) { resume(); }
   }
   function inside(c, node) { return !!node && (c.pop.contains(node) || c.chip.contains(node)); }
   // Smart zoom (owner, 25 Oct 2026): window.peekZoom, from internship-peek.js.
@@ -750,29 +750,30 @@
   }).observe(root);
 
   function resume() {
-    if (!onScreen || document.hidden || reduce) { return; }
-    wake(miniTicker);
-    keys.forEach(function (k) { if (charts[k].state.open) { wake(charts[k].ticker); } });
+    if (document.hidden || reduce) { return; }
+    if (canPreview()) {
+      if (step >= 0) { wake(miniTicker); }
+      else {
+        window.clearTimeout(loopTimer);
+        var wait = 20000 - (performance.now() - lastReplay);
+        if (wait > 0) { loopTimer = window.setTimeout(beginPreview, wait); }
+        else { beginPreview(); }
+      }
+    }
+    if (onScreen) {
+      keys.forEach(function (k) { if (charts[k].state.open) { wake(charts[k].ticker); } });
+    }
   }
-  var lastReplay = -Infinity;
   if ('IntersectionObserver' in window) {
     new IntersectionObserver(function (entries) {
-      var was = onScreen;
       onScreen = entries[entries.length - 1].isIntersecting;
-      var now = performance.now();
-      if (onScreen && !was && !reduce && now - lastReplay > 20000) {
-        lastReplay = now;
-        keys.forEach(function (k) { charts[k].mini.replay(); });
-        nudgePending = true;
-      }
-      breathe();
       resume();
     }, { threshold: 0.15 }).observe(card);
-  } else { onScreen = true; breathe(); }
+  } else { onScreen = true; breathe(); resume(); }
   document.addEventListener('visibilitychange', resume);
   function onMotionChange() {
     reduce = motionQuery.matches;
-    if (reduce) { keys.forEach(function (k) { charts[k].mini.rest(); }); }
+    if (reduce) { finishPreview(); window.clearTimeout(loopTimer); }
     resume();
   }
   if (motionQuery) {

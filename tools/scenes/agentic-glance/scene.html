@@ -5,27 +5,22 @@
     <div class="ag-step" style="--delay:0s;--span:1.65s;--say:.09s">
       <b><span>01</span>Read the report</b>
       <svg aria-hidden="true" viewBox="0 0 300 128" fill="none" stroke-linejoin="round" stroke-linecap="round">
-        <path class="route" d="M47 63H84M134 63H172M134 63H141Q154 63 154 50V33Q154 21 166 21H172M134 63H141Q154 63 154 76V93Q154 105 166 105H172"/>
+        <path class="route" d="M47 63H72M120 63H172M120 63H135Q148 63 148 50V33Q148 21 161 21H172M120 63H135Q148 63 148 76V93Q148 105 161 105H172"/>
         <path class="pane" d="M13 34H36L48 46V83Q48 89 42 89H13Q7 89 7 83V40Q7 34 13 34Z"/>
         <path d="M35 35V47H47M16 48H26M16 55H38M16 72H35M16 79H29"/>
         <path class="highlight" d="M16 63H39" pathLength="100"/>
         <text x="28" y="111">Report</text>
-        <path class="runner" pathLength="100" style="--wait:.24s" d="M48 63H84"/>
-        <g transform="translate(109 63)">
-          <circle class="pane" r="25"/>
-          <g class="core">
-            <path d="M-29 0A29 29 0 0 1 -6 -28M6 -28A29 29 0 0 1 29 0M25 14A29 29 0 0 1 -25 14" stroke="#4dcab4"/>
-            <path d="M0 -13V0L-12 8M0 0L12 8" stroke="#75e9d2"/>
-            <circle r="4" fill="#b6f7ea" stroke="none"/>
-            <circle cy="-13" r="4" fill="#75e9d2" stroke="none"/>
-            <circle cx="-12" cy="8" r="4" fill="#91cdf6" stroke="none"/>
-            <circle cx="12" cy="8" r="4" fill="#ffc87e" stroke="none"/>
-          </g>
+        <path class="runner" pathLength="100" style="--wait:.24s" d="M48 63H72"/>
+        <g class="orchestrator" transform="translate(96 63)" stroke="#75e9d2">
+          <circle r="24" fill="#10312f" stroke="#539c92"/>
+          <path d="M-14 0H13M9 -4L13 0L9 4"/>
+          <path d="M-10 0C-3 0 -5 -11 2 -11H10M7 -14L10 -11L7 -8"/>
+          <path d="M-10 0C-3 0 -5 11 2 11H10M7 14L10 11L7 8"/>
         </g>
-        <text class="mint" x="109" y="18">AI coordinator</text>
-        <path class="runner" pathLength="100" style="--wait:.70s" d="M134 63H141Q154 63 154 50V33Q154 21 166 21H172"/>
-        <path class="runner blue" pathLength="100" style="--wait:.94s" d="M134 63H172"/>
-        <path class="runner gold" pathLength="100" style="--wait:1.10s" d="M134 63H141Q154 63 154 76V93Q154 105 166 105H172"/>
+        <text class="mint" x="96" y="18">Orchestrator agent</text>
+        <path class="runner" pathLength="100" style="--wait:.70s" d="M120 63H135Q148 63 148 50V33Q148 21 161 21H172"/>
+        <path class="runner blue" pathLength="100" style="--wait:.94s" d="M120 63H172"/>
+        <path class="runner gold" pathLength="100" style="--wait:1.10s" d="M120 63H135Q148 63 148 76V93Q148 105 161 105H172"/>
         <g class="role" style="--wait:.96s">
           <circle cx="187" cy="21" r="15"/>
           <path d="M184 25C184 22 181 22 181 18A6 6 0 0 1 193 18C193 22 190 22 190 25ZM185 28H189"/>

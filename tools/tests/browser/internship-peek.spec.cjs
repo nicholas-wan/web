@@ -3,6 +3,37 @@ const peek=(page,company)=>page.locator('[data-company="'+company+'"]');
 const chip=root=>root.locator('.internship-demo-peek__chip');
 const card=root=>root.locator('.internship-demo-card');
 
+test('Cyber Detection plays one thumbnail at a time without expanding the row',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.emulateMedia({reducedMotion:'no-preference'});
+ await page.goto('/work');
+ await page.evaluate(()=>document.fonts.ready);
+ const row=page.locator('.anomaly-peek');
+ const chips=row.locator('.anomaly-peek__chip');
+ await expect(chips).toHaveCount(3);
+ await expect(row.locator('.is-previewing')).toHaveCount(0);
+ await row.evaluate(el=>{
+   const samples=window.previewSequence=[];
+   new MutationObserver(()=>{
+     const active=[...el.querySelectorAll('.is-previewing')].map(n=>n.dataset.peek).join(',');
+     if(active && samples.at(-1)!==active)samples.push(active);
+   }).observe(el,{attributes:true,subtree:true,attributeFilter:['class']});
+   el.scrollIntoView({block:'center',behavior:'instant'});
+ });
+ const h=(await row.boundingBox()).height;
+ await expect.poll(()=>page.evaluate(()=>window.previewSequence),{timeout:10000}).toEqual(['site','series','graph']);
+ await expect(row.locator('.is-previewing')).toHaveCount(0);
+ expect((await row.boundingBox()).height).toBe(h);
+ await expect(row.locator('[aria-expanded=true]')).toHaveCount(0);
+ await expect(row.locator('.mini-flag')).toHaveAttribute('visibility','visible');
+ await page.reload();
+ await row.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+ await expect(row.locator('.is-previewing')).toHaveCount(1);
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await expect(row.locator('.is-previewing')).toHaveCount(0);
+ await expect(row.locator('.mini-flag')).toHaveAttribute('visibility','visible');
+});
+
 test('phone diagrams leave space for the opening and finish before the reading pause', async ({ browser }) => {
   const context = await browser.newContext({
     baseURL: test.info().project.use.baseURL, viewport: { width: 390, height: 844 },
@@ -280,6 +311,13 @@ test('agentic hunt shows evidence before review and explains uncertainty without
   const seek=ms=>scene.evaluate((e,t)=>e.getAnimations({subtree:true}).forEach(a=>{a.pause();a.currentTime=t;}),ms);
   await expect(scene.locator('.voice > span')).toHaveText(['Hypothesis agent','Detection agent','Report agent']);
   await expect(scene.locator('.voice > svg')).toHaveCount(3);
+  const dispatch=scene.locator('.orchestrator');
+  await expect(dispatch.locator('circle')).toHaveCount(1);
+  await expect(dispatch.locator('path')).toHaveCount(3);
+  const label=scene.locator('.ag-step').first().locator('text.mint');
+  await expect(label).toHaveText('Orchestrator agent');
+  expect(await label.evaluate(el=>el.getBoundingClientRect().right <
+    el.parentNode.querySelector('.role circle').getBoundingClientRect().left)).toBe(true);
   await seek(1850);
   await expect(scene.locator('.checking')).toHaveCSS('opacity','1');
   await expect(scene.locator('.checking + .arrive')).toHaveCSS('opacity','0');

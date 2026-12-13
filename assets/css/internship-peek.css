@@ -922,7 +922,7 @@
   stroke-dasharray: 100;
   animation: ag-draw .34s ease-out both;
 }
-#agentic-demo-card .core { animation: ag-turn .63s .32s cubic-bezier(.24,.58,.19,1) both; }
+#agentic-demo-card .orchestrator path { stroke-width: 2; animation: ag-assign .32s .45s ease-out both; }
 #agentic-demo-card .blue { --ink: #97d4fa; }
 #agentic-demo-card .gold { --ink: #ffd18b; }
 #agentic-demo-card .role { stroke: var(--ink); animation: ag-assign .36s var(--wait) ease-out both; }

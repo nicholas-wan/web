@@ -4911,19 +4911,14 @@ header.major .travel-journal__stats {
   outline: 2px solid #128a86;
   outline-offset: 3px;
 }
-/* The nudge: once the previews come to rest, each chip glows once, a beat
-   apart, to invite a hover or tap. Never repeats while you watch. */
-.page-experience #cloud-analytics .anomaly-peek__chip.is-nudging {
-  animation: peek-nudge 900ms var(--ease-standard) 1;
-}
-.page-experience #cloud-analytics .anomaly-peek__chip.is-nudging + .anomaly-peek__chip.is-nudging { animation-delay: 160ms; }
-/* Only the peak is keyed, so the glow starts and ends on whatever shadow
-   the chip has (resting, hover or open). */
-@keyframes peek-nudge {
-  40% { box-shadow: inset 0 0 0 1px var(--color-brand-600), 0 0 0 5px rgba(17, 128, 125, 0.16); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .page-experience #cloud-analytics .anomaly-peek__chip.is-nudging { animation: none; }
+/* Keep each preview inside the existing thumbnail. */
+@media (prefers-reduced-motion: no-preference) {
+  .anomaly-peek__mini { transition: background-color 200ms, box-shadow 200ms; }
+  .anomaly-peek__chip.is-previewing .anomaly-peek__mini {
+    background-color: #d5eee9;
+    box-shadow: inset 0 0 0 1px #70bdb2;
+  }
+  .anomaly-peek:has(.is-previewing) .peek-glow { visibility: hidden; }
 }
 /* The first chip breathes while the card is on screen until any chart is
    opened (owner-approved Oct 2026); reduced motion holds a teal outline.
