@@ -383,10 +383,23 @@ test('header artwork responds once per hover or press, respects reduced motion a
   await page.evaluate(() => document.fonts.ready);
   const icons = page.locator('#nav [data-icon]');
   await expect(icons).toHaveCount(6);
+  const about = page.locator('#nav [data-icon=index]');
+  await about.evaluate(el => {
+    for (const type of ['pointerenter','pointerleave']) {
+      el.parentElement.dispatchEvent(new PointerEvent(type, {pointerType:'mouse', isPrimary:true}));
+    }
+  });
+  await page.waitForTimeout(110);
+  await expect(about).not.toHaveClass(/is-moving/);
   for (const icon of await icons.all()) {
     const link = icon.locator('..');
     const before = await link.boundingBox();
     await link.hover();
+    await expect(icon).toHaveClass(/is-moving/);
+    if (await icon.getAttribute('data-icon') === 'index') {
+      await expect(icon.locator('.profile-frame')).toHaveCSS('animation-name', 'nav-frame');
+      await expect(icon.locator('.profile-hand')).toHaveCount(0);
+    }
     const played = await icon.evaluate(async el => {
       const animations = () => el.getAnimations({subtree:true}).filter(a => !(a instanceof CSSTransition));
       const tracks = animations();
@@ -394,6 +407,7 @@ test('header artwork responds once per hover or press, respects reduced motion a
       return tracks.length > 1 && animations().length === 0;
     });
     expect(played).toBe(true);
+    await expect(icon).not.toHaveClass(/is-moving/);
     expect(await link.boundingBox()).toEqual(before);
   }
   await page.setViewportSize({width: 390, height: 844});

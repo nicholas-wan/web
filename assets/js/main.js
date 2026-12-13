@@ -16,10 +16,17 @@
 	// once per interaction, without waiting for it before following the link.
 	document.querySelectorAll('#nav .nav-icon, #nav .site-mark, #header .site-mark').forEach(function(icon) {
 		var link = icon.closest('a');
+		var hoverTimer;
+		function play() {
+			if (!reducedMotion.matches) icon.classList.add('is-moving');
+		}
 		function respond(event) {
 			if (reducedMotion.matches || !event.isPrimary) return;
-			if ((event.type === 'pointerenter') !== (event.pointerType === 'mouse')) return;
-			icon.classList.add('is-moving');
+			// Ignore tabs crossed on the way to a different link. A press
+			// starts immediately, even before the hover has settled.
+			clearTimeout(hoverTimer);
+			if (event.type === 'pointerdown') play();
+			else if (event.pointerType === 'mouse') hoverTimer = setTimeout(play, 65);
 		}
 		function settle(event) {
 			if (event.target === icon) icon.classList.remove('is-moving');
@@ -27,6 +34,7 @@
 		icon.addEventListener('animationend', settle);
 		icon.addEventListener('animationcancel', settle);
 		link.addEventListener('pointerenter', respond);
+		link.addEventListener('pointerleave', function() { clearTimeout(hoverTimer); });
 		link.addEventListener('pointerdown', respond);
 	});
 

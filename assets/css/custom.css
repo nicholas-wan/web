@@ -5392,14 +5392,14 @@ svg.is-drawing .peek-pulse { opacity: 0; animation: none; }
 @media (prefers-reduced-motion: no-preference) {
   :is(.site-mark, .nav-icon).is-moving {
     --paper: #081416;
-    --gesture: 780ms;
-    --curve: cubic-bezier(.36,0,.2,1);
+    --gesture: 670ms;
+    --curve: cubic-bezier(.34,0,.27,1);
     overflow: visible;
     transform-origin: center;
     animation: nav-emphasis var(--gesture) var(--curve);
   }
   #navPanel .nav-icon.is-moving { --paper: white; }
-  .site-mark.is-moving { animation-name: nav-signal; }
+  .site-mark.is-moving { animation: nav-signal 780ms cubic-bezier(.36,0,.2,1); }
   .is-moving .site-mark__pulse { animation: nav-trace 540ms 40ms linear; }
   .is-moving .site-mark__echo {
     transform-origin: 19.5px 14px;
@@ -5412,30 +5412,31 @@ svg.is-drawing .peek-pulse { opacity: 0; animation: none; }
   }
   .site-mark.is-moving circle:nth-of-type(2) { animation-delay: 195ms; }
   .site-mark.is-moving circle:nth-of-type(3) { animation-delay: 395ms; }
-  .is-moving :is(.profile-head,.profile-body) { animation: nav-lean 700ms var(--curve); }
-  .is-moving .profile-hand {
-    transform-origin: 17px 17px;
-    animation: nav-wave 710ms var(--curve);
-  }
-  .is-moving .case-handle { animation: nav-handle 700ms var(--curve); }
-  .is-moving .case-paper { animation: nav-paper 690ms 50ms var(--curve); }
-  .is-moving .case-flap { animation: nav-open 740ms var(--curve); }
+  .is-moving .profile-portrait { transform-origin: center; animation: nav-portrait 630ms var(--curve); }
+  .is-moving .profile-frame { transform-origin: center; animation: nav-frame 620ms var(--curve); }
+  .is-moving .case-handle { animation: nav-handle 600ms var(--curve); }
+  .is-moving .case-paper { animation: nav-paper 620ms 20ms var(--curve); }
+  .is-moving .case-flap { animation: nav-open 640ms var(--curve); }
   .is-moving .code-left { --spread: -3px; }
   .is-moving .code-right { --spread: 3px; }
-  .is-moving :is(.code-left,.code-right) { animation: nav-spread 710ms var(--curve); }
-  .is-moving .code-slash { stroke-dasharray: 1; animation: nav-type 660ms var(--curve); }
+  .is-moving :is(.code-left,.code-right) { animation: nav-spread 610ms var(--curve); }
+  .is-moving .code-slash { transform-origin: center; animation: nav-type 590ms var(--curve); }
   .is-moving .nav-heart {
     transform-origin: 12px 13px;
-    animation: nav-beat 740ms var(--curve);
+    animation: nav-beat 640ms var(--curve);
+  }
+  .nav-icon[data-icon="travel"].is-moving {
+    --gesture: 560ms;
+    --curve: cubic-bezier(.24,0,.25,1);
   }
   .is-moving .nav-map {
     transform-origin: 12px 21px;
-    animation: nav-unfold 740ms var(--curve);
+    animation: nav-unfold 530ms var(--curve);
   }
-  .is-moving .map-pin { animation: nav-pin 670ms 70ms var(--curve); }
+  .is-moving .map-pin { animation: nav-pin 480ms 50ms var(--curve); }
 }
 @keyframes nav-emphasis {
-  20%,70% { transform: scale(1.17); }
+  32%,62% { transform: scale(1.09); }
 }
 @keyframes nav-signal {
   20% { transform: scale(1.1) rotate(-7deg); }
@@ -5453,48 +5454,40 @@ svg.is-drawing .peek-pulse { opacity: 0; animation: none; }
   0% { opacity: 1; transform: scale(.9); }
   100% { opacity: 0; transform: scale(2.7); }
 }
-@keyframes nav-lean {
-  28%,70% { transform: translateX(-2px); }
+@keyframes nav-portrait {
+  35%,61% { transform: scale(.76); stroke-width: 2.2; }
 }
-@keyframes nav-wave {
-  0%,100% { transform: rotate(60deg); opacity: 0; }
-  20%,55% { transform: rotate(-21deg); opacity: 1; }
-  37%,73% { transform: rotate(19deg); opacity: 1; }
+@keyframes nav-frame {
+  0%,100% { opacity: 0; transform: scale(1.2); }
+  35%,62% { transform: scale(1); opacity: 1; }
 }
 @keyframes nav-handle {
-  18%,83% { transform: translateY(4px); opacity: 0; }
+  18%,83% { opacity: 0; }
 }
 @keyframes nav-paper {
-  0%,100% { opacity: 0; transform: translateY(3px); }
-  18%,78% { opacity: 1; }
-  39%,62% { transform: translateY(-4px); opacity: 1; }
+  0%,100% { opacity: 0; transform: translateY(1.5px); }
+  33%,62% { opacity: 1; transform: translateY(-3px); }
 }
 @keyframes nav-open {
   24%,73% { transform: translateY(2px); }
 }
 @keyframes nav-spread {
-  29%,63% { transform: translateX(var(--spread)); }
-  85% { transform: translateX(calc(-.18 * var(--spread))); }
+  34%,60% { transform: translateX(var(--spread)); }
 }
 @keyframes nav-type {
-  0% { stroke-dashoffset: 0; }
-  35%,44% { stroke-dashoffset: -1; }
-  83%,100% { stroke-dashoffset: -2; }
+  36%,60% { transform: rotate(-14deg) scaleY(.64); stroke-width: 2.7; }
 }
 @keyframes nav-beat {
-  17% { transform: scale(1.22); fill-opacity: .85; }
-  35% { transform: scale(.93); fill-opacity: .25; }
-  56% { transform: scale(1.13); fill-opacity: .65; }
+  22% { transform: scale(1.16); fill-opacity: .76; }
+  39% { transform: scale(1.02); fill-opacity: .19; }
+  58% { transform: scale(1.1); fill-opacity: .51; }
 }
 @keyframes nav-unfold {
-  28%,75% { transform: scale(1.06,.55); }
+  36%,69% { transform: scale(1.1,.44); }
 }
 @keyframes nav-pin {
-  0% { transform: translateY(-7px); opacity: 0; }
-  33% { transform: translateY(1.5px); opacity: 1; }
-  50% { transform: translateY(-1px); }
-  68% { transform: translateY(0); opacity: 1; }
-  100% { transform: translateY(-4px); opacity: 0; }
+  0%,100% { opacity: 0; transform: scale(.66); }
+  40%,67% { opacity: 1; transform: scale(1.16); }
 }
 
 /* Below 981px the bar is hidden and its name with it; the header row
