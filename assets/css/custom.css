@@ -7718,7 +7718,7 @@ body.lightbox-open {
   gap: 1.5rem;
 }
 .page-experience .case-study--work {
-  --story-start: 45%;
+  --story-start: 43%;
   display: grid;
   grid-template-columns: var(--story-start) minmax(0, 1fr);
   text-align: left;
@@ -7726,22 +7726,37 @@ body.lightbox-open {
   box-shadow: none;
 }
 .page-experience #agentic-ai {
-  padding-block: clamp(1.65rem, 2.25vw, 2.2rem);
+  padding-block: clamp(1.35rem, 1.75vw, 2rem);
   background: radial-gradient(ellipse at 15% 0, #103332 0, transparent 62%), #071315;
   color: #f4f2ea;
   border-color: #183f40;
 }
 .page-experience .case-study--work > * { min-width: 0; }
-.page-experience #agentic-ai .work-identity {
-  grid-column: 1;
-  grid-row: 1 / 4;
-  align-self: start;
-  padding-right: 1.8rem;
+.page-experience #agentic-ai .work-identity { display: contents; }
+.page-experience #agentic-ai .case-study__company {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  margin: 0 0 1.15rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid #afdcd82e;
 }
-.page-experience .case-study--work .case-study__company { margin: 0 0 1.2rem; }
+.page-experience #agentic-ai header { grid-area: 2 / 1; }
+@media screen and (min-width: 981px) {
+  .page-experience #agentic-ai .case-study__company > span {
+    display: flex;
+    flex: 1;
+    gap: 1rem;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .page-experience #agentic-ai .case-study__company-meta { margin: 0; text-align: right; }
+  .page-experience #agentic-ai .case-study__company-label { font-size: .88rem; }
+  .page-experience #agentic-ai :is(header,.case-study__result) { padding-right: 1.8rem; }
+  .page-experience #agentic-ai .case-study__tags { grid-area: 4 / 1; }
+}
 .page-experience #agentic-ai .case-study__company-label { color: #e7f4f1; text-wrap: balance; }
 .page-experience #agentic-ai .case-study__company-meta { color: #aac4c2; }
-@media (max-width: 530px), (min-width: 981px) and (max-width: 1099px) {
+@media (max-width: 530px) {
   .page-experience #agentic-ai .role-divider { display: none; }
   .page-experience #agentic-ai .role-start { display: block; }
 }
@@ -7766,9 +7781,9 @@ body.lightbox-open {
 }
 .page-experience #agentic-ai h2 { color: #fff; }
 .page-experience .case-study--work > .case-study__result {
-  grid-column: 2;
-  grid-row: 1;
-  margin: 0 0 .7rem;
+  grid-column: 1;
+  grid-row: 3;
+  margin: .8rem 0 0;
   font: 700 1.18rem/1.45 var(--font-display);
   color: var(--color-ink-900);
   text-align: left;
@@ -7785,7 +7800,7 @@ body.lightbox-open {
   text-wrap: pretty;
   text-align: left;
 }
-.page-experience #agentic-ai .case-study__writeup-body { color: #c1d4d3; }
+.page-experience #agentic-ai .case-study__writeup-body { color: #d0dfdd; line-height: 1.52; }
 .page-experience .case-study--work .case-study__tags {
   margin: 1.1rem 0 0;
   align-self: start;
@@ -7817,19 +7832,19 @@ body.lightbox-open {
 @media screen and (min-width: 981px) {
   .page-experience .case-study--work > :is(.case-study__writeup, .case-study__lede) {
     grid-column: 2;
-    grid-row: 2;
+    grid-row: 2 / 5;
+    align-self: start;
   }
-  /* Give the trigger a stable row beside the role. The expanded demo
-     spans both columns in its own row without resizing the text above. */
+  /* Keep the employer above the entire case study, even with the walkthrough closed. */
   html .page-experience #agentic-ai > .internship-demo-peek { display: contents; }
   .page-experience #agentic-ai .ag-row {
-    grid-column: 2;
-    grid-row: 3;
-    margin-top: 1.3rem;
+    grid-column: 1 / -1;
+    grid-row: 5;
+    margin-top: 1.2rem;
   }
   .page-experience #agentic-ai .internship-demo-card {
     grid-column: 1 / -1;
-    grid-row: 4;
+    grid-row: 6;
   }
 }
 .page-experience #cloud-analytics {
@@ -7859,10 +7874,12 @@ body.lightbox-open {
 .page-experience .detection-examples { align-self: center; }
 .page-experience #cloud-analytics .case-study__result {
   display: grid;
-  gap: .55rem;
-  justify-items: center;
-  margin: 0 0 1.2rem;
-  text-align: center;
+  gap: .28rem;
+  justify-items: start;
+  text-align: left;
+  margin: 0 0 1.1rem;
+  padding-left: 1rem;
+  border-left: 2px solid #44b7ad;
 }
 .page-experience #cloud-analytics .case-study__result span {
   font: 700 max(var(--text-floor), .78rem)/1.3 var(--font-display);
@@ -7877,7 +7894,11 @@ body.lightbox-open {
   letter-spacing: -.02em;
 }
 @media screen and (min-width: 981px) {
-  .page-experience #cloud-analytics .anomaly-peek__hint { text-align: center; }
+  .page-experience #cloud-analytics .anomaly-peek__hint { text-align: left; }
+  .page-experience #cloud-analytics .work-identity { display: contents; }
+  .page-experience #cloud-analytics .case-study__company-context { grid-column: 1 / -1; }
+  .page-experience #cloud-analytics .detection-examples { grid-area: 2 / 2 / 5; }
+  .page-experience #cloud-analytics :is(header,.case-study__lede,.case-study__tags) { grid-column: 1; }
 }
 
 /* Route bundle: experience-layout:end */
@@ -9700,8 +9721,8 @@ html .page-projects :is(a, button):focus-visible { outline-color:#5fe0d2; }
   --tile-gap: .5rem;
   --one-tile: calc((100% - var(--tile-gap)) / 2);
   display: grid;
-  grid-template-columns: minmax(14rem, 26%) minmax(0, 1fr);
-  column-gap: clamp(1.5rem, 2vw, 2rem);
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 1rem;
   padding: 1.65rem 0;
   min-height: 0;
   border: 0;
@@ -9772,6 +9793,19 @@ html .page-projects :is(a, button):focus-visible { outline-color:#5fe0d2; }
   opacity: .55;
   border-radius: 50%;
 }
+@media (min-width: 737px) {
+  .page-experience .case-study--internship .case-study__company {
+    grid-template-columns: 4.3rem auto 1fr;
+  }
+  .page-experience .case-study--internship .case-study__company-meta {
+    grid-area: 1 / 3 / 3;
+    text-align: right;
+    margin: 0;
+    align-self: center;
+  }
+  .page-experience .case-study--internship .internship-entry__body { max-width: 100%; }
+  .page-experience .case-study--internship header { max-width: 62ch; }
+}
 /* A single example occupies the same slot as either member of a pair.
    Inline touch previews still expand to the width of the story. */
 .page-experience #main .case-study--internship .internship-demo-peeks {
@@ -9828,7 +9862,8 @@ html .page-projects :is(a, button):focus-visible { outline-color:#5fe0d2; }
     row-gap: .6rem;
   }
   .page-experience .case-study--internship .case-study__company { grid-template-columns: 3.85rem 1fr; }
-  .page-experience .case-study--internship .case-study__company-meta { margin-top: .35rem; line-height: 1.4; }
+  .page-experience .case-study--internship .case-study__company-meta { margin-top: .5rem; line-height: 1.5; color: #49605e; }
+  .page-experience .case-study--internship .internship-entry__body { padding-top: .15rem; }
   .page-experience .case-study--internship .case-study__company-place { white-space: nowrap; }
   .page-experience .case-study--internship .case-study__company-meta br { display: none; }
   .page-experience .case-study--internship .case-study__company-place::before { content: " \00b7  "; }

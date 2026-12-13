@@ -573,7 +573,12 @@ test('More features draws larger pictures, keeps a phone on every card, and page
     await page.goto('/projects');
     const more = page.locator('#squashbot .app-more'), nav = more.locator('.mf-nav'), cards = more.locator('li');
     await expect(cards).toHaveCount(3);
-    // A distant phone screenshot reserves space until the row approaches.
+    if (width <= 980) {
+      await expect(cards.first()).toBeHidden();
+      await more.getByRole('button', { name: /Court bookings.*3 screenshots/ }).click();
+    } else {
+      await expect(more.locator('.mf-toggle')).toHaveCount(0);
+    }
     await more.scrollIntoViewIfNeeded();
     const picture = cards.first().locator('img');
     await expect(picture).toBeVisible();
@@ -804,8 +809,15 @@ test('Phone picker shows three shortcuts and the first demo before loading featu
   expect(images.filter(url => url.endsWith('cats-4-480.webp'))).toHaveLength(1);
   expect(images.some(url => /squashbot-(mini|slots)/.test(url))).toBe(false);
   const feature = page.locator('#squashbot .app-more li').first();
-  const height = await feature.evaluate(e => e.offsetHeight);
-  await feature.scrollIntoViewIfNeeded();
+  const toggle = page.locator('#squashbot .mf-toggle');
+  await toggle.scrollIntoViewIfNeeded();
+  await expect(feature).toBeHidden();
+  expect(images.some(url => /squashbot-(mini|slots)/.test(url))).toBe(false);
+  const height = await toggle.evaluate(button => {
+    button.click();
+    return button.closest('section').querySelector('li').offsetHeight;
+  });
+  expect(height).toBeGreaterThan(300);
   await expect.poll(() => feature.locator('img').evaluate(e => e.naturalWidth)).toBeGreaterThan(0);
   expect(await feature.evaluate(e => e.offsetHeight)).toBe(height);
 });
@@ -851,5 +863,31 @@ test.describe('Phone project navigation', () => {
     await expect(page.locator('#header .site-name')).toBeInViewport({ ratio: 1 });
     await expect(picker).toBeInViewport({ ratio: 1 });
     await expect(nag).toHaveCSS('box-shadow', resting);
+  });
+
+  test('Each demo keeps its own screenshot toggle and return link on a narrow phone', async ({ page }) => {
+    await page.goto('/projects#nag-bot');
+    await expect(page.locator('#nag-bot h2')).toBeInViewport();
+    await expect(page.locator('.app-phone:visible')).toHaveCount(4);
+    await expect(page.locator('.mf-toggle[aria-expanded=false]')).toHaveCount(4);
+    for (const card of await page.locator('.app-card').all()) {
+      const toggle = card.locator('.mf-toggle'), list = card.locator('.app-more ul');
+      await expect(toggle).toContainText('3 screenshots');
+      await expect(list).toBeHidden();
+      await toggle.tap();
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      await expect(list).toBeVisible();
+      await expect(card.locator('.mf-nav')).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+      await toggle.tap();
+      await expect(list).toBeHidden();
+      await expect(card.locator('.pj-up')).toBeVisible();
+    }
+    await expect(page).toHaveURL(/#nag-bot$/);
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await expect(page.locator('#nag-bot .app-more ul')).toBeVisible();
+    await expect(page.locator('.mf-toggle')).toHaveCount(0);
+    await page.setViewportSize({ width: 320, height: 568 });
+    await expect(page.locator('.mf-toggle[aria-expanded=false]')).toHaveCount(4);
   });
 });

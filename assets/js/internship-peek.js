@@ -96,7 +96,10 @@
     const ends = tracks.map(a => a.effect.getComputedTiming().endTime);
     const last = tracks[ends.indexOf(Math.max(...ends))];
     const speed = step ? 0.8 : 0.5;
-    tracks.forEach(a => { a.playbackRate = speed; });
+    tracks.forEach(a => {
+      a.playbackRate = speed;
+      if (!step && r.huntStart) a.currentTime = r.huntStart;
+    });
     const sync = () => {
       const running = !paused && !document.hidden && r.inView;
       for (const a of tracks) {
@@ -157,6 +160,17 @@
     control.hidden = true;
     c.prepend(control);
     r.firstStep = makeSteps(r);
+    // A reader can revisit the decision in the middle of the sequence.
+    // Seek all tracks, including the evidence crossing between diagrams.
+    c.querySelectorAll('.ag-step').forEach(step => {
+      const title = step.querySelector('b');
+      const seek = document.createElement('button');
+      seek.type = 'button';
+      seek.className = 'ag-seek';
+      seek.setAttribute('aria-label', 'Replay from ' + title.lastChild.textContent);
+      seek.onclick = () => play(r, true, parseFloat(step.style.getPropertyValue('--delay')) * 1000);
+      title.append(seek);
+    });
     // The page can suppress animation until its loading class clears.
     // Wait for the scene itself before collecting all timed tracks.
     c.querySelector('.ag-scene').addEventListener('animationstart', e => {
@@ -199,10 +213,10 @@
     r.classList.add('is-ready');
   }
 
-  function play(r, keepStep = false) {
+  function play(r, keepStep = false, huntStart = 0) {
     const c = card(r);
     c.classList.remove('is-playing', 'is-still', 'is-fading');
-    if (r.handoff) { r.sync = null; if (!keepStep) r.firstStep(); r.handoff(); }
+    if (r.handoff) { r.sync = null; r.huntStart = huntStart; if (!keepStep) r.firstStep(); r.handoff(); }
     void c.offsetWidth;
     const still = motion.matches;
     c.classList.add(still ? 'is-still' : 'is-playing');

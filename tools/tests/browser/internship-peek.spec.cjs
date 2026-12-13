@@ -285,11 +285,15 @@ test('agentic hunt shows evidence before review and explains uncertainty without
   await seek(3000);
   await expect(scene.locator('.checking')).toHaveCSS('opacity','0');
   await expect(scene.locator('.checking + .arrive')).toHaveCSS('opacity','1');
-  const finding = scene.locator('.ag-step').nth(1).locator('.arrive').filter({hasText:'One is rare'});
+  const finding = scene.locator('.ag-step').nth(1).locator('.arrive').filter({hasText:'1 rare task'});
   await expect(finding).toHaveCSS('opacity','0');
-  await expect(scene.locator('.voice p').nth(1)).toHaveCSS('opacity','0');
+  await expect(scene.locator('.voice p').nth(1)).toHaveCSS('opacity','1');
+  const explanation=scene.locator('.voice p span');
+  await expect(explanation).toContainText('One task is set to start it later.');
+  await expect(explanation).toHaveCSS('opacity','0');
   await seek(3850);
   await expect(finding).toHaveCSS('opacity','1');
+  await expect(explanation).toHaveCSS('opacity','1');
   await expect(scene.locator('.ag-step .task-clock.flagged')).toHaveCount(2);
   await expect(scene.locator('.pending')).toHaveCSS('opacity','1');
   await expect(scene.locator('.verdict')).toHaveCSS('opacity','0');
@@ -607,23 +611,44 @@ test('smart zoom: a click near the bottom eases the whole card into view, keeps 
  }
 });
 
-test('Work pairs the role with the story on desktop and brings the demo forward on phones',async({page})=>{
+test('Replay from a chosen step restarts the matching evidence and resumes the walkthrough',async({page})=>{
+ await page.setViewportSize({width:1366,height:850});
+ await page.emulateMedia({reducedMotion:'no-preference'});
+ await page.goto('/work');
+ const c=page.locator('#agentic-demo-card');
+ await c.locator('.hunt-control').click();
+ await c.getByRole('button',{name:'Replay from Hand off for review'}).click();
+ await expect(c.locator('.hunt-control')).toHaveText('Pause');
+ const time=()=>c.locator('.ag-scene').evaluate(el=>el.getAnimations({subtree:true}).find(a=>a.animationName==='ag-grow').currentTime);
+ await expect.poll(time).toBeGreaterThanOrEqual(4050);
+ await expect(c.locator('.verdict')).toHaveCSS('opacity','1');
+ await c.getByRole('button',{name:'Replay from Check the schedule'}).click();
+ await expect(c.locator('.verdict')).toHaveCSS('opacity','0');
+ expect(await time()).toBeGreaterThanOrEqual(1650);
+ expect(await time()).toBeLessThan(3400);
+ await c.getByRole('button',{name:'Replay from Read the report'}).click();
+ await expect.poll(time).toBeLessThan(1550);
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await expect(c.locator('.ag-seek:visible')).toHaveCount(0);
+ await expect(c.locator('.verdict')).toHaveCSS('opacity','1');
+});
+
+test('Work gives each employer a row before the story and brings the mobile demo forward',async({page})=>{
  await page.goto('/work');
  await page.evaluate(()=>document.fonts.ready);
  await page.locator('#agentic-demo-card .ag-close').click();
  await expect(page.locator('#agentic-demo-card')).toBeHidden();
- for(const id of ['agentic-ai','cloud-analytics']){
-  const boxes=await page.locator('#'+id).evaluate(c=>['h2','.case-study__tags','.case-study__result','.case-study__writeup, .case-study__lede','.internship-demo-peek__chip, .anomaly-peek'].map(sel=>c.querySelector(sel).getBoundingClientRect().toJSON()));
-  const [title,tags,result,story,demo]=boxes;
-  const agentic=id==='agentic-ai';
-  const tagGap=tags.top-(agentic?title:story).bottom;
-  expect(tagGap).toBeGreaterThan(0);
-  expect(tagGap).toBeLessThan(25);
-  expect(result.left).toBeGreaterThan(title.right);
-  const aboveDemo=agentic?story:result;
-  expect(Math.abs(aboveDemo.left-demo.left)).toBeLessThan(2);
-  expect(demo.top-aboveDemo.bottom).toBeGreaterThan(0);
-  expect(demo.top-aboveDemo.bottom).toBeLessThan(40);
+ for(const width of [1366,981,768,390,320]){
+  await page.setViewportSize({width,height:844});
+  const cards=await page.locator('.case-study').evaluateAll(cards=>cards.map(c=>{
+   const rect=sel=>c.querySelector(sel).getBoundingClientRect();
+   const heading=rect('.case-study__company, .case-study__company-context');
+   return {id:c.id, company:heading.bottom, title:rect('h2').top, story:rect('.case-study__writeup, .case-study__lede').top};
+  }));
+  for(const c of cards){
+   expect(c.title,c.id+' title at '+width).toBeGreaterThan(c.company);
+   expect(c.story,c.id+' story at '+width).toBeGreaterThan(c.company);
+  }
  }
  await page.setViewportSize({width:390,height:844});
  await page.reload();

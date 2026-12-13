@@ -37,3 +37,5 @@ Part of the site's behaviour contracts: recorded UX decisions that are intention
 - 13 Dec 2026. Use Latte and Mocha’s actual album photo, cats-4-480.webp, in the Nag-bot link. Its CSS outline is specific to the 57 by 38 pixel crop. Keep both ears and faces visible. The chart and mountain share images/projects/picker-scenes.svg. Only load these assets on phones and tablets.
 
 - 13 Dec 2026. On phones, keep the native fragment links. All projects should bring the name row, three shortcuts and first demo heading back into view, with room above the heading for Menu. Give taps immediate feedback and reserve hover styling for devices with hover so a visited choice does not stay highlighted.
+
+- 13 Dec 2026. At 980px and below each demo stays fully playable. Beneath its story and stack, the feature heading becomes a button with the screenshot count. Start the galleries closed unless the URL points at a gallery heading. Only reveal nearby screenshots after expansion, preserving swipe, arrows and the page counter. Keep All projects outside the gallery. Desktop and no-script views keep the full rows.
