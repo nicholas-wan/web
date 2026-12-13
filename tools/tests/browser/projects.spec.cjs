@@ -780,7 +780,7 @@ test('Tab icons move once on hover or keyboard focus and respect reduced motion'
   expect(await motion(tabs.nth(3))).toEqual([]);
 });
 
-test('Phone picker shows four illustrated actions before the first feature screenshots', async ({ page }) => {
+test('Phone picker shows three shortcuts and the first demo before loading feature screenshots', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const images = [];
   page.on('request', r => { if (r.resourceType() === 'image') images.push(new URL(r.url()).pathname); });
@@ -791,14 +791,17 @@ test('Phone picker shows four illustrated actions before the first feature scree
   await page.goto('/projects');
   await page.evaluate(() => document.fonts.ready);
   const actions = page.locator('.pj-go a');
-  await expect(actions).toHaveCount(4);
-  expect((await page.locator('.pj-go').boundingBox()).height).toBeLessThanOrEqual(150);
+  await expect(actions).toHaveText(['Nag-bot', 'Finance', 'Packing']);
+  await expect(page.locator('#squashbot h2')).toBeInViewport({ ratio: 1 });
+  await expect(page.locator('#squashbot .app-phone')).toBeInViewport({ ratio: 0.6 });
+  expect((await page.locator('.pj-go').boundingBox()).height).toBeLessThanOrEqual(76);
   await expect(actions.locator('img')).toHaveCount(0);
   for (const action of await actions.all()) {
     await expect(action).toBeInViewport({ ratio: 1 });
-    await expect(action.locator('small')).toBeVisible();
+    await expect(action.locator('span')).toBeVisible();
   }
   expect(images.filter(url => url.endsWith('picker-scenes.svg'))).toHaveLength(1);
+  expect(images.filter(url => url.endsWith('cats-4-480.webp'))).toHaveLength(1);
   expect(images.some(url => /squashbot-(mini|slots)/.test(url))).toBe(false);
   const feature = page.locator('#squashbot .app-more li').first();
   const height = await feature.evaluate(e => e.offsetHeight);
@@ -814,21 +817,20 @@ test('Compact project links keep their artwork and text clear on smaller phones'
   for (const width of [320, 360, 390, 430]) {
     await page.setViewportSize({ width, height: 700 });
     const cards = await page.locator('.pj-go a').evaluateAll(links => links.map(link => {
-      const art = getComputedStyle(link, '::before');
-      const hint = link.querySelector('small').getBoundingClientRect();
       const card = link.getBoundingClientRect();
-      const lines = [...link.querySelectorAll('span, small')].map(el =>
-        Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)));
-      // Each scene leaves the left 30% of its cell blank for the prompt.
-      const sceneLeft = card.right - parseFloat(art.right) - parseFloat(art.width) * 0.7;
-      return { lines, height: card.height, gap: sceneLeft - hint.right };
+      const label = link.querySelector('span').getBoundingClientRect();
+      const art = getComputedStyle(link, '::before');
+      return { top: card.top, height: card.height, room: card.width - label.width,
+        artHeight: parseFloat(art.height), labelHeight: label.height };
     }));
-    expect(cards).toHaveLength(4);
+    expect(cards).toHaveLength(3);
     for (const card of cards) {
-      expect(card.lines).toEqual([1, 1]);
-      expect(card.gap).toBeGreaterThanOrEqual(4);
+      expect(card.top).toBe(cards[0].top);
+      expect(card.room).toBeGreaterThan(8);
+      expect(card.artHeight).toBeGreaterThan(30);
+      expect(card.labelHeight).toBeLessThan(22);
       expect(card.height).toBeGreaterThanOrEqual(48);
-      expect(card.height).toBeLessThanOrEqual(74);
+      expect(card.height).toBeLessThanOrEqual(76);
     }
   }
 });

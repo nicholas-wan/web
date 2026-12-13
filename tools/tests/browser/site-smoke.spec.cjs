@@ -756,11 +756,13 @@ for (const slug of ['house', 'prewed']) {
   });
 }
 
-test('the four phone links jump directly to a demo', async ({ page }) => {
+test('the phone shortcuts jump to the three demos below SquashBot', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/projects');
   const picker = page.locator('.projects-picker');
-  await expect(picker.getByRole('link')).toHaveCount(4);
+  await expect(picker.getByRole('link')).toHaveCount(3);
+  await expect(picker.locator('[href="#squashbot"]')).toHaveCount(0);
+  await expect(picker.getByRole('link', { name: 'Travel Packing' })).toHaveAttribute('href', '#travel-packing');
   await picker.getByRole('link', { name: 'Finance tracker', exact: true }).click();
   await expect(page).toHaveURL(/#finance-tracker$/);
   await expect(page.locator('#finance-title')).toBeInViewport();

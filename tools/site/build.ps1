@@ -662,8 +662,9 @@ function Add-SectionIntro([string]$Markup, [string]$Slug) {
         'projects' {
             # Discard source indentation while preserving whitespace between inline elements.
             $Markup = $Markup -replace '(?m)^[ \t]+', ''
-            $projects = foreach ($tab in [regex]::Matches($Markup, '(?s)<button class="app-rail__tab"[^>]*data-invite="(?<invite>[^"]+)"[^>]*aria-controls="(?<id>[^"]+)"[^>]*><svg [^>]*>.*?</svg><span><b>(?<title>[^<]+)</b>')) {
-                '<li><a href="#' + $tab.Groups['id'].Value + '"><span>' + $tab.Groups['title'].Value + '</span><small aria-hidden="true">' + $tab.Groups['invite'].Value + ' &#8594;</small></a></li>'
+            # The first demo is already in view. Link to the remaining apps in one row.
+            $projects = foreach ($tab in [regex]::Matches($Markup, '(?s)<button class="app-rail__tab"[^>]*data-shortcut="(?<label>[^"]+)"[^>]*aria-controls="(?<id>[^"]+)"[^>]*><svg [^>]*>.*?</svg><span><b>(?<title>[^<]+)</b>')) {
+                '<li><a href="#' + $tab.Groups['id'].Value + '" aria-label="' + $tab.Groups['title'].Value + '"><span>' + $tab.Groups['label'].Value + '</span></a></li>'
             }
             if (-not $projects) { throw 'Projects picker has no app tabs.' }
             $picker = '<nav class="projects-picker" aria-label="Projects"><ul class="pj-go">' + ($projects -join '') + '</ul></nav>'

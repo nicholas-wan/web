@@ -1311,11 +1311,10 @@ if ($flatProjectsCss -match '\{[^{}]*\{') { throw 'Projects CSS must stay unnest
 $projectsHtml = Get-Content -LiteralPath (Join-Path $dist 'projects.html') -Raw -Encoding UTF8
 if ($projectsHtml -notmatch 'class="page-opening-eyebrow projects-intro">[^<]*sample data') { throw 'Identify the sample data in the Projects opening.' }
 $projectPicker = [regex]::Match($projectsHtml, '(?s)<nav class="projects-picker" aria-label="Projects">.*?</nav>').Value
-if ($projectPicker -match '<img\b') { throw 'Use one illustration per phone project link. Keep app logos on the demo headings and desktop tabs.' }
-if ([regex]::Matches($projectPicker, '<small aria-hidden="true">[^<]+ &#8594;</small>').Count -ne 4) { throw 'Each app in the phone picker needs a short invitation.' }
+if ($projectPicker -match '<img\b') { throw 'Load phone shortcut artwork only on small screens.' }
 $projectTargets = @([regex]::Matches($projectPicker, 'href="#([^"]+)"') | ForEach-Object { $_.Groups[1].Value })
 $projectTabs = @([regex]::Matches($projectsHtml, 'class="app-rail__tab"[^>]*aria-controls="([^"]+)"') | ForEach-Object { $_.Groups[1].Value })
-if ($projectTargets.Count -ne 4 -or ($projectTargets -join ' ') -ne ($projectTabs -join ' ')) { throw 'The phone project picker must match the four app tabs.' }
+if ($projectTabs.Count -ne 4 -or $projectTabs[0] -ne 'squashbot' -or ($projectTargets -join ' ') -ne ($projectTabs[1..3] -join ' ')) { throw 'Phone shortcuts should skip the first visible demo and match the other three tabs.' }
 if ($projectsHtml -notmatch '<meta property="og:image" content="https://nicholaswan.me/images/projects/share.jpg" />' -or $projectsHtml -notmatch 'twitter:card" content="summary_large_image' -or $projectsHtml -notmatch '<body class="is-preload page-experience page-projects">' -or [regex]::Matches($projectsHtml, 'class="app-card"').Count -ne 4 -or [regex]::Matches($projectsHtml, 'data-demo="(?:squash|nag|finance|packing)"').Count -ne 4 -or $projectsHtml -notmatch [regex]::Escape((Get-DistAssetRef 'assets/js/projects.js')) -or $projectsHtml -match 'assets/js/(?:internship-peek|scramble-reveal).js') { throw "Projects must carry four interactive demos, its own script and its own share-preview image (images/projects/share.jpg)." }
 # Owner, 9 Nov 2026: no Sample label on Finance (its figures are invented and scaled down instead).
 if ($projectsHtml -match 'WeeYingxian/avery|lab/projects|This site|class="f-sample"') { throw "Projects must keep household repositories unlinked and Finance without a Sample label." }
