@@ -802,6 +802,42 @@ test('the section links have separate tap areas, including on narrow phones', as
   }
 });
 
+test('Home renders the name and scramble from the small hero fonts', async ({ page }) => {
+  const fonts = [];
+  page.on('request', request => {
+    if (request.resourceType() === 'font') fonts.push(new URL(request.url()).pathname.split('/').pop());
+  });
+  await page.goto('/index');
+  await page.evaluate(() => document.fonts.ready);
+  expect(fonts).toContain('archivo-home.woff2');
+  expect(fonts).toContain('merriweather-wan.woff2');
+  expect(fonts).not.toContain('archivo-latin.woff2');
+  expect(fonts).not.toContain('merriweather-300-italic-latin.woff2');
+  await expect(page.locator('#intro h1 em')).toHaveText('Wan');
+});
+
+test('Desktop journals defer distant lead photos even when the footer script arrives late', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.route('**/main.js*', async route => {
+    await new Promise(resolve => setTimeout(resolve, 300));
+    await route.continue();
+  });
+  const hits = [];
+  page.on('request', request => hits.push(request.url()));
+  await page.goto('/travel_2026_chengdu_zhangjiajie');
+  const photo = page.locator('.brick img[data-lead][src*="panda-in-bamboo"]');
+  const tile = photo.locator('..');
+  await expect(tile).toHaveClass(/awaiting-photo/);
+  expect(hits.some(url => url.includes('panda-in-bamboo'))).toBe(false);
+  const height = await tile.evaluate(e => e.offsetHeight);
+  expect(height).toBeGreaterThan(300);
+  await expect(page.locator('body')).not.toHaveClass(/is-preload/);
+  await tile.evaluate(e => e.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await expect(tile).toBeInViewport();
+  await expect.poll(() => photo.evaluate(e => e.naturalWidth)).toBeGreaterThan(0);
+  expect(await tile.evaluate(e => e.offsetHeight)).toBe(height);
+});
+
 test('Mobile defers distant photos without moving the destination when it loads', async ({ browser }) => {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
   const hits = [];

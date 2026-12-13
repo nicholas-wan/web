@@ -6,6 +6,13 @@
 (function () {
   try { if (sessionStorage.heroSeen) document.documentElement.classList.add('hero-seen'); } catch (e) {}
 
+  // Native lazy loading can run before main.js reaches the journal tiles.
+  // Release them even if the footer script never loads.
+  document.documentElement.classList.add('preparing-photos');
+  document.addEventListener('DOMContentLoaded', function () {
+    document.documentElement.classList.remove('preparing-photos');
+  });
+
   function named() {
     var list = [];
     var mark = document.querySelector('#nav .nav-active-mark');
@@ -25,9 +32,9 @@
 
   function settle(event, landing) {
     var transition = event.viewTransition;
+    if (!transition) return;
     var els = named();
     els.forEach(function (el) { el.style.viewTransitionName = ''; });
-    if (!transition) return;
     transition.ready.catch(function () {});
     transition.finished.catch(function () {});
     var body = document.body.classList;

@@ -34,12 +34,13 @@
     image.style.visibility = '';
   }
   function warmGallery(event) {
-    if (!event || event.dataset.galleryWarm === 'true') return;
+    // Desktop reveals all lazy frames together on hover or keyboard focus.
+    if (!touch.matches || !event || event.dataset.galleryWarm === 'true') return;
     event.dataset.galleryWarm = 'true';
     event.querySelectorAll('.personal-event-card__image--slideshow img').forEach(function (image, index) {
       if (!index) image.fetchPriority = 'high';
       if (index >= 2) image.fetchPriority = 'low';
-      if (index < 2 || !touch.matches || image.complete) {
+      if (index < 2 || image.complete) {
         image.loading = 'eager';
         return;
       }

@@ -302,6 +302,10 @@ python -I tools/fonts/subset-figtree.py <path-to-Figtree[wght].ttf>
 - `verify.ps1` caps each at 8 KB so the variable font never ships. `internship-peek.js` requests all three on load, because phone cards stay `display: none` until tapped.
 - The chips' boxes and keyframes, the title highlight and the badge were measured from Figtree's layout; if the listing text or its font changes, re-measure them (each chip must land exactly on its row word; the peek spec checks it).
 
+### Home hero
+
+Run `python -I tools/fonts/subset-home.py` after refreshing either source font. The script reads the checked-in Archivo and Merriweather 300 italic Latin files and writes two Home-only WOFF2 files. Archivo keeps variable weight at normal width and covers printable ASCII plus the middle dot, including every letter in the scramble. The italic cut covers just the letters in Wan and a space. Expand these sets before changing the hero to use other characters. The two files total 20,632 bytes, down from 86,792. The original files still serve Projects and body text.
+
 ### Archivo (Projects)
 
 `assets/fonts/archivo-latin.woff2` is the Archivo variable font (wdth 62-125, wght 100-900, SIL OFL) cut to the characters Projects sets, declared in `projects.css` for the card titles, reasons, rail and Packing demo (15 Nov 2026: 90,104 to 54,436 bytes, renders pixel-identical):

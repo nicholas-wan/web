@@ -14,6 +14,20 @@ test('personal galleries carry no photo controls and still play on touch', async
   await context.close();
 });
 
+test('desktop downloads only the cover until a reader hovers the card', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const hits = [];
+  page.on('request', request => hits.push(request.url()));
+  await page.goto('/personal');
+  const frames = page.locator('.personal-event-card__image--cats img');
+  await expect.poll(() => frames.first().evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+  expect(hits.some(url => /cats-[2-5]/.test(url))).toBe(false);
+  await frames.first().locator('..').hover();
+  await expect.poll(() => frames.evaluateAll(imgs => imgs.filter(img => img.naturalWidth).length)).toBe(5);
+  expect(hits.some(url => url.includes('house_4'))).toBe(false);
+});
+
 test('keyboard focus plays the standalone galleries on desktop', async ({ browser }) => {
   // The suite defaults to reduced motion, which correctly holds the first photo.
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: 'no-preference' });

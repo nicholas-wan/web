@@ -633,6 +633,9 @@ foreach ($leagueCut in @('playfair-900-italic-league', 'librebaskerville-400-lea
 # Projects' Archivo is the variable font cut to the characters the page sets
 # (tools/fonts/subset-archivo.py, README.md "Fonts"); the 88 KB latin file must never ship.
 Assert-FileSizeBudget 'assets\fonts\archivo-latin.woff2' 56
+# Home keeps Archivo's weight axis and uses the italic face only for Wan.
+Assert-FileSizeBudget 'assets\fonts\archivo-home.woff2' 21
+Assert-FileSizeBudget 'assets\fonts\merriweather-wan.woff2' 2
 $mainCss = Get-Content -LiteralPath (Join-Path $dist 'assets\css\main.css') -Raw -Encoding UTF8
 # Nov 2026: the latin-ext faces hold only the latin-ext letters the site sets
 # (pinyin tones, Japanese long vowels; README.md, "Fonts"). The full ~37 KB

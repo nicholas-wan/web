@@ -38,11 +38,13 @@
 		link.addEventListener('pointerdown', respond);
 	});
 
-	// Native lazy loading reaches several screens past the first mobile view.
+	// Native lazy loading reaches several screens past the first view.
 	// Reserve the same space until the row is close. Leave all sources intact
 	// for no-script pages, gallery deep links and the full-size viewer.
-	if (mobileNav.matches && 'IntersectionObserver' in window) {
-		var rows = main.querySelectorAll('.page-travel-journal .masonry .brick .content > img.content-image[loading="lazy"], .personal-event-card__image > img:first-child[loading="lazy"], .app-more li > img[loading="lazy"]');
+	if ('IntersectionObserver' in window) {
+		var selector = '.page-travel-journal .masonry .brick .content > img.content-image[loading="lazy"]';
+		if (mobileNav.matches) selector += ', .personal-event-card__image > img:first-child[loading="lazy"], .app-more li > img[loading="lazy"]';
+		var rows = main.querySelectorAll(selector);
 		if (rows.length) {
 			var nearby = new IntersectionObserver(function(entries) {
 				entries.forEach(function(entry) {

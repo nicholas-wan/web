@@ -96,7 +96,7 @@
     document.addEventListener('visibilitychange', syncAnimationPreference);
   }
 
-  var images = Array.from(document.querySelectorAll('#main img')).filter(function (image, index, candidates) {
+  var images = Array.from(document.querySelectorAll('#main img')).filter(function (image) {
     return !image.classList.contains('countrylogo') &&
       !image.hasAttribute('data-lightbox-ignore') &&
       // The journal banner is a hero, not a gallery photo: it should not get a
@@ -104,20 +104,19 @@
       // container as belt-and-braces in case the class ever moves.
       !image.classList.contains('journal-banner') &&
       !image.closest('.travel-journal__hero-image, .guangzhou-journal__hero-image') &&
-      !image.closest('.travel-section-nav, .travel-pagination, .site-pager') &&
-      candidates.indexOf(image) === index;
+      !image.closest('.travel-section-nav, .travel-pagination, .site-pager');
   });
   var galleryMedia = images.concat(clips).sort(function (left, right) {
     return left.compareDocumentPosition(right) & 4 ? -1 : 1;
   });
   if (!galleryMedia.length) return;
   var journalHeadings = isJournal ? Array.from(document.querySelectorAll('#main h2[id^="trip-section-"]')) : [];
+  // Both lists are in document order. Advance once through the days.
+  var headingIndex = 0;
   var mediaSections = galleryMedia.map(function (media) {
-    var heading = null;
-    journalHeadings.forEach(function (candidate) {
-      if (candidate.compareDocumentPosition(media) & 4) heading = candidate;
-    });
-    return heading;
+    while (headingIndex < journalHeadings.length &&
+      (journalHeadings[headingIndex].compareDocumentPosition(media) & 4)) headingIndex++;
+    return journalHeadings[headingIndex - 1] || null;
   });
 
   /* Lazy loading can leave a blank tile after a quick scroll: warm photos
@@ -132,10 +131,10 @@
   };
   if ('IntersectionObserver' in window) {
     var lastY = scrollY, down = true, deferred = new Set(), recheck = null;
-    var openingMargin = document.body.classList.contains('page-travel-journal') ? 560 : 850;
+    var openingMargin = document.body.classList.contains('page-travel-journal') ? 560 : (onPhone ? 850 : 900);
     var wanted = function (rect) {
       // Match the journal preview distance in main.js. Event pages have no gate.
-      if (onPhone && !scrollY && rect.top > innerHeight + openingMargin) return false;
+      if (!scrollY && rect.top > innerHeight + openingMargin) return false;
       return down ? rect.bottom > -innerHeight / 2 : rect.top < innerHeight * 1.5;
     };
     var warm = function (target) {

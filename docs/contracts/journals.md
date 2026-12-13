@@ -2,6 +2,8 @@
 
 Every travel journal page: openings, banners, galleries, captions, routes, the strip and scrolling. Adding a journal: see Travel journals in the README and all of journals/_template.html.
 
+- 13 Dec 2026. All widths reserve the opening gallery tiles and begin downloading photos within 560px below the first view. This includes large two-row lead photos. Keep the banner independent and let the first scroll restore the directional warmup of 900px on desktop and 1800px on phones. Retain every image source for direct links and the viewer. With scripts disabled, use ordinary native lazy loading.
+
 Part of the site's behaviour contracts: recorded UX decisions that are intentional constraints. Read the README's [Owner preferences](../../README.md#owner-preferences) and [Dead ends](../../README.md#dead-ends-and-hidden-dependencies) first, and [site-wide.md](site-wide.md) for anything shared. Moved word for word from the README on 26 Nov 2026.
 
 - Guangzhou is the reference; journals are content-only fragments the build wraps.

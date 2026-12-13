@@ -2,6 +2,8 @@
 
 The homepage: hero, lens and sonar, About and the section cards.
 
+- 13 Dec 2026. Keep the Home hero on its dedicated Archivo and Merriweather cuts. The italic face only sets Wan. See the README font instructions before changing the character set. At 390 and 1440px, both cuts rendered the same hero pixels as the larger faces in Chromium and WebKit.
+
 Part of the site's behaviour contracts: recorded UX decisions that are intentional constraints. Read the README's [Owner preferences](../../README.md#owner-preferences) and [Dead ends](../../README.md#dead-ends-and-hidden-dependencies) first, and [site-wide.md](site-wide.md) for anything shared. Moved word for word from the README on 26 Nov 2026.
 
 - Keep the scroll animation and background canvas.
