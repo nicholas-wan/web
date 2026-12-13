@@ -4,14 +4,14 @@
 // desktop svg (same class, artwork and timings as before, plus the notes the
 // phone versions carry; owner, 26 Oct 2026: "desktop charts dont have this
 // fidelity of descriptions"), and scene-d.css, the notes' own rules. This
-// script swaps each desktop svg in experience.html and writes the CSS between
+// script swaps each desktop svg in work.html and writes the CSS between
 // the desktop-notes markers in assets/css/internship-peek.css. Rebuild a
 // folder's scene-d.* with its gen script first.
 const fs = require('fs'); const path = require('path');
 const details = require('../internship-details.cjs');
 const root = path.join(__dirname, '..', '..', '..');
 const SCENES = [['shopee', 'sp-brand'], ['league', 'league-brand-scene'], ['league-ab', 'lgab-scene']];
-const pageFile = path.join(root, 'experience.html');
+const pageFile = path.join(root, 'work.html');
 let page = fs.readFileSync(pageFile, 'utf8');
 let css = '';
 // Index just past the </svg> that closes the <svg at `at` (scenes nest svgs).
@@ -26,7 +26,7 @@ for (const [dir, cls] of SCENES) {
   const svg = fs.readFileSync(html, 'utf8').trim().replace(/\s*\n\s*/g, ' ');
   if (!svg.startsWith(`<svg class="${cls}"`)) throw new Error(`${dir}: scene-d.html must start with <svg class="${cls}"`);
   const at = page.indexOf(`<svg class="${cls}"`);
-  if (at < 0) throw new Error(`no desktop svg.${cls} in experience.html`);
+  if (at < 0) throw new Error(`no desktop svg.${cls} in work.html`);
   page = page.slice(0, at) + details(svg, dir, false) + page.slice(close(page, at));
   css += `\n/* ${dir} */\n` + fs.readFileSync(path.join(__dirname, dir, 'scene-d.css'), 'utf8').replace(/\r\n/g, '\n').trim() + '\n';
 }

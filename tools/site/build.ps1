@@ -618,10 +618,10 @@ function Add-TravelNavigation([string]$Markup, [string]$Slug) {
 }
 
 function Add-PageNavigation([string]$Markup, [string]$Slug) {
-    $sectionOrder = @('index', 'experience', 'projects', 'personal', 'travel')
+    $sectionOrder = @('index', 'work', 'projects', 'personal', 'travel')
     $sectionLabels = @{
         'index' = 'About'
-        'experience' = 'Work'
+        'work' = 'Work'
         'projects' = 'Projects'
         'personal' = 'Personal'
         'travel' = 'Travel'
@@ -657,7 +657,7 @@ function New-SectionPicker([string]$Class, [string]$Label, [string]$Links) {
 
 function Add-SectionIntro([string]$Markup, [string]$Slug) {
     $intro = switch ($Slug) {
-        'experience' { '<div id="selected-work" class="portfolio-headline"><span class="page-opening-eyebrow">Experience</span><h1 id="portfolio-title">Selected work</h1></div>' }
+        'work' { '<div id="selected-work" class="portfolio-headline"><span class="page-opening-eyebrow">Experience</span><h1 id="portfolio-title">Selected work</h1></div>' }
         # Projects (8 Nov 2026) opens like Work, with a one-line lede under its title.
         'projects' {
             # Discard source indentation while preserving whitespace between inline elements.
@@ -1471,21 +1471,21 @@ foreach ($page in $pages) {
     $personalTimelineScript = if ($slug -eq 'personal') { "<script src=`"$(Get-AssetRef 'assets/js/personal-timeline.js')`"></script>" } else { "" }
     $scrambleRevealScript = if ($slug -eq 'index') { "<script src=`"$(Get-AssetRef 'assets/js/scramble-reveal.js')`"></script>" } else { "" }
     $projectsScript = if ($slug -eq 'projects') { "<script src=`"$(Get-AssetRef 'assets/js/projects.js')`"></script>" } else { "" }
-    $anomalyPeekScript = if ($slug -eq 'experience') { "<script src=`"$(Get-AssetRef 'assets/js/anomaly-peek.js')`"></script><script src=`"$(Get-AssetRef 'assets/js/internship-peek.js')`"></script>" } else { "" }
+    $anomalyPeekScript = if ($slug -eq 'work') { "<script src=`"$(Get-AssetRef 'assets/js/anomaly-peek.js')`"></script><script src=`"$(Get-AssetRef 'assets/js/internship-peek.js')`"></script>" } else { "" }
     $gameScript = if ($slug -eq 'index') { "<script src=`"$(Get-AssetRef 'assets/js/game.js')`"></script>" } else { "" }
     $listingEffectsScript = if ($slug -eq 'travel') { "<script src=`"$(Get-AssetRef 'assets/js/listing-effects.js')`"></script>" } else { "" }
     $journalProgressScript = if ($tripOrder -contains $slug) { "<script src=`"$(Get-AssetRef 'assets/js/journal-progress.js')`"></script>" } else { "" }
     $canvasScript = if ($slug -eq 'index') { "<script src=`"$(Get-AssetRef 'assets/js/canvas-background.js')`"></script>" } else { "" }
     $travelNavigationScripts = if ($slug -eq 'travel') { "<script src=`"$(Get-AssetRef 'assets/js/travel-shortcuts.js')`"></script>`n    <script src=`"$(Get-AssetRef 'assets/js/travel-rail.js')`"></script>`n    <script data-effects=`"$(Get-AssetRef 'assets/js/travel-effects.js')`" src=`"$(Get-AssetRef 'assets/js/travel-chronology.js')`"></script>" } else { "" }
     $optionalScripts = (@($gameScript, $listingEffectsScript, $journalProgressScript, $canvasScript, $galleryScript, $travelNavScript, $travelDiscoveryScript, $travelNavigationScripts, $personalTimelineScript, $scrambleRevealScript, $anomalyPeekScript, $projectsScript) | Where-Object { $_ }) -join "`n    "
-    $bodyClass = if ($slug -eq 'index') { 'is-preload page-home' } elseif ($eventPages -contains $slug) { 'is-preload page-personal page-event' } elseif ($tripOrder -contains $slug) { 'is-preload page-travel-journal' } elseif ($slug -eq 'projects') { 'is-preload page-experience page-projects' } elseif ($activePage -in @('experience', 'personal')) { "is-preload page-$activePage" } else { 'is-preload' }
+    $bodyClass = if ($slug -eq 'index') { 'is-preload page-home' } elseif ($eventPages -contains $slug) { 'is-preload page-personal page-event' } elseif ($tripOrder -contains $slug) { 'is-preload page-travel-journal' } elseif ($slug -eq 'projects') { 'is-preload page-experience page-projects' } elseif ($slug -eq 'work') { 'is-preload page-experience' } elseif ($activePage -eq 'personal') { 'is-preload page-personal' } else { 'is-preload' }
     $routeStylesheets = @()
     if ($slug -eq 'travel') { $routeStylesheets += "    <link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/travel-map-page.css')`" />" }
     if ($slug -eq 'travel') { $routeStylesheets += "    <link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/travel-search.css')`" />"; $routeStylesheets += "    <link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/travel-navigation.css')`" />" }
     # gallery.css first: its rules came before every journal rule in custom.css.
     if ($galleryPages -contains $slug) { $routeStylesheets += "    <link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/gallery.css')`" />" }
     if ($tripOrder -contains $slug) { $routeStylesheets += "    <link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/travel-journal.css')`" />" }
-    if ($slug -eq 'experience') { $routeStylesheets += "    <link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/experience-page.css')`" /><link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/internship-peek.css')`" />" }
+    if ($slug -eq 'work') { $routeStylesheets += "    <link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/experience-page.css')`" /><link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/internship-peek.css')`" />" }
     # Projects speaks the Work page's case-study cards, so it takes Work's bundle and adds its own.
     if ($slug -eq 'projects') { $routeStylesheets += "    <link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/projects.css')`" />" }
     if ($slug -eq 'personal') { $routeStylesheets += "    <link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/personal-page.css')`" />" }
@@ -1499,10 +1499,10 @@ foreach ($page in $pages) {
     # The professional pages opt out of a share-preview image (owner decision,
     # Jul 2026): scrapers show a text-only card rather than the travel default.
     # Projects has its own picture of the four demos instead (owner, 14 Nov 2026: "Yes, add it").
-    $shareImageMeta = if ($slug -eq 'experience') { '' } else { "    <meta property=`"og:image`" content=`"__OGIMAGE__`" />`n    <meta name=`"twitter:card`" content=`"summary_large_image`" />" }
+    $shareImageMeta = if ($slug -eq 'work') { '' } else { "    <meta property=`"og:image`" content=`"__OGIMAGE__`" />`n    <meta name=`"twitter:card`" content=`"summary_large_image`" />" }
     $introLine = if ($intro) { "    $intro" } else { "" }
     $canvasMarkup = if ($slug -eq 'index') { '    <canvas id="nokey" width="800" height="800" aria-hidden="true"></canvas>' } else { '' }
-    $bodyFontPreloadPages = @('experience', '404')
+    $bodyFontPreloadPages = @('work', '404')
     $preloadMarkup = '    <link rel="preload" href="assets/fonts/source-sans-pro-900-latin.woff2" as="font" type="font/woff2" crossorigin />'
     # Nov 2026: only pages whose first screen is body text preload Merriweather.
     # On the homepage it starts ~1400px down; on the photo-led pages (journals,
@@ -1612,6 +1612,8 @@ Write-Utf8 (Join-Path $out "site.webmanifest") (Read-SourceText (Join-Path $root
 Copy-ReferencedImages $out (Join-Path $root "images") $(if (Test-Path -LiteralPath $webpSource) { $webpSource } else { $null }) $sourceImageIndex
 Write-Utf8 (Join-Path $out "CNAME") (Read-SourceText (Join-Path $root "CNAME"))
 Write-Utf8 (Join-Path $out "robots.txt") (Read-SourceText (Join-Path $root "robots.txt"))
+# Retain existing Work bookmarks, including links to individual case studies.
+Write-Utf8 (Join-Path $out "experience.html") (Read-SourceText (Join-Path $root "partials/experience-redirect.html"))
 # Preserve both /skills and /skills.html without publishing the archived page.
 Write-Utf8 (Join-Path $out "skills.html") (Read-SourceText (Join-Path $root "partials/skills-redirect.html"))
 Write-Utf8 (Join-Path $out "sitemap.xml") (Read-SourceText (Join-Path $root "sitemap.xml"))

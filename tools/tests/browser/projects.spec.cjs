@@ -31,7 +31,7 @@ test('Projects has four equal apps, sample labels and safe source links between 
   // The private demo may link back to the on-page chooser only.
   await expect(page.locator('#finance-tracker a:not(.app-demo__skip)')).toHaveCount(1);
   await expect(page.locator('#finance-tracker .pj-up')).toHaveAttribute('href', '#side-projects');
-  await expect(page.locator('.site-pager__link--previous')).toHaveAttribute('href', 'experience');
+  await expect(page.locator('.site-pager__link--previous')).toHaveAttribute('href', 'work');
   await expect(page.locator('.site-pager__link--next')).toHaveAttribute('href', 'personal');
   await expect(page.locator('.project-more')).toHaveCount(0);
 });

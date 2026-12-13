@@ -11,7 +11,7 @@ test('nested missing URLs retain working assets and recovery links', async ({ pa
   await expect(page.locator('#main')).toBeVisible();
   expect(failures).toEqual([]);
   const links = page.locator('.homepage-link');
-  expect(await links.evaluateAll(items => items.map(a => new URL(a.href).pathname))).toEqual(['/index', '/experience', '/projects', '/travel']);
+  expect(await links.evaluateAll(items => items.map(a => new URL(a.href).pathname))).toEqual(['/index', '/work', '/projects', '/travel']);
   await expect(links.first().locator('.homepage-link__label')).toHaveText('Home');
   await links.first().click();
   await expect(page).toHaveURL(/\/index$/);
@@ -21,7 +21,7 @@ test('nested missing URLs retain working assets and recovery links', async ({ pa
 test('phone navigation traps and restores keyboard focus with normal motion', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/experience');
+  await page.goto('/work');
   const toggle = page.getByRole('link', { name: 'Open navigation menu' });
   await toggle.click();
   const dialog = page.getByRole('dialog', { name: 'Site navigation' });
@@ -71,7 +71,7 @@ test('menu tabs show page icons, mark the current page, and tile the phone sheet
 test('a tap on the dim closes the phone sheet, and home has the labelled pill', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
   const page = await context.newPage();
-  await page.goto(BASE + '/experience');
+  await page.goto(BASE + '/work');
   const toggle = page.getByRole('link', { name: 'Open navigation menu' });
   const box = await toggle.boundingBox();
   await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
@@ -80,7 +80,7 @@ test('a tap on the dim closes the phone sheet, and home has the labelled pill', 
   await page.touchscreen.tap(home.x + home.width / 2, home.y + home.height / 2);
   await expect(page.getByRole('dialog', { name: 'Site navigation' })).toBeHidden();
   await page.waitForTimeout(400);
-  await expect(page).toHaveURL(/\/experience$/);
+  await expect(page).toHaveURL(/\/work$/);
   await page.goto(BASE + '/index');
   await expect(page.locator('#navPanelToggle')).toHaveText('Menu');
   await expect(page.locator('#navPanelToggle')).toHaveCSS('font-size', /^1[2-9]/);
@@ -149,7 +149,7 @@ test('the staged hero entrance plays once per visit', async ({ page }) => {
   await page.goto('/index');
   await page.waitForLoadState('load');
   expect(await nameAnimation()).not.toBe('none');
-  await page.goto('/experience');
+  await page.goto('/work');
   await page.goto('/index');
   await page.waitForLoadState('load');
   expect(await page.evaluate(() => document.documentElement.classList.contains('hero-seen'))).toBe(true);
@@ -238,7 +238,7 @@ test('hero buttons open outwards without moving each other', async ({ page }) =>
   await page.goto('/index');
   const buttons = page.locator('#intro .portfolio-hero__cta');
   await expect(buttons).toHaveCount(2);
-  expect(await buttons.evaluateAll(items => items.map(a => new URL(a.href).pathname + new URL(a.href).hash))).toEqual(['/experience#selected-work', '/projects']);
+  expect(await buttons.evaluateAll(items => items.map(a => new URL(a.href).pathname + new URL(a.href).hash))).toEqual(['/work#selected-work', '/projects']);
   const rest = await buttons.evaluateAll(items => items.map(a => a.getBoundingClientRect().toJSON()));
   for (const index of [0, 1]) {
     await buttons.nth(index).hover();
@@ -381,7 +381,7 @@ test('return-to-top steps off the footer band, whose tabs show below 981px with 
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(tabs).toBeHidden();
   // Use the longer Work page on desktop.
-  await page.goto('/experience');
+  await page.goto('/work');
   await page.evaluate(() => scrollTo(0, 400));
   await expect(top).toHaveClass(/is-visible/);
   await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
@@ -401,7 +401,7 @@ test('return-to-top steps off the footer band, whose tabs show below 981px with 
 test('header artwork responds once per hover or press, respects reduced motion and keeps labels still', async ({page}) => {
   await page.setViewportSize({width: 1366, height: 768});
   await page.emulateMedia({reducedMotion: 'no-preference'});
-  await page.goto('/experience');
+  await page.goto('/work');
   await page.evaluate(() => document.fonts.ready);
   const icons = page.locator('#nav [data-icon]');
   await expect(icons).toHaveCount(6);
@@ -447,7 +447,7 @@ test('header artwork responds once per hover or press, respects reduced motion a
 test('About opens the bio while the site name opens the top of Home', async ({ page }) => {
   for (const width of [1366, 390]) {
     await page.setViewportSize({ width, height: 844 });
-    await page.goto('/experience');
+    await page.goto('/work');
     await expect(page.locator('.site-pager__link--previous')).toHaveAttribute('href', 'index#about-me');
     await expect(page.locator('.footer-band__tabs a').first()).toHaveAttribute('href', 'index#about-me');
     if (width < 981) await page.locator('#navPanelToggle').click();
@@ -642,6 +642,28 @@ test('the About album dissolves between photos, follows a swipe, and swaps at on
   await phone.context().close();
 });
 
+test('old Experience bookmarks open Work with the query and case study intact', async ({ page }) => {
+  for (const path of ['/experience', '/experience.html']) {
+    await page.goto(path + '?from=portfolio#cloud-analytics');
+    await expect(page).toHaveURL(/\/work\?from=portfolio#cloud-analytics$/);
+    await expect(page.locator('#cloud-analytics h2')).toBeInViewport();
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://nicholaswan.me/work');
+    await expect(page.locator('#nav .links a[aria-current="page"]')).toHaveAttribute('href', 'work');
+    await expect(page.locator('a[href^="experience"]')).toHaveCount(0);
+  }
+});
+
+test('the old Work address has a no-script fallback', async ({ browser }) => {
+  const page = await browser.newPage({ javaScriptEnabled: false });
+  try {
+    await page.goto(BASE + '/experience.html');
+    await expect(page).toHaveURL(/\/work$/);
+    await expect(page.locator('#selected-work h1')).toHaveText('Selected work');
+  } finally {
+    await page.close();
+  }
+});
+
 test('old Skills bookmarks land on Projects without offering an archived tab', async ({ page }) => {
   for (const path of ['/skills', '/skills.html']) {
     await page.goto(path);
@@ -790,7 +812,7 @@ test('the phone journal picker uses the journal anchor landing', async ({ page }
 
 test('the lead Work demo fits on a short phone', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 700 });
-  await page.goto('/experience');
+  await page.goto('/work');
   const demo = page.getByRole('button', { name: 'View the walkthrough' });
   await expect(demo).toBeInViewport({ ratio: 0.95 });
 });
@@ -927,7 +949,7 @@ test('The phone portrait opens the album and the caption opens its chapter', asy
 test('Selected work opens with the whole mobile header and one walkthrough target', async ({ page }) => {
   for (const width of [320, 360, 375, 390, 768]) {
     await page.setViewportSize({ width, height: 740 });
-    await page.goto('/experience#selected-work');
+    await page.goto('/work#selected-work');
     await expect(page.locator('#header .site-name')).toBeInViewport({ ratio: .99 });
     const trigger = page.locator('#agentic-ai .internship-demo-peek__chip');
     await expect(trigger).toBeInViewport({ ratio: 1 });

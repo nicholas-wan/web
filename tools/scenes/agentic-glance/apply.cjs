@@ -19,10 +19,10 @@ function end(html, i) {
   while ((m = re.exec(html))) { depth += m[1] ? -1 : 1; if (!depth) return re.lastIndex; }
   throw new Error('unclosed ' + tag);
 }
-const pageFile = path.join(root, 'experience.html');
+const pageFile = path.join(root, 'work.html');
 let page = fs.readFileSync(pageFile, 'utf8');
 const card = page.indexOf('id="agentic-ai"'), stop = page.indexOf('</article>', card);
-if (card < 0 || stop < 0) throw new Error('no #agentic-ai card in experience.html');
+if (card < 0 || stop < 0) throw new Error('no #agentic-ai card in work.html');
 const wrap = page.indexOf('<div class="internship-demo-peek" data-company="agentic"', card);
 if (wrap < 0 || wrap > stop) throw new Error('no agentic peek to replace in the #agentic-ai card');
 const hint = page.indexOf('<p class="internship-demo-hint">', card), from = hint >= 0 && hint < wrap ? hint : wrap;

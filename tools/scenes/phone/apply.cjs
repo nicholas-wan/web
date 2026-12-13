@@ -5,14 +5,14 @@
 // (shopee and league read a saved copy of the desktop svg as it was before
 // the desktop notes, orig*.html; refresh it only from a notes-free svg, such
 // as tools/scenes/desktop/<scene>/orig-d.html). This script then places each svg right after its desktop svg
-// in experience.html and writes the CSS between the phone-scenes markers in
+// in work.html and writes the CSS between the phone-scenes markers in
 // assets/css/internship-peek.css. Phones (<=736px) see the phone svg; wider
 // screens the desktop one; the hidden one never renders or animates.
 const fs = require('fs'); const path = require('path');
 const details = require('../internship-details.cjs');
 const root = path.join(__dirname, '..', '..', '..');
 const SCENES = [['shopee', 'sp-brand'], ['league', 'league-brand-scene'], ['league-ab', 'lgab-scene']];
-let page = fs.readFileSync(path.join(root, 'experience.html'), 'utf8');
+let page = fs.readFileSync(path.join(root, 'work.html'), 'utf8');
 let css = '';
 // Index just past the </svg> that closes the <svg at `at`.
 function close(text, at) {
@@ -27,12 +27,12 @@ for (const [dir, cls] of SCENES) {
   // <svg> elements, so match the closing tag by depth)
   for (let old; (old = page.indexOf(`<svg class="${cls} ${cls}--m"`)) >= 0;) page = page.slice(0, old) + page.slice(close(page, old));
   const at = page.indexOf(`<svg class="${cls}"`);
-  if (at < 0) throw new Error(`no desktop svg.${cls} in experience.html`);
+  if (at < 0) throw new Error(`no desktop svg.${cls} in work.html`);
   const end = close(page, at);
   page = page.slice(0, end) + details(svg, dir, true) + page.slice(end);
   css += `\n/* ${dir} */\n` + fs.readFileSync(path.join(__dirname, dir, 'scene-m.css'), 'utf8').replace(/\r\n/g, '\n').trim() + '\n';
 }
-fs.writeFileSync(path.join(root, 'experience.html'), page);
+fs.writeFileSync(path.join(root, 'work.html'), page);
 const file = path.join(root, 'assets', 'css', 'internship-peek.css');
 const sheet = fs.readFileSync(file, 'utf8');
 const START = '/* phone-scenes:start */', STOP = '/* phone-scenes:end */';

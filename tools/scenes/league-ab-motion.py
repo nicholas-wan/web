@@ -3,7 +3,7 @@
 usage: python -I tools/scenes/league-ab-motion.py [--check]
 
 Rewrites the generated block at the end of assets/css/internship-peek.css and
-the scene's user dots in experience.html. --check prints the timetable and
+the scene's user dots in work.html. --check prints the timetable and
 only verifies, writing nothing.
 
 One model drives everything, so nothing steps. The story ends about when
@@ -30,7 +30,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 CSS = ROOT / "assets" / "css" / "internship-peek.css"
-HTML = ROOT / "experience.html"
+HTML = ROOT / "work.html"
 
 ARMS = "abbabaababba"             # the random assignment, A or B per user
 FIRST, DEAL = 0.9, 0.25          # first deal (s) and the gap between deals

@@ -1,5 +1,5 @@
 // Serves dist/ the way GitHub Pages does: extensionless URLs such as
-// /experience resolve to experience.html. python -m http.server cannot, so
+// /work resolve to work.html. python -m http.server cannot, so
 // every navigation link 404s there. Usage: node tools/preview-server.mjs [port]
 import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';

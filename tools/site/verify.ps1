@@ -217,7 +217,9 @@ foreach ($journal in $modularJournals) {
     $journalSource = Get-Content -LiteralPath $journalSourcePath -Raw -Encoding UTF8
     if ($journalSource -match '<(?:!DOCTYPE|html|head|body)\b|<div id="main"|<footer id="footer"') { throw "$($journal.source) must contain journal content only, without a document shell." }
 }
-$pages = Get-ChildItem -LiteralPath $dist -Filter *.html -File | Where-Object { $_.Name -ne 'skills.html' }
+$pages = Get-ChildItem -LiteralPath $dist -Filter *.html -File | Where-Object { $_.Name -notin @('skills.html', 'experience.html') }
+$workRedirect = Get-Content -LiteralPath (Join-Path $dist 'experience.html') -Raw -Encoding UTF8
+if ($workRedirect -notmatch 'location\.replace\(' -or $workRedirect -notmatch '<meta http-equiv="refresh" content="0; url=work">' -or $workRedirect -notmatch '<a href="work">') { throw 'Keep old Work bookmarks and the no-script fallback.' }
 $skillsRedirect = Get-Content -LiteralPath (Join-Path $dist 'skills.html') -Raw -Encoding UTF8
 if ($skillsRedirect -notmatch '<meta http-equiv="refresh" content="0; url=projects">' -or $skillsRedirect -notmatch '<a href="projects">' -or $skillsRedirect -match 'education-grid|toolkit-card|skills-page.css') { throw 'The archived Skills URL must point to Projects, with a normal fallback link.' }
 if ((Get-Content -LiteralPath (Join-Path $dist 'sitemap.xml') -Raw -Encoding UTF8) -match '/skills(?:\.html)?</loc>') { throw 'The archived Skills URL is still in the sitemap.' }
@@ -250,7 +252,7 @@ $routeCssOwners = @{
     'travel-map-page.css' = @('travel.html')
     'travel-search.css' = @('travel.html')
     'travel-journal.css' = $journalPageNames
-    'experience-page.css' = @('experience.html')
+    'experience-page.css' = @('work.html')
     'projects.css' = @('projects.html')
     'personal-page.css' = @('personal.html')
     'gallery.css' = @($eventPageNames + $journalPageNames)
@@ -264,6 +266,7 @@ foreach ($page in $pages) {
     $leftoverMarker = [regex]::Match($html, '<!-- [A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+ -->')
     if ($leftoverMarker.Success) { throw "$($page.Name) still holds the build marker $($leftoverMarker.Value)." }
     $scan = [regex]::Replace($html, '<!--.*?-->', '', 'Singleline')
+    if ($scan -match 'href="(?:/)?experience(?:\.html)?(?:[?#][^"]*)?"') { throw "$($page.Name) should link straight to Work." }
     if ($scan -match 'href="(?:/)?skills(?:\.html)?(?:[?#][^"]*)?"') { throw "$($page.Name) still links to the archived Skills page." }
     if ($page.Name -eq '404.html') {
         if ($scan -match '\b(?:src|href)="(?![a-zA-Z][a-zA-Z0-9+.-]*:|/|#)[^"]+') {
@@ -284,7 +287,7 @@ foreach ($page in $pages) {
     # Only text-first pages preload Merriweather; on the homepage and the
     # photo-led pages it competed with the banner on slow phones (Nov 2026).
     $bodyFontPreload = $scan -match '<link rel="preload" href="assets/fonts/merriweather-300-latin\.woff2" as="font" type="font/woff2" crossorigin />'
-    $textFirstPage = @('experience.html', '404.html') -contains $page.Name
+    $textFirstPage = @('work.html', '404.html') -contains $page.Name
     if (-not $textFirstPage -and $bodyFontPreload) { throw "$($page.Name) must not preload the body font." }
     if ($textFirstPage -and -not $bodyFontPreload) { throw "$($page.Name) is missing the body-font preload." }
     # Oct 2026: the display font swaps in on every page's nav and headings and
@@ -300,7 +303,7 @@ foreach ($page in $pages) {
     if ($page.Name -eq 'index.html' -and $scan -match 'class="logo site-name"|<header id="header">') { throw "Homepage must flow directly from its full-screen opening without a redundant home control." }
     if ($page.Name -ne 'index.html' -and ($scan -match '<canvas id="nokey"|assets/js/canvas-background\.js')) { throw "$($page.Name) must not run the homepage background canvas." }
     if ($page.Name -ne 'index.html' -and $scan -match 'assets/js/game\.js') { throw "$($page.Name) must not load the homepage interaction bundle." }
-    if ($page.Name -ne 'experience.html' -and $scan -match 'assets/js/anomaly-peek\.js') { throw "$($page.Name) must not load the Work page's anomaly peek." }
+    if ($page.Name -ne 'work.html' -and $scan -match 'assets/js/anomaly-peek\.js') { throw "$($page.Name) must not load the Work page's anomaly peek." }
     foreach ($travelScript in @('travel-shortcuts.js', 'travel-rail.js', 'travel-chronology.js')) {
         $hasTravelScript = $scan -match [regex]::Escape((Get-DistAssetRef "assets/js/$travelScript"))
         if (($page.Name -eq 'travel.html') -ne $hasTravelScript) { throw "$travelScript must load only on Travel." }
@@ -381,7 +384,7 @@ foreach ($page in $pages) {
     # pagereveal listener exists before first paint. Since 8 Nov 2026 each tab
     # holds an icon and a label, and the active link carries aria-current.
     if ($page.Name -ne '404.html' -and [regex]::Matches($sharedNav.Value, '<li class="active"><a\b[^>]*\baria-current="(?:page|true)"[^>]*>(?:(?!</a>).)*</a><span class="nav-active-mark" aria-hidden="true"></span></li>').Count -ne 1) { throw "$($page.Name) must carry exactly one nav-active-mark and aria-current inside its active tab." }
-    if ([regex]::Matches($sharedNav.Value, '<svg class="nav-icon" data-icon="(?:index|experience|projects|personal|travel)"').Count -ne 5 -or $sharedNav.Value -notmatch 'class="site-mark__pulse"') { throw "$($page.Name) is missing the interactive header artwork." }
+    if ([regex]::Matches($sharedNav.Value, '<svg class="nav-icon" data-icon="(?:index|work|projects|personal|travel)"').Count -ne 5 -or $sharedNav.Value -notmatch 'class="site-mark__pulse"') { throw "$($page.Name) is missing the interactive header artwork." }
     if ([regex]::Matches($sharedNav.Value, '<li\b[^>]*><a\b[^>]*><svg class="nav-icon"[^>]*aria-hidden="true"').Count -ne 5) { throw "$($page.Name) must give every primary tab its hidden icon." }
     # Footer band (17 Nov 2026): five tabs, the current section's marked by the
     # build (no script), and no retired Contact strip.
@@ -464,7 +467,7 @@ if ($navSignatures.Count -ne 1) { throw "Generated pages do not share one consis
 
 $travel = Get-Content -LiteralPath (Join-Path $dist 'travel.html') -Raw -Encoding UTF8
 $homeHtml = Get-Content -LiteralPath (Join-Path $dist 'index.html') -Raw -Encoding UTF8
-$experience = Get-Content -LiteralPath (Join-Path $dist 'experience.html') -Raw -Encoding UTF8
+$experience = Get-Content -LiteralPath (Join-Path $dist 'work.html') -Raw -Encoding UTF8
 foreach ($detail in @('sp-complete', 'lg-beams', 'lgab-grid')) {
     if ([regex]::Matches($experience, 'class="' + $detail + '"').Count -ne 2) {
         throw "Missing $detail in the desktop or phone internship illustration. Run both tools/scenes apply scripts."
@@ -1277,7 +1280,7 @@ foreach ($mapTarget in $requiredMapTargets.GetEnumerator()) {
     if ($travelMapJs -notmatch [regex]::Escape($signature)) { throw "Travel map is missing direct section link: $signature" }
 }
 if ($homeHtml -notmatch 'class="portfolio-hero__cta"' -or $homeHtml -notmatch 'class="portfolio-hero__cta-icon icon line-icon--work"' -or $homeHtml -notmatch '<span class="portfolio-hero__cta-label">View selected work</span>') { throw "Homepage selected-work call to action is missing." }
-if ($homeHtml -notmatch 'href="experience#selected-work"') { throw "Homepage selected-work links should land above the portfolio cards." }
+if ($homeHtml -notmatch 'href="work#selected-work"') { throw "Homepage selected-work links should land above the portfolio cards." }
 if ($homeHtml -notmatch '(?s)<a href="projects" class="portfolio-hero__cta portfolio-hero__cta--projects">\s*<span class="portfolio-hero__cta-icon icon line-icon--projects" aria-hidden="true"></span>\s*<span class="portfolio-hero__cta-label">View projects</span>' -or [regex]::Matches($homeHtml, 'class="portfolio-hero__cta[ "]').Count -ne 2 -or $customCss -notmatch '(?s)@media screen and \(min-width: 981px\)\s*\{\s*#intro \.portfolio-hero__actions li\s*\{[^}]*width:\s*3rem[^}]*\}\s*#intro \.portfolio-hero__actions li:first-child\s*\{[^}]*justify-content:\s*flex-end') { throw "Homepage hero must keep its two calls to action, selected work then Projects, each opening outwards from a fixed slot." }
 if ($customCss -match '\.intro-swipe::after' -or $gameJs -match 'initHeroSnap|window\.scroll(To|By)\(' -or $gameJs -notmatch 'function initIntroSwipe') { throw "Home should animate About in normal flow and leave scrolling to the visitor." }
 if ($homeHtml -notmatch '<body class="is-preload page-home">' -or $homeHtml -match 'page-index|hero-signal|hero-capabilities' -or $homeHtml -match 'class="logo site-name"|<header id="header">') { throw "Homepage must retain the clean hero while using the full-screen page scope without a redundant home header." }
@@ -1447,7 +1450,7 @@ if ($customCss -match 'personal-event-card__image--brawl' -or $customCss -match 
 if ($personal -notmatch '<img src="images/personal/cats-banner\.webp" style="--focus-y: 15%"') { throw "The cats banner must keep both faces balanced in the mobile crop." }
 if ($homeHtml -match 'class="site-pager') { throw 'Home already links to Work in its section list.' }
 $primaryPagers = @{
-    'experience.html' = @('site-pager__link--previous" href="index#about-me"', '>Projects &#8594;</strong>')
+    'work.html' = @('site-pager__link--previous" href="index#about-me"', '>Projects &#8594;</strong>')
     'projects.html' = @('&#8592; Work</strong>', '>Personal &#8594;</strong>')
     'personal.html' = @('&#8592; Projects</strong>', 'href="travel"')
     'travel.html' = @('href="personal"', '&#8592; Personal</strong>')
@@ -1476,6 +1479,7 @@ $privateArtifacts = Get-ChildItem -LiteralPath $dist -Recurse -File | Where-Obje
 }
 if ($privateArtifacts.Count -gt 0) { throw "Private resume or credential files were published: $($privateArtifacts.Name -join ', ')" }
 $sitemap = Get-Content -LiteralPath (Join-Path $dist 'sitemap.xml') -Raw -Encoding UTF8
+if ($sitemap -notmatch '<loc>https://nicholaswan\.me/work</loc>' -or $sitemap -match '/experience(?:\.html)?</loc>') { throw 'Only /work belongs in the sitemap.' }
 if ($sitemap -match 'https://nicholaswan\.me/resume') { throw "Sitemap still exposes the Resume page." }
 if ($sitemap -match 'https://nicholaswan\.me/cats') { throw "Sitemap still exposes the retired cats page." }
 foreach ($retiredPage in @('experience_captqr', 'experience_guco', 'experience_ndu')) {

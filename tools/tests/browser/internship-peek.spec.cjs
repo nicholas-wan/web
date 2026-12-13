@@ -9,7 +9,7 @@ test('phone diagrams leave space for the opening and finish before the reading p
     isMobile: true, hasTouch: true, reducedMotion: 'no-preference'
   });
   const page = await context.newPage();
-  await page.goto('/experience');
+  await page.goto('/work');
   for (const company of ['shopee', 'league', 'league-ab']) {
     const root = peek(page, company);
     await chip(root).evaluate(button => button.scrollIntoView({ block: 'center', behavior: 'instant' }));
@@ -31,7 +31,7 @@ test('phone diagrams leave space for the opening and finish before the reading p
 });
 
 test('Cyber Detection charts align with both outside edges of the three tiles', async ({page}) => {
-  await page.goto('/experience');
+  await page.goto('/work');
   const chips = page.locator('.anomaly-peek__chip');
   for (const width of [1920, 1366, 1024, 768, 390]) {
     await page.setViewportSize({width, height: 960});
@@ -50,7 +50,7 @@ test('Cyber Detection charts align with both outside edges of the three tiles', 
 
 test('internship peeks: hover previews, click pins, focus drops a foreign pin, Escape closes, reduced motion holds the final frame',async({page})=>{
  await page.emulateMedia({reducedMotion:'no-preference'});
- await page.goto('/experience');
+ await page.goto('/work');
  const shopee=peek(page,'shopee'),league=peek(page,'league');
  await chip(shopee).hover();
  await expect(chip(shopee)).toHaveAttribute('aria-expanded','true');
@@ -233,7 +233,7 @@ test('internship peeks: hover previews, click pins, focus drops a foreign pin, E
 test('phone internship peeks open inline, swap on one tap, and keep the thumbnail inside its pill',async({page})=>{
  for(const width of [390,360]){
   await page.setViewportSize({width,height:844});
-  await page.goto('/experience');
+  await page.goto('/work');
   const shopee=peek(page,'shopee'),league=peek(page,'league');
   await chip(shopee).click();
   await expect(chip(shopee)).toHaveAttribute('aria-expanded','true');
@@ -270,7 +270,7 @@ test('agentic hunt shows evidence before review and explains uncertainty without
  await page.emulateMedia({reducedMotion:'no-preference'});
  for(const width of [1366,900]){
   await page.setViewportSize({width,height:844});
-  await page.goto('/experience');
+  await page.goto('/work');
   const root=peek(page,'agentic'), c=card(root), scene=c.locator('.ag-scene');
   if(width < 981) await chip(root).click();
   await expect(c).toHaveClass(/is-playing/);
@@ -322,7 +322,7 @@ test('agentic AI chart docks on desktop: a click unfolds it in the flow without 
  const root=peek(page,'agentic'), c=card(root), next=page.locator('#cloud-analytics');
  await page.setViewportSize({width:1440,height:900});
  await page.emulateMedia({reducedMotion:'no-preference'});
- await page.goto('/experience');
+ await page.goto('/work');
  const docTop=loc=>loc.evaluate(e=>e.getBoundingClientRect().top+scrollY);
  await expect(c).toHaveClass(/is-open/);
  await expect(chip(root)).toBeHidden();
@@ -416,7 +416,7 @@ test('the Work walkthrough follows layout changes without overriding a desktop d
  const root=peek(page,'agentic'), c=card(root);
  const resize=width=>page.setViewportSize({width,height:960});
  await resize(390);
- await page.goto('/experience');
+ await page.goto('/work');
  await chip(root).click();
  await c.getByRole('button',{name:'Next'}).click();
  await expect(c.locator('.ag-step:visible')).toHaveCount(1);
@@ -443,7 +443,7 @@ test('agentic AI chart: phones and touch tablets keep the inline card, with no c
  for(const [width,height] of [[390,844],[768,1024]]){
   const ctx=await browser.newContext({baseURL:test.info().project.use.baseURL,viewport:{width,height},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
   const page=await ctx.newPage();
-  await page.goto('/experience');
+  await page.goto('/work');
   const root=peek(page,'agentic'), c=card(root);
   await chip(root).tap();
   await expect(c).toHaveClass(/is-open/);
@@ -463,7 +463,7 @@ test('phone walkthrough animates only the selected step and keeps controls in pl
  for (const [width,height,reducedMotion] of [[320,568,'no-preference'],[375,548,'reduce'],[390,844,'no-preference']]){
   await page.setViewportSize({width,height});
   await page.emulateMedia({reducedMotion});
-  await page.goto('/experience');
+  await page.goto('/work');
   const root=peek(page,'agentic'), c=card(root);
   await chip(root).click();
   const reduced=reducedMotion==='reduce';
@@ -514,7 +514,7 @@ test('desktop walkthrough pauses while outside the viewport',async({page})=>{
  const root=peek(page,'agentic'), c=card(root), scene=c.locator('.ag-scene');
  await page.setViewportSize({width:1366,height:768});
  await page.emulateMedia({reducedMotion:'no-preference'});
- await page.goto('/experience');
+ await page.goto('/work');
  const count=state=>scene.evaluate((e,s)=>e.getAnimations({subtree:true}).filter(a=>a.animationName&&a.playState===s).length,state);
  await expect.poll(()=>count('running')).toBeGreaterThan(0);
  await page.evaluate(()=>scrollTo(0,document.documentElement.scrollHeight));
@@ -526,7 +526,7 @@ test('desktop walkthrough pauses while outside the viewport',async({page})=>{
 
 test('phone charts stay open while the page scrolls and a finger lands elsewhere; the chip closes them',async({page})=>{
  await page.setViewportSize({width:390,height:844});
- await page.goto('/experience');
+ await page.goto('/work');
  const touchDown=()=>page.evaluate(()=>document.querySelector('#main').dispatchEvent(new PointerEvent('pointerdown',{pointerType:'touch',bubbles:true})));
  for(const company of ['shopee','league','league-ab','agentic']){
   const root=peek(page,company);
@@ -551,7 +551,7 @@ test('phone charts stay open while the page scrolls and a finger lands elsewhere
 });
 
 test('internship rows invite a hover (or a tap on phones), and the first chip of each row breathes whenever its charts are closed',async({page})=>{
- await page.goto('/experience');
+ await page.goto('/work');
  const hints=page.locator('.case-study--internship .internship-demo-hint');
  await expect(hints).toHaveCount(2);
  await expect(hints.first()).toHaveText('Hover the chart to see it in action',{useInnerText:true});
@@ -588,7 +588,7 @@ test('internship rows invite a hover (or a tap on phones), and the first chip of
 
 test('smart zoom: a click near the bottom eases the whole card into view, keeps the chip on screen, and hover never scrolls',async({page})=>{
  await page.setViewportSize({width:1366,height:768});
- await page.goto('/experience');
+ await page.goto('/work');
  const lower=async loc=>{await loc.evaluate(e=>{const r=e.getBoundingClientRect();scrollBy(0,r.bottom-(innerHeight-120));});await page.waitForTimeout(150);};
  for(const [chipSel,cardSel] of [['[data-company="shopee"] button','#shopee-demo-card'],['[data-company="league-ab"] button','#league-ab-card'],['[data-peek="series"]','#anomaly-card-series']]){
   const c=page.locator(chipSel);
@@ -608,7 +608,7 @@ test('smart zoom: a click near the bottom eases the whole card into view, keeps 
 });
 
 test('Work pairs the role with the story on desktop and brings the demo forward on phones',async({page})=>{
- await page.goto('/experience');
+ await page.goto('/work');
  await page.evaluate(()=>document.fonts.ready);
  await page.locator('#agentic-demo-card .ag-close').click();
  await expect(page.locator('#agentic-demo-card')).toBeHidden();
@@ -636,7 +636,7 @@ test('Work pairs the role with the story on desktop and brings the demo forward 
 });
 
 test('each preview glow follows its trigger corners across layout changes',async({page})=>{
- await page.goto('/experience');
+ await page.goto('/work');
  for (const width of [1366,981,980,390,320]){
   await page.setViewportSize({width,height:840});
   const buttons=await page.locator('.peek-glow').evaluateAll(glows=>glows.map(glow=>{
@@ -653,7 +653,7 @@ test('each preview glow follows its trigger corners across layout changes',async
 });
 
 test('companies lead internship rows and Shopee matches one League tile',async({page})=>{
- await page.goto('/experience');
+ await page.goto('/work');
  await page.evaluate(()=>document.fonts.ready);
  for (const width of [320,390,768,980,1100,1101,1366,1920]){
   await page.setViewportSize({width,height:850});

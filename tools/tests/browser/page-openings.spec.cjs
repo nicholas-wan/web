@@ -1,7 +1,7 @@
 const { test, expect } = require('@playwright/test');
 
 const openings = [
-  ['/experience', '.portfolio-headline h1'],
+  ['/work', '.portfolio-headline h1'],
   ['/projects', '.portfolio-headline h1'],
   ['/personal', '.personal-timeline__intro h1'],
   ['/travel', '.travel-atlas__header h1']
@@ -54,7 +54,7 @@ for (const width of [320, 375, 1366]) {
 for (const width of [320, 375, 768, 1024, 1366, 1920]) {
   test(`internship entries contain text and keep descriptions with tags at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto('/experience');
+    await page.goto('/work');
     await page.evaluate(() => document.fonts.ready);
     await page.locator('.internship-group').scrollIntoViewIfNeeded();
     const cards = await page.locator('.case-study--internship').evaluateAll(items => items.map(card => {
