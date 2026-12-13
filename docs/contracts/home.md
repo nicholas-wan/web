@@ -24,7 +24,7 @@ Part of the site's behaviour contracts: recorded UX decisions that are intention
 - Reduced motion scrolls plainly. Never reintroduce CSS mandatory snap (unslowable, fights the About swipe).
 - Hero: name, scrambling headline, support line, selected-work CTA, Projects CTA (`View projects`, the nav's `</>`).
   - Desktop: each circle sits in a fixed 3rem slot and opens outwards, the first to the left with its icon on the right, the second to the right. Never let one push the other: a pill that shoved its neighbour slid it out from under a pointer moving across.
-  - Approved 12 Dec 2026. Use a mint Work circle and outlined Projects circle with captions below. At 980px and below show rounded, labelled pills with the arrow and code icons, stacked on phones.
+  - Updated 13 Dec 2026. Keep Work and Projects as circles with captions below. At 980px and below show rounded, labelled pills with the arrow and code icons, stacked on phones. Give Work a translucent teal fill, fine border and mint icon so the name and headline stay prominent. Keep Projects outlined.
   - 13 Dec 2026. The two circles reuse the header's briefcase and code gestures on hover, keyboard focus or press. Keep the original masks for visitors without JavaScript. On phones give the existing Work arrow one short nudge and spread the Projects brackets. Keep the labels and fixed slots in place, and leave the artwork still under reduced motion.
   - Headline: `I build agentic AI products for real-world security operations.`
   - Support: `Product direction · DSTA`
@@ -51,3 +51,4 @@ Part of the site's behaviour contracts: recorded UX decisions that are intention
 
 - 13 Dec 2026. On portrait screens up to 980px wide and at least 560px high, a small portrait below the two hero actions links to About. Reuse the album cover with identical responsive sources, keep the link clear of the canvas targets and preserve the two main actions. Each album caption opens the journal chapter for its photo. Update the destination together with the caption, including when reversing a swipe. The About faces use the subsets generated from the source text by `tools/fonts/subset-home.py`.
 - 13 Dec 2026. Keep the About me link unboxed with a 32px circular face crop, a fine mint ring, a 14px sentence-case label and a straight mint down arrow. Preserve a 48px minimum tap height and a visible focus outline.
+- 13 Dec 2026. The portrait link scrolls smoothly to the About article using native fragment navigation. Keep the instant jump for reduced motion, the #about-me URL and browser Back behaviour.

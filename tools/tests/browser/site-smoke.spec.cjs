@@ -960,6 +960,19 @@ test('Mobile defers distant photos without moving the destination when it loads'
   await page.close();
 });
 
+test('The phone About link scrolls smoothly and keeps native Back navigation', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/index');
+  const about = page.locator('#about-me');
+  await page.locator('.hero-about').click();
+  await expect(page).toHaveURL(/#about-me$/);
+  await expect(page.locator('html')).toHaveCSS('scroll-behavior', 'smooth');
+  await expect.poll(() => about.evaluate(el => Math.abs(el.getBoundingClientRect().top))).toBeLessThan(2);
+  await page.goBack();
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeLessThan(2);
+});
+
 test('The phone portrait opens the album and the caption opens its chapter', async ({ page }) => {
   for (const [width, height] of [[320, 568], [390, 844]]) {
     await page.setViewportSize({ width, height });
@@ -975,6 +988,7 @@ test('The phone portrait opens the album and the caption opens its chapter', asy
     const actions = await page.locator('.portfolio-hero__actions').boundingBox();
     expect(target.y).toBeGreaterThan(actions.y + actions.height);
     await portrait.click();
+    await expect(page.locator('html')).toHaveCSS('scroll-behavior', 'auto');
     await expect(page.locator('.album-journal')).toBeInViewport();
     expect(await page.locator('.hero-about img,.album-frame img:first-child').evaluateAll(
       imgs => imgs[0].currentSrc === imgs[1].currentSrc)).toBe(true);

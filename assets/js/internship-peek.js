@@ -137,7 +137,8 @@
       });
       back.disabled = n === 0;
       count.textContent = (n + 1) + ' of ' + steps.length;
-      next.textContent = n === steps.length - 1 ? 'Done' : 'Next';
+      next.innerHTML = n === steps.length - 1 ? 'Done' :
+        'Next<svg aria-hidden="true" width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10h14m-6-6 6 6-6 6"/></svg>';
     }
     function visit(n) { show(n); play(r, true); }
     back.onclick = () => { if (index) visit(index - 1); };

@@ -77,10 +77,12 @@ test('phone diagrams leave space for the opening and finish before the reading p
 test('Cyber Detection charts align with both outside edges of the three controls', async ({page}) => {
   await page.goto('/work');
   const chips = page.locator('.anomaly-peek__chip');
-  for (const width of [1920, 1366, 1024, 768, 390, 320]) {
+  for (const width of [1920, 1366, 1024, 768, 430, 412, 390, 320]) {
     await page.setViewportSize({width, height: 960});
     const row = page.locator('.anomaly-peek');
-    await expect(row.locator('.anomaly-peek__mini:visible')).toHaveCount(width >= 981 ? 3 : 0);
+    const thumbnails = row.locator('.anomaly-peek__mini:visible');
+    await expect(thumbnails).toHaveCount(3);
+    await expect(thumbnails.first()).toHaveCSS('height', width >= 981 ? '22px' : '18px');
     const height = (await row.boundingBox()).height;
     for (const key of ['site', 'series', 'graph']) {
       await page.locator('[data-peek="' + key + '"]').click();
@@ -541,6 +543,9 @@ test('phone walkthrough animates only the selected step and keeps controls in pl
    const steps=c.locator('.ag-step');
    for(let i=0;i<3;i++)await expect(steps.nth(i)).toBeVisible({visible:n===i});
    await expect(c.locator('.hunt-steps span')).toHaveText((n+1)+' of 3');
+   await expect(next).toHaveAccessibleName(n===2?'Done':'Next');
+   await expect(next.locator('svg')).toHaveCount(n===2?0:1);
+   expect((await next.boundingBox()).height).toBeGreaterThanOrEqual(44);
    const states=()=>steps.evaluateAll(nodes=>nodes.map(step=>step.getAnimations({subtree:true}).some(a=>a.playbackRate===.8)));
    await expect.poll(states).toEqual([0,1,2].map(i=>!reduced&&i===n));
    const hidden=c.locator('.ag-step[aria-hidden=true]');
