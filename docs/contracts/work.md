@@ -2,6 +2,8 @@
 
 The Work page: case studies, anomaly charts, internship peeks and the Agentic AI glance chart.
 
+- 13 Dec 2026. Keep the compounds “on-premises” and “red-team” together with nonbreaking hyphens in the DSTA write-up. On phones, balance the closing paragraph. The phishing caption calls out the hyphen and tilted tick within the existing chart height.
+
 - 13 Dec 2026. Publish `work.html` at `/work`. The menu, footer and adjacent pages link directly to Work. Home opens `work#selected-work`. The build keeps `/experience` and `/experience.html` as redirects for older bookmarks, preserving queries and case-study fragments with JavaScript. Keep the no-script link and refresh to the Work page.
 
 - 13 Dec 2026. On screens up to 736px, the Shopee, League risk and League A/B diagrams give the opening card 350 ms before playing their tracks at 85% of desktop duration. Scale the delays and durations together to keep the labels attached to their targets. Keep the result readable through the replay pause and show it immediately for reduced motion.

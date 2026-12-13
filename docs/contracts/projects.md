@@ -2,6 +2,8 @@
 
 The Projects page: the dark showcase, the four live demos and their companion devices.
 
+- 13 Dec 2026. The shortcuts above the demos open the named view on every tap. View courts uses the Courts message even if the current pin is Tab. Check essentials leaves Last call on when pressed twice. Keep both controls inside the demos independent. Clip the SquashBot racket to the round avatar and use a deep brown behind the white Nag-bot reply labels.
+
 - 13 Dec 2026. Match the new Mini Apps in the two bot projects. SquashBot uses a Courts pin, calendar tiles and occupancy dots. Joining and leaving update both screens and provide Undo. Keep the compact board and use the current gallery of court availability, private messages and bookings. Nag-bot leads with a due count. Its half sheet groups the illustrated chores by urgency and shows shared credit in Stats. The preset chores and one sample week keep the demo local.
 - 13 Dec 2026. On Finance, the month arrows, selector, categories and charges follow the same sample statement. The current balance and current alert stay anchored to the latest month. Wealth shows the asset and liability bands behind the net-worth total. The data is fictional. Keep the chart operable by keyboard and hide the slider value and legend amounts from screen readers when masking is on.
 - Load the Packing phone script and styles together near the demo or on intent. Keep the companion laptop on its existing wide-screen path.

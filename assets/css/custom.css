@@ -598,6 +598,17 @@
 
 @media (max-width: 600px) {
   .notfound .homepage-links { grid-template-columns: 1fr; }
+  .notfound .homepage-link { position: relative; padding: 10px 2.5rem 10px 1rem; }
+  .notfound .homepage-link__label { line-height: 1.25; }
+  .notfound .homepage-link__desc { line-height: 1.4; }
+  .notfound .homepage-link__desc [aria-hidden] {
+    position: absolute;
+    right: 1rem;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--color-brand-700);
+    font-size: 1.15rem;
+  }
 }
 
 /* The nav's line icons (partials/site-navigation.html, same paths and
@@ -7829,6 +7840,8 @@ body.lightbox-open {
   .page-experience .case-study--work .case-study__tags { grid-row: 6; }
 }
 @media screen and (max-width: 736px) {
+  .page-experience #agentic-ai .case-study__writeup-body + p { text-wrap: balance; }
+
   /* Earlier-projects box: .page-experience out-ranks the route bundle's
      desktop rules, which load after this shared file and otherwise win the
      tie. The 1.15rem side margin sits on the same gutter as the compact
@@ -8686,16 +8699,36 @@ body.page-home #nav {
   body.page-personal #return-to-top { display: none !important; }
   .personal-timeline-page > .personal-timeline { padding: 2rem 1rem 2.5rem !important; }
   .personal-timeline__intro { margin-bottom: 1.5rem; text-align: left; }
-  .personal-timeline__intro p { text-align: left; }
+  .personal-timeline__intro p { text-align: left; text-wrap: balance; }
   .personal-timeline__years { --rail: .65rem; padding-bottom: 2.5rem; }
-  .personal-timeline__line { bottom: 0; }
-  .personal-timeline-year > h2,
-  .personal-timeline__beginning {
+  .personal-timeline__line { bottom: .65rem; }
+  .personal-timeline-year > h2 {
     margin: 0;
     left: 0;
     transform: none;
     font-size: 1.5rem;
     padding: .3rem .5rem .3rem 0;
+  }
+  .personal-timeline__beginning {
+    left: 0;
+    transform: none;
+    padding: 0 0 0 1.7rem;
+    background: transparent;
+    color: var(--color-brand-700);
+    font: 700 .92rem/1.4 var(--font-display);
+    letter-spacing: .04em;
+  }
+  .personal-timeline__beginning::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: var(--rail);
+    transform: translate(-50%, -50%);
+    width: .72rem;
+    height: .72rem;
+    background: white;
+    border: 2px solid;
+    border-radius: 50%;
   }
   .personal-timeline-year__events { padding: .85rem 0 1.65rem; gap: 2.25rem; }
   .personal-timeline-event { padding-left: 2.45rem; }
@@ -9305,6 +9338,8 @@ body.page-home #nav {
     padding-right: 3rem;
     font-size: max(16px, 1rem);
   }
+
+  .photo-search__input:placeholder-shown { padding-right: 1rem; }
 
   .photo-search__clear {
     right: 0;

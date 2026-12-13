@@ -1,5 +1,7 @@
 # Travel page contracts
 
+- 13 Dec 2026. On phones the empty search field gives the hint the full available width. Reserve space for the 3rem clear button once the visitor enters text.
+
 ## Approved motion review · 12 December 2026
 
 - Cap procedural paints at about 30 per second even during the phone entrance burst. Stop sampling held clocks. The rail signals rewinds and resumes so the wake follows subsequent crossings even when the previous CSS animation already finished. Share one noise table across both water scenes and their enlarged views.

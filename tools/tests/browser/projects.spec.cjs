@@ -654,8 +654,22 @@ test('The four demo shortcuts open their advertised views and leave reset availa
       const app = page.locator('#' + id);
       const shortcut = app.locator('.pj-try');
       if (id === 'finance-tracker') await expect(shortcut).toHaveText('View sample data');
+      if (id === 'squashbot') {
+        await app.locator('[data-pin]').click();
+        await expect(app.locator('.sq-pinbtn')).toHaveAttribute('data-mini', 'tab');
+      }
       await shortcut.click();
       await expect(app.locator(result)).toBeVisible();
+      if (id === 'squashbot') {
+        await expect(app.locator('[data-mk="courts"]')).toHaveAttribute('aria-pressed', 'true');
+        await expect(app.locator('.sq-pinbtn')).toHaveAttribute('data-mini', 'tab');
+      } else if (id === 'travel-packing') {
+        await shortcut.click();
+        await expect(app.locator(result)).toBeVisible();
+        await app.locator('.pk-lc').click();
+        await expect(app.locator(result)).toBeHidden();
+        await shortcut.click();
+      }
       await expect(app.locator('.app-demo')).toBeInViewport({ ratio: .95 });
       await app.locator('.app-demo__reset').click();
       await expect(app.locator(result)).toBeHidden();

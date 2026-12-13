@@ -2,6 +2,8 @@
 
 Navigation, the bar and footer, page transitions, tokens, fonts and other behaviour every page shares.
 
+- 13 Dec 2026. Keep all four recovery links visible on a 320 × 568 phone at default text size. Each 404 link uses two lines with an arrow centred at the right edge.
+
 Part of the site's behaviour contracts: recorded UX decisions that are intentional constraints. Read the README's [Owner preferences](../../README.md#owner-preferences) and [Dead ends](../../README.md#dead-ends-and-hidden-dependencies) first, and [site-wide.md](site-wide.md) for anything shared. Moved word for word from the README on 26 Nov 2026.
 
 - Tab-page openings (approved 18 Oct 2026): matching left-aligned serif title scale, teal eyebrows, top spacing and gutters on Work, Personal and Travel. Work stays visible on phones; Personal is left-aligned; Travel opens on plain white. Desktop titles retain their glide. From 12 Dec 2026, desktop Travel aligns its title to the wider five-column journal grid. The opening uses 2rem of top padding above 980px, reduced to 1.5rem on screens up to 800px tall so the second row fits.
