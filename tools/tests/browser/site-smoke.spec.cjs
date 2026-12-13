@@ -457,6 +457,18 @@ test('header artwork responds once per hover or press, respects reduced motion a
   for (const icon of await icons.all()) {
     const link = icon.locator('..');
     const before = await link.boundingBox();
+    // Capture the real hover at its start. A busy runner can take longer
+    // than the entire gesture to return from hover() and read its tracks.
+    await icon.evaluate(el => {
+      const observer = new MutationObserver(() => {
+        if (!el.classList.contains('is-moving')) return;
+        observer.disconnect();
+        for (const track of el.getAnimations({ subtree: true })) {
+          if (track instanceof CSSAnimation) track.playbackRate = 0;
+        }
+      });
+      observer.observe(el, { attributes: true, attributeFilter: ['class'] });
+    });
     await link.hover();
     await expect(icon).toHaveClass(/is-moving/);
     const contact = contactTracks[await link.getAttribute('aria-label')];
@@ -468,6 +480,7 @@ test('header artwork responds once per hover or press, respects reduced motion a
     const played = await icon.evaluate(async el => {
       const animations = () => el.getAnimations({subtree:true}).filter(a => !(a instanceof CSSTransition));
       const tracks = animations();
+      for (const track of tracks) track.playbackRate = 4;
       await Promise.all(tracks.map(a => a.finished));
       return tracks.length > 1 && animations().length === 0;
     });
@@ -613,6 +626,12 @@ test('the About album dissolves between photos, follows a swipe, and swaps at on
   expect(await page.locator('.album-frame img').evaluateAll(es => es.map(e => [getComputedStyle(e).opacity, e.getAnimations().length]))).toEqual([['0', 0], ['0', 0], ['0', 0], ['1', 0]]);
   // The card icons answer the mouse.
   const marks = page.locator('.homepage-link');
+  // Keep the short reveal available until we sample both intermediate frames.
+  await marks.first().evaluate(link => {
+    link.addEventListener('pointerenter', () => {
+      for (const transition of link.querySelector('.mark-hairs').getAnimations()) transition.pause();
+    }, { once: true });
+  });
   await marks.nth(0).hover();
   // Check the transition itself. A swap to the final icon also passes a resting pose check.
   const reveal = await page.locator('.mark-hairs').evaluate(ticks => {
@@ -622,6 +641,7 @@ test('the About album dissolves between photos, follows a swipe, and swaps at on
       const style = getComputedStyle(ticks);
       return [Number(style.opacity), parseFloat(style.strokeDasharray)];
     });
+    transitions.forEach(a => a.play());
     return samples;
   });
   expect(reveal[0][0]).toBeLessThan(reveal[1][0]);
