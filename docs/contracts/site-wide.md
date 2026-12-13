@@ -82,3 +82,5 @@ Part of the site's behaviour contracts: recorded UX decisions that are intention
 
 - 12 Dec 2026. Show Email, GitHub and LinkedIn alongside their icons in the phone menu and wherever the footer appears. Keep the full contact targets and use text colour alone for footer hover. Desktop nav uses brighter inactive tab and contact text. Personal now opens with photos in the shared gutters.
 - Shared navigation, 12 Dec 2026. Bound the section links to their labels with enough outer padding for touch. Leave the centre clear. Give each footer tab at least 44px of height and underline the current one. Keep a scrollbar gutter only where one already exists when opening the menu. On narrow layouts the return button clears the page while reading down and returns on an upward swipe where the route allows it.
+
+- 13 Dec 2026. The temporary `preparing-photos` class also covers the small-screen timeline and Projects feature rows. Keep the DOMContentLoaded fallback so a failed footer script still leaves native lazy images available.

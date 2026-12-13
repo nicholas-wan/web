@@ -191,6 +191,7 @@
       });
       controls.querySelector('small').textContent = 'Photo ' + (index + 1) + ' of ' + pictures.length + '. ';
       caption.textContent = photo.dataset.caption;
+      caption.parentElement.href = photo.dataset.journal;
     }
 
     // Fade one layer over an opaque base. The incoming picture always
@@ -313,7 +314,7 @@
       if (drag) dropDrag(false);
       start = null;
       suppressClick = false;
-      if (!event.isPrimary || event.button !== 0 || event.target.closest('button')) return;
+      if (!event.isPrimary || event.button !== 0 || event.target.closest('a, button')) return;
       start = { id: event.pointerId, x: event.clientX, y: event.clientY,
         at: event.timeStamp, width: frame.offsetWidth, farthest: 0 };
       frame.setPointerCapture(event.pointerId);

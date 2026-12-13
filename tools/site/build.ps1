@@ -662,8 +662,8 @@ function Add-SectionIntro([string]$Markup, [string]$Slug) {
         'projects' {
             # Discard source indentation while preserving whitespace between inline elements.
             $Markup = $Markup -replace '(?m)^[ \t]+', ''
-            $projects = foreach ($tab in [regex]::Matches($Markup, '(?s)<button class="app-rail__tab"[^>]*aria-controls="(?<id>[^"]+)"[^>]*data-icon="(?<icon>[^"]+)"><svg [^>]*>.*?</svg><span><b>(?<title>[^<]+)</b>')) {
-                '<li><a href="#' + $tab.Groups['id'].Value + '"><img alt="App icon" aria-hidden="true" width="24" height="24" src="' + $tab.Groups['icon'].Value + '">' + $tab.Groups['title'].Value + '<i aria-hidden="true">&#8250;</i></a></li>'
+            $projects = foreach ($tab in [regex]::Matches($Markup, '(?s)<button class="app-rail__tab"[^>]*data-invite="(?<invite>[^"]+)"[^>]*aria-controls="(?<id>[^"]+)"[^>]*data-icon="(?<icon>[^"]+)"><svg [^>]*>.*?</svg><span><b>(?<title>[^<]+)</b>')) {
+                '<li><a href="#' + $tab.Groups['id'].Value + '"><img alt="App icon" aria-hidden="true" width="24" height="24" src="' + $tab.Groups['icon'].Value + '"><span>' + $tab.Groups['title'].Value + '</span><small aria-hidden="true">' + $tab.Groups['invite'].Value + ' &#8594;</small></a></li>'
             }
             if (-not $projects) { throw 'Projects picker has no app tabs.' }
             $picker = '<nav class="projects-picker" aria-label="Projects"><ul class="pj-go">' + ($projects -join '') + '</ul></nav>'

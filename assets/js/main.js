@@ -372,12 +372,18 @@
 
   // The hero text (name to CTA), from the glyphs and buttons, not their block
   // boxes: nothing is drawn across it. HB: the hero's foot (the desktop bar is below).
-  var box = null;
+  var box = null, about = null;
   function measureText() {
     var intro = document.getElementById('intro');
     var parts = intro ? intro.querySelectorAll('h1, [data-scramble-source], .portfolio-hero__scramble-support, .portfolio-hero__cta') : [];
     var c = canvas.getBoundingClientRect();
     HB = intro ? Math.min(H || c.height, intro.getBoundingClientRect().bottom - c.top) : H;
+    // Keep tappable points clear of the small portrait without extending
+    // the main exclusion box over the entire lower half of the phone.
+    var link = intro && intro.querySelector('.hero-about');
+    var bounds = link && link.getBoundingClientRect();
+    about = bounds && bounds.width ? { left: bounds.left - c.left - 8, right: bounds.right - c.left + 8,
+      top: bounds.top - c.top - 8, bottom: bounds.bottom - c.top + 8 } : null;
     if (!parts.length) { box = null; return; }
     var l = 1e5, t = 1e5, r = -1e5, btm = -1e5;
     Array.prototype.forEach.call(parts, function (el) {
@@ -437,6 +443,7 @@
   // A threat sits where the lens can open fully on it: clear of text, edges and bar.
   function fits(x, y) {
     var m = compactCanvas ? 30 : 56;
+    if (about && x > about.left && x < about.right && y > about.top && y < about.bottom) return false;
     return boxDist(x, y) > LR * 0.85 && x > m && x < W - m && y > m && y < Math.min(H, HB || H) - Math.max(m, LR * 0.45);
   }
   // A free spot well apart from the others; half of them (all on touch) on the drift.

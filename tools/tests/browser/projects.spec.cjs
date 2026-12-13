@@ -573,7 +573,11 @@ test('More features draws larger pictures, keeps a phone on every card, and page
     await page.goto('/projects');
     const more = page.locator('#squashbot .app-more'), nav = more.locator('.mf-nav'), cards = more.locator('li');
     await expect(cards).toHaveCount(3);
-    const img = await cards.first().locator('img').boundingBox();
+    // A distant phone screenshot reserves space until the row approaches.
+    await more.scrollIntoViewIfNeeded();
+    const picture = cards.first().locator('img');
+    await expect(picture).toBeVisible();
+    const img = await picture.boundingBox();
     if (!pages) {
       // Three across inside the column, each picture filling its card.
       await expect(nav).toBeHidden();
@@ -586,7 +590,6 @@ test('More features draws larger pictures, keeps a phone on every card, and page
       expect(img.width).toBeLessThanOrEqual(290);
       expect((await cards.nth(1).boundingBox()).x).toBeLessThan(width);
     }
-    await more.scrollIntoViewIfNeeded();
     await expect(nav).toBeVisible();
     const count = nav.locator('span'), [prev, next] = [nav.getByRole('button', { name: 'Previous features' }), nav.getByRole('button', { name: 'Next features' })];
     await expect(count).toHaveText(`1 / ${pages}`);
@@ -775,4 +778,29 @@ test('Tab icons move once on hover or keyboard focus and respect reduced motion'
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await tabs.nth(3).hover();
   expect(await motion(tabs.nth(3))).toEqual([]);
+});
+
+test('Phone picker shows four illustrated actions before the first feature screenshots', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const images = [];
+  page.on('request', r => { if (r.resourceType() === 'image') images.push(new URL(r.url()).pathname); });
+  await page.route('**/main.js*', async route => {
+    await new Promise(resolve => setTimeout(resolve, 300));
+    await route.continue();
+  });
+  await page.goto('/projects');
+  await page.evaluate(() => document.fonts.ready);
+  const actions = page.locator('.pj-go a');
+  await expect(actions).toHaveCount(4);
+  for (const action of await actions.all()) {
+    await expect(action).toBeInViewport({ ratio: 1 });
+    await expect(action.locator('small')).toBeVisible();
+  }
+  expect(images.filter(url => url.endsWith('picker-scenes.svg'))).toHaveLength(1);
+  expect(images.some(url => /squashbot-(mini|slots)/.test(url))).toBe(false);
+  const feature = page.locator('#squashbot .app-more li').first();
+  const height = await feature.evaluate(e => e.offsetHeight);
+  await feature.scrollIntoViewIfNeeded();
+  await expect.poll(() => feature.locator('img').evaluate(e => e.naturalWidth)).toBeGreaterThan(0);
+  expect(await feature.evaluate(e => e.offsetHeight)).toBe(height);
 });

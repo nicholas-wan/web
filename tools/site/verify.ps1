@@ -654,6 +654,11 @@ foreach ($leagueCut in @('playfair-900-italic-league', 'librebaskerville-400-lea
 Assert-FileSizeBudget 'assets\fonts\archivo-latin.woff2' 56
 # Home keeps Archivo's weight axis and uses the italic face only for Wan.
 Assert-FileSizeBudget 'assets\fonts\archivo-home.woff2' 21
+Assert-FileSizeBudget 'assets\fonts\about-text.woff2' 6
+Assert-FileSizeBudget 'assets\fonts\about-headings.woff2' 5
+Assert-FileSizeBudget 'assets\fonts\about-name.woff2' 3
+Assert-FileSizeBudget 'assets\fonts\about-links.woff2' 8
+Assert-FileSizeBudget 'images\projects\picker-scenes.svg' 7
 Assert-FileSizeBudget 'assets\fonts\merriweather-projects.woff2' 5
 # Journal banners most frequently selected on high-density phones.
 Assert-FileSizeBudget 'images\travel\2023_perth\day2\porpoise_bay_02-phone-800.avif' 75
@@ -1306,6 +1311,7 @@ if ($flatProjectsCss -match '\{[^{}]*\{') { throw 'Projects CSS must stay unnest
 $projectsHtml = Get-Content -LiteralPath (Join-Path $dist 'projects.html') -Raw -Encoding UTF8
 if ($projectsHtml -notmatch 'class="page-opening-eyebrow projects-intro">[^<]*sample data') { throw 'Identify the sample data in the Projects opening.' }
 $projectPicker = [regex]::Match($projectsHtml, '(?s)<nav class="projects-picker" aria-label="Projects">.*?</nav>').Value
+if ([regex]::Matches($projectPicker, '<small aria-hidden="true">[^<]+ &#8594;</small>').Count -ne 4) { throw 'Each app in the phone picker needs a short invitation.' }
 $projectTargets = @([regex]::Matches($projectPicker, 'href="#([^"]+)"') | ForEach-Object { $_.Groups[1].Value })
 $projectTabs = @([regex]::Matches($projectsHtml, 'class="app-rail__tab"[^>]*aria-controls="([^"]+)"') | ForEach-Object { $_.Groups[1].Value })
 if ($projectTargets.Count -ne 4 -or ($projectTargets -join ' ') -ne ($projectTabs -join ' ')) { throw 'The phone project picker must match the four app tabs.' }

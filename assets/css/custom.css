@@ -65,6 +65,17 @@
   text-align: left;
 }
 
+/* About text is already laid out while the hero is on screen. The short
+   cuts come from index.html via tools/fonts/subset-home.py. */
+@font-face { font-family: "About Serif"; font-weight: 300; font-display: swap; src: url(../fonts/about-text.woff2); }
+@font-face { font-family: "About Serif"; font-weight: 700; font-display: swap; src: url(../fonts/about-headings.woff2); }
+@font-face { font-family: "About Serif"; font-weight: 700; font-style: italic; font-display: swap; src: url(../fonts/about-name.woff2); }
+@font-face { font-family: "About Sans"; font-display: swap; src: url(../fonts/about-links.woff2); }
+.page-home {
+  --font-body: "About Serif", "Merriweather", "Merriweather Fallback", Georgia, serif;
+  font-family: var(--font-body);
+}
+
 .intro-swipe__text h2,
 .intro-swipe__head .intro-swipe__title {
   margin: 0 0 0.9rem;
@@ -347,7 +358,24 @@
   text-align: left;
   z-index: 3;
 }
-.album-controls > span { margin-right: auto; }
+.album-journal {
+  display: grid;
+  align-content: center;
+  min-height: 44px;
+  margin-right: auto;
+  border: 0;
+}
+.album-caption::after {
+  content: "";
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-left: 6px;
+  vertical-align: -.06em;
+  background: #a8f5e6;
+  clip-path: polygon(8% 44%, 70% 44%, 43% 17%, 53% 7%, 96% 50%, 53% 93%, 43% 83%, 70% 56%, 8% 56%);
+}
+.album-journal:is(:hover,:focus-visible) .album-caption { color:#a8f5e6; }
 .album-position { display: flex; gap: 4px; margin-top: 5px; }
 .album-position i { width: 13px; height: 3px; border-radius: 2px; background: #ffffff65; }
 .album-position i.is-active { background: #a8f5e6; }
@@ -4394,7 +4422,7 @@ header.major .travel-journal__stats {
 .homepage .homepage-link__desc {
   max-width: 27ch;
   text-wrap: balance;
-  font-family: "Raleway", sans-serif;
+  font-family: "About Sans", "Raleway", sans-serif;
   font-weight: 400;
   color: #495d66;
   font-size: clamp(12.5px, 0.84rem, 14.5px);
@@ -4415,7 +4443,9 @@ header.major .travel-journal__stats {
 /* The headline and overview spacing Work shares with Projects is last in the
    shared sheet ("Work and Projects opening", end of this file). */
 #selected-work {
-  scroll-margin-top: 1.5rem;
+  /* The phone header scrolls with the document. Keep the complete brand
+     beside Menu when arriving from the main Home action. */
+  scroll-margin-top: 4.75rem;
 }
 
 .case-study-grid {
@@ -7745,6 +7775,8 @@ body.lightbox-open {
   text-wrap: pretty;
 }
 .page-experience #agentic-ai .case-study__result { color: #eef7f6; }
+.page-experience #agentic-ai .case-study__result span { color: #93efdb; white-space: nowrap; }
+.page-experience #agentic-ai .case-study__writeup-body + p { margin-top: .55em; }
 .page-experience .case-study .case-study__lede,
 .page-experience .case-study__writeup-body {
   color: var(--color-ink-700);
@@ -8522,6 +8554,39 @@ body.page-home #intro {
   body.page-home #intro {
     padding-bottom: calc(100lvh - 100svh + 4rem);
   }
+}
+
+/* On phones the full-height opening hides every hint of the album below.
+   Reuse its cover and position the link inside the smaller viewport. */
+#intro .hero-about { display: none; }
+@media (max-width:980px) and (min-height:560px) and (orientation:portrait) {
+  #intro .hero-about {
+    position: absolute;
+    bottom: max(1rem, calc(100lvh - 96svh));
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: .7rem;
+    min-height: 48px;
+    padding: 0 .8rem;
+    border: 0;
+    font: 520 14px/1.2 Display, Arial, sans-serif;
+    color: #e0eeec !important;
+    text-shadow: 0 1px 5px #000;
+  }
+  #intro .hero-about svg { color: #99efdc; }
+  .hero-about__portrait {
+    width: 34px;
+    height: 40px;
+    border-radius: 6px;
+    border: 1.5px solid #dfefeb;
+    overflow: hidden;
+    transform: rotate(-7deg);
+    box-shadow: 3px 2px 0 #92c7bf;
+    background: #183d3a;
+  }
+  .hero-about__portrait img { width: 100%; height: 100%; object-fit: cover; transform: scale(2.7); transform-origin: 50% 31%; }
 }
 
 /* The identity and CTA are meaningful first-paint content; do not leave an
@@ -11134,5 +11199,8 @@ body.page-home #intro h1 em { font: normal .86em Book,serif; letter-spacing: -.0
 .preparing-photos .page-travel-journal .masonry .content:has(> img.content-image[loading="lazy"])::before,
 .page-travel-journal .masonry .content.awaiting-photo::before { content:""; display:block; aspect-ratio:4/3; background:#edf2f2 }
 @media (max-width:980px) {
+  /* Keep native lazy loading from reaching the entire timeline before
+     main.js starts observing the covers. The opening photo is eager. */
+  .preparing-photos .personal-event-card__image > img:first-child[loading="lazy"],
   .personal-event-card__image.awaiting-photo > img:first-child { display:none }
 }

@@ -666,10 +666,10 @@ body.pj-under #navPanelToggle{visibility:hidden}
 .page-projects #main{background:#111214}
 .page-projects #main>*{border-top-color:#25282d}
 @media (min-width:981px){.page-projects #nav{background:rgba(17,18,20,.75);box-shadow:inset 0 -1px 0 rgba(255,255,255,.06)}}
-.page-projects #squashbot,.page-projects #tab-squashbot{--app:#6ab2f2}
-.page-projects #nag-bot,.page-projects #tab-nag-bot{--app:#f28a52}
-.page-projects #finance-tracker,.page-projects #tab-finance-tracker{--app:#e3b341}
-.page-projects #travel-packing,.page-projects #tab-travel-packing{--app:#5fd0c5}
+.page-projects #squashbot,.page-projects #tab-squashbot,.pj-go [href="#squashbot"]{--app:#6ab2f2}
+.page-projects #nag-bot,.page-projects #tab-nag-bot,.pj-go [href="#nag-bot"]{--app:#f28a52}
+.page-projects #finance-tracker,.page-projects #tab-finance-tracker,.pj-go [href="#finance-tracker"]{--app:#e3b341}
+.page-projects #travel-packing,.page-projects #tab-travel-packing,.pj-go [href="#travel-packing"]{--app:#5fd0c5}
 .page-projects .app-stage{position:relative;z-index:0;background:none}
 .page-projects .app-stage::before{content:"";position:absolute;inset:-12% -26%;z-index:-1;background:radial-gradient(var(--halo,205px 370px) at 50% 50%,color-mix(in srgb,var(--app) var(--hs,32%),transparent) 0 52%,transparent);pointer-events:none}
 .page-projects #squashbot{--hs:42%}
@@ -793,19 +793,29 @@ html .page-projects .portfolio-headline h1{color:#ecedf0}
 .projects-picker,.pj-up{display:none}
 @media(max-width:980px){
  .projects-picker{display:block;margin-top:18px}
- ul.pj-go{display:grid;grid-template-columns:1fr 1fr;margin:0;padding:0;list-style:none;gap:1px;background:#2c3034;border:1px solid #34383b;border-radius:14px;overflow:hidden}
- .pj-go li{padding:0;background:#191d21}
+ /* Each scene occupies one quarter of a single phone-only SVG. */
+ ul.pj-go{display:grid;grid-template-columns:1fr 1fr;margin:0;padding:0;list-style:none;gap:9px}
+ .pj-go li{padding:0}
  .pj-up{align-self:flex-end;margin:-1rem 0 1rem;color:#83dbce!important}
  .pj-up,.pj-go a{display:flex;align-items:center;gap:9px;min-height:46px;padding:8px 11px;border:0;font:640 clamp(12px,3.42vw,15px)/1.18 Archivo,sans-serif;letter-spacing:-.02em;color:#f2f5f6}
- .pj-go a:hover{background:#272e34;color:white}
- .pj-go img{border-radius:25%}
- .pj-go i{margin-left:auto;color:#93a4ae;font:17px Arial}
+ .pj-go a{position:relative;isolation:isolate;overflow:hidden;flex-direction:column;align-items:start;gap:4px;padding:12px;border-radius:14px;background:#1a1e22;color:#fff!important;font-size:clamp(14px,3.95vw,17px);box-shadow:inset 0 0 0 1px #ffffff16}
+ .pj-go a::before{content:"";position:absolute;z-index:-1;top:4px;right:0;width:min(69%,132px);aspect-ratio:160/72;background:url(../../images/projects/picker-scenes.svg) var(--scene,0) 0/400% no-repeat}
+ .pj-go [href="#nag-bot"]{--scene:33.333%}
+ .pj-go [href="#finance-tracker"]{--scene:66.667%}
+ .pj-go [href="#travel-packing"]{--scene:100%}
+ .pj-go img{border-radius:25%;width:30px;height:30px;margin-bottom:clamp(10px,4vw,24px)}
+ .pj-go small{color:var(--app);font:510 clamp(12px,3.2vw,14px)/1.35 Archivo,sans-serif;letter-spacing:-.01em}
+ .pj-go a:is(:hover,:active){background:#23292e;box-shadow:inset 0 0 0 1px var(--app)}
  .page-projects .app-card{scroll-margin-top:14px}
 }
-@media(max-width:370px){.pj-go a{gap:6px;padding:8px}.pj-go img{width:20px;height:20px}.pj-go i{display:none}}
+@media(max-width:355px){.pj-go a{padding:9px}.pj-go img{width:26px;height:26px}}
 
 @media(max-width:980px){
+/* Reserve the screenshot slot during parsing as well as after main.js
+   takes over. The head script releases this class on DOMContentLoaded. */
+.preparing-photos .page-projects .app-more li>img[loading=lazy],
 .page-projects .app-more .awaiting-photo>img{display:none}
+.preparing-photos .page-projects .app-more li:after,
 .page-projects .app-more .awaiting-photo:after{content:"";width:100%;max-width:290px;aspect-ratio:840/1040;margin:auto auto 0}
 }
 

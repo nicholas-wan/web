@@ -36,3 +36,5 @@ Part of the site's behaviour contracts: recorded UX decisions that are intention
 - Equal-size cards (all 130px plots; notes reserve two lines below 360px, where the Statistical baseline note wraps; from 360 all three are one line), one plain note each, no "simulated" disclaimer (owner).
 - Charts animate only while open and on screen; reduced motion shows stills.
 - Never show two charts at once or overlay the writeup.
+
+- 13 Dec 2026. Keep the whole header in view on arrival at `experience#selected-work`. Highlight the time saved in the original outcome sentence and separate product leadership from model evaluation in two short paragraphs. The walkthrough button previews the handoff from report to analyst. Use `tools/scenes/agentic-glance/preview.svg` and rerun the scene generator to change the art. Keep the arrow full size on narrow phones and let the picture shrink first.

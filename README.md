@@ -308,6 +308,8 @@ python -I tools/fonts/subset-figtree.py <path-to-Figtree[wght].ttf>
 
 Run `python -I tools/fonts/subset-home.py` after refreshing any source font. The script reads the checked-in Archivo and Merriweather 300 italic Latin files and writes two Home-only WOFF2 files. Archivo keeps variable weight at normal width and covers printable ASCII plus the middle dot, including every letter in the scramble. The italic cut covers just the letters in Wan and a space. Expand these sets before changing the hero to use other characters. The two files total 20,632 bytes, down from 86,792. The original files still serve Projects and body text.
 
+The same script reads the About headings, name, bio and three link descriptions from `index.html` for four small `about-*.woff2` files. Rebuild them after changing those lines. The full faces remain as fallbacks. The browser suite checks for accidental full Latin downloads on Home.
+
 The script also cuts the letters in `Side projects` from Merriweather 700 Latin. Update the string with the Projects title and the corresponding `unicode-range` in `assets/css/projects.css`, then rebuild the cut if it changes.
 
 ### Archivo (Projects)

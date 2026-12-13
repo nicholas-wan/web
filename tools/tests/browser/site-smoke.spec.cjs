@@ -514,9 +514,15 @@ test('About album keeps the portrait frame and supports both arrows', async ({ p
   await page.evaluate(() => document.fonts.ready);
   const frame = await album.boundingBox();
   const next = album.getByRole('button', { name: 'Next photo' });
-  for (const title of ['Sichuan · 2026', 'Osaka · 2025', 'Ine · 2025', 'Japan · 2025']) {
+  for (const [title, chapter] of [
+    ['Sichuan · 2026', 'travel_2026_chengdu_zhangjiajie#trip-section-2'],
+    ['Osaka · 2025', 'travel_2025_japan#trip-section-2'],
+    ['Ine · 2025', 'travel_2025_japan#trip-section-3'],
+    ['Japan · 2025', 'travel_2025_japan#trip-section-3']
+  ]) {
     await next.click();
     await expect(album.locator('.album-caption')).toHaveText(title);
+    await expect(album.locator('.album-journal')).toHaveAttribute('href', chapter);
     await expect(album.getByRole('img')).toHaveCount(1);
     const photo = await album.getByRole('img').boundingBox();
     expect(Math.abs(photo.width - frame.width)).toBeLessThan(1);
@@ -834,7 +840,8 @@ test('Home renders the name and scramble from the small hero fonts', async ({ pa
   expect(fonts).toContain('archivo-home.woff2');
   expect(fonts).toContain('merriweather-wan.woff2');
   expect(fonts).not.toContain('archivo-latin.woff2');
-  expect(fonts).not.toContain('merriweather-300-italic-latin.woff2');
+  expect(fonts).toEqual(expect.arrayContaining(['about-text.woff2', 'about-headings.woff2', 'about-links.woff2']));
+  expect(fonts.filter(name => /^(merriweather|raleway)-.*-latin\.woff2$/.test(name))).toEqual([]);
   await expect(page.locator('#intro h1 em')).toHaveText('Wan');
 });
 
@@ -872,13 +879,62 @@ test('Mobile defers distant photos without moving the destination when it loads'
   await photo.evaluate(e => e.parentNode.scrollIntoView({ block: 'center' }));
   await expect.poll(() => photo.evaluate(e => e.naturalWidth)).toBeGreaterThan(0);
   expect(await photo.locator('..').evaluate(e => e.offsetHeight)).toBe(height);
+  // Make the native lazy loader run before the footer observer can attach.
+  await page.route('**/main.js*', async route => {
+    await new Promise(resolve => setTimeout(resolve, 300));
+    await route.continue();
+  });
   await page.goto('/personal');
   await expect(page.locator('img[src*="cats-banner"]').first()).toBeVisible();
   expect(hits.some(url => /cats-5|ndu2/.test(url))).toBe(false);
+  const lastCover = page.locator('img[src*="ndu2"]').first();
+  await lastCover.locator('..').scrollIntoViewIfNeeded();
+  await expect.poll(() => lastCover.evaluate(e => e.naturalWidth)).toBeGreaterThan(0);
   await page.goto('/projects');
   await expect(page.locator('.sq-chip').first()).toBeVisible();
   expect(hits.some(url => url.includes('nag-family'))).toBe(false);
   await page.goto('/');
   await expect(page.locator('.site-pager')).toHaveCount(0);
   await page.close();
+});
+
+test('The phone portrait opens the album and the caption opens its chapter', async ({ page }) => {
+  for (const [width, height] of [[320, 568], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto('/index');
+    await page.evaluate(() => document.fonts.ready);
+    const portrait = page.locator('.hero-about');
+    await expect(portrait).toBeInViewport({ ratio: 1 });
+    const actions = await page.locator('.portfolio-hero__actions').boundingBox();
+    expect((await portrait.boundingBox()).y).toBeGreaterThan(actions.y + actions.height);
+    await portrait.click();
+    await expect(page.locator('.album-journal')).toBeInViewport();
+    expect(await page.locator('.hero-about img,.album-frame img:first-child').evaluateAll(
+      imgs => imgs[0].currentSrc === imgs[1].currentSrc)).toBe(true);
+  }
+  await page.locator('.album-journal').click();
+  await expect(page).toHaveURL(/travel_2025_japan#trip-section-3$/);
+  await expect(page.locator('#trip-section-3')).toBeInViewport();
+});
+
+test('Selected work opens with the whole mobile header and one walkthrough target', async ({ page }) => {
+  for (const width of [320, 360, 375, 390, 768]) {
+    await page.setViewportSize({ width, height: 740 });
+    await page.goto('/experience#selected-work');
+    await expect(page.locator('#header .site-name')).toBeInViewport({ ratio: .99 });
+    const trigger = page.locator('#agentic-ai .internship-demo-peek__chip');
+    await expect(trigger).toBeInViewport({ ratio: 1 });
+    if (width <= 736) {
+      // The outer glow deliberately extends beyond the button. Check the
+      // actual artwork, text and disclosure arrow inside it.
+      const size = await trigger.evaluate(el => ({
+        preview: el.querySelector('.internship-demo-peek__mini svg').getBoundingClientRect().width,
+        afterText: el.getBoundingClientRect().right - el.querySelector('.ag-label-phone').getBoundingClientRect().right,
+        arrow: parseFloat(getComputedStyle(el, '::before').width)
+      }));
+      expect(size.preview).toBeGreaterThan(60);
+      expect(size.afterText).toBeGreaterThan(28);
+      expect(size.arrow).toBe(12);
+    }
+  }
 });

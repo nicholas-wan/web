@@ -31,3 +31,5 @@ Part of the site's behaviour contracts: recorded UX decisions that are intention
 - 12 Dec 2026. Each phone demo ends with an All projects link to the chooser. Keep the link above the next card’s divider and off the desktop carousel.
 
 - 12 Dec 2026. At desktop widths leave 2rem between the demo and More features.
+
+- 13 Dec 2026. Keep the phone picker in two columns. Each tab supplies the project name, icon, target and short invitation for the phone link. The four static illustrations in `images/projects/picker-scenes.svg` share one phone request. Each scene occupies a 160 by 72 cell in tab order. Reserve the feature screenshot boxes while the footer script loads, then let the existing observer reveal nearby images.

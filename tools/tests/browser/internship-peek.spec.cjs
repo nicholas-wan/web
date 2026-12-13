@@ -580,7 +580,7 @@ test('internship rows invite a hover (or a tap on phones), and the first chip of
  {const h=await hints.nth(1).boundingBox(),c=await chip(peek(page,'league')).boundingBox();expect(h.y+h.height).toBeLessThan(c.y);}
  await expect(page.locator('#agentic-ai .internship-demo-hint')).toBeHidden();
  await expect(chip(peek(page,'agentic'))).toHaveAccessibleName('View the walkthrough');
- await expect(chip(peek(page,'agentic')).locator('.internship-demo-peek__mini')).toBeHidden();
+ await expect(chip(peek(page,'agentic')).locator('.internship-demo-peek__mini svg')).toBeVisible();
  await page.setViewportSize({width:1366,height:768});
  await expect(page.locator('#agentic-demo-card')).toBeVisible();
  await expect(chip(peek(page,'agentic'))).toBeHidden();
@@ -613,7 +613,7 @@ test('Work pairs the role with the story on desktop and brings the demo forward 
  await page.locator('#agentic-demo-card .ag-close').click();
  await expect(page.locator('#agentic-demo-card')).toBeHidden();
  for(const id of ['agentic-ai','cloud-analytics']){
-  const boxes=await page.locator('#'+id).evaluate(c=>['h2','.case-study__tags','.case-study__result','.case-study__writeup p, .case-study__lede','.internship-demo-peek__chip, .anomaly-peek'].map(sel=>c.querySelector(sel).getBoundingClientRect().toJSON()));
+  const boxes=await page.locator('#'+id).evaluate(c=>['h2','.case-study__tags','.case-study__result','.case-study__writeup, .case-study__lede','.internship-demo-peek__chip, .anomaly-peek'].map(sel=>c.querySelector(sel).getBoundingClientRect().toJSON()));
   const [title,tags,result,story,demo]=boxes;
   const agentic=id==='agentic-ai';
   const tagGap=tags.top-(agentic?title:story).bottom;
