@@ -434,8 +434,9 @@ test('the About album dissolves between photos, follows a swipe, and swaps at on
   const drift = await page.evaluate(() => { const frame = document.querySelector('.album-frame'), all = document.getAnimations().filter(a => a.effect.target.parentElement === frame);
     let most = 0; for (const part of [0, 0.25, 0.5, 0.75, 0.99]) { all.forEach(a => { a.pause(); a.currentTime = part * a.effect.getTiming().duration; }); const f = frame.getBoundingClientRect(); frame.querySelectorAll('img').forEach(i => { most = Math.max(most, Math.abs(i.getBoundingClientRect().x - f.x) / f.width); }); }
     all.forEach(a => a.play()); return most; });
-  expect(drift).toBeGreaterThan(0.01);
-  expect(drift).toBeLessThan(0.05);
+  expect(drift).toBeLessThan(0.001);
+  const backing = await page.locator('.album-frame').evaluate(frame => getComputedStyle(frame, '::before').backgroundImage);
+  expect(backing).not.toContain('url(');
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   // Presses during a turn go on through every photo in order, and nothing is left running.
   await expect(turning(page)).toHaveCount(0);
@@ -455,7 +456,19 @@ test('the About album dissolves between photos, follows a swipe, and swaps at on
   // The card icons answer the mouse.
   const marks = page.locator('.homepage-link');
   await marks.nth(0).hover();
-  await expect.poll(() => page.locator('.mark-hairs, .mark-core').evaluateAll(es => es.map(e => [getComputedStyle(e).opacity, getComputedStyle(e).transform]))).toEqual([['1', 'matrix(0.92, 0, 0, 0.92, 0, 0)'], ['1', 'matrix(0.5, 0, 0, 0.5, 0, 0)']]);
+  // Check the transition itself. A swap to the final icon also passes a resting pose check.
+  const reveal = await page.locator('.mark-hairs').evaluate(ticks => {
+    const transitions = ticks.getAnimations();
+    const samples = [60, 240].map(ms => {
+      transitions.forEach(a => { a.currentTime = ms; });
+      const style = getComputedStyle(ticks);
+      return [Number(style.opacity), parseFloat(style.strokeDasharray)];
+    });
+    return samples;
+  });
+  expect(reveal[0][0]).toBeLessThan(reveal[1][0]);
+  expect(reveal[0][1]).toBeLessThan(reveal[1][1]);
+  await expect.poll(() => page.locator('.mark-hairs, .mark-core').evaluateAll(es => es.map(e => [getComputedStyle(e).opacity, getComputedStyle(e).transform]))).toEqual([['1', 'none'], ['1', 'matrix(0.76, 0, 0, 0.76, 0, 0)']]);
   await marks.nth(1).hover();
   await expect.poll(() => page.locator('.mark-left').evaluate(e => getComputedStyle(e).transform)).toBe('matrix(1, 0, 0, 1, -2, 0)');
   await marks.nth(2).hover();
@@ -475,20 +488,27 @@ test('the About album dissolves between photos, follows a swipe, and swaps at on
   const phone = await open({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'no-preference' });
   const touch = await phone.context().newCDPSession(phone);
   const box = await phone.locator('.album-frame').boundingBox(), y = box.y + box.height * 0.4;
-  const swipe = async (from, moves) => {
-    const at = (type, x) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+  const swipe = async (from, moves, cancel = false) => {
+    const at = (type, x) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' || type === 'touchCancel' ? [] : [{ x, y }] });
     await at('touchStart', from);
     for (const dx of moves) await at('touchMove', from + dx);
     await expect(turning(phone)).toHaveCount(1);
-    await at('touchEnd');
+    await at(cancel ? 'touchCancel' : 'touchEnd');
     await expect(turning(phone)).toHaveCount(0);
   };
   const caption = phone.locator('.album-caption'), middle = box.x + box.width / 2;
+  await swipe(box.x + box.width - 10, [-20, -120, -250], true);
+  await expect(caption).toHaveText('Japan · 2025');
   await swipe(middle, [-15, -60, -110]);
   await expect(caption).toHaveText('Sichuan · 2026');
   await swipe(middle, [-15, -60, -20]); // brought back: stays
   await expect(caption).toHaveText('Sichuan · 2026');
   await swipe(middle, [15, 60, 110]);
+  await expect(caption).toHaveText('Japan · 2025');
+  // Cross the starting point without lifting. The opposite neighbour wins.
+  await swipe(middle, [-20, -80, 20, 90]);
+  await expect(caption).toHaveText('Ine · 2025');
+  await swipe(middle, [20, 80, -20, -90]);
   await expect(caption).toHaveText('Japan · 2025');
   await phone.context().close();
 });

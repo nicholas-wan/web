@@ -617,17 +617,6 @@
   });
 
   var inline = window.matchMedia('(max-width: 736px), (hover: none)');
-  function place(c) {
-    // Phones and touch tablets show the card inline below the chips (CSS),
-    // so nothing to place.
-    if (inline.matches) { c.pop.style.left = ''; c.pop.style.top = ''; return; }
-    // Below the chip row, aligned with the chip, inside the card.
-    var pop = c.pop, chip = c.chip;
-    var w = pop.offsetWidth, cw = card.clientWidth, padX = 12;
-    var left = Math.max(padX, Math.min(cw - w - padX, chip.offsetLeft));
-    pop.style.left = left + 'px';
-    pop.style.top = (root.offsetTop + root.offsetHeight + 8) + 'px';
-  }
   // One card at a time: what is hovered or focused wins, else the last pin.
   var stamp = 0;
   // The first chip breathes on screen while no chart is open (owner, Oct 2026).
@@ -667,9 +656,9 @@
         c.pop.classList.add('is-open');
       } else { hide(c, !!show); }
       c.chip.setAttribute('aria-expanded', String(v));
-      // Place first: on phones the card only gets its width once displayed.
+      // On phones the card only gets its width once displayed.
       if (v) {
-        place(c); grow(c, from); c.chart.open(); wake(c.ticker);
+        grow(c, from); c.chart.open(); wake(c.ticker);
       }
     });
     breathe();
@@ -753,12 +742,12 @@
   document.addEventListener('pointerdown', function (e) { if (e.pointerType === 'mouse') { closeOutside(e.target); } });
   document.addEventListener('click', function (e) { if (e.pointerType && e.pointerType !== 'mouse') { closeOutside(e.target); } });
 
-  var lastW = card.clientWidth;
+  var lastW = root.clientWidth;
   if ('ResizeObserver' in window) new ResizeObserver(function () {
-    if (Math.abs(card.clientWidth - lastW) < 1) { return; }
-    lastW = card.clientWidth;
-    keys.forEach(function (k) { charts[k].chart.layout(); if (charts[k].state.open) { place(charts[k]); } });
-  }).observe(card);
+    if (Math.abs(root.clientWidth - lastW) < 1) { return; }
+    lastW = root.clientWidth;
+    keys.forEach(function (k) { charts[k].chart.layout(); });
+  }).observe(root);
 
   function resume() {
     if (!onScreen || document.hidden || reduce) { return; }

@@ -3,6 +3,24 @@ const peek=(page,company)=>page.locator('[data-company="'+company+'"]');
 const chip=root=>root.locator('.internship-demo-peek__chip');
 const card=root=>root.locator('.internship-demo-card');
 
+test('Cyber Detection charts align with both outside edges of the three tiles', async ({page}) => {
+  await page.goto('/experience');
+  const chips = page.locator('.anomaly-peek__chip');
+  for (const width of [1920, 1366, 1024, 768, 390]) {
+    await page.setViewportSize({width, height: 960});
+    for (const key of ['site', 'series', 'graph']) {
+      await page.locator('[data-peek="' + key + '"]').click();
+      const panel = page.locator('#anomaly-card-' + key);
+      await expect(panel).toBeVisible();
+      const [first, last, chart] = await Promise.all([chips.first().boundingBox(), chips.last().boundingBox(), panel.boundingBox()]);
+      expect(Math.abs(chart.x - first.x)).toBeLessThan(1);
+      expect(Math.abs(chart.x + chart.width - last.x - last.width)).toBeLessThan(1);
+      expect(chart.y).toBeGreaterThanOrEqual(last.y + last.height);
+      await page.keyboard.press('Escape');
+    }
+  }
+});
+
 test('internship peeks: hover previews, click pins, focus drops a foreign pin, Escape closes, reduced motion holds the final frame',async({page})=>{
  await page.emulateMedia({reducedMotion:'no-preference'});
  await page.goto('/experience');
@@ -217,6 +235,12 @@ test('agentic hunt shows evidence before review and explains uncertainty without
   await seek(3000);
   await expect(scene.locator('.checking')).toHaveCSS('opacity','0');
   await expect(scene.locator('.checking + .arrive')).toHaveCSS('opacity','1');
+  const finding = scene.locator('.ag-step').nth(1).locator('.arrive').filter({hasText:'One is rare'});
+  await expect(finding).toHaveCSS('opacity','0');
+  await expect(scene.locator('.voice p').nth(1)).toHaveCSS('opacity','0');
+  await seek(3850);
+  await expect(finding).toHaveCSS('opacity','1');
+  await expect(scene.locator('.ag-step .task-clock.flagged')).toHaveCount(2);
   await expect(scene.locator('.pending')).toHaveCSS('opacity','1');
   await expect(scene.locator('.verdict')).toHaveCSS('opacity','0');
   const report=scene.locator('.voice p').last();

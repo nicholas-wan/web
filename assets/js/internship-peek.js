@@ -69,7 +69,7 @@
       }
       const [a,b] = point(team,296,60), [d,e] = point(search,18,28);
       relay.style.offsetPath = 'path("M' + a + ' ' + b + ' C' + (a+24) + ' ' + b + ' ' + (d-25) + ' ' + e + ' ' + d + ' ' + e + '")';
-      const [x,y] = point(search, 271, 79), [u,v] = point(report, 20, 65);
+      const [x,y] = point(search, 271, 94), [u,v] = point(report, 24, 65);
       const path = 'M' + x + ' ' + y + ' C' + (x+32) + ' ' + (y+14) + ' ' + (u-39) + ' ' + (v-8) + ' ' + u + ' ' + v;
       dot.style.offsetPath = 'path("' + path + '")';
     }

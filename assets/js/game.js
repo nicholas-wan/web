@@ -228,38 +228,51 @@
       caption.textContent = photo.dataset.caption;
     }
 
-    /* The top print drifts a little to the left and dissolves, and the one
-       below settles into place. Going back runs the same timeline in reverse,
-       and a swipe scrubs it. */
+    // Forward and back scrub the same dissolve in opposite directions.
     var TURN = 480, HURRY = 1.8;
     function startTurn(step, index, dragged) {
       var top = pictures[step > 0 ? current : index];
       var under = pictures[step > 0 ? index : current];
-      // The same shape both ways, so back feels like next.
-      var time = { duration: TURN, fill: 'both', easing: dragged ? 'linear' : 'cubic-bezier(.45, 0, .55, 1)' };
-      var animations = [
-        top.animate({ transform: ['none', 'translateX(-3.5%)'], opacity: [1, 0], zIndex: [2, 2] }, time),
-        under.animate({ transform: ['scale(.985)', 'none'], opacity: [1, 1], zIndex: [1, 1] }, time)
-      ];
+      // Keep the lower photo opaque so the backing never shows through.
+      under.classList.add('is-under');
+      var fade = top.animate({ opacity: [1, 0], zIndex: [2, 2] }, {
+        duration: TURN, fill: 'both', easing: dragged ? 'linear' : 'cubic-bezier(.45, 0, .55, 1)'
+      });
       var turn = {
         step: step,
         index: index,
         rate: step,
         seek: function (part) {
-          animations.forEach(function (animation) { animation.pause(); animation.currentTime = part * TURN; });
+          turn.part = part;
+          fade.pause();
+          fade.currentTime = part * TURN;
+        },
+        settle: function (keep) {
+          var from = turn.part, to = (keep === (step > 0)) ? 1 : 0;
+          var duration = 90 + 240 * Math.abs(to - from);
+          fade.effect.setKeyframes({ opacity: [1 - from, 1 - to], zIndex: [2, 2] });
+          fade.effect.updateTiming({ duration: duration, easing: 'cubic-bezier(.2, .65, .3, 1)' });
+          fade.currentTime = 0;
+          turn.run(1);
         },
         run: function (rate) {
           turn.rate = rate;
-          animations.forEach(function (animation) { animation.playbackRate = rate; animation.play(); });
+          fade.playbackRate = rate;
+          fade.play();
         },
-        end: function () {
-          animations.forEach(function (animation) { animation.cancel(); });
+        clear: function () {
+          fade.onfinish = null;
+          fade.cancel();
+          under.classList.remove('is-under');
           frame.classList.remove('is-turning');
           turning = null;
+        },
+        end: function () {
+          turn.clear();
           advance();
         }
       };
-      animations[0].onfinish = turn.end;
+      fade.onfinish = turn.end;
       frame.classList.add('is-turning');
       turning = turn;
       return turn;
@@ -293,7 +306,8 @@
       choosing = false;
       // A swipe may have taken over while the photo decoded.
       if (turning || drag) return;
-      waiting = Math.sign(waiting) === step ? waiting - step : waiting;
+      if (Math.sign(waiting) !== step) return advance();
+      waiting -= step;
       if (index === current) { waiting = 0; return; }
       if (reduce || !frame.animate) {
         present(index);
@@ -325,7 +339,7 @@
         present(turn.index);
         showCaption();
       }
-      turn.run(keep ? turn.step : -turn.step);
+      turn.settle(keep);
     }
     frame.addEventListener('pointerdown', function (event) {
       if (drag) dropDrag(false);
@@ -335,21 +349,25 @@
     frame.addEventListener('pointermove', function (event) {
       if (!start || event.pointerId !== start.id || reduce) return;
       var dx = event.clientX - start.x;
-      if (!drag) {
-        if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(event.clientY - start.y) * 1.6) return;
-        var step = dx < 0 ? 1 : -1;
-        var index = (current + step + pictures.length) % pictures.length;
-        // A photo still on its way turns on release instead, once decoded.
-        if (!pictures[index].naturalWidth || !pictures[index].animate) return;
-        // Let a turn already under way finish under the finger.
-        waiting = 0;
-        if (turning) return;
-        drag = startTurn(step, index, true);
-        // Measured from here, so the photo never jumps to the finger.
-        drag.from = event.clientX;
+      var distance = Math.abs(dx);
+      if (!drag && (distance < 10 || distance < Math.abs(event.clientY - start.y) * 1.6)) return;
+      var step = dx < 0 ? 1 : -1;
+      // Crossing the origin brings the original back before exposing the
+      // other neighbour. Keep the dead zone around the initial touch.
+      if (drag && drag.step !== step) {
+        drag.clear();
+        drag = null;
       }
-      var part = Math.min(0.98, Math.max(0.02, (drag.from - event.clientX) * drag.step / (frame.offsetWidth * 0.7)));
-      drag.seek(drag.step > 0 ? part : 1 - part);
+      if (!drag) {
+        if (distance < 10 || turning) return;
+        var index = (current + step + pictures.length) % pictures.length;
+        if (!pictures[index].naturalWidth || !pictures[index].animate) return;
+        waiting = 0;
+        drag = startTurn(step, index, true);
+        drag.range = frame.offsetWidth * .7;
+      }
+      var part = Math.min(1, Math.max(0, (distance - 10) / drag.range));
+      drag.seek(step > 0 ? part : 1 - part);
     });
     frame.addEventListener('pointercancel', function () {
       start = null;
@@ -361,7 +379,11 @@
       var dy = event.clientY - start.y;
       start = null;
       var swiped = Math.abs(dx) > Math.max(40, Math.abs(dy) * 1.6);
-      if (drag) dropDrag(swiped && dx * drag.step < 0);
+      if (drag && swiped && dx * drag.step > 0) {
+        drag.clear();
+        drag = null;
+      }
+      if (drag) dropDrag(swiped);
       else if (swiped) move(dx < 0 ? 1 : -1);
     });
     present(0);

@@ -831,14 +831,23 @@
 #agentic-demo-card .runner.gold { stroke: #ffca76; filter: drop-shadow(0 0 3px #ffbf69) }
 #agentic-demo-card .ping { stroke: #67e8cf; transform-origin: center; transform-box: fill-box; animation: ag-ripple .76s ease-out both }
 #agentic-demo-card .arrive { animation: ag-revealElement .45s cubic-bezier(.2,.7,.2,1) both }
-#agentic-demo-card .column { fill: #49cdb9; stroke: none; transform-origin: bottom; transform-box: fill-box; animation: ag-plotBar .4s cubic-bezier(.19,.8,.2,1) both }
-#agentic-demo-card .column.odd { fill: #ffc16c }
-#agentic-demo-card svg :is(.runner,.arrive,.column,.ping) { animation-delay: calc(var(--delay) + var(--wait)) }
+#agentic-demo-card .task-clock { stroke: #86c5e6; stroke-width: 1.65; }
+#agentic-demo-card .task-clock circle { fill: #10343e; }
+#agentic-demo-card .flagged { stroke: #ffd089; stroke-width: 2; }
+#agentic-demo-card .flagged circle { fill: #48341e; }
+#agentic-demo-card .flagged .task-wave { fill: none; opacity: 0; transform-origin: 0 0; }
+#agentic-demo-card.is-playing .flagged:has(.task-wave) path {
+  transform-origin: 0 0;
+  animation: ag-clock .52s 3.39s cubic-bezier(.2,.65,.3,1) both;
+}
+@keyframes ag-clock { from { transform: rotate(-90deg); } }
+#agentic-demo-card.is-playing .task-wave { animation: ag-found .75s 3.52s ease-out both; }
+#agentic-demo-card svg :is(.runner,.arrive,.ping) { animation-delay: calc(var(--delay) + var(--wait)) }
 #agentic-demo-card .role rect { animation: ag-lit var(--run) var(--active) ease both }
 #agentic-demo-card svg .pending text { fill: #9eb8b4; font-size: 14px }
 #agentic-demo-card .pending { animation: ag-fadeWait .26s 3.91s both }
 #agentic-demo-card .waitline { stroke-dasharray: 100; animation: ag-waiting 3.91s both linear }
-#agentic-demo-card .scanlog { stroke-dasharray: 12 120; animation: ag-pass 1s 2.88s both }
+#agentic-demo-card .scanlog { stroke-dasharray: 12 120; animation: ag-pass .85s 2.62s both }
 #agentic-demo-card .transfer { position: absolute; pointer-events: none; left: 0; top: 0; z-index: 3; width: 8px; height: 8px; background: #ffcc7b; border-radius: 50%; box-shadow: 0 0 10px #ffbc49; animation: ag-moveLead .61s 3.65s cubic-bezier(.52,.06,.3,.94) both }
 #agentic-demo-card .initialLabel { animation: ag-fadeWait .2s 4.44s both }
 #agentic-demo-card .verdict { animation: ag-revealElement .3s 4.64s both }
@@ -849,7 +858,7 @@
 @keyframes ag-pass { from { stroke-dashoffset: 22 } to { stroke-dashoffset: -101 } }
 @keyframes ag-revealElement { from { opacity: 0; transform: translateY(4px) } }
 @keyframes ag-ripple { 0% { transform: scale(.65); opacity: 0 } 15% { opacity: .96 } 100% { transform: scale(2.5); opacity: 0 } }
-@keyframes ag-plotBar { from { transform: scaleY(0) } }
+@keyframes ag-found { 0% { opacity: 0; } 20% { opacity: .9; } 100% { opacity: 0; transform: scale(1.7); } }
 @keyframes ag-lit { 0%,100% { stroke: #315756; fill: #10292b } 20%,78% { stroke: #60efd1; fill: #154641 } }
 @keyframes ag-fadeWait { to { opacity: 0 } }
 @keyframes ag-waiting { from { stroke-dashoffset: 99 } to { stroke-dashoffset: 0 } }
@@ -990,14 +999,13 @@
 }
 #agentic-demo-card .ag-step .voice p { font-size: 14px; line-height: 1.35; }
 #agentic-demo-card .ag-step:nth-child(2) .runner { stroke: #92d8ff; }
-#agentic-demo-card .ag-step:nth-child(2) .column:not(.odd) { fill: #70c6e8; }
 #agentic-demo-card .ag-step .core { transform-origin: 103px 60px; }
 #agentic-demo-card .relay { position: absolute; width: 7px; height: 7px; border-radius: 50%; background: #9fddff; box-shadow: 0 0 10px #64ccff; left: 0; top: 0; pointer-events: none; opacity: 0; }
 #agentic-demo-card.is-playing .relay { animation: ag-moveLead .55s 1.49s ease-in-out both; }
 #agentic-demo-card.is-playing .ag-step .core { animation: ag-turn 1.56s .32s cubic-bezier(.24,.58,.19,1) both; }
 #agentic-demo-card.is-playing .ag-step .voice::before { animation: ag-speaker 1.75s var(--delay) ease both; }
 #agentic-demo-card.is-playing .ag-step .voice p { animation: ag-message .38s calc(var(--delay) + .3s) ease-out both; }
-#agentic-demo-card.is-playing .ag-step:nth-child(2) .voice p { animation-delay: 2.12s; }
+#agentic-demo-card.is-playing .ag-step:nth-child(2) .voice p { animation-delay: 3.62s; }
 #agentic-demo-card.is-playing .ag-step:nth-child(3) .voice p { animation-delay: 4.75s; }
 #agentic-demo-card.is-playing .role rect { stroke-width: 1.7px; }
 #agentic-demo-card.is-playing .retry { stroke-dasharray: 100; animation: ag-branch .46s 2.13s ease-out both; }
