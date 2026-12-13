@@ -304,12 +304,13 @@ test('DPR-3 phones use small journal tiles while the lightbox and zoom retain de
 });
 
 test('phone deep links land with the day date visible below the toolbar', async ({ browser }) => {
-  // The browser's own post-load anchor jump cancels travel-nav.js's correction, so
-  // scroll-margin-top alone must clear the date above each heading (24 Oct 2026).
+  // Native scroll margins and any correction after font swap must both
+  // clear the date above the heading, including on short landscape screens.
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   const page = await context.newPage();
-  for (const target of ['travel_2023_perth#trip-section-9', 'travel_2025_japan#trip-section-4', 'travel_2017_seoul#trip-section-2']) {
+  for (const target of ['travel_2023_perth#trip-section-9', 'travel_2025_japan#trip-section-4', 'travel_2017_seoul#trip-section-2', 'travel_2025_japan#trip-section-3']) {
     await page.goto('about:blank');
+    if (target.endsWith('#trip-section-3')) await page.setViewportSize({ width: 736, height: 414 });
     await page.goto('/' + target);
     const id = target.split('#')[1];
     // Let fonts, images and the landing correction settle, then check where it rests.

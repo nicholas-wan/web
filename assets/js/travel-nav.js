@@ -73,6 +73,7 @@
     var timer = null;
     var deadline = Date.now() + 5000;
     var scrollArmed = false;
+    var nativeJump = !media;
     var expectedScrollY = null;
     var manualEvents = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
     var cancel = function () { cancelled = true; cleanup(); };
@@ -85,6 +86,14 @@
       // Let the settling loop observe that movement; manualEvents above retain
       // ownership for real visitor input and cancel the pending viewer.
       if (media) return;
+      // WebKit can deliver the native hash jump after load, before the
+      // preceding text has finished wrapping. Recognise only that first
+      // jump to the date's intended 12px gap. Actual input cancels above.
+      if (nativeJump) {
+        nativeJump = false;
+        var gap = target.getBoundingClientRect().top - nav.getBoundingClientRect().bottom;
+        if (Math.abs(gap - 12) <= 2) return;
+      }
       /* A visitor can move the page after load but before the first delayed
          correction sample on image-heavy journals. Treat that as ownership
          of the viewport too. Native pre-load hash movement is still allowed. */
@@ -178,6 +187,7 @@
         var delta = wanted - scrollY;
         if (Math.abs(delta) > 1) {
           stableTicks = 0;
+          nativeJump = false;
           expectedScrollY = wanted;
           scrollArmed = true;
           window.scrollTo(0, expectedScrollY);

@@ -74,6 +74,8 @@ Part of the site's behaviour contracts: recorded UX decisions that are intention
 
 ## Journal scrolling contract
 
+- 13 Dec 2026. A first native fragment jump that puts the date at the intended 12px gap can arrive after load in WebKit. Keep the correction active through the next font reflow in that case. Japan Day 3 at 736 × 414 previously finished 6px beneath the toolbar. Wheel, touch, pointer, keyboard and unrelated scrolls still cancel the adjustment.
+
 - Applies to every journal, all sizes.
 - Pill scrollport keeps 0.25rem vertical padding inside its clip; desktop rail outer padding drops to match. Keep it (pill borders clip otherwise).
 - Hash landing waits until document scroll and target both settle, then settle-and-stop: two stable checks after load and fonts end the loop.
