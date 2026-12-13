@@ -393,6 +393,49 @@ test('About opens the bio while the site name opens the top of Home', async ({ p
   }
 });
 
+test('About stays aligned throughout a scroll and a mouse drag changes only the photo', async ({page}) => {
+  await page.emulateMedia({reducedMotion: 'no-preference'});
+  for (const [width, height] of [[390, 844], [1366, 768]]) {
+    await page.setViewportSize({width, height});
+    await page.goto('/index');
+    await page.evaluate(() => document.fonts.ready);
+    const album = page.locator('.album-frame');
+    const poses = await album.evaluate(async frame => {
+      const poses = [];
+      const photo = frame.parentElement;
+      const row = photo.getBoundingClientRect();
+      const start = row.top + scrollY - innerHeight;
+      const tick = () => new Promise(resolve => requestAnimationFrame(resolve));
+      for (const fraction of [.15, .45, .95, .45, 1.3]) {
+        scrollTo(0, start + row.height * fraction);
+        await tick(); await tick();
+        const rect = frame.getBoundingClientRect();
+        poses.push({left: rect.left, offset: rect.top - photo.getBoundingClientRect().top});
+      }
+      return poses;
+    });
+    for (const pose of poses) expect(Math.abs(pose.left - poses[0].left)).toBeLessThan(1);
+    expect(poses[0].offset).toBeGreaterThan(poses[1].offset);
+    expect(poses[1].offset).toBeCloseTo(poses[3].offset, 1);
+    expect(poses[2].offset).toBeCloseTo(0, 1);
+  }
+  const frame = page.locator('.album-frame');
+  await frame.scrollIntoViewIfNeeded();
+  await expect(frame.locator('img')).toHaveCount(4);
+  await frame.locator('img').evaluateAll(images => Promise.all(images.map(i => i.decode())));
+  const {x,y,width,height} = await frame.boundingBox();
+  await page.mouse.move(x + width * .75, y + height * .45);
+  await page.mouse.down();
+  await page.mouse.move(x + width * .41, y + height * .45, {steps: 6});
+  const alpha = await frame.locator('img').nth(1).evaluate(e => +getComputedStyle(e).opacity);
+  expect(alpha).toBeGreaterThan(.35);
+  expect(alpha).toBeLessThan(.8);
+  await page.mouse.up();
+  await expect(frame.locator('.album-caption')).toHaveText('Sichuan · 2026');
+  await expect(frame.locator('.album-position i').nth(1)).toHaveClass('is-active');
+  await expect(page.locator('.fx-canvas')).toHaveCount(0);
+});
+
 test('About album keeps the portrait frame and supports both arrows', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/index');
@@ -510,6 +553,18 @@ test('the About album dissolves between photos, follows a swipe, and swaps at on
   await expect(caption).toHaveText('Ine · 2025');
   await swipe(middle, [20, 80, -20, -90]);
   await expect(caption).toHaveText('Japan · 2025');
+  // An upward swipe on the portrait should still scroll the article.
+  const before = await phone.evaluate(() => scrollY);
+  for (const dy of [0, 20, 50, 90, 140]) {
+    await touch.send('Input.dispatchTouchEvent', {
+      type: dy ? 'touchMove' : 'touchStart',
+      touchPoints: [{ x: middle + dy * .15, y: y - dy }]
+    });
+  }
+  await touch.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
+  await expect.poll(() => phone.evaluate(() => scrollY)).toBeGreaterThan(before + 50);
+  await expect(caption).toHaveText('Japan · 2025');
+  await expect(turning(phone)).toHaveCount(0);
   await phone.context().close();
 });
 

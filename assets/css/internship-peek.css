@@ -814,63 +814,160 @@
 #agentic-demo-card .ag-title { font: bold 26px Figtree,Arial; letter-spacing: -.85px; padding-bottom: 20px; }
 #agentic-demo-card small { display: block; font: 400 15px/1.32 Figtree,Arial; color: #bacdc9; letter-spacing: 0; margin-top: 4px; }
 #agentic-demo-card .ag-flow { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: clamp(14px,2vw,28px); }
-#agentic-demo-card .ag-step { border-top: 1px solid #294248; padding: 16px 0 0; position: relative; --wait: 0s; }
-#agentic-demo-card .ag-step::before { content: ""; position: absolute; top: -1px; left: 0; width: 100%; height: 2px; background: #43d8c3; transform-origin: left; animation: ag-grow 1.65s var(--delay) linear both; }
-#agentic-demo-card .ag-step:nth-child(2)::before { animation-duration: 2.4s; }
-#agentic-demo-card .ag-step b { display: flex; align-items: center; gap: 10px; font: 700 clamp(15px,1.55vw,18px) Figtree,Arial; letter-spacing: -.4px; color: #edf9f4; }
-#agentic-demo-card .ag-step b span { flex: none; color: #69e4cd; font: 500 13px Figtree,Arial; border: 1px solid #325553; border-radius: 50%; width: 27px; height: 27px; display: grid; place-items: center; }
-#agentic-demo-card .ag-step svg { display: block; width: 100%; max-width: 300px; margin: 22px auto; stroke: #446864; stroke-width: 1.5; overflow: visible; }
-#agentic-demo-card .ag-step p { font: inherit; color: #bfd3ce; text-align: left; text-wrap: pretty; margin: 0; }
-#agentic-demo-card text { font: 500 15px Figtree,Arial; text-anchor: middle; stroke: none; fill: #e7f3ef; }
-#agentic-demo-card .mint { fill: #71ead4; }
-#agentic-demo-card .amber { fill: #ffcb87; }
-#agentic-demo-card .pane { fill: #0e2729; stroke: #2c5151; }
-#agentic-demo-card .glyph { stroke: #70efd5; stroke-width: 1.8; }
-#agentic-demo-card .route { stroke: #375e5a; stroke-width: 2 }
-#agentic-demo-card .runner { stroke-width: 3; stroke: #68ffe1; stroke-dasharray: 21 121; animation: ag-pass var(--length) ease-in-out both; filter: drop-shadow(0 0 3px #52ebcd) }
-#agentic-demo-card .runner.gold { stroke: #ffca76; filter: drop-shadow(0 0 3px #ffbf69) }
-#agentic-demo-card .ping { stroke: #67e8cf; transform-origin: center; transform-box: fill-box; animation: ag-ripple .76s ease-out both }
-#agentic-demo-card .arrive { animation: ag-revealElement .45s cubic-bezier(.2,.7,.2,1) both }
-#agentic-demo-card .task-clock { stroke: #86c5e6; stroke-width: 1.65; }
+#agentic-demo-card .ag-step {
+  position: relative;
+  padding-top: 14px;
+  border-top: 2px solid #233a3d;
+  --ink: #83e9d6;
+  --wait: 0s;
+}
+#agentic-demo-card .ag-step:nth-child(2) { --ink: #97d4fa; }
+#agentic-demo-card .ag-step:nth-child(3) { --ink: #ffd18b; }
+#agentic-demo-card .ag-step::before {
+  content: "";
+  position: absolute;
+  top: -2px;
+  left: 0;
+  width: 100%;
+  height: 2px;
+  background: var(--ink);
+  transform-origin: left;
+  animation: ag-grow var(--span) var(--delay) linear both;
+}
+#agentic-demo-card .ag-step b {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: 700 clamp(15px,1.55vw,18px) Figtree,Arial;
+  letter-spacing: -.4px;
+  color: #edf9f4;
+}
+#agentic-demo-card .ag-step b span {
+  flex: none;
+  color: var(--ink);
+  font: 700 13px Figtree,Arial;
+  background: color-mix(in srgb, var(--ink) 12%, transparent);
+  border-radius: 50%;
+  width: 27px;
+  height: 27px;
+  display: grid;
+  place-items: center;
+}
+#agentic-demo-card .ag-step > svg {
+  display: block;
+  width: 100%;
+  max-width: 300px;
+  margin: 18px auto;
+  stroke: #446864;
+  stroke-width: 1.5;
+  overflow: visible;
+}
+#agentic-demo-card .ag-step p { color: #c5d6d2; text-align: left; text-wrap: pretty; margin: 0; }
+#agentic-demo-card text { font: 500 15px Figtree,Arial; text-anchor: middle; stroke: none; }
+#agentic-demo-card text:not([fill]) { fill: #e7f3ef; }
+#agentic-demo-card text.mint { fill: #71ead4; }
+#agentic-demo-card text.amber { fill: #ffcb87; }
+#agentic-demo-card .pane { fill: #0e2427; stroke: #325250; }
+#agentic-demo-card .route { stroke: #416461; stroke-width: 1.7; }
+#agentic-demo-card .highlight {
+  stroke: #76edd3;
+  stroke-width: 3;
+  stroke-dasharray: 100;
+  animation: ag-draw .34s ease-out both;
+}
+#agentic-demo-card .core { animation: ag-turn .63s .32s cubic-bezier(.24,.58,.19,1) both; }
+#agentic-demo-card .blue { --ink: #97d4fa; }
+#agentic-demo-card .gold { --ink: #ffd18b; }
+#agentic-demo-card .role { stroke: var(--ink); animation: ag-assign .36s var(--wait) ease-out both; }
+#agentic-demo-card .role circle:first-child { fill: color-mix(in srgb, var(--ink) 14%, #071315); }
+#agentic-demo-card .role text { text-anchor: start; }
+#agentic-demo-card .runner {
+  stroke-width: 3;
+  stroke: var(--ink);
+  stroke-dasharray: 24 130;
+  animation: ag-pass var(--length,.42s) ease-in-out both;
+}
+#agentic-demo-card .arrive { animation: ag-show .28s ease-out both; }
+#agentic-demo-card svg :is(.runner,.arrive,.task-clock:not(.flagged)) { animation-delay: calc(var(--delay) + var(--wait)); }
+#agentic-demo-card .checking { opacity: 0; animation: ag-check .46s var(--delay) both; }
+#agentic-demo-card .probe, #agentic-demo-card .scanlog {
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-dasharray: 14 130;
+  animation: ag-pass .46s var(--delay) both;
+}
+#agentic-demo-card .retry {
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-dasharray: 100;
+  animation: ag-draw .36s calc(var(--delay) + .77s) ease-in-out both;
+}
+#agentic-demo-card .scanlog { animation: ag-pass .88s calc(var(--delay) + 1.02s) linear both; }
+#agentic-demo-card .task-clock { stroke: #92cbef; stroke-width: 1.7; }
 #agentic-demo-card .task-clock circle { fill: #10343e; }
+#agentic-demo-card .task-clock:not(.flagged) { animation: ag-clock .28s ease-out both; }
 #agentic-demo-card .flagged { stroke: #ffd089; stroke-width: 2; }
 #agentic-demo-card .flagged circle { fill: #48341e; }
-#agentic-demo-card .flagged .task-wave { fill: none; opacity: 0; transform-origin: 0 0; }
-#agentic-demo-card.is-playing .flagged:has(.task-wave) path {
-  transform-origin: 0 0;
-  animation: ag-clock .52s 3.39s cubic-bezier(.2,.65,.3,1) both;
+#agentic-demo-card .hands { animation: ag-turn .41s calc(var(--delay) + 1.72s) ease-out both; }
+#agentic-demo-card .brackets { stroke-width: 1.5; animation: ag-focus .39s calc(var(--delay) + 1.77s) ease-out both; }
+#agentic-demo-card .pending { animation: ag-hide .18s var(--delay) both; }
+#agentic-demo-card .pending text { fill: #a6bfbb; }
+#agentic-demo-card .initialLabel { animation: ag-hide .15s calc(var(--delay) + .55s) both; }
+#agentic-demo-card .verdict { animation: ag-show .24s calc(var(--delay) + .71s) both; }
+#agentic-demo-card .analyst-halo {
+  stroke: #ffc16c;
+  opacity: 0;
+  animation: ag-ripple .53s calc(var(--delay) + 1.28s) ease-out both;
 }
-@keyframes ag-clock { from { transform: rotate(-90deg); } }
-#agentic-demo-card.is-playing .task-wave { animation: ag-found .75s 3.52s ease-out both; }
-#agentic-demo-card svg :is(.runner,.arrive,.ping) { animation-delay: calc(var(--delay) + var(--wait)) }
-#agentic-demo-card .role rect { animation: ag-lit var(--run) var(--active) ease both }
-#agentic-demo-card svg .pending text { fill: #9eb8b4; font-size: 14px }
-#agentic-demo-card .pending { animation: ag-fadeWait .26s 3.91s both }
-#agentic-demo-card .waitline { stroke-dasharray: 100; animation: ag-waiting 3.91s both linear }
-#agentic-demo-card .scanlog { stroke-dasharray: 12 120; animation: ag-pass .85s 2.62s both }
-#agentic-demo-card .transfer { position: absolute; pointer-events: none; left: 0; top: 0; z-index: 3; width: 8px; height: 8px; background: #ffcc7b; border-radius: 50%; box-shadow: 0 0 10px #ffbc49; animation: ag-moveLead .61s 3.65s cubic-bezier(.52,.06,.3,.94) both }
-#agentic-demo-card .initialLabel { animation: ag-fadeWait .2s 4.44s both }
-#agentic-demo-card .verdict { animation: ag-revealElement .3s 4.64s both }
-#agentic-demo-card .probe { stroke-dasharray: 19 121; animation: ag-pass .46s 1.62s both }
-#agentic-demo-card .role1 rect { animation-delay: 1.63s; animation-duration: 2.48s }
-#agentic-demo-card .role2 rect { animation-delay: 4.06s; animation-duration: 1.43s }
-@keyframes ag-grow { from { transform: scaleX(0) } }
-@keyframes ag-pass { from { stroke-dashoffset: 22 } to { stroke-dashoffset: -101 } }
-@keyframes ag-revealElement { from { opacity: 0; transform: translateY(4px) } }
-@keyframes ag-ripple { 0% { transform: scale(.65); opacity: 0 } 15% { opacity: .96 } 100% { transform: scale(2.5); opacity: 0 } }
-@keyframes ag-found { 0% { opacity: 0; } 20% { opacity: .9; } 100% { opacity: 0; transform: scale(1.7); } }
-@keyframes ag-lit { 0%,100% { stroke: #315756; fill: #10292b } 20%,78% { stroke: #60efd1; fill: #154641 } }
-@keyframes ag-fadeWait { to { opacity: 0 } }
-@keyframes ag-waiting { from { stroke-dashoffset: 99 } to { stroke-dashoffset: 0 } }
-@keyframes ag-moveLead { 0% { offset-distance: 0%; opacity: 0 } 14%,85% { opacity: 1 } 100% { offset-distance: 100%; opacity: 0 } }
+#agentic-demo-card :is(.relay,.transfer) {
+  position: absolute;
+  pointer-events: none;
+  left: 0;
+  top: 0;
+  offset-rotate: 0deg;
+  animation: ag-moveLead .49s 1.32s ease-in-out both;
+}
+#agentic-demo-card .relay { width: 7px; height: 7px; background: #9fddff; border-radius: 50%; box-shadow: 0 0 8px #64ccff; }
+#agentic-demo-card .transfer { width: var(--stamp); height: var(--stamp); animation: ag-carry .61s 3.91s both; }
+/* Keep the receiving clock hidden until the moving one has landed.
+   On phones the report is a self-contained step with no flight. */
+@media (min-width:737px) {
+  #agentic-demo-card .ag-step:last-child .flagged { animation: ag-show .06s 4.47s both; }
+}
+#agentic-demo-card .transfer svg { display: block; width: 100%; height: 100%; }
+#agentic-demo-card .ag-step > :is(b,svg,.voice) { animation: ag-activate .34s var(--delay) ease-out both; }
+#agentic-demo-card .voice p { animation: ag-show .32s calc(var(--delay) + var(--say)) ease-out both; }
+@keyframes ag-grow { from { transform: scaleX(0); } }
+@keyframes ag-draw { from { stroke-dashoffset: 100; } }
+@keyframes ag-turn { from { transform: rotate(-120deg); } }
+@keyframes ag-pass { from { stroke-dashoffset: 26; } to { stroke-dashoffset: -102; } }
+@keyframes ag-show { from { opacity: 0; } }
+@keyframes ag-hide { to { opacity: 0; } }
+@keyframes ag-activate { from { opacity: .52; } }
+@keyframes ag-assign { 0% { opacity: .32; } 60% { stroke-width: 2.5; } }
+@keyframes ag-clock { from { opacity: 0; transform: scale(.62); } }
+@keyframes ag-focus { from { opacity: 0; transform: scale(1.45); } }
+@keyframes ag-check { 20%,75% { opacity: 1; } }
+@keyframes ag-ripple { 20% { opacity: .9; } 100% { opacity: 0; transform: scale(1.34); } }
+@keyframes ag-carry {
+  0% { offset-distance: 0%; opacity: 0; }
+  10% { opacity: 1; }
+  90% { offset-distance: 100%; opacity: 1; }
+  100% { offset-distance: 100%; opacity: 0; }
+}
+@keyframes ag-moveLead {
+  0% { offset-distance: 0%; opacity: 0; }
+  17%,80% { opacity: 1; }
+  100% { offset-distance: 100%; opacity: 0; }
+}
 
-#agentic-demo-card .role0 rect { animation-delay: .98s; }
+/* Static frames show the outcome without any of the in-flight states. */
 #agentic-demo-card:not(.is-playing) .ag-scene *,
-#agentic-demo-card:not(.is-playing) .ag-step::before { animation: none; }
-#agentic-demo-card:not(.is-playing) :is(.ping,.pending,.runner,.transfer,.probe,.initialLabel,.scanlog) { display: none; }
+#agentic-demo-card:not(.is-playing) .ag-step::before { animation: none !important; }
+#agentic-demo-card:not(.is-playing) :is(.pending,.runner,.relay,.transfer,.probe,.initialLabel,.scanlog) { display: none; }
 @media (min-width:737px) and (max-width:1024px) {
-  #agentic-demo-card .ag-step b { min-height: 2.5em; }
-  #agentic-demo-card .ag-step svg { margin: 14px auto; }
+  #agentic-demo-card .ag-step b { min-height: 2.5em; gap: 6px; }
+  #agentic-demo-card .ag-step > svg { margin: 14px auto; }
 }
 #agentic-demo-card .hunt-steps { display: none; }
 @media (max-width:736px) {
@@ -879,12 +976,22 @@
   #agentic-demo-card .ag-flow { grid-template-columns: minmax(0, 1fr); gap: 0; }
   #agentic-demo-card .ag-step { grid-area: 1 / 1; border: 0; padding: 0; }
   #agentic-demo-card .ag-step::before { display: none; animation: none; }
-  #agentic-demo-card .ag-step[aria-hidden=true] *,
-  #agentic-demo-card .role rect { animation: none; }
-  #agentic-demo-card :is(.transfer,.ping,.waitline) { display: none; animation: none; }
+  #agentic-demo-card .ag-step[aria-hidden=true] * { animation: none !important; }
+  #agentic-demo-card :is(.relay,.transfer) { display: none; animation: none; }
   #agentic-demo-card .ag-step[aria-hidden="true"] { visibility: hidden; pointer-events: none; }
   #agentic-demo-card .ag-step b { font-size: 16px; }
-  #agentic-demo-card .ag-step svg { height: auto; margin: 12px auto; }
+  #agentic-demo-card .ag-step b::after {
+    content: "";
+    margin-left: auto;
+    width: 46px;
+    height: 3px;
+    background: linear-gradient(to right, var(--ink) var(--done), #345052 var(--done));
+    mask: repeating-linear-gradient(to right, black 0 13px, transparent 13px 16px);
+  }
+  #agentic-demo-card .ag-step { --done: 33%; }
+  #agentic-demo-card .ag-step:nth-child(2) { --done: 66%; }
+  #agentic-demo-card .ag-step:nth-child(3) { --done: 100%; }
+  #agentic-demo-card .ag-step > svg { height: auto; margin: 12px auto; }
   #agentic-demo-card .hunt-steps {
     display: grid;
     grid-template-columns: 1fr auto 1fr;
@@ -892,7 +999,7 @@
     border-top: 1px solid #294248;
     font: 500 13px Figtree, Arial, sans-serif;
     color: #bacdc9;
-    margin: 6px 10px 0;
+    margin: 14px 10px 0;
   }
   #agentic-demo-card .hunt-steps button {
     height: 44px;
@@ -942,10 +1049,10 @@
     margin-top: 1.45rem;
   }
   #agentic-demo-card .ag-scene { padding: 16px 3% 12px; }
-  #agentic-demo-card .ag-title { font-size: 20px; letter-spacing: -.45px; padding-bottom: 14px; }
+  #agentic-demo-card .ag-title { padding-right: 104px; font-size: 20px; letter-spacing: -.45px; padding-bottom: 14px; }
   #agentic-demo-card small { display: inline; margin-left: 1rem; }
   #agentic-demo-card .ag-step { padding-top: 11px; }
-  #agentic-demo-card .ag-step svg { margin: 12px auto; }
+  #agentic-demo-card .ag-step > svg { margin: 10px auto; }
 }
 
 @media (max-width:736px) {
@@ -964,13 +1071,10 @@
   #agentic-demo-card .hunt-control:not([hidden]) ~ .hunt-steps span { opacity: 0; }
 }
 #agentic-demo-card .voice {
-  --ink: #83e9d6;
   position: relative;
   padding-left: 38px;
   margin-top: 4px;
 }
-#agentic-demo-card .ag-step:nth-child(2) .voice { --ink: #97d4fa; }
-#agentic-demo-card .ag-step:nth-child(3) .voice { --ink: #ffd18b; }
 #agentic-demo-card .voice span {
   display: block;
   margin-bottom: 3px;
@@ -998,32 +1102,12 @@
   stroke-width: 1.8;
 }
 #agentic-demo-card .ag-step .voice p { font-size: 14px; line-height: 1.35; }
-#agentic-demo-card .ag-step:nth-child(2) .runner { stroke: #92d8ff; }
-#agentic-demo-card .ag-step .core { transform-origin: 103px 60px; }
-#agentic-demo-card .relay { position: absolute; width: 7px; height: 7px; border-radius: 50%; background: #9fddff; box-shadow: 0 0 10px #64ccff; left: 0; top: 0; pointer-events: none; opacity: 0; }
-#agentic-demo-card.is-playing .relay { animation: ag-moveLead .55s 1.49s ease-in-out both; }
-#agentic-demo-card.is-playing .ag-step .core { animation: ag-turn 1.56s .32s cubic-bezier(.24,.58,.19,1) both; }
-#agentic-demo-card.is-playing .ag-step .voice::before { animation: ag-speaker 1.75s var(--delay) ease both; }
-#agentic-demo-card.is-playing .ag-step .voice p { animation: ag-message .38s calc(var(--delay) + .3s) ease-out both; }
-#agentic-demo-card.is-playing .ag-step:nth-child(2) .voice p { animation-delay: 3.62s; }
-#agentic-demo-card.is-playing .ag-step:nth-child(3) .voice p { animation-delay: 4.75s; }
-#agentic-demo-card.is-playing .role rect { stroke-width: 1.7px; }
-#agentic-demo-card.is-playing .retry { stroke-dasharray: 100; animation: ag-branch .46s 2.13s ease-out both; }
-#agentic-demo-card .analyst-halo { opacity: 0; transform-box: fill-box; transform-origin: center; }
-#agentic-demo-card.is-playing .analyst-halo { animation: ag-ripple .78s 4.95s ease-out both; }
-#agentic-demo-card .checking { opacity: 0; }
-#agentic-demo-card.is-playing .checking { animation: ag-check .48s 1.62s both; }
-@keyframes ag-check { 20%,75% { opacity: 1; } }
-@keyframes ag-branch { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
-@keyframes ag-turn { from { transform: rotate(-120deg); } to { transform: rotate(0); } }
-@keyframes ag-speaker { 0%,100% { transform: scale(1); } 24% { border-color: var(--ink); transform: scale(1.08); } }
-@keyframes ag-message { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
-@media (max-width:736px) {
-  #agentic-demo-card.is-playing .ag-step[aria-hidden=true] *,
-  #agentic-demo-card.is-playing .ag-step[aria-hidden=true] .voice::before,
-  #agentic-demo-card.is-playing .relay { animation: none !important; }
-  #agentic-demo-card .ag-step .voice { margin-top: 14px; }
-  #agentic-demo-card .ag-step .voice p { font-size: 14px; }
+@media (min-width:737px) and (max-width:980px) {
+  #agentic-demo-card .voice { padding-left: 0; }
+  #agentic-demo-card .voice::before, #agentic-demo-card .voice svg { display: none; }
+  #agentic-demo-card .voice span { margin-bottom: 6px; }
+  #agentic-demo-card .ag-scene { padding: 16px 2.2%; }
+  #agentic-demo-card .ag-title { font-size: 20px; padding-bottom: 14px; }
 }
 /* agentic-glance:end */
 

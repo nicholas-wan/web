@@ -56,7 +56,7 @@
   function setupHandoff(c) {
     const scene = c.querySelector('.ag-scene');
     if (!scene) return;
-    // Map the bar and evidence marker into the scene, including SVG letterboxing.
+    // Map the Search role and clock into the scene, including SVG letterboxing.
     const [team, search, report] = scene.querySelectorAll('.ag-step > svg');
     const relay = scene.querySelector('.relay');
     const dot = scene.querySelector('.transfer');
@@ -67,10 +67,11 @@
         const p = new DOMPoint(x, y).matrixTransform(svg.getScreenCTM());
         return [p.x - box.left, p.y - box.top];
       }
-      const [a,b] = point(team,296,60), [d,e] = point(search,18,28);
+      const [a,b] = point(team,273,63), [d,e] = point(search,24,24);
       relay.style.offsetPath = 'path("M' + a + ' ' + b + ' C' + (a+24) + ' ' + b + ' ' + (d-25) + ' ' + e + ' ' + d + ' ' + e + '")';
-      const [x,y] = point(search, 271, 94), [u,v] = point(report, 24, 65);
-      const path = 'M' + x + ' ' + y + ' C' + (x+32) + ' ' + (y+14) + ' ' + (u-39) + ' ' + (v-8) + ' ' + u + ' ' + v;
+      const [x,y] = point(search, 266, 96), [u,v] = point(report, 30, 81);
+      dot.style.setProperty('--stamp', 30 * search.getScreenCTM().a + 'px');
+      const path = 'M' + x + ' ' + y + ' C' + (x+24) + ' ' + (y+12) + ' ' + (u-24) + ' ' + (v+10) + ' ' + u + ' ' + v;
       dot.style.offsetPath = 'path("' + path + '")';
     }
     new ResizeObserver(route).observe(scene);

@@ -246,6 +246,19 @@ test('agentic hunt shows evidence before review and explains uncertainty without
   const report=scene.locator('.voice p').last();
   await expect(report).toHaveCSS('opacity','0');
   const height=(await scene.boundingBox()).height;
+  // The clock crosses the gutter before the evidence sheet takes it over.
+  await seek(4160);
+  const flight=scene.locator('.transfer');
+  const clocks=scene.locator('.task-clock.flagged circle');
+  const center=async el=>{const b=await el.boundingBox();return b.x+b.width/2;};
+  await expect(flight).toHaveCSS('opacity','1');
+  expect(await center(flight)).toBeGreaterThan(await center(clocks.first()));
+  expect(await center(flight)).toBeLessThan(await center(clocks.last()));
+  await expect(scene.locator('.task-clock.flagged').last()).toHaveCSS('opacity','0');
+  await seek(4580);
+  await expect(flight).toHaveCSS('opacity','0');
+  await expect(scene.locator('.task-clock.flagged').last()).toHaveCSS('opacity','1');
+  await expect(scene.locator('.verdict')).toHaveCSS('opacity','0');
   await seek(6500);
   await expect(scene.locator('.pending')).toHaveCSS('opacity','0');
   await expect(scene.locator('.verdict')).toHaveCSS('opacity','1');

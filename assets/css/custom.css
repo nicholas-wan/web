@@ -41,9 +41,8 @@
 }
 
 
-/* iPhone-style swipe intro: JS drives --p from 0 (photo centered, text
-   offstage right) to 1 (side-by-side). Default 1 keeps the settled layout
-   for no-JS, reduced-motion (.is-static), and small screens. */
+/* Scroll eases the album and copy into place. Keep both inside the column
+   even midway through a scroll. Without JS they start settled. */
 .intro-swipe__stage {
   display: flex;
   flex-direction: column;
@@ -91,8 +90,6 @@
 .intro-swipe__photo {
   flex: 0 0 auto;
   margin: 0;
-  transform: translateX(calc((1 - var(--p, 1)) * var(--swipe-photo, 21vw)));
-  will-change: transform;
 }
 
 .intro-swipe__photo img {
@@ -109,8 +106,8 @@
 .intro-swipe__text {
   flex: 0 1 28rem;
   text-align: left;
-  transform: translateX(calc((1 - var(--p, 1)) * var(--swipe-text, 55vw)));
-  opacity: var(--p, 1);
+  transform: translateY(calc((1 - var(--p, 1)) * 24px));
+  opacity: calc(.65 + .35 * var(--p, 1));
   will-change: transform, opacity;
 }
 
@@ -140,7 +137,7 @@
   opacity: 1 !important;
 }
 
-/* Mobile uses one viewport: the photo and text sweep in while the scene enters,
+/* Mobile uses one viewport: the photo and text settle while the scene enters,
    then the following cards move immediately with the next scroll. */
 @media screen and (max-width: 736px) {
   /* The scene was one viewport tall with its copy centred, which left 60 to
@@ -208,11 +205,6 @@
     padding: 0 1rem;
   }
 
-  .intro-swipe__photo {
-    /* A short drift leaves the portrait readable if the reader stops mid-swipe. */
-    transform: translateX(calc((1 - var(--photo-p, var(--p, 1))) * max(-14vw, -60px)));
-  }
-
   /* One width, never two caps (two letterbox the photo): 39svh wide is 52svh
      tall at 3:4, which leaves the opening and the copy room in one small
      viewport. svh, so the URL bar never resizes it. */
@@ -226,7 +218,7 @@
 
   .intro-swipe__text {
     flex: 0 1 auto;
-    transform: translateX(calc((1 - var(--p, 1)) * min(12vw, 50px)));
+    transform: translateY(calc((1 - var(--p, 1)) * 12px));
   }
 
 
@@ -287,9 +279,6 @@
      right edge line up with the cards now sitting right under them. */
   .intro-swipe__text {
     flex-grow: 1;
-    /* Squared, so the copy is still faint while the sheet's edge crosses it
-       and reads as text only once it is inside. */
-    opacity: calc(var(--p, 1) * var(--p, 1));
   }
 }
 
@@ -311,7 +300,12 @@
   max-width: 100%;
   isolation: isolate;
   touch-action: pan-y pinch-zoom;
+  user-select: none;
+  cursor: grab;
+  transform: translateY(calc((1 - var(--photo-p, 1)) * 12px));
 }
+.album-frame:active { cursor: grabbing; }
+.album-frame img { -webkit-user-drag: none; }
 /* A single quiet paper edge stays fixed behind the whole dissolve. */
 .album-frame::before {
   content: "";
@@ -354,6 +348,12 @@
   z-index: 3;
 }
 .album-controls > span { margin-right: auto; }
+.album-position { display: flex; gap: 4px; margin-top: 5px; }
+.album-position i { width: 13px; height: 3px; border-radius: 2px; background: #ffffff65; }
+.album-position i.is-active { background: #a8f5e6; }
+@media (prefers-reduced-motion: no-preference) {
+  .album-position i { transition: background-color 180ms; }
+}
 .album-caption { color: white; font: 600 clamp(13px,.9rem,15px)/1.3 var(--font-display); }
 .album-controls button {
   display: grid;

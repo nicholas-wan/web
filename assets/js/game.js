@@ -69,71 +69,30 @@
     if (!section) { return; }
     if (reduce) { section.classList.add('is-static'); return; }
     var photo = section.querySelector('.intro-swipe__photo');
-    var text = section.querySelector('.intro-swipe__text');
-    // Desktop measures the settled photo and text. Phone offsets are CSS lengths.
-    function measure() {
-      if (window.innerWidth <= 736) return;
-      var prev = section.style.getPropertyValue('--p');
-      var prevPhoto = section.style.getPropertyValue('--photo-p');
-      section.style.setProperty('--p', '1');
-      section.style.setProperty('--photo-p', '1');
-      var pr = photo.getBoundingClientRect();
-      section.style.setProperty('--swipe-photo', ((window.innerWidth / 2) - (pr.left + pr.width / 2)).toFixed(1) + 'px');
-      var tr = text.getBoundingClientRect();
-      section.style.setProperty('--swipe-text', (window.innerWidth - tr.left + 32).toFixed(1) + 'px');
-      if (prev) { section.style.setProperty('--p', prev); }
-      else { section.style.removeProperty('--p'); }
-      if (prevPhoto) { section.style.setProperty('--photo-p', prevPhoto); }
-      else { section.style.removeProperty('--photo-p'); }
+    // Use the untransformed portrait box as the reference. The album inside
+    // it can move without changing the next frame's progress.
+    function ease(value) {
+      var t = Math.max(0, Math.min(1, value));
+      return t * t * (3 - 2 * t);
     }
-
     function read() {
       var phone = window.innerWidth <= 736;
-      // Portrait tablets centre a short row. Finish as soon as the About article arrives.
-      var articleTop = phone ? 0 : section.parentElement.getBoundingClientRect().top;
-      var p = Math.min(1, Math.max(0, (window.innerHeight * 0.72 - articleTop) / (window.innerHeight * 0.55)));
-      var textProgress = 1 - (1 - p) * (1 - p);
-      /* On phones, begin the horizontal motion when the portrait itself first
-         enters the bottom of the viewport. Waiting for the sticky section to
-         reach the top made a visible sliver sit still for too long. */
-      var photoProgress = textProgress;
-      if (phone) {
-        var sectionTop = section.getBoundingClientRect().top;
-        var photoTop = photo.getBoundingClientRect().top;
-        var settledPhotoTop = photoTop - Math.max(sectionTop, 0);
-        var visibleTravel = Math.max(window.innerHeight - settledPhotoTop, 1);
-        photoProgress = Math.min(1, Math.max(0, (window.innerHeight - photoTop) / visibleTravel));
-        /* Bring the copy in just after the portrait starts moving. */
-        textProgress = Math.max(0, Math.min(1, (photoProgress - 0.06) / 0.82));
-      }
+      var bounds = photo.getBoundingClientRect();
+      if (!bounds.height) return;
+      var travel = (window.innerHeight - bounds.top) / bounds.height;
+      // Settle before the controls reach the viewport. A slow scroll, a
+      // fling and a reversal all produce the same pose at the same height.
+      var photoProgress = ease(travel / .86);
+      var textProgress = phone ? ease((travel - .65) / .38)
+                               : ease((travel - .06) / .76);
       return function () {
         section.style.setProperty('--p', textProgress.toFixed(4));
         section.style.setProperty('--photo-p', photoProgress.toFixed(4));
       };
     }
-    function update() { read()(); }
-
     addFrameJob(read);
-    /* A phone URL-bar resize changes only the height, and the phone photo's
-       39svh width tracks the small viewport, which the URL bar never moves,
-       so those resizes skip measure()'s forced layouts. Desktop sizes the photo
-       by 62vh of a real window, so every desktop resize re-measures. read()
-       takes the viewport height and always runs, in the shared next frame. */
-    var measuredWidth = window.innerWidth;
-    window.addEventListener('resize', function () {
-      if (window.innerWidth !== measuredWidth || window.innerWidth > 736) {
-        measuredWidth = window.innerWidth;
-        measure();
-      }
-    });
-    if (document.readyState === 'complete') {
-      measure();
-    } else {
-      // Image dimensions affect the rest layout; re-measure once loaded.
-      window.addEventListener('load', measure);
-      measure();
-    }
-    update();
+    if ('ResizeObserver' in window) new ResizeObserver(queueFrame).observe(photo);
+    read()();
   }
 
   /* ------------------------------------------------------------------ */
@@ -216,11 +175,17 @@
     var controls = frame.querySelector('.album-controls');
     var pictures = Array.from(frame.querySelectorAll('img'));
     var caption = controls.querySelector('.album-caption');
+    var position = document.createElement('span');
+    position.className = 'album-position';
+    position.setAttribute('aria-hidden', 'true');
+    pictures.forEach(function () { position.appendChild(document.createElement('i')); });
+    caption.after(position);
     var current = 0, turning = null, start = null, drag = null;
     function present(index) {
       current = index;
       var photo = pictures[index];
-      pictures.forEach(function (p) {
+      pictures.forEach(function (p, i) {
+        position.children[i].classList.toggle('is-active', i === index);
         p.classList.toggle('is-current', p === photo);
         p.setAttribute('aria-hidden', String(p !== photo));
       });
@@ -228,35 +193,32 @@
       caption.textContent = photo.dataset.caption;
     }
 
-    // Forward and back scrub the same dissolve in opposite directions.
-    var TURN = 480, HURRY = 1.8;
+    // Fade one layer over an opaque base. The incoming picture always
+    // sits on top, so both directions use the same progress and easing.
+    var TURN = 380, HURRY = 1.6;
     function startTurn(step, index, dragged) {
-      var top = pictures[step > 0 ? current : index];
-      var under = pictures[step > 0 ? index : current];
-      // Keep the lower photo opaque so the backing never shows through.
+      var under = pictures[current];
       under.classList.add('is-under');
-      var fade = top.animate({ opacity: [1, 0], zIndex: [2, 2] }, {
-        duration: TURN, fill: 'both', easing: dragged ? 'linear' : 'cubic-bezier(.45, 0, .55, 1)'
+      var fade = pictures[index].animate({ opacity: [0, 1], zIndex: [2, 2] }, {
+        duration: TURN, fill: 'both', easing: dragged ? 'linear' : 'cubic-bezier(.4, 0, .35, 1)'
       });
       var turn = {
         step: step,
         index: index,
-        rate: step,
         seek: function (part) {
           turn.part = part;
           fade.pause();
           fade.currentTime = part * TURN;
         },
         settle: function (keep) {
-          var from = turn.part, to = (keep === (step > 0)) ? 1 : 0;
-          var duration = 90 + 240 * Math.abs(to - from);
-          fade.effect.setKeyframes({ opacity: [1 - from, 1 - to], zIndex: [2, 2] });
+          var from = turn.part, to = keep ? 1 : 0;
+          var duration = 80 + 200 * Math.abs(to - from);
+          fade.effect.setKeyframes({ opacity: [from, to], zIndex: [2, 2] });
           fade.effect.updateTiming({ duration: duration, easing: 'cubic-bezier(.2, .65, .3, 1)' });
           fade.currentTime = 0;
           turn.run(1);
         },
         run: function (rate) {
-          turn.rate = rate;
           fade.playbackRate = rate;
           fade.play();
         },
@@ -279,7 +241,7 @@
     }
     function showCaption() {
       caption.animate({ opacity: [0, 1] },
-        { duration: 260, delay: 160, fill: 'backwards', easing: 'ease-out' });
+        { duration: 175, delay: 90, fill: 'backwards', easing: 'ease-out' });
     }
 
     /* Presses queue up: the running turn hurries along and the next follows,
@@ -289,7 +251,7 @@
       if (drag) return;
       var most = pictures.length - 1;
       waiting = Math.max(-most, Math.min(most, waiting + step));
-      if (turning) turning.run(Math.sign(turning.rate) * HURRY);
+      if (turning) turning.run(HURRY);
       else advance();
     }
     async function advance() {
@@ -315,8 +277,7 @@
         return;
       }
       var turn = startTurn(step, index, false);
-      turn.seek(step > 0 ? 0 : 1);
-      turn.run(step * (waiting ? HURRY : 1));
+      turn.run(waiting ? HURRY : 1);
       present(index);
       showCaption();
     }
@@ -341,33 +302,48 @@
       }
       turn.settle(keep);
     }
+    // A short, deliberate flick can advance a photo. A slow drag must
+    // cover more ground, and pulling back towards the origin cancels it.
+    var suppressClick = false;
+    frame.addEventListener('dragstart', function (event) { event.preventDefault(); });
+    frame.addEventListener('click', function (event) {
+      if (suppressClick && !event.target.closest('button')) event.stopPropagation();
+    });
     frame.addEventListener('pointerdown', function (event) {
       if (drag) dropDrag(false);
-      start = event.isPrimary && event.pointerType === 'touch' && !event.target.closest('button')
-        ? { id: event.pointerId, x: event.clientX, y: event.clientY } : null;
+      start = null;
+      suppressClick = false;
+      if (!event.isPrimary || event.button !== 0 || event.target.closest('button')) return;
+      start = { id: event.pointerId, x: event.clientX, y: event.clientY,
+        at: event.timeStamp, width: frame.offsetWidth, farthest: 0 };
+      frame.setPointerCapture(event.pointerId);
     });
     frame.addEventListener('pointermove', function (event) {
-      if (!start || event.pointerId !== start.id || reduce) return;
+      if (!start || event.pointerId !== start.id) return;
       var dx = event.clientX - start.x;
       var distance = Math.abs(dx);
-      if (!drag && (distance < 10 || distance < Math.abs(event.clientY - start.y) * 1.6)) return;
+      var vertical = Math.abs(event.clientY - start.y);
+      if (!start.locked) {
+        if (Math.max(distance, vertical) < 9) return;
+        suppressClick = true;
+        if (distance < vertical * 1.35) { start = null; return; }
+        start.locked = true;
+      }
+      start.farthest = Math.max(start.farthest, distance);
+      if (reduce) return;
       var step = dx < 0 ? 1 : -1;
-      // Crossing the origin brings the original back before exposing the
-      // other neighbour. Keep the dead zone around the initial touch.
       if (drag && drag.step !== step) {
         drag.clear();
         drag = null;
       }
       if (!drag) {
-        if (distance < 10 || turning) return;
+        if (distance < 9 || turning) return;
         var index = (current + step + pictures.length) % pictures.length;
         if (!pictures[index].naturalWidth || !pictures[index].animate) return;
         waiting = 0;
         drag = startTurn(step, index, true);
-        drag.range = frame.offsetWidth * .7;
       }
-      var part = Math.min(1, Math.max(0, (distance - 10) / drag.range));
-      drag.seek(step > 0 ? part : 1 - part);
+      drag.seek(Math.min(1, Math.max(0, (distance - 9) / (start.width * .54))));
     });
     frame.addEventListener('pointercancel', function () {
       start = null;
@@ -375,10 +351,13 @@
     });
     frame.addEventListener('pointerup', function (event) {
       if (!start || event.pointerId !== start.id) return;
-      var dx = event.clientX - start.x;
-      var dy = event.clientY - start.y;
+      var dx = event.clientX - start.x, distance = Math.abs(dx);
+      var flick = distance >= 26 && distance >= start.farthest - 6 &&
+        distance > (event.timeStamp - start.at) * .45;
+      var swiped = (start.locked || distance > Math.abs(event.clientY - start.y) * 1.35) &&
+        (distance >= Math.max(40, start.width * .18) || flick);
       start = null;
-      var swiped = Math.abs(dx) > Math.max(40, Math.abs(dy) * 1.6);
+      if (swiped) suppressClick = true;
       if (drag && swiped && dx * drag.step > 0) {
         drag.clear();
         drag = null;
