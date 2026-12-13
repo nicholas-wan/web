@@ -787,12 +787,7 @@ Assert-FileSizeBudget 'assets\js\canvas-background.js' 25
 Assert-FileSizeBudget 'assets\js\game.js' 15
 Assert-FileSizeBudget 'assets\js\listing-effects.js' 8
 Assert-FileSizeBudget 'assets\js\journal-progress.js' 4
-# The Work page's anomaly peek (Oct 2026): charts and mini previews behind its chips.
-# 26 -> 36: the Phishing domains chart and its mini preview, a third chip (Oct 2026).
-# 36 -> 40: the breathing first chip and the width-aware .sg address pair (Oct 2026).
-# 40 -> 46 (26 Oct 2026, owner requests): the pulse returning after a close, the
-# phishing technique key, and the graph label that avoids other links. Smart zoom
-# itself is shared from internship-peek.js, and the page stays under 80 KB.
+# The three full detection charts share a single player on Work.
 Assert-FileSizeBudget 'assets\js\anomaly-peek.js' 46
 # photo-search.js is injected on demand by the travel page's discovery bootstrap, so
 # it is outside the per-page <script src> ceiling and carries its own budget.
@@ -1330,8 +1325,7 @@ if ([regex]::Matches($experience, 'January 2021 &ndash; Present').Count -ne 1 -o
 if ([regex]::Matches($experience, 'class="case-study__company"').Count -ne 4) { throw "Only the agentic AI card and the three internships carry a full company header; Cloud Analytics defers to the hero card." }
 if ($homeHtml -notmatch 'id="about-me"') { throw "Homepage About section anchor is missing." }
 if ($homeHtml -notmatch '<canvas id="nokey"') { throw "Homepage background animation canvas is missing." }
-# The Cyber Detection Analytics card ends with three chips that each open one small chart
-# below them (never over the writeup); only the Work page loads the script.
+# Cyber Detection Analytics has three selectable charts in one slot on Work.
 if ([regex]::Matches($experience, 'data-peek="(site|series|graph)"').Count -ne 3 -or [regex]::Matches($experience, 'data-peek-card="(site|series|graph)"').Count -ne 3 -or $experience -notmatch [regex]::Escape((Get-DistAssetRef 'assets/js/anomaly-peek.js'))) { throw "The Work page must carry the three anomaly-peek chips, their three chart cards and anomaly-peek.js." }
 # The Agentic AI glance chart (docs/contracts/work.md "Agentic AI glance chart"; 31 Oct 2026, one moment of the hunt in place of the
 # agent console): "Hunt from a report" is the same chip-and-card peek as the internships, opening a responsive
@@ -1351,10 +1345,8 @@ foreach ($peekLine in @('A threat hunt in three steps', 'Could it be set to run 
 # Keep the product anonymous (owner, 31 Oct 2026: "dont put the exact product name").
 if ($experience -match '(?i)prime[- ]?th|\beden\b') { throw "The Work page names the product." }
 if ($experience -match 'index=wineventlog|SysUpdate|Splunk|only known Run keys|known activity|root-level' -or $agenticPeek -match '(?i)days to hours|hours instead of days|\bdays\b|SPL crafter|Post-query|Evidence found|\d+ hits|\btokens?\b') { throw "The Work page carries a forbidden agentic string (SIEM syntax, real malware, retired wording or a days-to-hours claim in the peek)." }
-$anomalyPeekJs = Get-Content -LiteralPath (Join-Path $dist 'assets\js\anomaly-peek.js') -Raw -Encoding UTF8
-# Phones and touch tablets (Oct 2026): no hover, so a pinned floating card would sit
-# over Early career; the card opens inline instead and the chips are 44px tall.
-if ($anomalyPeekJs -notmatch [regex]::Escape("matchMedia('(max-width: 736px), (hover: none)')") -or $experiencePageCss -notmatch '(?s)@media screen and \(max-width: 736px\), screen and \(hover: none\)\s*\{\s*\.page-experience #cloud-analytics \.anomaly-peek__chip\s*\{[^}]*min-height:\s*44px.*?\.anomaly-card\s*\{[^}]*position:\s*static') { throw "Phones and touch tablets must open the anomaly charts inline below 44px chips." }
+# The plot stays in the flow on every device. Phishing leads, with one selected control.
+if ($experiencePageCss -notmatch '(?s)#cloud-analytics \.anomaly-peek__chip,[^{]+\.anomaly-play\s*\{[^}]*min-height:\s*44px' -or $experiencePageCss -notmatch '\.anomaly-card__plot\s*\{[^}]*height:\s*130px' -or $experience -notmatch 'aria-pressed="true" aria-controls="anomaly-card-site"' -or $experience -notmatch 'class="anomaly-play"') { throw "The detection examples need 44px controls, a reserved 130px plot, an initial selection and a pause button." }
 if ($canvasJs -notmatch 'function stepSignal' -or $canvasJs -notmatch "clip\('evenodd'\)") { throw "The homepage canvas must keep its calm signals, clipped out of the hero text." }
 if ($homeHtml -notmatch '<link rel="apple-touch-icon" sizes="180x180" href="images/apple-touch-icon\.png" />' -or $homeHtml -notmatch '<link rel="manifest" href="site\.webmanifest" />') { throw "Home-screen icon or manifest link is missing." }
 foreach ($iconAsset in @('site.webmanifest', 'favicon.ico', 'images\apple-touch-icon.png', 'images\icon-192.png', 'images\icon-512.png')) {

@@ -96,8 +96,13 @@ for (const width of [320, 375, 768, 1024, 1366, 1920]) {
       expect(Math.abs(card.left - cards[0].left), card.id + ' entry left edge').toBeLessThanOrEqual(1);
       expect(Math.abs(card.width - cards[0].width), card.id + ' entry width').toBeLessThanOrEqual(1);
       expect(Math.abs(card.tagGap - card.expectedTagGap), card.id + ' no stretched tag gap').toBeLessThanOrEqual(1);
-      expect(card.body.top, card.id + ' description below company').toBeGreaterThan(card.company.bottom);
-      expect(Math.abs(card.body.left - card.company.left), card.id + ' aligned left edges').toBeLessThanOrEqual(1);
+      if (width > 736) {
+        expect(card.body.left, card.id + ' description beside company').toBeGreaterThan(card.company.right);
+        expect(Math.abs(card.body.top - card.company.top), card.id + ' columns top align').toBeLessThanOrEqual(1);
+      } else {
+        expect(card.body.top, card.id + ' description below company').toBeGreaterThan(card.company.bottom);
+        expect(Math.abs(card.body.left - card.company.left), card.id + ' phone left edges').toBeLessThanOrEqual(1);
+      }
     }
     for (let i = 1; i < cards.length; i++) {
       expect(cards[i].top, cards[i].id + ' follows previous entry').toBeGreaterThanOrEqual(cards[i - 1].bottom - 1);

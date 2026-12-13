@@ -398,13 +398,51 @@ test('return-to-top steps off the footer band, whose tabs show below 981px with 
   await expect(page.locator('.guangzhou-day__route .travel-route__more').first()).toBeVisible();
 });
 
+// Exercise press feedback without following a link or launching an email client.
+const pressArtwork = icon => icon.evaluate(el => {
+  el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch', isPrimary: true }));
+  return el.getAnimations({ subtree: true }).filter(a => !(a instanceof CSSTransition)).length;
+});
+
+test('hero icons reuse the Work and Projects gestures with distinct phone artwork', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/index');
+  await expect(page.locator('body')).not.toHaveClass(/is-preload/);
+  const buttons = page.locator('#intro .portfolio-hero__cta');
+  for (const [i, [part, name]] of [['.case-paper', 'nav-paper'], ['.code-left', 'nav-spread']].entries()) {
+    const button = buttons.nth(i), desktop = button.locator('.nav-icon');
+    await button.hover();
+    await expect(desktop.locator(part)).toHaveCSS('animation-name', name);
+    await expect(button.locator('.leadmark')).not.toHaveClass(/is-moving/);
+    await expect(desktop).not.toHaveClass(/is-moving/);
+    await expect(button.locator('.portfolio-hero__cta-label')).toHaveCSS('opacity', '1');
+    await page.mouse.move(5, 5);
+  }
+  // A keyboard user gets the same response without moving the pointer.
+  await page.keyboard.press('Tab');
+  await buttons.nth(1).focus();
+  await expect(buttons.nth(1).locator('.nav-icon .code-slash')).toHaveCSS('animation-name', 'nav-type');
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const button of await buttons.all()) {
+    await expect(button.locator('.leadmark')).toBeVisible();
+    expect(await pressArtwork(button.locator('.leadmark'))).toBeGreaterThan(1);
+    await expect(button.locator('.nav-icon')).not.toHaveClass(/is-moving/);
+  }
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(buttons.locator('.is-moving')).toHaveCount(0);
+  expect(await pressArtwork(buttons.first().locator('.leadmark'))).toBe(0);
+});
+
 test('header artwork responds once per hover or press, respects reduced motion and keeps labels still', async ({page}) => {
   await page.setViewportSize({width: 1366, height: 768});
   await page.emulateMedia({reducedMotion: 'no-preference'});
   await page.goto('/work');
   await page.evaluate(() => document.fonts.ready);
-  const icons = page.locator('#nav [data-icon]');
-  await expect(icons).toHaveCount(6);
+  await expect(page.locator('#nav [data-icon]')).toHaveCount(6);
+  await expect(page.locator('#nav .nav-social__icon')).toHaveCount(3);
+  const icons = page.locator('#nav [data-icon], #nav .nav-social__icon');
+  const contactTracks = { Email: 'nav-mail', GitHub: 'nav-tail', LinkedIn: 'nav-dot' };
   const about = page.locator('#nav [data-icon=index]');
   await about.evaluate(el => {
     for (const type of ['pointerenter','pointerleave']) {
@@ -418,6 +456,8 @@ test('header artwork responds once per hover or press, respects reduced motion a
     const before = await link.boundingBox();
     await link.hover();
     await expect(icon).toHaveClass(/is-moving/);
+    const contact = contactTracks[await link.getAttribute('aria-label')];
+    if (contact) await expect(icon.locator('path[class]')).toHaveCSS('animation-name', contact);
     if (await icon.getAttribute('data-icon') === 'index') {
       await expect(icon.locator('.profile-frame')).toHaveCSS('animation-name', 'nav-frame');
       await expect(icon.locator('.profile-hand')).toHaveCount(0);
@@ -434,14 +474,12 @@ test('header artwork responds once per hover or press, respects reduced motion a
   }
   await page.setViewportSize({width: 390, height: 844});
   await page.locator('#navPanelToggle').click();
-  const press = icon => icon.evaluate(el => {
-    el.dispatchEvent(new PointerEvent('pointerdown', {bubbles:true, pointerType:'touch', isPrimary:true}));
-    return el.getAnimations({subtree:true}).filter(a => !(a instanceof CSSTransition)).length;
-  });
-  expect(await press(page.locator('#navPanel [data-icon=projects]'))).toBe(4);
+  expect(await pressArtwork(page.locator('#navPanel [data-icon=projects]'))).toBe(4);
+  expect(await pressArtwork(page.locator('#navPanel .mail-flap').locator('..'))).toBeGreaterThan(1);
   await page.emulateMedia({reducedMotion:'reduce'});
-  expect(await press(page.locator('#navPanel [data-icon=travel]'))).toBe(0);
-  expect(await press(page.locator('#header .site-mark'))).toBe(0);
+  expect(await pressArtwork(page.locator('#navPanel [data-icon=travel]'))).toBe(0);
+  expect(await pressArtwork(page.locator('#navPanel .github-tail').locator('..'))).toBe(0);
+  expect(await pressArtwork(page.locator('#header .site-mark'))).toBe(0);
 });
 
 test('About opens the bio while the site name opens the top of Home', async ({ page }) => {

@@ -25,6 +25,7 @@ Part of the site's behaviour contracts: recorded UX decisions that are intention
 - Hero: name, scrambling headline, support line, selected-work CTA, Projects CTA (`View projects`, the nav's `</>`).
   - Desktop: each circle sits in a fixed 3rem slot and opens outwards, the first to the left with its icon on the right, the second to the right. Never let one push the other: a pill that shoved its neighbour slid it out from under a pointer moving across.
   - Approved 12 Dec 2026. Use a mint Work circle and outlined Projects circle with captions below. At 980px and below show rounded, labelled pills with the arrow and code icons, stacked on phones.
+  - 13 Dec 2026. The two circles reuse the header's briefcase and code gestures on hover, keyboard focus or press. Keep the original masks for visitors without JavaScript. On phones give the existing Work arrow one short nudge and spread the Projects brackets. Keep the labels and fixed slots in place, and leave the artwork still under reduced motion.
   - Headline: `I build agentic AI products for real-world security operations.`
   - Support: `Product direction · DSTA`
   - Approved 12 Dec 2026. Retain the sonar canvas and subtle unblurred contours. Set Nicholas in Archivo and Wan in mint italic Merriweather. At 980px and below stack the two at equal size. Keep the two-line Archivo scramble and its break after products. Reduced motion holds the contours still.

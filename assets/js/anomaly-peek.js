@@ -1,15 +1,5 @@
-/* Anomaly peek: the flavour of anomaly detection on the Cyber Detection
-   Analytics card, kept small until asked for (Oct 2026, owner-approved after
-   a lab trial). Work page only.
-   - A call to action sits above three chips (Phishing domains, Statistical
-     baseline, Graph analysis), each with a tiny live preview. As the row arrives,
-     the thumbnails play from left to right and hold their findings.
-   - Hovering, focusing or tapping a chip opens only that chart, in a card
-     below the chips (never over the writeup). A click or tap pins it and
-     eases the page to frame it; leaving, Escape or a tap elsewhere closes it
-     (an inline card on phones and touch tablets closes from its chip).
-   - A chart animates only while open and on screen. Reduced motion (even
-     mid-visit): still frames. All data is simulated, so no disclaimer. */
+/* Work shows one full detection chart at a time. Start with phishing,
+   advance only in view and use the same clock for the plot and its progress. */
 (function () {
   'use strict';
   var root = document.querySelector('.anomaly-peek');
@@ -28,7 +18,7 @@
   function lerp(a, b, f) { return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f }; }
   function clamp(f) { return Math.max(0, Math.min(1, f)); }
 
-  // ---- Simulated signal shared by the mini preview and the full chart ----
+  // ---- Simulated signal ----
   // Uniform noise on ±6 has sigma 6/sqrt(3); the normal range is the expected
   // level ± 3 sigma, which plain noise never leaves. Two periodic anomalies.
   var SIGMA = 6 / Math.sqrt(3), BAND = 3 * SIGMA, MAX = 120;
@@ -38,20 +28,6 @@
     var v = expected(t) + noise(t);
     if (t % 37 === 19) { v += 7 * SIGMA; } else if (t % 53 === 30) { v -= 6 * SIGMA; }
     return v;
-  }
-
-  // ---- One animation loop for whatever is currently live ----
-  var tickers = [], rafId = null, last = 0;
-  function loop(ts) {
-    var dt = Math.min(100, ts - last);
-    last = ts;
-    tickers = tickers.filter(function (t) { return t.live(); });
-    tickers.forEach(function (t) { t.tick(dt); });
-    rafId = tickers.length ? window.requestAnimationFrame(loop) : null;
-  }
-  function wake(ticker) {
-    if (tickers.indexOf(ticker) < 0) { tickers.push(ticker); }
-    if (rafId === null) { rafId = window.requestAnimationFrame(function (ts) { last = ts; loop(ts); }); }
   }
 
   // ---- Full time-series chart ----
@@ -66,7 +42,7 @@
     var line = el('path', { class: 'peek-line' }, slide);
     var flags = el('g', {}, slide);
     var W = 0, H = 130, N = 60, dx = 0, pad = { top: 20, right: 6, bottom: 16, left: 6 };
-    var t0 = 0, phase = 0, drawnIn = false, STEP = 900;
+    var t0 = 0, phase = 0, reveal = 0, STEP = 900;
     function y(v) { return pad.top + (H - pad.top - pad.bottom) * (1 - v / MAX); }
     function x(i) { return pad.left + i * dx; }
     function layout() {
@@ -75,7 +51,7 @@
       dx = (W - pad.left - pad.right) / (N - 1);
       svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.setAttribute('width', W); svg.setAttribute('height', H);
       clipRect.setAttribute('x', pad.left); clipRect.setAttribute('y', 0);
-      clipRect.setAttribute('width', W - pad.left - pad.right); clipRect.setAttribute('height', H);
+      clipRect.setAttribute('width', (W - pad.left - pad.right) * reveal); clipRect.setAttribute('height', H);
       axis.setAttribute('x1', pad.left); axis.setAttribute('x2', W - pad.right);
       axis.setAttribute('y1', H - pad.bottom + 0.5); axis.setAttribute('y2', H - pad.bottom + 0.5);
       draw();
@@ -104,29 +80,23 @@
       line.setAttribute('d', l);
       slide.setAttribute('transform', 'translate(' + (-phase * dx).toFixed(2) + ' 0)');
     }
-    function drawIn() {
-      if (drawnIn || reduce) { drawnIn = true; return; }
-      drawnIn = true;
-      var len = line.getTotalLength();
-      line.style.strokeDasharray = len; line.style.strokeDashoffset = len;
-      svg.classList.add('is-drawing');
-      line.getBoundingClientRect();
-      line.style.transition = 'stroke-dashoffset 820ms cubic-bezier(0.2, 0.8, 0.2, 1)';
-      line.style.strokeDashoffset = '0';
-      window.setTimeout(function () {
-        line.style.transition = ''; line.style.strokeDasharray = ''; line.style.strokeDashoffset = '';
-        svg.classList.remove('is-drawing');
-      }, 860);
-    }
     return {
       layout: layout,
-      open: function () { if (Math.abs(host.clientWidth - W) >= 1) { layout(); } drawIn(); },
+      open: function (still) {
+        phase = t0 = 0;
+        reveal = still ? 1 : 0;
+        layout();
+      },
       tick: function (dt) {
+        if (reveal < 1) {
+          reveal = Math.min(1, reveal + dt / 820);
+          clipRect.setAttribute('width', (W - pad.left - pad.right) * reveal);
+          return;
+        }
         phase += dt / STEP;
         if (phase >= 1) { t0 += Math.floor(phase); phase %= 1; draw(); }
         else { slide.setAttribute('transform', 'translate(' + (-phase * dx).toFixed(2) + ' 0)'); }
-      },
-      setPaused: function (p) { svg.classList.toggle('is-paused', p); }
+      }
     };
   }
 
@@ -147,7 +117,7 @@
     var ring = el('circle', { class: 'peek-ring', r: 4 }, svg);
     var label = el('text', { class: 'peek-label', 'text-anchor': 'middle' }, svg);
     label.textContent = 'Unusual link';
-    var gt = GROW + TRAVEL + 1300, nextPacket = 0, live = [], bends = [];
+    var gt = 0, nextPacket = 0, live = [], bends = [];
     // An unusual link bows just enough to miss other nodes; its label sits
     // where it crosses the fewest usual links.
     function bez(a, k, b, f) { return lerp(lerp(a, k, f), lerp(k, b, f), f); }
@@ -232,9 +202,13 @@
     }
     return {
       layout: layout,
-      open: function () { if (Math.abs(host.clientWidth - W) >= 1) { layout(); } },
-      tick: function (dt) { gt += dt; render(true); },
-      setPaused: function () {}
+      open: function (still) {
+        gt = still ? GROW + TRAVEL + 1300 : 0;
+        nextPacket = 0;
+        live = [];
+        layout();
+      },
+      tick: function (dt) { gt += dt; render(true); }
     };
   }
 
@@ -254,7 +228,7 @@
     el('stop',{offset:0,'stop-color':'#249b91'},buttonGradient);el('stop',{offset:1,'stop-color':'#076b69'},buttonGradient);
     // Pages sit 6 higher than before the key, so the plot keeps its 130.
     var W = 0, H = 130, PY = 8, PH = 104, pw = 0, x0 = 4, x1 = 0, t = 0, DUR = 4800, LOOP = 10000;
-    var pages = [], marks = {}, swapX = 0, swapW = 0, tx = 22, idle = false;
+    var pages = [], marks = {}, swapX = 0, swapW = 0, tx = 22;
     // A dot swapped for a hyphen (eservices.example.sg -> eservices-example.sg).
     // Narrow bars use the shorter "my" pair rather than cutting the address.
     var NAMES = ['eservices', 'my'], name = NAMES[0];
@@ -285,9 +259,6 @@
       p.title = el('rect', { y: PY + 62, height: 5, rx: 2.5, fill: INK, opacity: 0.78 }, g);
       p.field = el('rect', { x: 12, y: PY + 73, height: 10, rx: 3, fill: 'none', stroke: SOFT }, g);
       p.button = el('rect', { x: 12, y: PY + 88, height: 11, rx: 4, fill: TEAL }, g);
-      p.scan = el('g', { opacity: 0 }, g);
-      el('rect', { x: -5, y: PY + 2, width: 10, height: PH - 4, rx: 5, fill: TEAL, opacity: 0.08 }, p.scan);
-      el('rect', { x: -1, y: PY + 2, width: 2, height: PH - 4, rx: 1, fill: TEAL, opacity: 0.55 }, p.scan);
       p.button.setAttribute('fill','url(#'+depthId+'button)');
       p.field.setAttribute('fill','#ffffff');p.field.setAttribute('stroke','#c5d8d0');
       p.edge=el('path',{fill:'none',stroke:'#ffffff','stroke-width':1,opacity:0.8},g);
@@ -298,7 +269,6 @@
     var real = pages[0], fake = pages[1], stroke = { fill: 'none', stroke: AMBER, 'stroke-width': 1.5, 'stroke-linecap': 'round' };
     ['url', 'logo', 'outline'].forEach(function (k) { marks[k] = drawable(el('path', stroke, svg)); });
     marks.outline.setAttribute('stroke-width', 1.8);
-    var halo = el('rect', { fill: 'none', stroke: AMBER, 'stroke-width': 1 }, svg);
     // Compare the same features on both pages, then retain only the differences.
     var referenceMark = drawable(el('path', {fill:'none',stroke:TEAL,'stroke-width':1.5,'stroke-linecap':'round'}, svg));
     var comparisonLink = drawable(el('path', {fill:'none',stroke:TEAL,'stroke-width':1,'stroke-dasharray':'2 3',opacity:0.45}, svg));
@@ -372,7 +342,6 @@
       marks.outline.setAttribute('d', 'M' + (x1 + r) + ' ' + PY + 'h' + w + 'a9 9 0 0 1 9 9v' + h + 'a9 9 0 0 1-9 9h-' + w + 'a9 9 0 0 1-9-9v-' + h + 'a9 9 0 0 1 9-9z');
       tagBox.setAttribute('x', x1 + pw - 64); tagBox.setAttribute('y', PY - 8);
       tagText.setAttribute('x', x1 + pw - 32); tagText.setAttribute('y', PY + 4);
-      idle = false;
       render();
     }
     function render() {
@@ -384,7 +353,6 @@
       real.g.style.opacity='1';
       fake.g.setAttribute('transform','translate('+(x0+(x1-x0)*split).toFixed(2)+' 0)');
       fake.g.style.opacity=(clamp(c/200)*clear).toFixed(3);
-      pages.forEach(function(p){p.scan.style.opacity='0';});
       // Attention follows corresponding punctuation, making the substitution legible.
       var address=ease(clamp((c-1450)/450));
       var relation=ease(clamp((c-1650)/650));
@@ -407,376 +375,102 @@
         legend[i].g.style.opacity=(f*clear).toFixed(3);
         legend[i].g.setAttribute('transform','translate('+legend[i].x.toFixed(1)+' '+(PY+PH+15+2*(1-f)).toFixed(2)+')');
       });
-      // No repeated halo: a long quiet result is the reward for the reveal.
-      halo.setAttribute('visibility','hidden');
     }
     return {
       layout: layout,
-      // Re-measure on every open: the address font may have loaded since.
-      open: function () { t = 0; layout(); },
-      tick: function (dt) { t += dt; render(); },
-      setPaused: function () { if (reduce) { render(); } }
+      open: function (still) { t = still ? DUR : 0; layout(); },
+      tick: function (dt) {
+        t = (t + dt) % LOOP;
+        if (t < DUR || t >= 9500) render();
+      }
     };
   }
 
-  // ---- Mini previews inside the chips ----
-  // Shared chart time. The preview sequencer below scales it to fit each turn.
-  var RUN = 4200, RING = 900;
-  function ringAt(ring, p, f) {
-    var on = f > 0 && f < 1;
-    ring.setAttribute('visibility', on ? 'visible' : 'hidden');
-    if (!on) { return; }
-    ring.setAttribute('cx', p.x.toFixed(1)); ring.setAttribute('cy', p.y.toFixed(1));
-    ring.setAttribute('r', (2.6 + f * 3).toFixed(2)); ring.style.opacity = (0.8 * (1 - f)).toFixed(3);
-  }
-  function createMiniSeries(svg) {
-    var W = 56, H = 18, N = 22, STEP = 260;
-    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.setAttribute('width', W); svg.setAttribute('height', H);
-    // Line and band fade out at both ends instead of stopping at a hard edge.
-    var id = 'mini-fade-' + Math.random().toString(36).slice(2, 8), defs = el('defs', {}, svg);
-    var grad = el('linearGradient', { id: id + 'g' }, defs);
-    [[0, 0], [0.12, 1], [0.88, 1], [1, 0]].forEach(function (s) { el('stop', { offset: s[0], 'stop-color': '#fff', 'stop-opacity': s[1] }, grad); });
-    el('rect', { width: W, height: H, fill: 'url(#' + id + 'g)' }, el('mask', { id: id, maskUnits: 'userSpaceOnUse', x: 0, y: 0, width: W, height: H }, defs));
-    var faded = el('g', { mask: 'url(#' + id + ')' }, svg);
-    var band = el('path', { class: 'mini-band' }, faded);
-    var line = el('path', { class: 'mini-line' }, faded);
-    var ring = el('circle', { class: 'mini-ring' }, svg);
-    var dot = el('circle', { class: 'mini-flag' }, svg);
-    // Rest on a window (t 4..26) holding only the upward spike at t=19, clear
-    // of the dip at t=30; the run starts so the spike enters from the right.
-    var END = 4, START = END - Math.round(RUN / STEP);
-    var elapsed = 0, flag = null;
-    function yy(v) { return 2 + (H - 4) * (1 - (v - 20) / 95); }
-    function draw(pos) {
-      var base = Math.floor(pos), frac = pos - base, dx = W / (N - 1), top = '', bot = '', l = '';
-      flag = null;
-      for (var i = 0; i <= N; i++) {
-        var tt = base + i, px = (i - frac) * dx;
-        top += (i ? 'L' : 'M') + px.toFixed(1) + ' ' + yy(expected(tt) + BAND).toFixed(1);
-        l += (i ? 'L' : 'M') + px.toFixed(1) + ' ' + yy(sample(tt)).toFixed(1);
-        if (Math.abs(sample(tt) - expected(tt)) > 3 * SIGMA && px > 2 && px < W - 2) { flag = { x: px, y: Math.max(3, yy(sample(tt))) }; }
-      }
-      for (var j = N; j >= 0; j--) { bot += 'L' + ((j - frac) * dx).toFixed(1) + ' ' + yy(expected(base + j) - BAND).toFixed(1); }
-      band.setAttribute('d', top + bot + 'Z');
-      line.setAttribute('d', l);
-      // The flag grows in as its point clears the right-hand fade.
-      var r = flag ? 2.6 * Math.min(1, (W - 2 - flag.x) / 7) : 0;
-      dot.setAttribute('visibility', r > 0.3 ? 'visible' : 'hidden');
-      if (flag) { dot.setAttribute('cx', flag.x.toFixed(1)); dot.setAttribute('cy', flag.y.toFixed(1)); dot.setAttribute('r', r.toFixed(2)); dot.style.strokeWidth = Math.min(1, r / 2.6).toFixed(2); }
-    }
-    function at(ms) {
-      // Eased both ways: the scroll gathers pace, then settles on the flag.
-      draw(START + ease(Math.min(1, ms / RUN)) * (END - START));
-      ringAt(ring, flag, flag ? (ms - RUN) / RING : 0);
-    }
-    at(RUN + RING);
+  // A single fixed-height stage. Choosing a chart takes it out of rotation.
+  var play = root.parentElement.querySelector('.anomaly-play');
+  var makers = { site: createSite, series: createSeries, graph: createGraph };
+  var charts = Array.from(root.querySelectorAll('[data-peek]'), function (button, index) {
+    var panel = document.getElementById(button.getAttribute('aria-controls'));
+    button.addEventListener('click', function () {
+      automatic = false;
+      select(index);
+    });
     return {
-      replay: function () { elapsed = 0; at(0); },
-      tick: function (dt) { elapsed += dt; at(elapsed); },
-      done: function () { return elapsed >= RUN + RING; },
-      rest: function () { at(RUN + RING); }
-    };
-  }
-  function createMiniGraph(svg) {
-    var W = 56, H = 18, GROW = 2000;
-    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.setAttribute('width', W); svg.setAttribute('height', H);
-    var P = [{ x: 6, y: 5 }, { x: 6, y: 13 }, { x: 20, y: 9 }, { x: 36, y: 5 }, { x: 50, y: 10 }];
-    [[0, 2], [1, 2], [2, 3], [3, 4]].forEach(function (e) {
-      el('line', { class: 'mini-edge', x1: P[e[0]].x, y1: P[e[0]].y, x2: P[e[1]].x, y2: P[e[1]].y }, svg);
-    });
-    // The unusual link bows below the usual path, so it reads as a new route.
-    var C = { x: 28, y: 19 };
-    var odd = el('path', { class: 'mini-odd' }, svg);
-    var packet = el('circle', { class: 'mini-packet', r: 1.4 }, svg);
-    var ring = el('circle', { class: 'mini-ring' }, svg);
-    var nodes = P.map(function (p) { return el('circle', { class: 'mini-node', cx: p.x, cy: p.y, r: 2.2 }, svg); });
-    var elapsed = 0;
-    function draw(ms) {
-      // A packet runs the usual path, then the unusual link grows to node 4.
-      var route = [P[0], P[2], P[3], P[4]], f = (ms % 1400) / 1400, seg = Math.min(2, Math.floor(f * 3));
-      var q = lerp(route[seg], route[seg + 1], ease(f * 3 - seg));
-      packet.setAttribute('cx', q.x.toFixed(1)); packet.setAttribute('cy', q.y.toFixed(1));
-      packet.setAttribute('visibility', ms < RUN - 600 ? 'visible' : 'hidden');
-      // Grow the curve to g by splitting it there (de Casteljau).
-      var g = Math.max(0, Math.min(1, (ms - GROW) / 700)), e = ease(g), c = lerp(P[1], C, e), end = lerp(c, lerp(C, P[4], e), e);
-      odd.setAttribute('d', 'M' + P[1].x + ' ' + P[1].y + 'Q' + c.x.toFixed(1) + ' ' + c.y.toFixed(1) + ' ' + end.x.toFixed(1) + ' ' + end.y.toFixed(1));
-      odd.style.opacity = Math.min(1, g * 4).toFixed(3);
-      nodes[4].classList.toggle('is-odd', g >= 1);
-      ringAt(ring, P[4], (ms - GROW - 700) / RING);
-    }
-    draw(RUN);
-    return {
-      replay: function () { elapsed = 0; draw(0); },
-      tick: function (dt) { elapsed += dt; draw(Math.min(elapsed, RUN)); },
-      done: function () { return elapsed >= RUN; },
-      rest: function () { draw(RUN); }
-    };
-  }
-
-  function createMiniSite(svg) {
-    var W = 56, H = 18, X0 = 8, X1 = 30;
-    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.setAttribute('width', W); svg.setAttribute('height', H);
-    // In miniature: a copy slides out and turns amber.
-    function page(fake) {
-      var g = el('g', {}, svg), p = { g: g };
-      p.box = el('rect', { x: 0, y: 2, width: 18, height: 14, rx: 2.5, fill: '#fff', stroke: '#cfdcda', 'stroke-width': 0.6 }, g);
-      el('rect', { x: 2.5, y: 4, width: 13, height: 2.4, rx: 1.2, fill: '#e3eceb' }, g);
-      el('circle', { cx: fake ? 9.6 : 9, cy: fake ? 9.4 : 9.2, r: fake ? 1.9 : 2.2, fill: fake ? '#2a9d8a' : TEAL }, g);
-      el('rect', { x: 4, y: 12.6, width: 10, height: 1.8, rx: 0.9, fill: TEAL }, g);
-      if (fake) { p.mark = el('rect', { x: 6, y: 4, width: 3.2, height: 2.4, rx: 1, fill: AMBER }, g); }
-      return p;
-    }
-    var real = page(false), copy = page(true), ring = el('circle', { class: 'mini-ring' }, svg), elapsed = 0;
-    real.g.setAttribute('transform', 'translate(' + X0 + ' 0)');
-    function draw(ms) {
-      var m = ease(clamp((ms - 800) / 1000)), on = ms >= 2300;
-      copy.g.setAttribute('transform', 'translate(' + (X0 + (X1 - X0) * m).toFixed(2) + ' 0)');
-      copy.g.style.opacity = clamp((ms - 300) / 300).toFixed(2);
-      copy.box.setAttribute('stroke', on ? AMBER : '#cfdcda'); copy.box.setAttribute('stroke-width', on ? 0.9 : 0.6);
-      copy.mark.style.opacity = on ? 1 : 0;
-      ringAt(ring, { x: X1 + 9.6, y: 9.4 }, (ms - 2500) / RING);
-    }
-    draw(RUN);
-    return {
-      replay: function () { elapsed = 0; draw(0); },
-      tick: function (dt) { elapsed += dt; draw(Math.min(elapsed, RUN)); },
-      done: function () { return elapsed >= RUN; },
-      rest: function () { draw(RUN); }
-    };
-  }
-
-  // ---- Wire chips, minis and cards ----
-  var card = root.closest('.case-study') || root.parentElement;
-  var keys = ['site', 'series', 'graph'], charts = {};
-  var makers = { site: [createSite, createMiniSite], series: [createSeries, createMiniSeries], graph: [createGraph, createMiniGraph] };
-  keys.forEach(function (k) {
-    var c = charts[k] = { chip: root.querySelector('[data-peek="' + k + '"]'), pop: root.querySelector('[data-peek-card="' + k + '"]') };
-    c.chart = makers[k][0](c.pop.querySelector('.anomaly-card__plot'));
-    c.mini = makers[k][1](c.chip.querySelector('[data-mini]'));
-  });
-  keys.forEach(function (k) { charts[k].chart.layout(); });
-  // A closed chart's pulse rings stay still until it opens and its ticker
-  // unpauses them (26 Nov 2026: they ticked while hidden).
-  charts.series.chart.setPaused(true);
-
-  var onScreen = false;
-  // A single five-second pass. Only the visible thumbnail in turn repaints.
-  // No hover, scroll, focus, or expansion is simulated.
-  var step = -1, loopTimer = 0, lastReplay = -Infinity;
-  function canPreview() {
-    return chipOnScreen && !reduce && !document.hidden &&
-      !keys.some(function (k) { return charts[k].state.open; });
-  }
-  function finishPreview() {
-    if (step < 0) { return; }
-    step = -1;
-    keys.forEach(function (k) {
-      charts[k].chip.classList.remove('is-previewing');
-      charts[k].mini.rest();
-    });
-  }
-  function beginPreview() {
-    if (!canPreview() || step >= 0) { return; }
-    window.clearTimeout(loopTimer);
-    lastReplay = performance.now();
-    step = 0;
-    keys.forEach(function (k) { charts[k].mini.replay(); });
-    charts[keys[0]].chip.classList.add('is-previewing');
-    wake(miniTicker);
-  }
-  var miniTicker = {
-    live: function () { return step >= 0 && canPreview(); },
-    tick: function (dt) {
-      var c = charts[keys[step]];
-      c.mini.tick(dt * 2.8);
-      if (!c.mini.done()) { return; }
-      c.chip.classList.remove('is-previewing');
-      c.mini.rest();
-      if (++step === keys.length) {
-        step = -1;
-        loopTimer = window.setTimeout(beginPreview, 15000);
-      } else {
-        charts[keys[step]].chip.classList.add('is-previewing');
-      }
-    }
-  };
-  // Each open chart animates while open and on screen.
-  keys.forEach(function (k) {
-    var c = charts[k];
-    c.state = { hovering: false, focus: false, pinned: false, dismissed: false, open: false, touched: 0, leave: null };
-    c.ticker = {
-      live: function () { var on = c.state.open && onScreen && !document.hidden && !reduce; c.chart.setPaused(!on); return on; },
-      tick: function (dt) { c.chart.tick(dt); }
+      button: button,
+      bar: button.querySelector('span'),
+      panel: panel,
+      make: makers[button.dataset.peek]
     };
   });
+  var active, current, elapsed, last, frame;
+  var visible = !('IntersectionObserver' in window);
+  var paused = false, automatic = true;
+  var duration = 8000;
 
-  var inline = window.matchMedia('(max-width: 736px), (hover: none)');
-  // One card at a time: what is hovered or focused wins, else the last pin.
-  var stamp = 0;
-  // The first chip breathes on screen while no chart is open (owner, Oct 2026).
-  // It breathes on a .peek-glow span whose layers only fade (custom.css), so
-  // the chip never repaints; they take its animation delay.
-  var glow = document.createElement('span');
-  glow.className = 'peek-glow';
-  glow.setAttribute('aria-hidden', 'true');
-  glow.innerHTML = '<i></i><i></i><i></i><i></i><i></i><i></i>';
-  charts[keys[0]].chip.appendChild(glow);
-  function breathe() {
-    var b = charts[keys[0]].chip, on = chipOnScreen && !keys.some(function (k) { return charts[k].state.open; });
-    // In phase with the internship chips' breathing.
-    if (on !== b.classList.contains('is-breathing')) { b.style.animationDelay = on ? -(window.performance.now() % 2600) + 'ms' : ''; }
-    b.classList.toggle('is-breathing', on);
-  }
-  // It breathes while the chip itself is on screen, as the internship chips
-  // do; the card's top edge alone kept it breathing below the fold.
-  var chipOnScreen = !('IntersectionObserver' in window);
-  if (!chipOnScreen) {
-    new IntersectionObserver(function (es) {
-      chipOnScreen = es[es.length - 1].intersectionRatio >= 0.5;
-      breathe();
-      resume();
-    }, { threshold: 0.5 }).observe(charts[keys[0]].chip);
-  }
-  function update() {
-    var want = keys.filter(function (k) { var s = charts[k].state; return !s.dismissed && (s.hovering || s.focus); });
-    if (!want.length) { want = keys.filter(function (k) { var s = charts[k].state; return !s.dismissed && s.pinned; }); }
-    want.sort(function (x, y) { return charts[y].state.touched - charts[x].state.touched; });
-    var show = want[0] || null;
-    if (show) { finishPreview(); }
-    // A swap grows the new card from the old one's height.
-    var from = 0;
-    if (show) { keys.forEach(function (k) { if (k !== show && charts[k].state.open) { from = charts[k].pop.offsetHeight; } }); }
-    keys.forEach(function (k) {
-      var c = charts[k], s = c.state, v = k === show;
-      if (v === s.open) { return; }
-      s.open = v;
-      if (v) {
-        if (c.motion) { c.motion.cancel(); c.motion = null; }
-        c.pop.classList.add('is-open');
-      } else { hide(c, !!show); }
-      c.chip.setAttribute('aria-expanded', String(v));
-      // On phones the card only gets its width once displayed.
-      if (v) {
-        grow(c, from); c.chart.open(); wake(c.ticker);
-      }
-    });
-    breathe();
-    if (!show) { resume(); }
-  }
-  function inside(c, node) { return !!node && (c.pop.contains(node) || c.chip.contains(node)); }
-  // Smart zoom (owner, 25 Oct 2026): window.peekZoom, from internship-peek.js.
-  // An inline card's top margin folds into the row gap above it.
-  function gap(c) { return parseFloat(window.getComputedStyle(c.pop.parentNode).rowGap) || 0; }
-  function grow(c, from) {
-    if (c.motion) { c.motion.cancel(); }
-    var g = window.peekZoom.grow(c.pop, c.chip, inline.matches, from, gap(c));
-    c.height = g.h; c.motion = g.a;
-  }
-  function hide(c, swap) {
-    var pop = c.pop;
-    if (c.motion) { c.motion.cancel(); }
-    c.motion = window.peekZoom.shut(pop, swap, inline.matches, function (late) {
-      if (late && c.state.open) { return; }
-      pop.classList.remove('is-open');
-      pop.style.overflow = pop.style.animation = '';
-    }, gap(c));
-  }
-  function reveal(c) {
-    var bottom = window.peekZoom.top(c.pop) + (c.height || c.pop.offsetHeight);
-    window.peekZoom.frame([[root.getBoundingClientRect().top, bottom], [c.pop.getBoundingClientRect().top, bottom]], inline.matches);
-  }
-
-  keys.forEach(function (k) {
-    var c = charts[k], s = c.state;
-    [c.chip, c.pop].forEach(function (node) {
-      // Inline cards open on click only: hover would push the page about.
-      node.addEventListener('pointerenter', function (e) {
-        if (e.pointerType !== 'mouse' || inline.matches || window.peekZoom.lock) { return; }
-        window.clearTimeout(s.leave);
-        if (!s.hovering) { s.dismissed = false; }
-        s.hovering = true;
-        s.touched = ++stamp;
-        update();
-      });
-      node.addEventListener('pointerleave', function (e) {
-        if (e.pointerType !== 'mouse') { return; }
-        window.clearTimeout(s.leave);
-        s.leave = window.setTimeout(function () { s.hovering = false; update(); }, 200);
-      });
-      node.addEventListener('focusin', function (e) {
-        if (!inside(c, e.relatedTarget)) { s.dismissed = false; }
-        s.focus = true;
-        s.touched = ++stamp;
-        update();
-      });
-      node.addEventListener('focusout', function (e) { if (!inside(c, e.relatedTarget)) { s.focus = false; update(); } });
-    });
-    c.chip.addEventListener('click', function () {
-      if (s.open && s.pinned) { s.pinned = false; s.dismissed = true; }
-      else {
-        // Pinning one card unpins the other.
-        keys.forEach(function (o) { charts[o].state.pinned = false; });
-        s.pinned = true; s.dismissed = false; s.touched = ++stamp;
-      }
-      update();
-      if (s.open) { window.requestAnimationFrame(function () { if (s.open) { reveal(c); } }); }
-    });
-  });
-  document.addEventListener('keydown', function (e) {
-    if (e.key !== 'Escape') { return; }
-    keys.forEach(function (k) {
-      var c = charts[k], s = c.state;
-      if (!s.open) { return; }
-      s.pinned = false; s.dismissed = true; update();
-    });
-  });
-  // Outside presses close a floating card (touch on the tap itself, as a
-  // finger's press may start a scroll); inline cards close from their chip.
-  function closeOutside(target) {
-    if (inline.matches) { return; }
-    keys.forEach(function (k) {
-      var c = charts[k], s = c.state;
-      if (s.open && !inside(c, target)) { s.pinned = false; s.dismissed = true; update(); }
-    });
-  }
-  document.addEventListener('pointerdown', function (e) { if (e.pointerType === 'mouse') { closeOutside(e.target); } });
-  document.addEventListener('click', function (e) { if (e.pointerType && e.pointerType !== 'mouse') { closeOutside(e.target); } });
-
-  var lastW = root.clientWidth;
-  if ('ResizeObserver' in window) new ResizeObserver(function () {
-    if (Math.abs(root.clientWidth - lastW) < 1) { return; }
-    lastW = root.clientWidth;
-    keys.forEach(function (k) { charts[k].chart.layout(); });
-  }).observe(root);
-
-  function resume() {
-    if (document.hidden || reduce) { return; }
-    if (canPreview()) {
-      if (step >= 0) { wake(miniTicker); }
-      else {
-        window.clearTimeout(loopTimer);
-        var wait = 20000 - (performance.now() - lastReplay);
-        if (wait > 0) { loopTimer = window.setTimeout(beginPreview, wait); }
-        else { beginPreview(); }
-      }
+  function select(index) {
+    if (active) {
+      active.panel.hidden = true;
+      active.button.setAttribute('aria-pressed', 'false');
+      active.bar.style.transform = '';
     }
-    if (onScreen) {
-      keys.forEach(function (k) { if (charts[k].state.open) { wake(charts[k].ticker); } });
+    current = index;
+    active = charts[index];
+    active.panel.hidden = false;
+    active.button.setAttribute('aria-pressed', 'true');
+    if (!active.chart) active.chart = active.make(active.panel.querySelector('.anomaly-card__plot'));
+    active.chart.open(reduce || paused);
+    elapsed = 0;
+    sync();
+  }
+
+  function progress() {
+    active.bar.style.transform = 'scaleX(' + (automatic && !reduce ? elapsed / duration : 1) + ')';
+  }
+  function tick(now) {
+    var dt = Math.min(100, now - last);
+    last = now;
+    if (automatic) {
+      elapsed += dt;
+      if (elapsed >= duration) {
+        select((current + 1) % charts.length);
+        return;
+      }
+      progress();
+    }
+    active.chart.tick(dt);
+    frame = window.requestAnimationFrame(tick);
+  }
+  function sync() {
+    var running = visible && !document.hidden && !paused && !reduce;
+    window.cancelAnimationFrame(frame);
+    active.panel.classList.toggle('is-paused', !running);
+    progress();
+    if (running) {
+      last = performance.now();
+      frame = window.requestAnimationFrame(tick);
     }
   }
-  if ('IntersectionObserver' in window) {
+
+  play.addEventListener('click', function () {
+    paused = !paused;
+    play.setAttribute('aria-label', paused ? 'Play charts' : 'Pause charts');
+    play.classList.toggle('is-paused', paused);
+    sync();
+  });
+  select(0);
+  if (!visible) {
     new IntersectionObserver(function (entries) {
-      onScreen = entries[entries.length - 1].isIntersecting;
-      resume();
-    }, { threshold: 0.15 }).observe(card);
-  } else { onScreen = true; breathe(); resume(); }
-  document.addEventListener('visibilitychange', resume);
-  function onMotionChange() {
+      visible = entries[entries.length - 1].intersectionRatio >= 0.45;
+      sync();
+    }, { threshold: 0.45 }).observe(root);
+  }
+  document.addEventListener('visibilitychange', sync);
+  motionQuery.addEventListener('change', function () {
     reduce = motionQuery.matches;
-    if (reduce) { finishPreview(); window.clearTimeout(loopTimer); }
-    resume();
+    select(current);
+  });
+  if ('ResizeObserver' in window) {
+    new ResizeObserver(function () { active.chart.layout(); }).observe(root);
   }
-  if (motionQuery) {
-    motionQuery.addEventListener('change', onMotionChange);
-  }
+  if (document.fonts) document.fonts.ready.then(function () { active.chart.layout(); });
 })();

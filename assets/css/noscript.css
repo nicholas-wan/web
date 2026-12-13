@@ -31,6 +31,7 @@
 /* The Work page's peeks need their script: without JavaScript their
    chips would be buttons that do nothing, under a hint to use them. */
 .anomaly-peek,
+.anomaly-play,
 .internship-demo-peeks,
 .internship-demo-peek,
 .internship-demo-hint {

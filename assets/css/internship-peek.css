@@ -14,9 +14,7 @@
   margin-top: 0.7rem;
 }
 
-/* The call to action (owner, 25 Oct 2026: "the league and shopee dont have
-   the same indicator as the cloud anomaly charts"): the anomaly peek's line,
-   a bold teal "Hover/Tap a chart" and a muted rest, above each row's chips. */
+/* A bold teal "Hover/Tap a chart" and a muted rest above each row's chips. */
 .page-experience .case-study--internship .internship-demo-hint {
   margin: 1.05rem 0 0;
   color: #68727e;
@@ -36,7 +34,7 @@
   .page-experience .case-study--internship .internship-demo-hint .anomaly-peek__hint-touch { display: inline; }
 }
 /* The first internship chip breathes while it is on screen until any
-   internship chart is opened, as the anomaly peek's first chip does
+   internship chart is opened
    (its .peek-glow span and peek-breathe live in custom.css); reduced motion
    holds a teal outline. */
 @media (prefers-reduced-motion: reduce) {
@@ -165,8 +163,7 @@
   top: calc(100% + 8px);
   left: 0;
   z-index: 30;
-  /* 28rem, the size the anomaly chart cards share, so all six charts on
-     Experience take the same space and grow together on wide screens. */
+  /* Keep all three internship charts the same width. */
   width: min(28rem, 100%);
   padding: 0.5rem 0.85rem;
   border: 1px solid #dce6e5;
@@ -238,7 +235,7 @@
    (fading, as it does on scroll) while a card is open and returns when the
    card closes. */
 @media screen and (max-width: 736px), screen and (hover: none) {
-  .page-experience:has(.internship-demo-card.is-open, .anomaly-card.is-open) #return-to-top {
+  .page-experience:has(.internship-demo-card.is-open) #return-to-top {
     opacity: 0;
     pointer-events: none;
   }

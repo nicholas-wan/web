@@ -40,7 +40,7 @@ Decided 16–17 Oct 2026; do not propose otherwise. Details are under [Behaviour
 - Hero: desktop buttons stay 3rem icon circles that reveal their label on hover (phones keep the pills); copy is approved text; the canvas keeps its calm signals. Two buttons since 10 Nov 2026 (owner: "next to the view selected work maybe can also add a projects icon"): selected work, then Projects.
 - Motion is calm and earns its place; decorative effects (magnetic buttons, spotlight grids) are declined, and there are no decorative entrance reveals; the staged hero entrance is the one approved exception.
 - Pages crossfade in 220ms with no black load wait; desktop tab-page titles glide into place.
-- Work: no contact line; anomaly charts open one at a time from their chips, never over the writeup, with no "simulated" note. Phishing domains leads the three charts; its fake keeps the padlock (most phishing sites use HTTPS).
+- Work keeps the contact line off the page. The full detection charts play one at a time inline, with no "simulated" note. Phishing domains leads the three charts. Its fake keeps the padlock (most phishing sites use HTTPS).
 - Skills and Education were archived on 12 Dec 2026. The source and design notes are in [docs/archive/skills](docs/archive/skills/). The build keeps old Skills bookmarks working through a static redirect to Projects.
 - No Work section-shortcut row (declined 18 Oct 2026).
 - No homepage sections drawn as constellations (option "F", the owner's own idea; dropped 17 Nov 2026, owner: "doesnt look that professional"): the hunt lens and sonar already give the hero its own idea.

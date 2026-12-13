@@ -3,35 +3,48 @@ const peek=(page,company)=>page.locator('[data-company="'+company+'"]');
 const chip=root=>root.locator('.internship-demo-peek__chip');
 const card=root=>root.locator('.internship-demo-card');
 
-test('Cyber Detection plays one thumbnail at a time without expanding the row',async({page})=>{
+test('Cyber Detection plays the three full charts inline and pauses on request or off screen',async({page})=>{
  await page.setViewportSize({width:390,height:844});
  await page.emulateMedia({reducedMotion:'no-preference'});
  await page.goto('/work');
  await page.evaluate(()=>document.fonts.ready);
  const row=page.locator('.anomaly-peek');
- const chips=row.locator('.anomaly-peek__chip');
- await expect(chips).toHaveCount(3);
- await expect(row.locator('.is-previewing')).toHaveCount(0);
- await row.evaluate(el=>{
-   const samples=window.previewSequence=[];
-   new MutationObserver(()=>{
-     const active=[...el.querySelectorAll('.is-previewing')].map(n=>n.dataset.peek).join(',');
-     if(active && samples.at(-1)!==active)samples.push(active);
-   }).observe(el,{attributes:true,subtree:true,attributeFilter:['class']});
-   el.scrollIntoView({block:'center',behavior:'instant'});
- });
+ const bar=row.locator('[aria-pressed=true] span');
+ const progress=()=>bar.evaluate(el=>el.style.transform);
+ const selected=row.locator('.anomaly-card:visible');
+ const pause=page.locator('.anomaly-play');
+ await expect(row.locator('.anomaly-peek__chip')).toHaveCount(3);
+ await expect(selected).toHaveAttribute('data-peek-card','site');
+ await expect(selected).toHaveClass(/is-paused/);
  const h=(await row.boundingBox()).height;
- await expect.poll(()=>page.evaluate(()=>window.previewSequence),{timeout:10000}).toEqual(['site','series','graph']);
- await expect(row.locator('.is-previewing')).toHaveCount(0);
- expect((await row.boundingBox()).height).toBe(h);
- await expect(row.locator('[aria-expanded=true]')).toHaveCount(0);
- await expect(row.locator('.mini-flag')).toHaveAttribute('visibility','visible');
- await page.reload();
+ expect(h).toBeLessThan(240);
  await row.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
- await expect(row.locator('.is-previewing')).toHaveCount(1);
+ const y=await page.evaluate(()=>scrollY);
+ const tag=row.locator('.peek-tag').locator('..');
+ await expect(tag).toHaveCSS('opacity','1',{timeout:10000});
+ await pause.click();
+ await expect(pause).toHaveAccessibleName('Play charts');
+ const held=await progress();
+ await page.waitForTimeout(250);
+ expect(await progress()).toBe(held);
+ await pause.click();
+ await expect(selected.locator('.peek-line')).toBeVisible({timeout:10000});
+ await expect(selected.locator('.peek-flag').first()).toBeVisible();
+ expect((await row.boundingBox()).height).toBe(h);
+ await expect(selected.locator('.peek-odd')).toBeVisible({timeout:14000});
+ await expect(selected.locator('.peek-odd-packet')).toHaveAttribute('visibility','visible');
+ expect((await row.boundingBox()).height).toBe(h);
+ expect(await page.evaluate(()=>scrollY)).toBe(y);
+ await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}));
+ await expect(selected).toHaveClass(/is-paused/);
+ const offscreen=await progress();
+ await page.waitForTimeout(250);
+ expect(await progress()).toBe(offscreen);
+ await row.locator('[data-peek=site]').click();
  await page.emulateMedia({reducedMotion:'reduce'});
- await expect(row.locator('.is-previewing')).toHaveCount(0);
- await expect(row.locator('.mini-flag')).toHaveAttribute('visibility','visible');
+ await expect(tag).toHaveCSS('opacity','1');
+ await expect(pause).toBeHidden();
+ await expect(selected).toHaveClass(/is-paused/);
 });
 
 test('phone diagrams leave space for the opening and finish before the reading pause', async ({ browser }) => {
@@ -61,16 +74,24 @@ test('phone diagrams leave space for the opening and finish before the reading p
   await context.close();
 });
 
-test('Cyber Detection charts align with both outside edges of the three tiles', async ({page}) => {
+test('Cyber Detection charts align with both outside edges of the three controls', async ({page}) => {
   await page.goto('/work');
   const chips = page.locator('.anomaly-peek__chip');
-  for (const width of [1920, 1366, 1024, 768, 390]) {
+  for (const width of [1920, 1366, 1024, 768, 390, 320]) {
     await page.setViewportSize({width, height: 960});
+    const row = page.locator('.anomaly-peek');
+    await expect(row.locator('.anomaly-peek__mini:visible')).toHaveCount(width >= 981 ? 3 : 0);
+    const height = (await row.boundingBox()).height;
     for (const key of ['site', 'series', 'graph']) {
       await page.locator('[data-peek="' + key + '"]').click();
       const panel = page.locator('#anomaly-card-' + key);
       await expect(panel).toBeVisible();
+      await expect(row.locator('.anomaly-card:visible')).toHaveCount(1);
+      await expect(row.locator('[aria-pressed=true]')).toHaveAttribute('data-peek', key);
+      expect((await row.boundingBox()).height).toBe(height);
       const [first, last, chart] = await Promise.all([chips.first().boundingBox(), chips.last().boundingBox(), panel.boundingBox()]);
+      expect(first.height).toBeGreaterThanOrEqual(44);
+      expect((await panel.locator('svg').boundingBox()).height).toBeCloseTo(130, 0);
       expect(Math.abs(chart.x - first.x)).toBeLessThan(1);
       expect(Math.abs(chart.x + chart.width - last.x - last.width)).toBeLessThan(1);
       expect(chart.y).toBeGreaterThanOrEqual(last.y + last.height);
@@ -403,20 +424,19 @@ test('agentic AI chart docks on desktop: a click unfolds it in the flow without 
  // Nothing dims, and the call to action steps back while it is open.
  expect(await c.evaluate(e=>getComputedStyle(e,'::before').content)).toBe('none');
  await expect(page.locator('#agentic-ai .internship-demo-hint')).toHaveCSS('opacity','0');
- // A hover chart further down opens as usual and leaves the docked one open; an anomaly chart too, and Escape closes
- // that one first.
+ // Escape dismisses the floating preview first. The inline detection chart stays visible.
  const shopee=chip(peek(page,'shopee'));
  await shopee.scrollIntoViewIfNeeded();
  await page.mouse.move(5,5);   // (a glide locks hovers until the mouse itself moves)
  await shopee.hover();
  await expect(card(peek(page,'shopee'))).toHaveClass(/is-open/);
  await expect(c).toHaveClass(/is-open/);
+ await page.keyboard.press('Escape');
+ await expect(card(peek(page,'shopee'))).not.toHaveClass(/is-open/);
  const site=page.locator('[data-peek="site"]');
  await site.scrollIntoViewIfNeeded();
  await site.click();
- await expect(site).toHaveAttribute('aria-expanded','true');
- await page.keyboard.press('Escape');
- await expect(site).toHaveAttribute('aria-expanded','false');
+ await expect(site).toHaveAttribute('aria-pressed','true');
  await expect(c).toHaveClass(/is-open/);
  // Escape again, from well past the chip: the chart folds and the page eases back to the chip.
  await page.keyboard.press('Escape');
@@ -602,13 +622,13 @@ test('phone charts stay open while the page scrolls and a finger lands elsewhere
   await chip(root).click();
   await expect(chip(root)).toHaveAttribute('aria-expanded','false');
  }
- // The anomaly charts already behave this way; keep them so.
- const site=page.locator('[data-peek="site"]');
+ // A manual chart choice also persists across scrolling.
+ const site=page.locator('[data-peek="graph"]');
  await site.evaluate(e=>e.scrollIntoView({block:'center'}));
  await site.click();
  await touchDown();
  await page.evaluate(()=>scrollBy(0,1600));
- await expect(site).toHaveAttribute('aria-expanded','true');
+ await expect(site).toHaveAttribute('aria-pressed','true');
 });
 
 test('internship rows invite a hover (or a tap on phones), and the first chip of each row breathes whenever its charts are closed',async({page})=>{
@@ -651,7 +671,7 @@ test('smart zoom: a click near the bottom eases the whole card into view, keeps 
  await page.setViewportSize({width:1366,height:768});
  await page.goto('/work');
  const lower=async loc=>{await loc.evaluate(e=>{const r=e.getBoundingClientRect();scrollBy(0,r.bottom-(innerHeight-120));});await page.waitForTimeout(150);};
- for(const [chipSel,cardSel] of [['[data-company="shopee"] button','#shopee-demo-card'],['[data-company="league-ab"] button','#league-ab-card'],['[data-peek="series"]','#anomaly-card-series']]){
+ for(const [chipSel,cardSel] of [['[data-company="shopee"] button','#shopee-demo-card'],['[data-company="league-ab"] button','#league-ab-card']]){
   const c=page.locator(chipSel);
   await lower(c);
   const y=await page.evaluate(()=>scrollY);
@@ -690,7 +710,7 @@ test('Replay from a chosen step restarts the matching evidence and resumes the w
  await expect(c.locator('.verdict')).toHaveCSS('opacity','1');
 });
 
-test('Work gives each employer a row before the story and brings the mobile demo forward',async({page})=>{
+test('Work separates DSTA headers, groups internship dates with employers and brings phone demos forward',async({page})=>{
  await page.goto('/work');
  await page.evaluate(()=>document.fonts.ready);
  await page.locator('#agentic-demo-card .ag-close').click();
@@ -700,9 +720,16 @@ test('Work gives each employer a row before the story and brings the mobile demo
   const cards=await page.locator('.case-study').evaluateAll(cards=>cards.map(c=>{
    const rect=sel=>c.querySelector(sel).getBoundingClientRect();
    const heading=rect('.case-study__company, .case-study__company-context');
-   return {id:c.id, company:heading.bottom, title:rect('h2').top, story:rect('.case-study__writeup, .case-study__lede').top};
+   return {id:c.id,internship:c.classList.contains('case-study--internship'),
+    company:heading.bottom, right:heading.right, left:rect('h2').left,
+    title:rect('h2').top, story:rect('.case-study__writeup, .case-study__lede').top};
   }));
   for(const c of cards){
+   if(c.internship && width>736){
+    expect(c.left,c.id+' task beside employer at '+width).toBeGreaterThan(c.right);
+    expect(c.title,c.id+' compact row at '+width).toBeLessThan(c.company);
+    continue;
+   }
    expect(c.title,c.id+' title at '+width).toBeGreaterThan(c.company);
    expect(c.story,c.id+' story at '+width).toBeGreaterThan(c.company);
   }
@@ -726,7 +753,7 @@ test('each preview glow follows its trigger corners across layout changes',async
    return {label:glow.parentElement.innerText,base:radius(glow.parentElement),
     rings:[...glow.children].map(el=>radius(el)+parseFloat(getComputedStyle(el).left))};
   }));
-  expect(buttons.some(b=>b.label.includes('Phishing domains'))).toBe(true);
+  expect(buttons.length).toBeGreaterThanOrEqual(2);
   for(const {label,base,rings} of buttons){
    expect(rings).toHaveLength(6);
    for(const radius of rings) expect(radius,width+' '+label).toBeCloseTo(base,1);

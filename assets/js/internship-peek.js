@@ -246,8 +246,7 @@
     clearTimeout(r.fade);
     r.fade = setTimeout(() => { if (active === r || dock === r) play(r); }, fadeOf(card(r)));
   }
-  // Smart zoom (owner, 25 Oct 2026), shared with anomaly-peek.js as
-  // window.peekZoom. grow(): a card grows out of its chip (--grow-x); an inline
+  // Smart zoom. grow(): a card grows out of its chip (--grow-x); an inline
   // one unfolds the space below; a swap in one slot (`from`, the old height)
   // neither zooms nor fades in blank. shut(): a swap goes at once; an inline
   // card folds away. frame(spans): centres the first [top, bottom] span that
@@ -259,7 +258,7 @@
   const box = (el, gap) => { const cs = getComputedStyle(el); return [
     { paddingTop: '0px', paddingBottom: '0px', borderTopWidth: '0px', borderBottomWidth: '0px', marginTop: `${-gap}px` },
     { paddingTop: cs.paddingTop, paddingBottom: cs.paddingBottom, borderTopWidth: cs.borderTopWidth, borderBottomWidth: cs.borderBottomWidth, marginTop: cs.marginTop }]; };
-  const zoom = window.peekZoom = { lock: false, stop() {}, top: layoutTop,
+  const zoom = { lock: false, stop() {}, top: layoutTop,
     grow(el, chipEl, inline, from, gap = 0) {
       if (from) {
         el.style.animation = 'none';
@@ -498,9 +497,8 @@
     if (inside(card(active), e.clientX, e.clientY)) { clearTimeout(leaveTimer); leaveTimer = null; }
     else if (!leaveTimer) scheduleLeave();
   });
-  // Escape closes a floating card first (an anomaly one too: this runs before
-  // anomaly-peek.js's handler), then a docked one.
-  addEventListener('keydown', e => { if (e.key === 'Escape') { pinned = null; if (active) close(active); else if (dock && !document.querySelector('[data-peek][aria-expanded="true"]')) dockClose(dock); } }, true);
+  // Escape closes a floating card first, then a docked one.
+  addEventListener('keydown', e => { if (e.key === 'Escape') { pinned = null; if (active) close(active); else if (dock) dockClose(dock); } }, true);
   // Outside presses close a floating (desktop) card. Inline cards (phones,
   // touch) close only from a chip or Escape: a finger's press outside may be
   // the start of a scroll, and closing then collapsed the card mid-read.

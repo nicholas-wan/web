@@ -34,26 +34,24 @@
 							<ul class="case-study__tags" aria-label="Cloud analytics capabilities"><li>AWS</li><li>Microsoft 365</li><li>Behavioural baselining</li></ul>
 						</div>
 						<div class="detection-examples">
-							<p class="case-study__result"><span>Outcome</span><strong>Analysts use these detections in daily operations.</strong></p>
-							<div class="anomaly-peek">
-								<p class="anomaly-peek__hint"><strong><span class="anomaly-peek__hint-hover">Hover</span><span class="anomaly-peek__hint-touch">Tap</span> a chart</strong> to see it catch something</p>
-								<button class="anomaly-peek__chip" type="button" aria-expanded="false" aria-controls="anomaly-card-site" data-peek="site"><svg class="anomaly-peek__mini" data-mini="site" aria-hidden="true" focusable="false"></svg>Phishing domains</button>
-								<button class="anomaly-peek__chip" type="button" aria-expanded="false" aria-controls="anomaly-card-series" data-peek="series"><svg class="anomaly-peek__mini" data-mini="series" aria-hidden="true" focusable="false"></svg>Statistical baseline</button>
-								<button class="anomaly-peek__chip" type="button" aria-expanded="false" aria-controls="anomaly-card-graph" data-peek="graph"><svg class="anomaly-peek__mini" data-mini="graph" aria-hidden="true" focusable="false"></svg>Graph analysis</button>
+							<p class="case-study__result"><strong>Analysts use these detections in daily operations.</strong>
+								<button class="anomaly-play" type="button" aria-label="Pause charts"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4 2h3v12H4zM9 2h3v12H9z"/><path d="M4 2l10 6-10 6z"/></svg></button>
+							</p>
+							<div class="anomaly-peek" role="group" aria-label="Detection examples">
+								<button class="anomaly-peek__chip" type="button" aria-pressed="true" aria-controls="anomaly-card-site" data-peek="site"><svg class="anomaly-peek__mini" viewBox="0 0 56 18" aria-hidden="true" focusable="false"><rect x="8" y="2" width="18" height="14" rx="2.5" fill="white" stroke="#b9d7d3"/><rect x="30" y="2" width="18" height="14" rx="2.5" fill="white" stroke="#c46d1c"/><path d="M11 5h12m10 0h12" stroke="#d7e4e2" stroke-width="2" stroke-linecap="round"/><path d="M37 5h2" stroke="#c46d1c" stroke-width="2" stroke-linecap="round"/><circle cx="17" cy="9.2" r="2.2"/><circle cx="39.6" cy="9.4" r="1.9"/><path d="M12 13.5h10m12 0h10" stroke="#11807d" stroke-width="1.8" stroke-linecap="round"/></svg>Phishing domains<span aria-hidden="true"></span></button>
+								<button class="anomaly-peek__chip" type="button" aria-pressed="false" aria-controls="anomaly-card-series" data-peek="series"><svg class="anomaly-peek__mini" viewBox="0 0 56 18" aria-hidden="true" focusable="false"><path d="M2 7Q10 2 19 6T36 8T54 6v6q-9-1-18 2t-17-2Q10 8 2 13Z" fill-opacity=".15"/><path d="M2 10l5-2 4 1 4-2 6 3 6 1 5 2 4-2 3-8 3 7 4-2 4 1 4-2" fill="none" stroke="#11807d" stroke-width="1.5" stroke-linejoin="round"/><circle cx="39" cy="3" r="2.6" fill="#c46d1c" stroke="white"/></svg>Statistical baseline<span aria-hidden="true"></span></button>
+								<button class="anomaly-peek__chip" type="button" aria-pressed="false" aria-controls="anomaly-card-graph" data-peek="graph"><svg class="anomaly-peek__mini" viewBox="0 0 56 18" aria-hidden="true" focusable="false"><path d="M6 5l14 4-14 4m14-4 16-4 14 5" stroke="#83bdb5" fill="none"/><path d="M6 13Q28 19 50 10" fill="none" stroke="#c46d1c" stroke-dasharray="2 1.5"/><circle cx="6" cy="5" r="2.2"/><circle cx="6" cy="13" r="2.2"/><circle cx="20" cy="9" r="2.2"/><circle cx="36" cy="5" r="2.2"/><circle cx="50" cy="10" r="2.2" fill="#c46d1c"/></svg>Graph analysis<span aria-hidden="true"></span></button>
 								<div class="anomaly-card" id="anomaly-card-site" role="group" aria-label="Phishing domain detection" data-peek-card="site">
-									<p class="anomaly-card__title">Phishing domains</p>
 									<div class="anomaly-card__plot" data-site></div>
-									<p class="anomaly-card__note">Copies of real sites are flagged.</p>
+									<p class="anomaly-card__note">The copy changes the address and logo.</p>
 								</div>
-								<div class="anomaly-card" id="anomaly-card-series" role="group" aria-label="Statistical baseline anomaly detection" data-peek-card="series">
-									<p class="anomaly-card__title">Statistical baseline</p>
+								<div class="anomaly-card" id="anomaly-card-series" role="group" aria-label="Statistical baseline anomaly detection" data-peek-card="series" hidden>
 									<div class="anomaly-card__plot" data-series></div>
-									<p class="anomaly-card__note">Points outside the normal range are flagged.</p>
+									<p class="anomaly-card__note">Amber points fall outside the usual range.</p>
 								</div>
-								<div class="anomaly-card" id="anomaly-card-graph" role="group" aria-label="Graph analysis anomaly detection" data-peek-card="graph">
-									<p class="anomaly-card__title">Graph analysis</p>
+								<div class="anomaly-card" id="anomaly-card-graph" role="group" aria-label="Graph analysis anomaly detection" data-peek-card="graph" hidden>
 									<div class="anomaly-card__plot" data-graph></div>
-									<p class="anomaly-card__note">Links never seen before are flagged.</p>
+									<p class="anomaly-card__note">The amber line shows a new connection.</p>
 								</div>
 							</div>
 						</div>

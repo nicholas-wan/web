@@ -12,13 +12,29 @@
 	var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 	var mobileNav = window.matchMedia('(max-width: 980px)');
 
+	// Keep the static masks as a no-script fallback. Reuse the tab artwork
+	// in the two desktop hero circles before the tabs move to the phone sheet.
+	document.querySelectorAll('#intro .portfolio-hero__cta-icon').forEach(function(slot) {
+		var name = slot.classList.contains('line-icon--work') ? 'work' : 'projects';
+		slot.appendChild(nav.querySelector('[data-icon="' + name + '"]').cloneNode(true));
+	});
+
 	// The same anchors move into the phone sheet. Animate their artwork
 	// once per interaction, without waiting for it before following the link.
-	document.querySelectorAll('#nav .nav-icon, #nav .site-mark, #header .site-mark').forEach(function(icon) {
+	var artwork = document.querySelectorAll('#nav .nav-icon, #nav .site-mark, #header .site-mark, #nav .nav-social__icon, #intro .nav-icon, #intro .leadmark');
+	// A layout or motion preference change can hide an icon before the
+	// first animation frame, in which case animationcancel never fires.
+	function resetArtwork() {
+		artwork.forEach(function(icon) { icon.classList.remove('is-moving'); });
+	}
+	reducedMotion.addEventListener('change', resetArtwork);
+	artwork.forEach(function(icon) {
 		var link = icon.closest('a');
 		var hoverTimer;
 		function play() {
-			if (!reducedMotion.matches) icon.classList.add('is-moving');
+			// The hero has distinct phone and desktop drawings. A hidden SVG
+			// would never receive animationend and could play on a later resize.
+			if (!reducedMotion.matches && icon.getBoundingClientRect().width) icon.classList.add('is-moving');
 		}
 		function respond(event) {
 			if (reducedMotion.matches || !event.isPrimary) return;
@@ -33,6 +49,7 @@
 		}
 		icon.addEventListener('animationend', settle);
 		icon.addEventListener('animationcancel', settle);
+		link.addEventListener('focus', function() { if (link.matches(':focus-visible')) play(); });
 		link.addEventListener('pointerenter', respond);
 		link.addEventListener('pointerleave', function() { clearTimeout(hoverTimer); });
 		link.addEventListener('pointerdown', respond);
@@ -270,6 +287,7 @@
 	});
 
 	function syncNavMode() {
+		resetArtwork();
 		var mobile = mobileNav.matches;
 		var destination = mobile ? navPanelInner : nav;
 		if (!mobile) closePanel();
