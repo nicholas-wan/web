@@ -23,15 +23,19 @@ const CATS = [
 	['flag', 'Possible card testing', 0, 'Uber 27 4.9|Spotify 27 12.3|Netflix 27 19.5']
 ].map(([k, n, t, s]) => {
 	const c = { k, n, t }, tx = c.tx = s.split('|').map(r => { const p = r.split(' '), amt = +p.pop(), day = Math.min(+p.pop(), E.getDate()); return { who: p.join(' '), day, amt, c }; });
-	const v = c.v = Math.round(c.x = tx.reduce((a, r) => a + r.amt, 0)), pc = Math.round((v - t) / t * 100);
+	return c;
+});
+function summary(c) {
+	const {t} = c;
+	const v = c.v = Math.round(c.x = sum(c.tx)), pc = Math.round((v - t) / t * 100);
 	c.tone = Math.abs(pc) < 5 ? '' : pc > 0 ? 'f-bad' : 'f-good';
 	c.vs = (Math.abs(pc) < 5 ? 'in line with' : (pc > 0 ? '+' : '−') + Math.abs(pc) + '% vs') + ' typical ' + money(t);
 	return c;
-});
+}
 const FLAG = CATS.pop();
 FLAG.tone = 'f-bad';
 FLAG.vs = '3 small charges (S$20.00 or less each) on one day from 3 merchants never seen before, S$36.70 in total';
-const TOTAL = CATS.reduce((a, c) => a + c.v, 0);
+FLAG.x = FLAG.tx.reduce((n, r) => n + r.amt, 0);
 const ALL = CATS.concat(FLAG).flatMap(c => c.tx).sort((a, b) => b.day - a.day);
 /* Per person: premiums, cash %, policies, past, shortfall; cover needed, in force (S$k): death, TPD, CI. */
 const INS = [[1296, 58, 4, '1 past', 'S$60k on critical illness', 240, 260, 240, 260, 120, 60], [872, 71, 3, 'none past', 'S$40k on death and S$40k on TPD', 160, 120, 160, 120, 100, 100]];
@@ -72,6 +76,8 @@ const samples = [
 	[3150, 1295, 720], [3200, 1471, 780], [3280, 1160, 750],
 	[3150, 1385, 700], [3150, 1125, 690]
 ];
+const breakdowns = ledger.map(month => CATS.map(c => summary({...c, tx: month.filter(r => r.c === c)})));
+const selected = () => mo(-period,true);
 function statement() {
 	const [salary, spend, invested] = samples[period];
 	const names = ['Salary credits', 'Card spending', 'Net invested'];
@@ -90,7 +96,7 @@ function statement() {
 	const cards = changes[1];
 	const median = samples.slice(period, period + 6).map(a => a[1]).sort((a,b) => a-b);
 	const avg = Math.round(Math.abs(cards.delta / cards.prior * 100));
-	return `<label class="f-picker">Statement<select aria-label="Statement month">${ledger.map((_, i)=>`<option value="${i}"${i === period ? ' selected' : ''}>${mo(-i, true)}</option>`).join('')}</select></label>
+	return `<div class="f-picker">Statement<div><button data-period="1" aria-label="Previous statement" ${period === ledger.length - 1 ? 'disabled' : ''}>${icon('right')}</button><select aria-label="Statement month">${ledger.map((_, i)=>`<option value="${i}"${i === period ? ' selected' : ''}>${mo(-i, true)}</option>`).join('')}</select><button data-period="-1" aria-label="Next statement" ${period === 0 ? 'disabled' : ''}>${icon('right')}</button></div></div>
 <div class="f-list f-month">
 ${metric('wallet',names[0],pct(salary,PAY)+'regular salary',salary)}
 ${metric('spending',names[1],pct(spend,(median[2]+median[3])/2)+'6-statement median',spend,true)}
@@ -111,11 +117,37 @@ function activity(games) {
 /* Wealth's income follows the same salary credits as the statements. */
 const PAY = 3250, PAID = Array.from({ length: SM + 1 }, (_, k) => samples[k] ? samples[k][0] : PAY).reduce((a, b) => a + b);
 const YEAR = PAID + PAY * (11 - SM), FLOOR = PAID + 3000 * (11 - SM);
+// Illustrative monthly balances. The bands reconcile to the same history as Overview.
+const groups = ['Cash', 'CPF', 'Investments', 'Property', 'Liabilities'];
+const balances = NW.map((v,i) => {
+	// A sample purchase in month seven adds both the property and its loan.
+	const ago = 11 - i, property = i < 6 ? 0 : 150000, debt = property ? 130000 + ago * 310 : 0;
+	const cpf = 32000 - ago * 270, invested = 51360 - ago * 480;
+	return [v + debt - cpf - invested - property, cpf, invested, property, -debt];
+});
+function breakdown() {
+	const y = v => (108 - v / 2500).toFixed(1);
+	const steps = values => values.map((v,i) => (i ? 'V' : 'M0 ') + y(v) + 'h25').join('');
+	let sums = NW.map(() => 0);
+	// Draw from the outside in so each band ends at the next asset boundary.
+	const layers = groups.map((_,k) => {
+		sums = balances.map((row,i) => (k === 4 ? 0 : sums[i]) + row[k]);
+		return '<path class="g' + k + '" d="' + steps(sums) + 'V108H0Z"/>';
+	}).reverse().join('');
+	return `<div class="f-worth f-detail">
+	<span class="f-lbl">Net worth</span><span class="f-fig">${money(NW[11])}</span>
+	<span class="f-chg"><span class="f-good">${money(NW[11]-NW[0],0,1)} over 12 months</span></span>
+	<div class="f-spark" tabindex="0" role="slider" aria-label="Net worth by month" aria-valuemin="0" aria-valuemax="11">
+	<svg viewBox="0 0 300 166" preserveAspectRatio="none" aria-hidden="true">
+	<g>${layers}</g><path class="f-grid" d="M0 28H300 M0 68H300 M0 148H300"/><path class="f-zero" d="M0 108H300"/><path class="f-net" d="${steps(NW)}"/><circle cx="298" cy="${y(NW[11])}" r="4" fill="white"/><line y1="0" y2="166"/></svg></div>
+	<span class="f-axis"><span>${MONTHS[0]}</span><span>Home · ${mo(-5)}</span><span>${MONTHS[11]}</span></span>
+	<div class="f-legend">${groups.map((name,k)=>`<button class="g${k}" type="button" data-group="${k}" aria-pressed="false">${name}<b></b></button>`).join('')}</div></div>`;
+}
 const PAGES = {
 	overview: () => T('Overview') + `
 <div class="f-ok">${icon('ok')}186 rows checked against their statements</div>${hero(true)}
-<div class="f-list">${row('data-cat="flag"', 'is-bad', 'flag', 'Needs attention', 'Possible card testing', '<span class="f-badge">1</span>')}
-${row('data-tab="spending"', '', 'spending', 'Key spending', ST + ' against typical', `<span class="f-rv">${money(TOTAL)}</span>`)}</div>
+<div class="f-list">${row('data-cat="flag"', 'is-bad', 'flag', 'Needs attention', 'Possible card testing' + (period ? ' · ' + mo(0) : ''), '<span class="f-badge">1</span>')}
+${row('data-tab="spending"', '', 'spending', 'Key spending', selected() + ' against typical', `<span class="f-rv">${money(sum(ledger[period].filter(r => r.c !== FLAG)))}</span>`)}</div>
 ${statement()}
 <details class="f-list"><summary class="f-row"><span class="f-ico">${icon('calendar')}</span>Coming up<span class="f-hint">2 renewals</span>${icon('right','f-chev')}</summary>
 ${info('wallet', 'Card membership', '3 ' + mo(2), 'S$196.20')}${info('shield', 'Home insurance', '12 ' + mo(2), 'S$88.00')}</details>`,
@@ -123,7 +155,7 @@ ${info('wallet', 'Card membership', '3 ' + mo(2), 'S$196.20')}${info('shield', '
 	wealth: s => T('Wealth') + seg(['Income', 'Net worth', 'Investments'], s) + `<div class="f-page f-pv">${[
 		`<div class="f-card"><span class="f-lbl">Income outlook · salary credits through ${ST}</span>${tiles([[SY + ' take-home pay so far', money(PAID), '+4.2% vs same period ' + (SY - 1)], [SY + ' take-home forecast', money(YEAR), money(FLOOR) + ' floor']])}</div>
 <div class="f-card"><span class="f-lbl">Long-range forecast · 5% midpoint</span>${tiles([3, 5, 10].map(y => [y + ' years', money(YEAR * 1.05 ** y), 'in ' + (SY + y)]))}</div>`,
-		hero() + `<div class="f-list">${info('up', 'Assets', 'Cash, CPF, investments, property', 'S$253,456')}${info('statements', 'Liabilities', 'Home loan', 'S$130,000')}</div>`,
+		breakdown(),
 		card('Portfolio · 2 accounts', 'S$51,360', '<span class="f-pill">+S$3,940 (+8.3%)</span> past year') +
 		`<div class="f-list">${info('wallet', 'Interactive Brokers', `statements to ${LAST} · <span class="f-good">✓ numbers tally</span>`, '+S$3,648')}${info('wallet', 'SRS', 'Phillip Securities (POEMS) · statement to ' + LAST, '+S$292')}</div>`
 	][s]}</div>`,
@@ -135,9 +167,9 @@ ${tiles([['Total premiums', money(p), `${cash}% cash · ${100 - cash}% CPF`], ['
 	home: s => T('Home') + card('Your home · 5 items', 'S$3,392', 'Recorded home costs · 4 priced · 1 unpriced') +
 		seg(['Needs info', 'Covered', 'No active cover'].map((n, i) => `${n}<b><i class="k${i + 1}"></i>${HOME.filter(h => h[1] == i + 1).length}</b>`), s, 'f-chips', 1) + `<div>${HOME.filter(h => !s || h[1] == s).map(([n, k, w, v]) => line('k' + k, n, w, v)).join('')}</div>`,
 	activity,
-	spending: () => `<div class="f-title">Key spending</div><div class="f-hint">${ST} (bar) against your typical statement (tick). Tap one for its charges.</div>
-<div class="f-list">${CATS.map(c => `<button class="f-row f-key c-${c.k}" data-cat="${c.k}"><span class="f-ico">${icon(c.k)}</span><span class="f-kn">${c.n}</span><span class="f-rv">${money(c.v)}</span>${icon('right', 'f-chev')}<span class="f-kd ${c.tone}">${c.vs}</span><span class="f-kb" aria-hidden="true"><i style="width:${c.v / 3.6}%"></i><b style="left:${c.t / 3.6}%"></b></span></button>`).join('')}</div>`,
-	cat: c => `<div class="f-title">${c.n}</div><div class="f-sum">${money(c.x, 2)}</div><div class="f-hint ${c === FLAG ? 'f-bad' : ''}">${c === FLAG ? wd(27) + ' · tap a charge for its check' : `${c.tx.length} charges in ${ST} · <span class="${c.tone}">${c.vs}</span>`}</div>${txs(c.tx)}`
+	spending: () => `<div class="f-title">Key spending</div><div class="f-hint">${selected()} (bar) against your typical statement (tick). Tap one for its charges.</div>
+<div class="f-list">${breakdowns[period].map(c => `<button class="f-row f-key c-${c.k}" data-cat="${c.k}"><span class="f-ico">${icon(c.k)}</span><span class="f-kn">${c.n}</span><span class="f-rv">${money(c.v)}</span>${icon('right', 'f-chev')}<span class="f-kd ${c.tone}">${c.vs}</span><span class="f-kb" aria-hidden="true"><i style="width:${c.v / 3.6}%"></i><b style="left:${c.t / 3.6}%"></b></span></button>`).join('')}</div>`,
+	cat: c => `<div class="f-title">${c.n}</div><div class="f-sum">${money(c.x, 2)}</div><div class="f-hint ${c === FLAG ? 'f-bad' : ''}">${c === FLAG ? wd(27) + ' · tap a charge for its check' : `${c.tx.length} charges in ${selected()} · <span class="${c.tone}">${c.vs}</span>`}</div>${txs(c.tx,c === FLAG ? 0 : period)}`
 };
 
 export default function init(root) {
@@ -150,10 +182,12 @@ export default function init(root) {
 	let tab, cat, sub, opener, savedTop = 0, timers = [], raf = 0, playing = false, touched = false, scrub;
 
 	function render(push) {
-		const c = cat && CATS.concat(FLAG).find(x => x.k === cat);
+		const c = cat && breakdowns[period].concat(FLAG).find(x => x.k === cat);
 		$('.f-top').hidden = !!c; $('.f-bar').hidden = !c && tab !== 'spending';
 		$('.f-back span').textContent = c && c !== FLAG ? 'Key spending' : 'Overview';
 		scroll.innerHTML = M(`<div class="f-page${push && !still() ? ' is-push' : ''}">${c ? PAGES.cat(c) : PAGES[tab](sub[tab] ?? +(tab === 'wealth'))}</div>`);
+		$('.f-top .f-title')?.remove();
+		if (!$('.f-top').hidden) $('.f-mark').after($('.f-scroll .f-title'));
 		fd.querySelectorAll('.f-tab').forEach(t => t.setAttribute('aria-pressed', t.dataset.tab === (tab === 'spending' ? 'overview' : tab)));
 		scrub = $('.f-spark') && bindScrub();
 	}
@@ -162,19 +196,32 @@ export default function init(root) {
 	function bindScrub() {
 		const worth = $('.f-worth'), spark = $('.f-spark'), fig = $('.f-fig'), axis = $('.f-axis'), mk = $('line');
 		const rest = [fig.innerHTML, axis.innerHTML];
+		const legend = [...worth.querySelectorAll('.f-legend b')];
+		// Keep the selected band legible on touch screens as the reader scrubs.
+		const bands = [...worth.querySelectorAll('g path')];
+		legend.forEach((value,k) => {
+			const button = value.parentNode;
+			button.onclick = () => {
+				const on = button.getAttribute('aria-pressed') !== 'true';
+				legend.forEach((item,i) => item.parentNode.setAttribute('aria-pressed', on && i === k));
+				bands.forEach(path => path.style.opacity = !on || path.classList.contains('g' + k) ? 1 : .18);
+			};
+		});
+		const sync = i => legend.forEach((el,k) => el.innerHTML = M((k===4?'−':'') + money(Math.abs(balances[i][k]))));
 		let idx = 11, down = false;
 		const at = i => {
 			idx = Math.max(0, Math.min(11, i));
-			const x = idx * 300 / 11;
+			const x = legend.length ? idx * 25 + 12.5 : idx * 300 / 11;
+			sync(idx);
 			mk.setAttribute('x1', x); mk.setAttribute('x2', x);
 			worth.classList.add('is-scrub');
 			fig.innerHTML = M(money(NW[idx]));
 			axis.innerHTML = `<span class="f-at">${MONTHS[idx]}</span>`;
 			aria(idx);
 		};
-		const aria = i => { spark.setAttribute('aria-valuenow', i); spark.setAttribute('aria-valuetext', MONTHS[i] + ', ' + money(NW[i])); };
-		const end = () => { down = false; idx = 11; worth.classList.remove('is-scrub'); fig.innerHTML = rest[0]; axis.innerHTML = rest[1]; aria(11); };
-		const fromX = x => { const b = spark.getBoundingClientRect(); at(Math.round(Math.min(1, Math.max(0, (x - b.left) / b.width)) * 11)); };
+		const aria = i => { spark.setAttribute('aria-valuenow', i); spark.setAttribute('aria-valuetext', MONTHS[i] + (fd.classList.contains('is-masked') ? ', hidden' : ', ' + money(NW[i]))); };
+		const end = () => { down = false; idx = 11; worth.classList.remove('is-scrub'); fig.innerHTML = rest[0]; axis.innerHTML = rest[1]; sync(11); aria(11); };
+		const fromX = x => { const b = spark.getBoundingClientRect(); at(legend.length ? Math.floor((x - b.left) * 12 / b.width) : Math.round((x - b.left) * 11 / b.width)); };
 		spark.addEventListener('pointerdown', e => { down = true; try { spark.setPointerCapture(e.pointerId); } catch (_) {} fromX(e.clientX); });
 		spark.addEventListener('pointermove', e => { if (down) fromX(e.clientX); });
 		['pointerup', 'pointercancel'].forEach(t => spark.addEventListener(t, () => { if (down) end(); }));
@@ -184,7 +231,7 @@ export default function init(root) {
 		});
 		spark.addEventListener('blur', end);
 		end();
-		return { at, end };
+		return { at, end, refresh: () => aria(idx) };
 	}
 
 	/* The check drawer in the app's words; a paired phone is a read-only copy. */
@@ -214,11 +261,21 @@ export default function init(root) {
 		pjFocus($('.f-picker select'));
 	});
 	fd.addEventListener('click', e => {
+		const move = e.target.closest('[data-period]');
+		if (move) {
+			const select = $('.f-picker select');
+			select.value = period + +move.dataset.period;
+			select.dispatchEvent(new Event('change',{bubbles:true}));
+			const next = $('.f-picker [data-period="' + move.dataset.period + '"]');
+			if (!next.disabled) pjFocus(next);
+			return;
+		}
 		const t = e.target.closest('[data-act],[data-tab],[data-cat],[data-sub]');
 		if (!t) return;
 		const a = t.dataset.act;
 		if (a === 'eye') {
 			const on = fd.classList.toggle('is-masked');
+			scrub?.refresh();
 			eye.setAttribute('aria-pressed', on);
 			eye.setAttribute('aria-label', on ? 'Show amounts' : 'Hide amounts');
 			eye.firstChild.firstChild.setAttribute('href', on ? '#fi-eye-off' : '#fi-eye');

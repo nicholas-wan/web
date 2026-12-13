@@ -279,6 +279,7 @@ test('agentic hunt shows evidence before review and explains uncertainty without
   expect(await scene.evaluate(e=>e.getAnimations({subtree:true}).filter(a=>a.animationName?.startsWith('ag-')).every(a=>a.playbackRate===0.5))).toBe(true);
   const seek=ms=>scene.evaluate((e,t)=>e.getAnimations({subtree:true}).forEach(a=>{a.pause();a.currentTime=t;}),ms);
   await expect(scene.locator('.voice > span')).toHaveText(['Hypothesis agent','Detection agent','Report agent']);
+  await expect(scene.locator('.voice > svg')).toHaveCount(3);
   await seek(1850);
   await expect(scene.locator('.checking')).toHaveCSS('opacity','1');
   await expect(scene.locator('.checking + .arrive')).toHaveCSS('opacity','0');
@@ -502,6 +503,24 @@ test('phone walkthrough animates only the selected step and keeps controls in pl
   await expect(c.locator('.voice p').last()).toHaveCSS('opacity','1');
   await expect(c.locator('.voice p').last()).toContainText('routine update');
   await at(2);
+  // The clock arrives where the search left it and lands on the report.
+  const path=await c.locator('.handover').evaluate(g=>{
+   const track=g.getAnimations().find(a=>a.animationName==='ag-handover');
+   if(!track)return null;
+   const positions=[0,200,400].map(t=>{
+    track.currentTime=t;
+    return Math.round(new DOMMatrix(getComputedStyle(g).transform).m41);
+   });
+   track.finish();
+   return positions;
+  });
+  if(reduced) expect(path).toBeNull();
+  else {
+   expect(path[0]).toBe(236);
+   expect(path[1]).toBeGreaterThan(0);
+   expect(path[1]).toBeLessThan(path[0]);
+   expect(path[2]).toBe(0);
+  }
   if(!reduced){
    await control.click();
    await expect(control).toHaveText('Pause');

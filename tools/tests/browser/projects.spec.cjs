@@ -85,6 +85,40 @@ test('Squash booking updates the court Mini App and resets', async ({ page }) =>
   await expect(app.locator('[data-pm]')).not.toContainText('C4');
 });
 
+test('SquashBot keeps the board, capacity indicators and Join or Undo in sync', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/projects#squashbot');
+  const app = page.locator('#squashbot'), pin = app.locator('[data-pm]');
+  const board = app.locator('[data-chat] .sq-tx').first(), mini = app.locator('.sq-mini');
+  await expect(pin).toHaveText(/^📌 Courts .*C1 · 2 slots .*C2 · full .*C3 · 1 slot$/);
+  await expect(board.locator('b').first()).toHaveText('Courts');
+  await app.locator('[data-chat] [data-a="c"]').click();
+  const courts = mini.locator('.sq-mr:has(.sq-date)'), first = courts.first();
+  await expect(courts.locator('.sq-seats')).toHaveText(['2 slots left', 'No slots left', '1 slot left']);
+  for (const [index, free] of [2, 0, 1].entries()) {
+    await expect(courts.nth(index).locator('.sq-pips i')).toHaveCount(3);
+    await expect(courts.nth(index).locator('.sq-pips .free')).toHaveCount(free);
+  }
+  await expect(courts.nth(1).getByRole('button')).toHaveCount(0);
+  await first.getByRole('button', { name: 'Join' }).click();
+  const receipt = mini.locator('.sq-confirm');
+  await expect(receipt).toContainText('You are in.');
+  await expect(first.locator('.sq-seats')).toHaveText('You’re in · 1 left');
+  await expect(first.locator('.sq-pips .free')).toHaveCount(1);
+  await expect(first.getByRole('button', { name: 'Leave' })).toBeVisible();
+  await expect(pin).toContainText('C1 · 1 slot');
+  await expect(board).toContainText('C1 · 1 slot');
+  await receipt.getByRole('button', { name: /Undo/ }).click();
+  await expect(receipt).toContainText('You are out. Your slot is free again.');
+  await expect(receipt.getByRole('button', { name: /Undo/ })).toHaveCount(0);
+  await expect(first.locator('.sq-pips .free')).toHaveCount(2);
+  await expect(first.getByRole('button', { name: 'Join' })).toBeVisible();
+  await expect(pin).toContainText('C1 · 2 slots');
+  await expect(board).toContainText('C1 · 2 slots');
+  await receipt.getByRole('button', { name: 'Dismiss confirmation' }).click();
+  await expect(receipt).toHaveCount(0);
+});
+
 test('Nag snooze, shared credit and half sheet work', async ({ page }) => {
   await page.goto('/projects');
   await show(page, 'nag-bot');
@@ -92,6 +126,7 @@ test('Nag snooze, shared credit and half sheet work', async ({ page }) => {
   await app.getByRole('button', { name: 'Snooze…', exact: false }).click();
   await app.getByRole('button', { name: '30m', exact: true }).click();
   await expect(app.locator('.n-live')).toContainText('Snoozed');
+  await expect(app.locator('.n-pinmsg')).toHaveText('🐾 Chores · all caught up');
   await app.getByRole('button', { name: 'Done together', exact: false }).click();
   await expect(app.locator('.n-live')).toContainText('Nicholas & DodgerBlueee');
   await expect(app.locator('.n-pinmsg')).not.toContainText('nagging');
@@ -103,6 +138,36 @@ test('Nag snooze, shared credit and half sheet work', async ({ page }) => {
   await expect(app.locator('.n-pinbtn')).toBeFocused();
   await app.getByRole('button', { name: 'Start over Nag-bot' }).click();
   await expect(app.locator('.n-live')).toContainText('nag #2');
+  await expect(app.locator('.n-pinmsg')).toHaveText('🐾 Chores · 1 due now');
+});
+
+test('Nag-bot groups illustrated chores and carries a quick Done into the pin and Stats', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/projects#nag-bot');
+  const app = page.locator('#nag-bot'), sheet = app.locator('.n-sheet');
+  const board = app.locator('.n-live .n-bubble').first();
+  await expect(board).toContainText('Chores · 1 due now');
+  await app.locator('.n-pinbtn').click();
+  await expect(sheet.locator('.n-group')).toHaveText(['Due now 1', 'Upcoming 4']);
+  await expect(sheet.locator('.n-emo svg')).toHaveCount(5);
+  await expect(sheet.locator('.n-emo').first()).toHaveCSS('background-color', 'rgb(155, 117, 82)');
+  await sheet.locator('[data-act="chore"][data-arg="poop"]').click();
+  await expect(sheet.locator('.n-h')).toContainText('clear poop');
+  await expect(sheet.locator('.n-h .n-emo svg')).toBeVisible();
+  await expect(sheet.locator('.n-fam .n-emo svg')).toHaveCount(3);
+  await sheet.locator('.n-sleft').click();
+  await sheet.getByRole('button', { name: 'Stats' }).click();
+  await expect(sheet.locator('.n-person .n-count')).toHaveText(['5', '4']);
+  await sheet.getByRole('button', { name: 'Chores', exact: true }).click();
+  await sheet.getByRole('button', { name: 'Done: wash the litter box' }).click();
+  await expect(sheet.locator('.n-calm')).toContainText('All caught up');
+  await expect(sheet.locator('.n-group')).toHaveText(['Upcoming 5']);
+  await expect(app.locator('.n-pinmsg')).toHaveText('🐾 Chores · all caught up');
+  await expect(board).toContainText('Chores · all caught up');
+  await sheet.getByRole('button', { name: 'Stats' }).click();
+  await expect(sheet.locator('.n-person .n-count')).toHaveText(['5', '5']);
+  await expect(sheet.locator('.n-label').first()).toContainText('8 done');
+  await expect(sheet.locator('.n-sec').last().locator('.n-emo svg')).toHaveCount(4);
 });
 
 test('Finance overview opens renewals and the net worth view independently of the last wealth selection', async ({ page }) => {
@@ -113,7 +178,7 @@ test('Finance overview opens renewals and the net worth view independently of th
   await app.locator('summary').filter({hasText:'Coming up'}).click();
   await expect(app.getByText('Home insurance')).toBeVisible();
   await app.locator('.f-tab[data-tab="wealth"]').click();
-  await app.getByRole('button', { name: 'Investments' }).click();
+  await app.getByRole('button', { name: 'Investments', exact: true }).click();
   await app.locator('.f-tab[data-tab="overview"]').click();
   await expect(app.getByText('Home insurance')).toBeHidden();
   await app.getByRole('button', { name: 'Net worth' }).click();
@@ -148,6 +213,56 @@ test('Finance keeps the chosen tab on a second tap, the comparison open between 
   const tiles = app.locator('.f-stats').first().locator('span');
   await expect(tiles.nth(0)).toContainText('S$38,770');
   await expect(tiles.nth(1)).toContainText('S$38,770');
+});
+
+test('Finance follows the selected statement through categories and keeps current balances separate', async ({page}) => {
+  await page.setViewportSize({width:390,height:844});
+  await page.goto('/projects#finance-tracker');
+  const app = page.locator('#finance-tracker .fd');
+  const earlier = app.getByRole('button',{name:'Previous statement'});
+  const later = app.getByRole('button',{name:'Next statement'});
+  const total = app.locator('[data-tab=spending] .f-rv');
+  await expect(later).toBeDisabled();
+  const initial = await total.innerText();
+  await earlier.click();
+  await expect(total).not.toHaveText(initial);
+  await expect(app.locator('.f-fig')).toHaveText('S$123,456');
+  await earlier.click();
+  await expect(earlier).toBeDisabled();
+  await later.click();
+  const month = await app.locator('.f-picker :checked').innerText();
+  await app.locator('[data-tab=spending]').click();
+  await expect(app.locator('.f-hint')).toContainText(month);
+  const food = app.locator('.c-food .f-rv');
+  await expect(food).toHaveText('S$305');
+  await food.click();
+  await expect(app.locator('.f-hint')).toContainText(month);
+  await expect(app.locator('.f-sum')).toHaveText(/^S\$304\./);
+  await app.locator('.f-tab[data-tab=wealth]').click();
+  const chart = app.getByRole('slider');
+  const cash = app.locator('.f-legend [data-group="0"]');
+  await expect(cash).toContainText('S$20,096');
+  await cash.click();
+  await expect(cash).toHaveAttribute('aria-pressed','true');
+  await chart.press('ArrowLeft');
+  await expect(cash).not.toContainText('S$20,096');
+  await expect(app.locator('.f-fig')).toHaveText('S$122,210');
+  await app.getByRole('button',{name:'Hide amounts'}).click();
+  await expect(chart).toHaveAttribute('aria-valuetext', /hidden/);
+  await expect(cash).not.toHaveAccessibleName(/20,096/);
+  await expect(cash.locator('.f-d')).toBeHidden();
+});
+
+test('The last demo loads its code and styles only near the packing list', async ({page}) => {
+  const loaded = [];
+  page.on('request', req => { if (/projects-packing\.(css|js)\?v=/.test(req.url())) loaded.push(req.url()); });
+  await page.setViewportSize({width:390,height:844});
+  await page.goto('/projects');
+  await expect(page.locator('#squashbot [data-initialized]')).toBeVisible();
+  expect(loaded).toHaveLength(0);
+  await page.locator('#travel-packing .app-demo').scrollIntoViewIfNeeded();
+  await expect(page.locator('.pk-cname')).toHaveCount(3);
+  expect(loaded).toHaveLength(2);
 });
 
 test('Finance chart, masking, drill-down and the five phone tabs reset independently', async ({ page }) => {
@@ -187,7 +302,7 @@ test('Finance chart, masking, drill-down and the five phone tabs reset independe
   await expect(app.locator('[data-act="risk"]').first()).toBeFocused();
   await expect(app.locator('.f-tab')).toHaveText(['Overview', 'Wealth', 'Insurance', 'Home', 'Activity']);
   await app.locator('.f-tab[data-tab="wealth"]').click();
-  await app.getByRole('button', { name: 'Investments' }).click();
+  await app.getByRole('button', { name: 'Investments', exact: true }).click();
   await expect(app.locator('.f-scroll')).toContainText('numbers tally');
   await app.locator('.f-tab[data-tab="insurance"]').click();
   await app.getByRole('button', { name: 'Partner' }).click();
@@ -658,7 +773,7 @@ test('Finance preview shows a flagged charge check, taps Done and back, and rest
   const app = page.locator('#finance-tracker'), demo = app.locator('figure.app-card__demo .app-demo');
   await demo.evaluate(e => scrollTo(0, e.getBoundingClientRect().top + scrollY - (innerHeight - e.getBoundingClientRect().height) / 2));
   await expect(demo).toHaveAttribute('data-playing', '1', { timeout: 15000 });
-  const title = demo.locator('.f-scroll .f-title');
+  const title = demo.locator('.f-title');
   await expect(title).toHaveText('Possible card testing', { timeout: 6000 });
   await expect(demo.locator('.f-sheet')).toContainText('Medium priority check', { timeout: 4000 });
   // The read-only note is for readers who tap; the preview drops it, and the drawer hugs its content.
@@ -730,7 +845,7 @@ test('Nag-bot and Finance dates follow the calendar, whatever today is', async (
   await fin.locator('.f-tab[data-tab="wealth"]').click();
   await fin.getByRole('button', { name: 'Income' }).click();
   await expect(fin.locator('.f-scroll')).toContainText('2027 take-home pay so farS$6,590');
-  await fin.getByRole('button', { name: 'Investments' }).click();
+  await fin.getByRole('button', { name: 'Investments', exact: true }).click();
   await expect(fin.locator('.f-scroll')).toContainText('statement to 28 Feb 2027');
 });
 
@@ -740,9 +855,12 @@ test('SquashBot dates start from the coming Friday, whatever today is', async ({
   const app = page.locator('#squashbot');
   // Wed 30 Dec 2026: the demo's Friday is 1 Jan 2027, and nothing in it is in the past.
   await expect(app.locator('[data-chat]')).toContainText('Sun 3 Jan · 10am–12pm · C1');
+  await expect(app.locator('[data-pm]')).toContainText('Tue 5 Jan · 8pm · C2 · full');
+  await expect(app.locator('[data-pm]')).toContainText('Thu 7 Jan · 7pm–8:30pm · C3 · 1 slot');
   await app.locator('.sq-chip', { hasText: 'court four sunday' }).click();
   await expect(app.locator('[data-chat]')).toContainText('Sun, 3 Jan 2027');
   await app.locator('[data-mini="courts"]').first().click();
+  await expect(app.locator('.sq-mini .sq-date b')).toHaveText(['3', '5', '7']);
   await app.locator('.sq-mini [data-mk="tab"]').click();
   await expect(app.locator('.sq-mini')).toContainText('Court 4 · 29 Dec · 8pm–9pm');
 });

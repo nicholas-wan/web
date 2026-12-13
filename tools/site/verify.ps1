@@ -610,6 +610,9 @@ Assert-FileSizeBudget 'assets\css\projects.css' 79
 # 70 -> 71 (17 Nov 2026): the More features page counter and arrows (owner-approved that day); the page stays under its 80 KB code ceiling.
 Assert-FileSizeBudget 'assets\js\projects.js' 55
 Assert-FileSizeBudget 'assets\js\projects-finance.js' 26
+# The final demo loads only near its section or after selection.
+Assert-FileSizeBudget 'assets\js\projects-packing.js' 13
+Assert-FileSizeBudget 'assets\css\projects-packing.css' 17
 # projects-laptop.js is injected on wide screens by projects.js (Travel Packing's laptop, 9 Nov 2026),
 # so it is outside the per-page <script src> ceiling and carries its own budget, styles and the
 # demo's sample items included.
@@ -1306,6 +1309,7 @@ if ($experience -match 'og:image' -or $experience -match 'twitter:card') { throw
 # 46 -> 47 (17 Nov 2026): each demo's caption row names its app (icon, name, kind), owner-approved; static so nothing moves after load.
 Assert-FileSizeBudget 'projects.html' 47
 $projectsCss = Get-Content -LiteralPath (Join-Path $dist 'assets/css/projects.css') -Raw -Encoding UTF8
+$projectsCss += Get-Content -LiteralPath (Join-Path $dist 'assets/css/projects-packing.css') -Raw -Encoding UTF8
 $flatProjectsCss = [regex]::Replace($projectsCss, '(?s)@keyframes\s+[\w-]+\s*\{(?:[^{}]|\{[^{}]*\})*\}', '')
 # @supports wraps the phones' fitted demo scale (10 Nov 2026); like @media it is a conditional group, not selector nesting.
 $flatProjectsCss = [regex]::Replace($flatProjectsCss, '@(?:media|supports)[^{}]*\{', '')

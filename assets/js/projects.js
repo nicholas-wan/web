@@ -17,7 +17,7 @@ const pjStill = matchMedia('(prefers-reduced-motion: reduce)'), pjFocus = el => 
 /* SquashBot demo in its own words (src). "Now" is the coming Friday, 9:41am. */
 (() => {
 'use strict';
-const U = 'DodgerBlueee';
+const U = 'You';
 const NUM = { one: 1, two: 2, three: 3, four: 4, five: 5 };
 const CW = '(\\d{1,2}|one|two|three|four|five)';
 const COURT = `\\b(?:courts?|crt|ct|c)\\s*#?\\s*${CW}\\b`;
@@ -194,7 +194,7 @@ function init(root) {
 
 	function showPin(i, flash) {
 		S.pin = i;
-		pm.textContent = i ? `💰 Squash tab · owed to Nicholas ${U} · $2.00` : S.board;
+		pm.textContent = i ? `💰 Tab · owed to Nicholas $2.00 · ${U}` : S.board;
 		pin.setAttribute('aria-label', `Pinned message ${2 - i} of 2: ${pm.textContent}`);
 		pinBtn.textContent = i ? '🧾 Tab' : '🎾 Courts';
 		pinBtn.dataset.mini = i ? 'tab' : 'courts';
@@ -206,10 +206,8 @@ function init(root) {
 		}
 	}
 	function sync(quiet) {
-		const rows = ['📌 <b>Court schedule</b>', ''].concat(sorted().map((b) => {
-			const l = `${b.o > 1 ? sd(b.o) : b.o ? 'Tomorrow' : 'Today'} · ${span(b.s, b.e)} · <b>C${esc(b.c)}</b> · ${free(b) ? slots(free(b)) : 'full'}`;
-			return free(b) ? l : `<s>${l}</s>`;
-		}));
+		const rows = ['📌 <b>Courts</b>', ''].concat(sorted().map((b) =>
+			`${b.o > 1 ? sd(b.o) : b.o ? 'Tomorrow' : 'Today'} · ${span(b.s, b.e)} · C${esc(b.c)} · ${free(b) ? `<b>${slots(free(b))}</b>` : 'full'}`));
 		const board = rows.join(' ').replace(/<[^>]+>/g, '').replace('  ', ' ');
 		if (board !== S.board) {
 			S.board = board;
@@ -234,7 +232,7 @@ function init(root) {
 		if (S.av && !quiet) S.av.el.classList.add('sq-hl');
 	}
 	const onAvail = (a, m) => join(m.court);
-	function join(b, quiet) {
+	function join(b) {
 		if (b.ppl.includes(U)) return toast('You are already on that court.', 2400);
 		b.ppl.push(U);
 		toast(`You are in: Court ${b.c}, ${sd(b.o)}.`);
@@ -335,34 +333,58 @@ function init(root) {
 	mini.setAttribute('role', 'dialog'); mini.setAttribute('aria-label', 'SquashBot Mini App');
 	root.appendChild(mini);
 	let miniOpener;
-	function closeMini() { mini.hidden = true; chat.inert = false; focus(miniOpener); }
-	/* The Mini App as squashbot/public/app draws it: title, Close, Courts | Tab, rows. */
+	const group = $('.sq');
+	function closeMini() { mini.hidden = true; group.inert = false; focus(miniOpener?.isConnected ? miniOpener : pinBtn); }
+	/* Match the Mini App's court list. The demo uses the chat for new bookings. */
+	const icon = path => `<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>`;
+	const calendar = icon('M8 2v4m8-4v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z');
+	const receipt = icon('M5 2v20l2.3-1.4L9.7 22l2.3-1.4 2.3 1.4 2.4-1.4L19 22V2l-2.3 1.4L14.3 2 12 3.4 9.7 2 7.3 3.4zM9 9h6m-6 4h6');
+	const users = icon('M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75');
+	function courtRow(b, i) {
+		const mine = b.ppl.includes(U), room = free(b), guests = b.ppl.length - named(b).length;
+		const [day, date, month] = sd(b.o).split(' ');
+		const tile = `<div class="sq-date${mine ? ' is-mine' : ''}">${day}<b>${date}</b>${month}</div>`;
+		const status = mine ? `<em>You’re in</em> · ${room ? room + ' left' : 'full'}` : room ? slots(room) + ' left' : 'No slots left';
+		const pips = `<span class="sq-pips" aria-hidden="true">${'<i></i>'.repeat(b.ppl.length)}${'<i class="free"></i>'.repeat(room)}</span>`;
+		const action = mine || room ? `<button type="button" data-mj="${i}" class="${mine ? 'is-out' : ''}">${mine ? 'Leave' : 'Join'}</button>` : '<i>Full</i>';
+		return `<div class="sq-mr">${tile}<span><b>${span(b.s, b.e)} · Court ${esc(b.c)}</b><span class="sq-seats">${pips}${status}</span><span class="sq-names">${users}${named(b).join(', ')}${guests ? ' + ' + guests : ''}</span></span>${action}</div>`;
+	}
+	function confirmation({ court: b, undo }) {
+		return `<div class="sq-msec sq-mr sq-confirm" role="status">${icon('M5 12l4 4L19 6')}<span><b>${b.ppl.includes(U) ? 'You are in.' : 'You are out. Your slot is free again.'}</b>Court ${esc(b.c)} · ${sd(b.o)} · ${span(b.s, b.e)}</span>${undo ? '<button type="button" data-mu>↩ Undo</button>' : ''}<button type="button" aria-label="Dismiss confirmation" data-md>×</button></div>`;
+	}
 	function openMini(kind, opener, again) {
 		if (opener) miniOpener = opener;
-		const tab = kind === 'tab', row = (a, b) => `<div class="sq-mr"><span>${a}</span>${b}</div>`;
-		mini.innerHTML = `<div class="sq-mtop"><b>${tab ? 'Tab' : 'Courts'}</b><button type="button" data-mx>Close</button></div><div class="sq-mseg">${[['courts', '🎾 Courts'], ['tab', '🧾 Tab']].map(([k, l]) =>
+		const tab = kind === 'tab';
+		if (opener || tab) S.receipt = null;
+		mini.innerHTML = `<div class="sq-mtop"><b>${tab ? 'Tab' : 'Courts'}</b><button type="button" data-mx>Close</button></div><div class="sq-mseg">${[['courts', calendar + 'Courts'], ['tab', receipt + 'Tab']].map(([k, l]) =>
 			`<button type="button" data-mk="${k}" aria-pressed="${k === kind}">${l}</button>`).join('')}</div>${tab
-			? `<div class="sq-mcard"><strong>$2.00</strong>You owe Nicholas</div><div class="sq-mlbl">Your history</div><div class="sq-msec">${row(`Court 4 · ${sd(-3).slice(4)} · 8pm–9pm · $6.00&nbsp;÷&nbsp;3`, '<b>$2.00</b>')}</div><p>Courts are $6/hour from 6pm, on weekends and on public holidays, $3/hour otherwise, split across everyone who played.</p>`
-			: `<div class="sq-msec">${sorted().map((b, i) => row(`<b>Court ${esc(b.c)} · ${sd(b.o)}</b>${span(b.s, b.e)} · ${free(b) ? `${free(b)} left` : 'full'} · ${b.ppl.length}/${b.cap}<br>👥 ${named(b).join(', ')}${b.ppl.length > named(b).length ? ` + ${b.ppl.length - named(b).length}` : ''}`,
-				b.ppl.includes(U) ? `<button type="button" data-mj="${i}" class="is-out">Leave</button>` : free(b) ? `<button type="button" data-mj="${i}">Join</button>` : '<i>Full</i>')).join('')}</div><p>Tap a court to seat or remove players, or to change it.</p><button type="button" class="sq-madd" data-ma>➕ Add booking</button>`}`;
-		mini.hidden = false; chat.inert = true; toastEl.classList.remove('is-on');
+			? `<div class="sq-mcard"><strong>$2.00</strong>You owe Nicholas</div><div class="sq-mlbl">Your history</div><div class="sq-msec sq-mr"><span><b>Court 4 · ${sd(-3).slice(4)} · 8pm–9pm</b>$6.00&nbsp;÷&nbsp;3</span><b>$2.00</b></div><p>Courts are $6/hour from 6pm, on weekends and on public holidays, $3/hour otherwise, split across everyone who played.</p>`
+			: `${S.receipt ? confirmation(S.receipt) : ''}<div class="sq-msec">${sorted().map(courtRow).join('')}</div><button type="button" class="sq-madd" data-ma>${icon('M12 5v14M5 12h14')}Add booking</button>`}`;
+		mini.hidden = false; group.inert = true; toastEl.classList.remove('is-on');
+		mini.scrollTop = 0;
 		pjFocus(mini.querySelector(again) || mini.querySelector('button'));
 	}
 	mini.addEventListener('click', (e) => {
 		const t = e.target.closest('button'), d = t && t.dataset;
 		if (!t) return;
-		if (d.mk) return openMini(d.mk, 0, `[data-mk="${d.mk}"]`);
-		if (d.mj) {
-			const b = sorted()[d.mj], k = b.ppl.indexOf(U);
-			if (k < 0) join(b, 1); else { b.ppl.splice(k, 1); later(400, sync); }
-			return openMini('courts', 0, `[data-mj="${d.mj}"]`);
+		if (d.mk) return t.matches('[aria-pressed=true]') || openMini(d.mk, 0, `[data-mk="${d.mk}"]`);
+		if ('md' in d) {
+			S.receipt = null;
+			return openMini('courts', 0, '[data-mk="courts"]');
+		}
+		if (d.mj || 'mu' in d) {
+			const b = d.mj ? sorted()[d.mj] : S.receipt.court, k = b.ppl.indexOf(U);
+			if (k < 0) b.ppl.push(U); else b.ppl.splice(k, 1);
+			S.receipt = { court: b, undo: !!d.mj };
+			sync();
+			return openMini('courts', 0, d.mj ? '[data-mu]' : '[data-md]');
 		}
 		closeMini();
 		if (d.ma) focus(input);
 	});
 	root.addEventListener('keydown', e => { if (!mini.hidden && e.key === 'Escape') closeMini(); });
 	root.querySelectorAll('[data-mini]').forEach(b => b.addEventListener('click', () => openMini(b.dataset.mini,b)));
-	root.addEventListener('demo:reset', () => { mini.hidden = true; chat.inert = false; });
+	root.addEventListener('demo:reset', () => { mini.hidden = true; group.inert = false; });
 
 	chat.addEventListener('click', (e) => {
 		const key = e.target.closest('.sq-key');
@@ -445,7 +467,19 @@ const byId = (id) => CHORES.find((c) => c.id === id);
 const PEOPLE = [['DodgerBlueee', 5, 3], [ME, 4, 2]], RECENT = [['🗑️', 'trash', ME, dd(0) + ', 7:05 PM'], ['💩', 'clear poop', 'DodgerBlueee', dd(-1) + ', 9:12 PM'], ['🍽️', 'dishes', 'together', dd(-1) + ', 8:40 PM']];
 const reduced = () => pjStill.matches;
 const B = (label, act, arg, cls, more = '') => `<button type="button"${cls ? ` class="${cls}"` : ''} data-act="${act}"${arg != null ? ` data-arg="${arg}"` : ''}${more}>${label}</button>`;
-const emo = (e) => `<span class="n-emo" aria-hidden="true">${e}</span>`;
+// Telegram keeps the emoji. The Mini App uses a white line icon on each
+// chore's colour. These compact paths cover only the sample chores.
+const glyphs = {
+	'💩': ['9b7552','M3 21v-5l4-4 5 5-4 4H3Zm6.5-6.5 7-7M15 6l3-3 3 3-3 3z'],
+	'🪴': ['2e9f5b','M4 21h16M12 21v-7Q12 8 4 9q0 6 8 6m0 0q0-5 4-5t4-7q-8 0-7 8'],
+	'🗑️': ['6c7686','M3 6h18M6 6l1 15h10l1-15M9 6V3h6v3m-5 4v7m4-7v7'],
+	'🍽️': ['e2622b','M4 3v7h6V3M7 3v18M19 21V3q-5 1-5 11h5']
+};
+const emo = e => {
+	const [color, path] = glyphs[e] || [];
+	const icon = path ? `<svg viewBox="0 0 24 24"><path d="${path}"/></svg>` : e;
+	return `<span class="n-emo" aria-hidden="true"${color ? ` style="background:#${color}"` : ''}>${icon}</span>`;
+};
 const main = (t, ...lines) => `<span class="n-main"><span class="n-t">${t}</span>${lines.map((l) => `<span class="n-m">${l}</span>`).join('')}</span>`;
 const plain = (html) => html.replace('"n-t"', '"n-p"');
 const CHEV = '<span class="n-chev" aria-hidden="true">›</span>';
@@ -472,7 +506,12 @@ function setup(root) {
 		el.classList.add('is-flash');
 	}
 	function view(m) { // board = nag-bot's pinned choreListHtml
-		if (m.k === 'board') return ['<span class="n-name">Nag-Bot</span>🐾 <b>Chores</b>' + board().map(([c, st]) => `<span class="n-brow">${lead(st)}\n${c.e} <b>${c.t}</b> · <i>${c.cad}</i></span>`).join(''), [[['🐾 Chores', 'open']]]];
+		if (m.k === 'board') {
+			const rows = board(), due = rows.filter(([, st]) => st[1]).length;
+			const status = due ? due + ' due now' : 'all caught up';
+			pinMsg.textContent = '🐾 Chores · ' + status;
+			return ['<span class="n-name">Nag-Bot</span>🐾 <b>Chores</b> · ' + status + rows.map(([c, st]) => `<span class="n-brow">${lead(st)}\n${c.e} <b>${c.t}</b> · <i>${c.cad}</i></span>`).join(''), [[['🐾 Chores', 'open']]]];
+		}
 		if (m.k === 'nd') return [`↩️ <b>${CH}</b> — not done after all, says ${ME}.`];
 		if (m.k === 'back') return [`↩️ Restored <b>${CH}</b>`, [[['✅ OK', 'ok', m.id]]]];
 		if (m.k === 'del') return [`🗑️ ${ME} deleted <s>${CH}</s>`, [[['↩️ Undo', 'undo', m.id], ['✅ OK', 'ok', m.id]]]];
@@ -493,8 +532,6 @@ function setup(root) {
 			const kb = keys ? `<div class="n-kb">${keys.map((r) => `<div class="n-row">${r.map(([l, a, arg]) => B(l, a, arg, a === 'done' && s.ring ? 'is-ring' : '')).join('')}</div>`).join('')}</div>` : '';
 			return `<div class="n-msg${n}"><div class="n-bubble">${html}${t}</div>${kb}</div>`;
 		}).join('');
-		const [c, st] = board()[0];
-		pinMsg.textContent = `🐾 Chores ${lead(st)} ${c.e} ${c.t} · ${c.cad}`;
 		live.lastElementChild.classList.add('n-last');
 		s.glow = 0;
 	}
@@ -555,17 +592,23 @@ function setup(root) {
 	}
 	function board() { return CHORES.filter(alive).map((c) => [c, status(c)]).sort((a, b) => a[1][2] - b[1][2]); }
 	function list() {
-		return `<div class="n-sec">${board().map(([c, [st, urgent]]) => {
+		const due = [], upcoming = [];
+		for (const [c, [st, urgent]] of board()) {
 			const body = emo(c.e) + main(c.t, st, c.cad + (alive(byId(c.parent)) ? ` · resets with ${byId(c.parent).t}` : '')).replace('"n-m"', urgent ? '"n-m alert"' : '"n-m"');
-			if (!urgent) return B(body + CHEV, 'chore', c.id, 'n-r');
-			return `<div class="n-r">${B(body, 'chore', c.id, 'n-open')}${B(s.tick ? '✓' : 'Done', 'quick', 0, `n-quick${s.tick ? ' done' : ''}`, ` aria-label="Done: ${c.t}"`)}</div>`;
-		}).join('')}</div>`;
+			if (!urgent) upcoming.push(B(body + CHEV, 'chore', c.id, 'n-r'));
+			else due.push(`<div class="n-r">${B(body, 'chore', c.id, 'n-open')}${B(s.tick ? '✓' : 'Done', 'quick', 0, `n-quick${s.tick ? ' done' : ''}`, ` aria-label="Done: ${c.t}"`)}</div>`);
+		}
+		const group = (label, rows) => `<div class="n-group${rows === due ? ' alert' : ''}">${label} <span>${rows.length}</span></div><div class="n-sec">${rows.join('')}</div>`;
+		return (due.length ? group('Due now', due) : `<div class="n-calm">${main('All caught up', 'Nothing is nagging right now.')}</div>`) + group('Upcoming', upcoming);
 	}
 	function stats() {
 		const now = s.st === 'done', tog = 2 + (now && s.tog);
 		const people = PEOPLE.map(([n, c, solo]) => (now && (s.tog || n === ME) ? [n, c + 1, solo + !s.tog] : [n, c, solo])).sort((a, b) => b[1] - a[1]);
 		const recent = now ? [['💩', CH, s.tog ? 'together' : ME, `${dd(0)}, ${NOW}`], ...RECENT] : RECENT;
-		const row = (e, inner, n = '') => `<div class="n-r">${emo(e)}${inner}${n !== '' ? `<span class="n-count">${n}</span>` : ''}</div>`;
+		const row = (e, inner, n = '') => {
+			const attrs = n && e !== '🤝' ? `class="n-r n-person" style="--score:${n / people[0][1] * 100}%"` : 'class="n-r"';
+			return `<div ${attrs}>${emo(e)}${inner}${n !== '' ? `<span class="n-count">${n}</span>` : ''}</div>`;
+		};
 		return `<div class="n-label">Week of ${dd(-6)} · ${people.reduce((n, p) => n + p[2], tog)} done</div><div class="n-sec">` +
 			people.map(([n, c, solo], i) => row(['🥇', '🥈'][i], main(n, [`${solo} solo`, c > solo && `${c - solo} together`, !i && '🔥 3-week reign'].filter(Boolean).join(' · ')), c)).join('') +
 			row('🤝', '<span class="n-main">Done together</span>', tog) + '</div><div class="n-note">🪦 1 chore expired with nobody on it</div>' +
@@ -575,7 +618,7 @@ function setup(root) {
 	function chore(c) {
 		const [st, urgent] = status(c), fv = (a, b) => `<div class="n-fv">${a}<span>${b}</span></div>`;
 		const link = (e, l, a) => B(emo(e) + l, a, null, 'n-r n-link');
-		let out = `<div class="n-h">${c.e} ${c.t}</div><div class="n-sub${urgent ? ' alert' : ''}">${st}</div>`;
+		let out = `<div class="n-h">${emo(c.e)}<div>${c.t}<div class="n-sub${urgent ? ' alert' : ''}">${st}</div></div></div>`;
 		if (c.id === 'wash' && s.st === 'nagging') {
 			out += `${B('Done', 'adone', null, 'n-primary')}<div class="n-sec">${link('🤝', 'Done together', 'atog')}</div>`;
 		}
@@ -585,7 +628,7 @@ function setup(root) {
 			const mine = fam.find(([k]) => k === c)[1];
 			out += '<div class="n-label">Family</div><div class="n-sec">' + fam.map(([k, d]) => {
 				const self = k === c, rel = self ? 'this chore' : d < mine ? 'doing it resets this' : 'reset when this is done';
-				const body = emo(k.e) + main(k.t, self ? rel : `${status(k)[0]} · ${rel}`), cls = `n-r n-fam${d ? ' nested' : ''}`, d2 = ` style="--d:${d}"`;
+				const body = emo(k.e) + main(k.t, ...(self ? [rel] : [status(k)[0], rel])), cls = `n-r n-fam${d ? ' nested' : ''}`, d2 = ` style="--d:${d}"`;
 				return self ? `<div class="${cls} self"${d2}>${body}</div>` : B(body + CHEV, 'chore', k.id, cls, d2);
 			}).join('') + fv(plain(main('Resets with', 'When that one is done')), alive(byId(c.parent)) ? byId(c.parent).t : 'Nothing') + '</div>';
 		}
@@ -665,232 +708,57 @@ projectsDemo('.app-demo--nag', setup);
 })();
 
 
-/* The Finance interface is only needed close to its phone or after selection. */
+/* Load each of the two later demos near the viewport or on intent. */
+document.querySelectorAll('.app-demo[data-module]').forEach(app => {
+ const card = app.closest('.app-card'), tab = document.getElementById('tab-' + card.id);
+ const panel = app.querySelector('.f-scroll');
+ let pending, styles;
+ function stylesheet() {
+  if (!app.dataset.style) return;
+  return styles ||= new Promise((resolve,reject) => {
+   const link = document.createElement('link');
+   link.rel = 'stylesheet';
+   link.href = app.dataset.style;
+   link.onload = resolve;
+   link.onerror = () => { link.remove(); styles = null; reject(); };
+   document.querySelector('link[href*="projects.css"]').before(link);
+  });
+ }
+ function prepare() {
+  if (pending) return pending;
+  app.setAttribute('aria-busy','true');
+  if (panel) panel.textContent = 'Loading sample statements…';
+  pending = Promise.all([import(new URL(app.dataset.module,document.baseURI)), stylesheet()]).then(([module]) => {
+   module.default(app);
+   app.dataset.initialized = '1';
+   app.removeAttribute('aria-busy');
+   io.disconnect();
+   document.dispatchEvent(new Event('scroll'));
+  }).catch(() => {
+   pending = null;
+   app.removeAttribute('aria-busy');
+   if (panel) panel.innerHTML = '<button class="f-row" type="button">Retry sample data</button>';
+   else if (!app.querySelector('.pk-retry')) app.insertAdjacentHTML('beforeend','<button class="pk-retry" type="button">Retry demo</button>');
+  });
+  return pending;
+ }
+ const io = new IntersectionObserver(entries => {
+  if (entries.some(e => e.isIntersecting)) prepare();
+ }, {rootMargin:'900px 0px'});
+ io.observe(card);
+ tab.addEventListener('pointerenter',prepare,{once:true});
+ tab.addEventListener('focus',prepare,{once:true});
+ card.addEventListener('focusin',prepare);
+ card.addEventListener('click',e => {
+  if (app.dataset.initialized) return;
+  const action = e.target.closest('.pj-try,.f-tab,[data-act="eye"]');
+  prepare().then(() => { if (action && app.dataset.initialized && !card.hidden) action.click(); });
+  if (action) e.stopPropagation();
+ },true);
+ if (location.hash === '#' + card.id) prepare();
+});
+
 (() => {
-const app = document.querySelector('.app-demo--finance');
-const card = app.closest('.app-card');
-let pending;
-function prepare() {
-	if (pending) return pending;
-	app.setAttribute('aria-busy', 'true');
-	const panel = app.querySelector('.f-scroll');
-	panel.textContent = 'Loading sample statements…';
-	pending = import(new URL(app.dataset.module, document.baseURI)).then(({default: init}) => {
-		init(app);
-		app.dataset.initialized = '1';
-		app.removeAttribute('aria-busy');
-		io.disconnect();
-		document.dispatchEvent(new Event('scroll'));
-	}).catch(() => {
-		pending = null;
-		app.removeAttribute('aria-busy');
-		panel.innerHTML = '<button class="f-row" type="button">Retry sample data</button>';
-	});
-	return pending;
-}
-const io = new IntersectionObserver(entries => {
-	if (entries.some(e => e.isIntersecting)) prepare();
-}, {rootMargin:'900px 0px'});
-io.observe(card);
-const tab = document.getElementById('tab-finance-tracker');
-tab.addEventListener('pointerenter',prepare,{once:true});
-tab.addEventListener('focus',prepare,{once:true});
-card.addEventListener('focusin',prepare);
-card.addEventListener('click',e => {
-	if (app.dataset.initialized) return;
-	const action = e.target.closest('.pj-try, .f-tab, [data-act="eye"]');
-	prepare().then(() => { if (action && app.dataset.initialized && !card.hidden) action.click(); });
-	if (action) e.stopPropagation();
-},true);
-if (location.hash === '#finance-tracker') prepare();
-})();
-
-/* Packing demo: items and rules from data/seed.json, quantities as computeQty. */
-(() => {
-
-const CATS = [
-	['Clothes', '#B2452C', '#9E3B24', '178,69,44', [
-		['Basics', [['Underwear', 'hanger', [1, 1, 3, 8]], ['Sleep Shirt', 'shirt', [0.5, 1, 2, 4]], ['Shorts', 'hanger', [0.5, 0, 2, 4]]]],
-		['Casual', [['Shirts', 'shirt', [0.6, 0, 2, 6]], ['Polo Shirts', 'shirt', [0.6, 1, 2, 5], 'One worn on the day'],
-			['Pants', 'hanger', [0.5, 1, 2, 4], 'One worn on the day'], ['Socks', 'sock', [0.8, 0, 3, 7]], ['Thick Socks', 'sock', [0.5, 0, 2, 4], '', 'x']]],
-		['Footwear', [['Sports Shoes', 'shoe', 1], ['Slippers', 'shoe', 1], ['Boots', 'shoe', 1, 'Thick shoes for cold trips', 'x']]]]],
-	['Basics', '#0F6E6B', '#0C5F5C', '15,110,107', [
-		['Backpack', [['Earpiece', 'headphones', 1], ['Portable Charger', 'battery-charging', 2, 'Plus one wire each', 'e'], ['eSIM', 'device-mobile', 1, 'Buy and install before flying', 'e']]],
-		['Funds', [['Wallet', 'wallet', 1, '', 'e'], ['Debit/Credit Cards', 'credit-card', 1, '', 'e'], ['Travel Adaptor', 'plug', 1, '', 'e']]],
-		['Travel Info', [['Passport', 'id', 1, '', 'e'], ['Travel Confirmations', 'file-check', 1, '', 'e']]]]],
-	['Hygiene', '#2E5FA6', '#27508F', '46,95,166', [
-		['Dental', [['Toothbrush', 'dental', 1], ['Toothpaste', 'dental', 1]]], ['Others', [['Retainer', 'dental', 1, '', 'e']]]]],
-];
-CATS.sort((a,b) => ['Basics','Hygiene','Clothes'].indexOf(a[0]) - ['Basics','Hygiene','Clothes'].indexOf(b[0]));
-const ITEMS = CATS.flatMap(([cat, , , , groups]) => groups.flatMap(([group, list]) => list.map(([name, icon, rule, note, f = '']) =>
-	({ id: name.toLowerCase().replace(/\W+/g, '-'), name, icon, rule, note, cat, group, ess: f.includes('e'), ext: f.includes('x') }))));
-const qtyFor = (r, nights) => r.length ? Math.max(r[2], Math.min(r[3], Math.ceil(nights * r[0]) + r[1])) : r;
-const svg = (id, cls = '') => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"><use href="#pk-${id}"/></svg>`;
-const count = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
-
-function init(root) {
-	if (root.dataset.pkReady || !root.querySelector('.pk .pk-cubes')) return;
-	root.dataset.pkReady = 1;
-	/* Pass dates N days out. */
-	root.querySelectorAll('[data-day]').forEach(e => e.textContent = new Date(Date.now() + e.dataset.day * 864e5).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }));
-	const $ = s => root.querySelector(s), cubes = $('.pk-cubes'), tap = $('.pk-tap'), scroller = $('.pk-scroll');
-	const box = id => cubes.querySelector(`[data-id="${id}"] input`);
-	let S, timers = [], previewing = false, touched = false;
-	/* A trip under way, so category counts and bars say something. */
-	const PRE = Object.fromEntries('earpiece wallet debit-credit-cards toothbrush toothpaste shorts slippers'.split(' ').map(k => [k, true]));
-	const fresh = () => ({ key: 'normal', hide: false, last: false, folded: new Set(), normal: { nights: 4, ...PRE }, extended: { nights: 7 } });
-	const items = (L = S[S.key]) => ITEMS.filter(i => S.key === 'extended' || !i.ext)
-		.map(i => ({ ...i, packed: !!L[i.id], qty: L[i.id + '#'] || qtyFor(i.rule, L.nights) }));
-	const shown = i => (!S.last || (i.ess && !i.packed)) && (!S.hide || !i.packed);
-	const later = (fn, ms, keep) => { const t = setTimeout(() => { timers = timers.filter(x => x.t !== t); fn(); }, ms); timers.push({ t, keep }); };
-	const stop = all => { timers = timers.filter(x => !all && x.keep || clearTimeout(x.t)); };
-
-	const row = i => `<div class="pk-item${i.packed ? ' packed' : ''}${i.qty === 1 ? ' one' : ''}" data-id="${i.id}">
-<label class="pk-check"><input type="checkbox"${i.packed ? ' checked' : ''} aria-label="${i.name}${i.ess ? ', essential' : ''}"></label>${svg('t-' + i.icon, 'pk-ti')}
-<div class="pk-label"><div class="pk-name"><span>${i.name}</span>${i.ess ? svg('tag') : ''}</div>${i.note ? `<div class="pk-sub">${i.note}</div>` : ''}</div>
-<div class="pk-qty"><button type="button" data-act="qty" data-d="-1" aria-label="Fewer ${i.name}">${svg('minus')}</button><output>${i.qty}</output><button type="button" data-act="qty" data-d="1" aria-label="More ${i.name}">${svg('plus')}</button></div></div>`;
-
-	function render() {
-		const all = items();
-		root.querySelectorAll('.pk-tab').forEach(t => t.setAttribute('aria-pressed', t.dataset.key === S.key));
-		root.dataset.key = S.key;
-		$('[data-act=hide]').setAttribute('aria-pressed', S.hide);
-		$('.pk-lc').setAttribute('aria-pressed', S.last);
-		cubes.innerHTML = CATS.map(([cat, head, ink, rgb, groups]) => {
-			const ci = all.filter(i => i.cat === cat), open = !S.folded.has(cat);
-			if (S.last && !ci.some(shown)) return '';
-			return `<div class="pk-cube${open ? '' : ' collapsed'}" data-cat="${cat}" style="--c-head:${head};--c-ink:${ink};--c-soft:rgba(${rgb},.16)">
-<div class="pk-chead-wrap"><button class="pk-chead" type="button" data-act="fold" aria-expanded="${open}"><span class="pk-cname">${cat}</span>
-<span class="pk-count"><span class="pk-num"></span>${svg('check', 'pk-tick')}${svg('chevron', 'pk-chev')}</span><span class="pk-cbar"></span></button></div>
-<div class="pk-cbody"><div class="pk-cinner">${groups.map(([g]) => {
-				const gs = ci.filter(i => i.group === g && shown(i));
-				return gs.length ? `<div class="pk-group" data-group="${g}"><div class="pk-ghead"><span class="pk-gname">${g}</span><span class="pk-gcount"></span></div>${
-					[...gs.filter(i => !i.packed), ...gs.filter(i => i.packed)].map(row).join('')}</div>` : '';
-			}).join('')}</div></div></div>`;
-		}).join('');
-		refresh();
-	}
-
-	function refresh() {
-		const all = items(), n = all.filter(i => i.packed).length, pct = Math.round(n / all.length * 100);
-		const left = all.filter(i => i.ess && !i.packed).length, bar = $('.pk-bar'), note = $('.pk-note');
-		const nightsLabel=count(S[S.key].nights, 'night').replace(/^\d+/, '<b>$&</b>');
-		if ($('.pk-nlabel').innerHTML !== nightsLabel) $('.pk-nlabel').innerHTML=nightsLabel;
-		const ready = n === all.length, normal = S.key === 'normal', days = normal ? 12 : 40;
-		$('.pk-status-title').textContent = ready ? 'All packed' : days + ' days to go';
-		$('.pk-wet').textContent = ready ? 'Leaves in ' + days + ' days' : normal ? (S.normal.nights > 1 ? 'Chengdu · rain on 2 of ' + (S.normal.nights + 1) + ' days' : 'Chengdu · rain every day') : 'Last call opens the day before';
-		$('.pk-plabel').innerHTML = `<b>${n}</b> of ${all.length} packed`;
-		bar.style.setProperty('--fill', pct + '%');
-		bar.setAttribute('aria-valuenow', pct);
-		$('.pk-lc use').setAttribute('href', left ? '#pk-alert' : '#pk-check');
-		$('.pk-lcn').textContent = left ? left + ' left' : 'Clear';
-		note.className = `pk-note${S.last ? ' on' : ''}${left ? '' : ' clear'}`;
-		note.innerHTML = S.last ? svg(left ? 'alert' : 'check') + (left ? `<div><b>${count(left, 'essential')} still to pack</b>Only unpacked essentials are shown.</div>`
-			: '<div><b>Every essential is packed</b>Your last-call check is clear.</div>') + '<button type="button" data-act="last">Show everything</button>' : '';
-		cubes.querySelectorAll('.pk-cube').forEach(cube => {
-			const ci = all.filter(i => i.cat === cube.dataset.cat), p = ci.filter(i => i.packed).length;
-			cube.classList.toggle('done', p === ci.length);
-			cube.querySelector('.pk-num').textContent = p === ci.length ? 'Packed' : `${p} of ${ci.length}`;
-			cube.querySelector('.pk-cbar').style.setProperty('--fill', p / ci.length * 100 + '%');
-			cube.querySelectorAll('.pk-group').forEach(g => {
-				const gi = ci.filter(i => i.group === g.dataset.group);
-				g.querySelector('.pk-gcount').textContent = gi.filter(i => i.packed).length + '/' + gi.length;
-			});
-		});
-	}
-
-	function tick(el, packed) {
-		const id = el.dataset.id, leaving = packed && (S.hide || S.last);
-		S[S.key][id] = packed;
-		el.classList.toggle('packed', packed);
-		el.classList.toggle('leaving', leaving);
-		refresh();
-		later(() => {
-			const focused = el.contains(document.activeElement), top = scroller.scrollTop;
-			const next = [...cubes.querySelectorAll('.pk-item:not(.leaving)')].find(r => el.compareDocumentPosition(r) & 4);
-			render();
-			scroller.scrollTop = top;
-			if (focused) pjFocus(leaving ? next ? box(next.dataset.id) : $('.pk-lc') : box(id));
-		}, leaving ? 300 : 260, true);
-	}
-
-	function nights(d) {
-		const L = S[S.key], before = items();
-		L.nights = Math.max(1, Math.min(120, L.nights + d));
-		items().forEach((i, k) => {
-			const out = cubes.querySelector(`[data-id="${i.id}"] output`);
-			if (!out || i.qty === before[k].qty) return;
-			out.textContent = i.qty;
-			out.classList.remove('pk-bump'); void out.offsetWidth; out.classList.add('pk-bump');
-		});
-		refresh();
-		$('.pk-nlabel b').classList.add('pk-pop');
-	}
-
-	root.addEventListener('click', e => {
-		const el = e.target.closest('[data-act], .pk-label, .pk-ti'), act = el && el.dataset.act;
-		if (!el) return;
-		if (!act) el.parentNode.querySelector('input').click();
-		else if (act === 'list' && S.key !== el.dataset.key) { S.key = el.dataset.key; render(); scroller.scrollTop = 0; }
-		else if (act === 'nights') nights(+el.dataset.d);
-		else if (act === 'hide') { S.hide = !S.hide; render(); }
-		else if (act === 'last') { S.last = !S.last; render(); if (el.closest('.pk-note')) $('.pk-lc').focus(); }
-		else if (act === 'fold') {
-			const cube = el.closest('.pk-cube'), cat = cube.dataset.cat, open = S.folded.delete(cat);
-			if (!open) S.folded.add(cat);
-			cube.classList.toggle('collapsed', !open);
-			el.setAttribute('aria-expanded', open);
-		} else if (act === 'qty') {
-			const id = el.closest('.pk-item').dataset.id, it = items().find(i => i.id === id);
-			const q = el.parentNode.querySelector('output').textContent = S[S.key][id + '#'] = Math.max(1, Math.min(99, it.qty + +el.dataset.d));
-			el.closest('.pk-item').classList.toggle('one', q === 1);
-		}
-	});
-	root.addEventListener('change', e => tick(e.target.closest('.pk-item'), e.target.checked));
-	root.addEventListener('animationend', e => e.target.classList.remove('pk-pop', 'pk-bump'));
-
-	root.addEventListener('demo:stop', e => {
-		touched = true;
-		if (previewing) { previewing = false; stop(); tap.className = 'pk-tap'; }
-	});
-	function moveTap(el, jump) {
-		const r = el.getBoundingClientRect(), p = root.getBoundingClientRect(), k = root.offsetWidth / p.width;
-		tap.style.transition = jump ? 'none' : '';
-		tap.style.translate = `${(r.left + r.width / 2 - p.left) * k}px ${(r.top + r.height / 2 - p.top) * k}px`;
-	}
-	function preview() {
-		if (previewing || touched || pjStill.matches) return;
-		previewing = true;
-		const plus = () => $('[data-act=nights][data-d="1"]'), head = c => () => $(`[data-cat="${c}"] .pk-chead`), to = (top, at) => later(() => scroller.scrollTo({ top, behavior: 'smooth' }), at);
-		moveTap(head('Basics')(), true);
-		later(() => tap.classList.add('on'), 60);
-		[[head('Basics'), 450], [head('Hygiene'), 900], [plus, 2050], [plus, 2600], [head('Basics'), 3300], [() => $('.pk-lc'), 4000], [() => box('esim'), 5150], [() => $('.pk-note [data-act=last]'), 5850]].forEach(([get, at], k) => {
-			if (k) later(() => moveTap(get()), at - 420);
-			later(() => { tap.classList.remove('press'); void tap.offsetWidth; tap.classList.add('press'); get().click(); }, at);
-		});
-		/* The list follows the taps: stepper, Last call's note, back to top. */
-		to(112, 950); to(222, 4050); to(0, 5900);
-		later(() => tap.classList.remove('on'), 6050);
-		later(() => { previewing = false; tap.className = 'pk-tap'; }, 6350);
-	}
-
-	root.addEventListener('demo:visible', () => later(preview, 250));
-	root.addEventListener('demo:reset', () => {
-		previewing = false;
-		touched = false;
-		stop(true);
-		root.classList.add('pk-instant');
-		tap.className = 'pk-tap';
-		S = fresh();
-		render();
-		scroller.scrollTop = 0;
-		requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove('pk-instant')));
-	});
-	S = fresh();
-	render();
-}
-
-projectsDemo('.app-demo--packing', init);
 const wide = matchMedia('(min-width:1100px)');
 function companions(){
  if (!wide.matches) return;

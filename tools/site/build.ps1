@@ -955,7 +955,7 @@ foreach ($bundle in $routeCssParts.Keys) {
     $routeCssBundles[$bundle] = Remove-CssComments ($routeCssParts[$bundle] -join "`n`n")
 }
 $runtimeCssText = @{}
-foreach ($file in @('icons.css', 'main.css', 'noscript.css', 'internship-peek.css', 'projects.css')) {
+foreach ($file in @('icons.css', 'main.css', 'noscript.css', 'internship-peek.css', 'projects.css', 'projects-packing.css')) {
     $runtimeCssText[$file] = Remove-CssComments (Read-SourceText (Join-Path $root "assets\css\$file"))
 }
 
@@ -974,7 +974,7 @@ foreach ($file in $runtimeCssText.Keys) {
 }
 # Publish only runtime assets used by the generated Pages site; each ships
 # without its whole-line comments (Remove-JsCommentLines, common.ps1).
-$runtimeJs = @('game.js', 'listing-effects.js', 'journal-progress.js', 'gallery.js', 'travel-nav.js', 'travel-map.js', 'travel-discovery.js', 'personal-timeline.js', 'scramble-reveal.js', 'photo-search.js', 'page-transitions.js', 'anomaly-peek.js', 'internship-peek.js', 'travel-shortcuts.js', 'travel-rail.js', 'travel-effects.js', 'travel-chronology.js', 'projects.js', 'projects-finance.js', 'projects-laptop.js', 'projects-companions.js', 'place-card.js')
+$runtimeJs = @('game.js', 'listing-effects.js', 'journal-progress.js', 'gallery.js', 'travel-nav.js', 'travel-map.js', 'travel-discovery.js', 'personal-timeline.js', 'scramble-reveal.js', 'photo-search.js', 'page-transitions.js', 'anomaly-peek.js', 'internship-peek.js', 'travel-shortcuts.js', 'travel-rail.js', 'travel-effects.js', 'travel-chronology.js', 'projects.js', 'projects-packing.js', 'projects-finance.js', 'projects-laptop.js', 'projects-companions.js', 'place-card.js')
 $runtimeJsText = @{}
 foreach ($file in $runtimeJs) {
     $runtimeJsText[$file] = Remove-JsCommentLines (Read-SourceText (Join-Path $root "assets\js\$file"))
@@ -1343,6 +1343,8 @@ foreach ($page in $pages) {
     }
     if ($slug -eq 'projects') {
         $main = Replace-Marker $main 'data-module="./assets/js/projects-finance.js"' ("data-module=`"$(Get-AssetRef 'assets/js/projects-finance.js')`"") $slug
+        $main = Replace-Marker $main 'data-module="./assets/js/projects-packing.js"' ("data-module=`"$(Get-AssetRef 'assets/js/projects-packing.js')`"") $slug
+        $main = Replace-Marker $main 'data-style="./assets/css/projects-packing.css"' ("data-style=`"$(Get-AssetRef 'assets/css/projects-packing.css')`"") $slug
         # Travel Packing's laptop script is not a <script src>: the page sits at its 80 KB
         # JavaScript ceiling and only wide screens show the laptop. projects.js injects it
         # from this attribute's versioned URL.
