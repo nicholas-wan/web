@@ -418,7 +418,7 @@ test('About album keeps the portrait frame and supports both arrows', async ({ p
   await expect(page.locator('.about-journals')).toHaveAttribute('href', 'travel');
 });
 
-test('the About album turns like a pile of prints, follows a swipe, and swaps at once under reduced motion', async ({ browser, browserName }) => {
+test('the About album dissolves between photos, follows a swipe, and swaps at once under reduced motion', async ({ browser, browserName }) => {
   const open = async (options) => {
     const page = await (await browser.newContext(options)).newPage();
     await page.goto(BASE + '/index');
@@ -430,9 +430,14 @@ test('the About album turns like a pile of prints, follows a swipe, and swaps at
   const page = await open({ viewport: { width: 1440, height: 900 }, reducedMotion: 'no-preference' });
   await page.getByRole('button', { name: 'Next photo' }).click();
   await expect(turning(page)).toHaveCount(1);
-  expect(await page.evaluate(() => getComputedStyle(document.querySelector('.intro-swipe__stage')).overflowX)).toBe('visible');
+  // Subtle (owner): the photo stays in its frame, never swinging off it.
+  const drift = await page.evaluate(() => { const frame = document.querySelector('.album-frame'), all = document.getAnimations().filter(a => a.effect.target.parentElement === frame);
+    let most = 0; for (const part of [0, 0.25, 0.5, 0.75, 0.99]) { all.forEach(a => { a.pause(); a.currentTime = part * a.effect.getTiming().duration; }); const f = frame.getBoundingClientRect(); frame.querySelectorAll('img').forEach(i => { most = Math.max(most, Math.abs(i.getBoundingClientRect().x - f.x) / f.width); }); }
+    all.forEach(a => a.play()); return most; });
+  expect(drift).toBeGreaterThan(0.01);
+  expect(drift).toBeLessThan(0.05);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
-  // Presses during a turn riffle on through every photo in order, and nothing is left running.
+  // Presses during a turn go on through every photo in order, and nothing is left running.
   await expect(turning(page)).toHaveCount(0);
   const seen = await page.evaluate(async () => {
     const caption = document.querySelector('.album-caption'), [back, next] = document.querySelectorAll('.album-controls button');
@@ -450,13 +455,14 @@ test('the About album turns like a pile of prints, follows a swipe, and swaps at
   // The card icons answer the mouse.
   const marks = page.locator('.homepage-link');
   await marks.nth(0).hover();
-  await expect.poll(() => page.locator('.mark-ring').evaluate(e => getComputedStyle(e).transform)).toMatch(/^matrix\((0|-?\d\.\d+e-\d+), 1, -1/);
+  await expect.poll(() => page.locator('.mark-hairs, .mark-core').evaluateAll(es => es.map(e => [getComputedStyle(e).opacity, getComputedStyle(e).transform]))).toEqual([['1', 'matrix(0.92, 0, 0, 0.92, 0, 0)'], ['1', 'matrix(0.5, 0, 0, 0.5, 0, 0)']]);
   await marks.nth(1).hover();
   await expect.poll(() => page.locator('.mark-left').evaluate(e => getComputedStyle(e).transform)).toBe('matrix(1, 0, 0, 1, -2, 0)');
   await marks.nth(2).hover();
   await expect.poll(() => page.locator('.mark-heart').evaluate(e => getComputedStyle(e).transform)).toBe('matrix(1.09, 0, 0, 1.09, 0, 0)');
   // Both ease back once the mouse has moved on.
   await expect.poll(() => page.locator('.mark-ring, .mark-left').evaluateAll(es => es.map(e => getComputedStyle(e).transform))).toEqual(['none', 'none']);
+  await expect(page.locator('.mark-hairs')).toHaveCSS('opacity', '0');
   await page.context().close();
 
   const still = await open({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });

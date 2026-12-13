@@ -322,14 +322,8 @@
   border-radius: .68rem;
   box-shadow: 0 3px 12px #102c3621;
   transform: rotate(-5deg);
-  transition: transform var(--motion-slow) var(--ease-standard);
 }
 .album-frame::after { background: #dbe8f3; transform: rotate(4deg); }
-/* Under a mouse the pile fans a little, as a hint that it turns. */
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .album-frame:hover::before { transform: rotate(-7deg); }
-  .album-frame:hover::after { transform: rotate(5.5deg); }
-}
 .intro-swipe__photo .album-frame img {
   position: relative;
   opacity: 0;
@@ -377,10 +371,6 @@
 }
 .album-controls button:is(:hover,:focus-visible) { color: #092e32 !important; background: #a8f5e6; border-color: transparent; }
 .album-controls svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; }
-/* game.js slides a print off the pile and tucks it in behind; it casts a shadow only then. */
-.intro-swipe__photo .album-frame.is-turning img { box-shadow: 0 8px 26px #102c3645; }
-/* The stage clips the entrance; lifted here, or its edge slices the moving print. The page still clips sideways. */
-.intro-swipe__stage:has(.is-turning) { overflow: visible; }
 .intro-swipe__text .aboutblock p {
   margin: 0;
   color: var(--color-ink-700);
@@ -4313,18 +4303,22 @@ header.major .travel-journal__stats {
   stroke-linejoin: round;
   overflow: visible;
 }
-/* Each icon answers a mouse once, in its own way: the target turns a quarter
-   (it lands on itself) and pulses, the brackets open and the slash is
+/* Each icon answers a mouse once, in its own way: the target becomes a rifle
+   scope that sweeps past it, comes back and locks on, the brackets open and the slash is
    redrawn, the heart beats twice. Each settles in a held pose and eases back
    on leaving, so a quick pass of the mouse never snaps. The linear() curves
-   run past their end to make the pulse and the two beats. */
+   run past their end to make the sweep and the two beats; the sweep's own
+   end is a twentieth of a pixel, so the scope comes to rest on the target. */
+.mark-hairs { opacity: 0; stroke-width: 1.25; }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .home-preview path { transform-box: view-box; transform-origin: center; }
-  .mark-ring { transition: transform 600ms var(--ease-standard); }
-  .mark-core, .mark-heart { transition: transform var(--motion-standard) ease; }
+  .home-preview :is(path, g) { transform-box: view-box; transform-origin: center; }
+  .mark-scope { transition: translate var(--motion-standard) ease; }
+  .mark-ring, .mark-hairs, .mark-core, .mark-heart { transition: transform var(--motion-standard) ease, opacity var(--motion-fast) ease; }
   .mark-left, .mark-right { transition: transform var(--motion-slow) var(--ease-standard); }
-  .homepage-link:is(:hover, :focus-visible) .mark-ring { transform: rotate(90deg); }
-  .homepage-link:is(:hover, :focus-visible) .mark-core { transform: scale(.84); transition: transform 600ms linear(0, .5 12%, 2 30%, 2.4 42%, 2 56%, 1.2 78%, 1); }
+  .homepage-link:is(:hover, :focus-visible) .mark-scope { translate: .05px -.03px; transition: translate 760ms linear(0, -24 12%, -50 26%, -42 34%, 10 52%, 36 64%, 30 70%, 8 84%, 1); }
+  .homepage-link:is(:hover, :focus-visible) .mark-ring { transform: scale(.92); transition: transform 1000ms linear(0, -.9 14%, -1.3 30%, -1.3 62%, 1.7 80%, .8 90%, 1); }
+  .homepage-link:is(:hover, :focus-visible) .mark-hairs { opacity: 1; transform: scale(.92); transition: opacity 160ms ease, transform 1000ms linear(0, -.9 14%, -1.3 30%, -1.3 62%, 1.7 80%, .8 90%, 1); }
+  .homepage-link:is(:hover, :focus-visible) .mark-core { transform: scale(.5); transition: transform 1000ms linear(0, .8 18%, .8 62%, 1.25 79%, .9 89%, 1); }
   .homepage-link:is(:hover, :focus-visible) .mark-left { transform: translateX(-2px); }
   .homepage-link:is(:hover, :focus-visible) .mark-right { transform: translateX(2px); }
   .homepage-link:is(:hover, :focus-visible) .mark-slash { stroke-dasharray: 1; animation: mark-draw 420ms var(--ease-standard); }

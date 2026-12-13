@@ -228,35 +228,18 @@
       caption.textContent = photo.dataset.caption;
     }
 
-    /* The album is a pile of prints. Going on, the top print slides off to the
-       left, past the one below it, and tucks in behind. Going back runs the
-       same timeline in reverse. CLEAR is the moment the print is off the pile,
-       where it can change sides unseen; a swipe scrubs the part before it. */
-    var TURN = 780, CLEAR = 0.46, HURRY = 2.2;
+    /* The top print drifts a little to the left and dissolves, and the one
+       below settles into place. Going back runs the same timeline in reverse,
+       and a swipe scrubs it. */
+    var TURN = 480, HURRY = 1.8;
     function startTurn(step, index, dragged) {
-      var lift = pictures[step > 0 ? current : index];
-      var base = pictures[step > 0 ? index : current];
-      var time = { duration: TURN, fill: 'both' };
-      // From and back to wherever the sheets rest, fanned under a mouse or not.
-      var sway = function (name, out) {
-        return frame.animate([{ easing: 'ease-in-out' }, { transform: 'rotate(' + out + 'deg)', offset: 0.5, easing: 'ease-in-out' }, {}],
-          { duration: TURN, fill: 'both', pseudoElement: name });
-      };
+      var top = pictures[step > 0 ? current : index];
+      var under = pictures[step > 0 ? index : current];
+      // The same shape both ways, so back feels like next.
+      var time = { duration: TURN, fill: 'both', easing: dragged ? 'linear' : 'cubic-bezier(.45, 0, .55, 1)' };
       var animations = [
-        lift.animate([
-          { transform: 'none', easing: dragged ? 'linear' : 'cubic-bezier(.45, 0, .35, 1)' },
-          { transform: 'translateX(-118%) rotate(-7deg)', offset: CLEAR, easing: 'cubic-bezier(.4, 0, .2, 1)' },
-          { transform: 'rotate(-5deg) scale(.95)' }
-        ], time),
-        lift.animate([{ opacity: 1 }, { opacity: 1, offset: 0.88 }, { opacity: 0 }], time),
-        lift.animate([{ zIndex: 2, easing: 'step-end' }, { zIndex: 0, offset: CLEAR }, { zIndex: 0 }], time),
-        base.animate([
-          { transform: 'scale(.93)', filter: 'brightness(.72)', easing: 'cubic-bezier(.3, 0, .2, 1)' },
-          { transform: 'none', filter: 'brightness(1)', offset: 0.8 }, { transform: 'none', filter: 'brightness(1)' }
-        ], time),
-        base.animate({ opacity: [1, 1], zIndex: [1, 1] }, time),
-        sway('::before', -9),
-        sway('::after', 7)
+        top.animate({ transform: ['none', 'translateX(-3.5%)'], opacity: [1, 0], zIndex: [2, 2] }, time),
+        under.animate({ transform: ['scale(.985)', 'none'], opacity: [1, 1], zIndex: [1, 1] }, time)
       ];
       var turn = {
         step: step,
@@ -282,12 +265,12 @@
       return turn;
     }
     function showCaption() {
-      caption.animate({ opacity: [0, 1], transform: ['translateY(6px)', 'none'] },
-        { duration: 320, delay: 200, fill: 'backwards', easing: 'ease-out' });
+      caption.animate({ opacity: [0, 1] },
+        { duration: 260, delay: 160, fill: 'backwards', easing: 'ease-out' });
     }
 
-    /* Presses queue up, so pressing on through a turn riffles the pile: the
-       running turn hurries along and the next follows it. */
+    /* Presses queue up: the running turn hurries along and the next follows,
+       so quick presses never cut a photo off. */
     var waiting = 0, choosing = false;
     function move(step) {
       if (drag) return;
@@ -334,7 +317,7 @@
     });
     // Leave native scrolling and pinch zoom alone. The browser cancels a
     // pointer when it takes over a vertical gesture. Once a swipe is clearly
-    // sideways the top print follows the finger.
+    // sideways the dissolve follows the finger.
     function dropDrag(keep) {
       var turn = drag;
       drag = null;
@@ -362,11 +345,11 @@
         waiting = 0;
         if (turning) return;
         drag = startTurn(step, index, true);
-        // The print moves from here, so it never jumps to the finger.
+        // Measured from here, so the photo never jumps to the finger.
         drag.from = event.clientX;
       }
-      var part = Math.min(0.98, Math.max(0.02, (drag.from - event.clientX) * drag.step / (frame.offsetWidth * 1.18)));
-      drag.seek(CLEAR * (drag.step > 0 ? part : 1 - part));
+      var part = Math.min(0.98, Math.max(0.02, (drag.from - event.clientX) * drag.step / (frame.offsetWidth * 0.7)));
+      drag.seek(drag.step > 0 ? part : 1 - part);
     });
     frame.addEventListener('pointercancel', function () {
       start = null;
