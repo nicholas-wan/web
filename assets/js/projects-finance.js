@@ -92,7 +92,7 @@ function statement() {
 	const avg = Math.round(Math.abs(cards.delta / cards.prior * 100));
 	return `<label class="f-picker">Statement<select aria-label="Statement month">${ledger.map((_, i)=>`<option value="${i}"${i === period ? ' selected' : ''}>${mo(-i, true)}</option>`).join('')}</select></label>
 <div class="f-list f-month">
-${metric('wallet',names[0],pct(salary,3250)+'regular salary',salary)}
+${metric('wallet',names[0],pct(salary,PAY)+'regular salary',salary)}
 ${metric('spending',names[1],pct(spend,(median[2]+median[3])/2)+'6-statement median',spend,true)}
 ${metric('statements','Left over','Salary less card spending',salary-spend)}
 ${metric('up',names[2],pct(invested,800)+'monthly average',invested)}
@@ -108,6 +108,9 @@ function activity(games) {
 	return T('Activity') + seg(['Transactions','Games'], games) +
 		`<div class="f-cnt">${rows.length} ${games ? 'purchases' : 'card transactions'}<b>${money(sum(rows))} spent</b></div>` + txs(rows, period);
 }
+/* Wealth's income follows the same salary credits as the statements. */
+const PAY = 3250, PAID = Array.from({ length: SM + 1 }, (_, k) => samples[k] ? samples[k][0] : PAY).reduce((a, b) => a + b);
+const YEAR = PAID + PAY * (11 - SM), FLOOR = PAID + 3000 * (11 - SM);
 const PAGES = {
 	overview: () => T('Overview') + `
 <div class="f-ok">${icon('ok')}186 rows checked against their statements</div>${hero(true)}
@@ -118,8 +121,8 @@ ${statement()}
 ${info('wallet', 'Card membership', '3 ' + mo(2), 'S$196.20')}${info('shield', 'Home insurance', '12 ' + mo(2), 'S$88.00')}</details>`,
 	/* The eye hides all of Wealth, as privacy.js hides #pane-wealth. */
 	wealth: s => T('Wealth') + seg(['Income', 'Net worth', 'Investments'], s) + `<div class="f-page f-pv">${[
-		`<div class="f-card"><span class="f-lbl">Income outlook · salary credits through ${ST}</span>${tiles([[SY + ' take-home pay so far', money(2686 * (SM + 1)), '+4.2% vs same period ' + (SY - 1)], [SY + ' take-home forecast', 'S$34,760', 'S$32,240 floor']])}</div>
-<div class="f-card"><span class="f-lbl">Long-range forecast · 5% midpoint</span>${tiles([3, 5, 10].map(y => [y + ' years', money(34760 * 1.05 ** y), 'in ' + (SY + y)]))}</div>`,
+		`<div class="f-card"><span class="f-lbl">Income outlook · salary credits through ${ST}</span>${tiles([[SY + ' take-home pay so far', money(PAID), '+4.2% vs same period ' + (SY - 1)], [SY + ' take-home forecast', money(YEAR), money(FLOOR) + ' floor']])}</div>
+<div class="f-card"><span class="f-lbl">Long-range forecast · 5% midpoint</span>${tiles([3, 5, 10].map(y => [y + ' years', money(YEAR * 1.05 ** y), 'in ' + (SY + y)]))}</div>`,
 		hero() + `<div class="f-list">${info('up', 'Assets', 'Cash, CPF, investments, property', 'S$253,456')}${info('statements', 'Liabilities', 'Home loan', 'S$130,000')}</div>`,
 		card('Portfolio · 2 accounts', 'S$51,360', '<span class="f-pill">+S$3,940 (+8.3%)</span> past year') +
 		`<div class="f-list">${info('wallet', 'Interactive Brokers', `statements to ${LAST} · <span class="f-good">✓ numbers tally</span>`, '+S$3,648')}${info('wallet', 'SRS', 'Phillip Securities (POEMS) · statement to ' + LAST, '+S$292')}</div>`
@@ -204,7 +207,10 @@ export default function init(root) {
 	fd.addEventListener('change', e => {
 		if (!e.target.matches('.f-picker select')) return;
 		period = +e.target.value;
+		// Keep the opened comparison open while the reader steps through months.
+		const open = [...fd.querySelectorAll('details')].map(d => d.open);
 		render();
+		fd.querySelectorAll('details').forEach((d, i) => { d.open = open[i]; });
 		pjFocus($('.f-picker select'));
 	});
 	fd.addEventListener('click', e => {
@@ -226,7 +232,7 @@ export default function init(root) {
 			if (t.closest('.f-month')) sub.activity = 0;
 			go(t.dataset.tab); pjFocus($(`.f-tab[data-tab="${tab === 'spending' ? 'overview' : tab}"]`));
 		}
-		else if (t.dataset.sub) { const i = +t.dataset.sub; sub[tab] = sub[tab] === i ? null : i; render(); $(`[data-sub="${i}"]`).focus(); }
+		else if (t.dataset.sub) { const i = +t.dataset.sub; sub[tab] = tab === 'home' && sub.home === i ? null : i; render(); $(`[data-sub="${i}"]`).focus(); }
 		else { savedTop = scroll.scrollTop; cat = t.dataset.cat; render(1); scroll.scrollTop = 0; $('.f-back').focus(); }
 	});
 	fd.addEventListener('keydown', e => {

@@ -8,6 +8,18 @@ test('opening layout and four postcards exist before external scripts arrive',as
  await expect(page.locator('.photo-explore__cards > a')).toHaveCount(4);
  await expect(page.locator('.photo-explore__cards > a').first()).toBeVisible();
 });
+// 13 Dec 2026: the journal cards painted until the chronology script hid them, so Browse photos jumped 950px (CLS 0.25-0.57).
+for(const [width,height] of [[1024,768],[1440,900],[1920,1080],[390,844]])test(`Travel opens without a layout jump at ${width}`,async({page,browserName})=>{
+ test.skip(browserName!=='chromium','Only Chromium reports layout shifts.');
+ await page.setViewportSize({width,height});
+ // Hold the scripts back so the first paint always comes before them, as on a slow connection.
+ await page.route('**/*.js*',async route=>{await new Promise(r=>setTimeout(r,400));await route.continue();});
+ await page.addInitScript(()=>{window.shift=0;new PerformanceObserver(l=>l.getEntries().forEach(e=>{if(!e.hadRecentInput)window.shift+=e.value;})).observe({type:'layout-shift',buffered:true});});
+ await page.goto('/travel');
+ await expect(page.locator('.journal-show-all')).toHaveCount(1);
+ await page.waitForTimeout(500);
+ expect(await page.evaluate(()=>window.shift)).toBeLessThan(0.05);
+});
 for(const width of [320,390,1366])test(`travel deferred photos and no tour controls at ${width}`,async({page})=>{
  await page.setViewportSize({width,height:844});await page.goto('/travel');
  const hidden=page.locator('.travel-grid > .travel-card img');

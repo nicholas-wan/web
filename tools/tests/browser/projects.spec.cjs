@@ -110,6 +110,34 @@ test('Finance overview opens renewals and the net worth view independently of th
   await expect(app.getByRole('slider')).toBeVisible();
 });
 
+test('Finance keeps the chosen tab on a second tap, the comparison open between months, and income in line with its statements', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  // In January the year on show is over, so its forecast and floor are what was paid.
+  await page.clock.install({ time: new Date('2027-01-10T10:00:00') });
+  await page.goto('/projects#finance-tracker');
+  const app = page.locator('#finance-tracker .fd');
+  await app.locator('.f-compare summary').click();
+  await app.locator('.f-picker select').selectOption('1');
+  await expect(app.locator('.f-compare')).toHaveAttribute('open', '');
+  for (const [tab, name] of [['wealth', 'Income'], ['wealth', 'Investments'], ['insurance', 'Partner'], ['activity', 'Games']]) {
+    await app.locator(`.f-tab[data-tab="${tab}"]`).click();
+    const button = app.locator('.f-seg').getByRole('button', { name, exact: true });
+    await button.click(); await button.click();
+    await expect(button).toHaveAttribute('aria-pressed', 'true');
+  }
+  // Home's filters still clear on a second tap.
+  await app.locator('.f-tab[data-tab="home"]').click();
+  const covered = app.getByRole('button', { name: /^Covered/ });
+  await covered.click(); await covered.click();
+  await expect(app.locator('.f-scroll .f-tr')).toHaveCount(5);
+  await app.locator('.f-tab[data-tab="wealth"]').click();
+  await app.getByRole('button', { name: 'Income', exact: true }).click();
+  const tiles = app.locator('.f-stats').first().locator('span');
+  await expect(tiles.nth(0)).toContainText('S$38,770');
+  await expect(tiles.nth(1)).toContainText('S$38,770');
+});
+
 test('Finance chart, masking, drill-down and the five phone tabs reset independently', async ({ page }) => {
   await page.goto('/projects');
   await show(page, 'finance-tracker');
@@ -681,7 +709,7 @@ test('Nag-bot and Finance dates follow the calendar, whatever today is', async (
   await expect(fin.locator('.f-scroll')).toContainText('Expired · 9 Dec 2026');
   await fin.locator('.f-tab[data-tab="wealth"]').click();
   await fin.getByRole('button', { name: 'Income' }).click();
-  await expect(fin.locator('.f-scroll')).toContainText('2027 take-home pay so farS$5,372');
+  await expect(fin.locator('.f-scroll')).toContainText('2027 take-home pay so farS$6,590');
   await fin.getByRole('button', { name: 'Investments' }).click();
   await expect(fin.locator('.f-scroll')).toContainText('statement to 28 Feb 2027');
 });

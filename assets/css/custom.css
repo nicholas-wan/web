@@ -10356,7 +10356,9 @@ body .authored-scene.is-active .czf ellipse{animation:none!important;opacity:.82
 /* Illustrated journal index. Phone rows already have a longer caption. */
 .chronology-note { display: none; }
 @media (min-width:737px) {
-  .travel-timeline #main > .compact-journals,
+  /* Keyed to the head's class, not the chronology script's: the cards would
+     otherwise paint first and drop everything below them by 950px. */
+  .travel-timeline #main > .travel-grid,
   .journal-chronology[data-photos] .scene-loupe { display: none !important; }
   .journal-chronology .journal-cover {
     position: absolute;
@@ -10500,7 +10502,7 @@ body .authored-scene.is-active .czf ellipse{animation:none!important;opacity:.82
 /* Desktop flights take the space above the destination row. */
 .journal-flight { display: none; }
 @media (min-width:1024px) and (prefers-reduced-motion:no-preference) {
-  .travel-timeline #main > .travel-archive-heading:has(.journal-show-all) { padding-top: 5px !important; }
+  .travel-timeline.travel-timeline #main > .travel-archive-heading { padding-top: 5px !important; }
   .travel-timeline .journal-chronology .chronology-track {
     gap: 40px clamp(24px,2.5vw,36px);
   }
