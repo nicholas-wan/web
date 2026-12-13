@@ -39,6 +39,25 @@ function Remove-CssComments([string]$Css) {
     return ([regex]::Replace($stripped, '(\r?\n){3,}', "`n`n")).Trim() + "`n"
 }
 
+# Inline stylesheets (14 Dec 2026). Every page carries its CSS in <style>
+# elements, so the first paint needs no stylesheet round trip and a prefetched
+# page brings its styles with it. A stylesheet's url() values are relative to
+# assets/css/; in the page they must resolve from the site root instead
+# ($Prefix is '/' on the 404 page, which is served at nested paths, else '').
+# build.ps1 writes this text and verify.ps1 recomputes it from the published
+# file, so the inline copy can never drift from the stylesheet.
+$inlineCssImageUrl = [regex]::new('(url\(\s*["'']?)\.\./\.\./images/')
+$inlineCssAssetUrl = [regex]::new('(url\(\s*["'']?)\.\./(fonts|icons)/')
+$inlineCssForeignUrl = [regex]::new('url\(\s*["'']?(?!["'']|data:|%23|#|/|assets/(?:fonts|icons)/|images/)')
+function ConvertTo-InlineCss([string]$Css, [string]$Prefix) {
+    $text = $inlineCssImageUrl.Replace($Css.Replace("`r`n", "`n"), ('${1}' + $Prefix + 'images/'))
+    $text = $inlineCssAssetUrl.Replace($text, ('${1}' + $Prefix + 'assets/${2}/'))
+    $foreign = $inlineCssForeignUrl.Match($text)
+    if ($foreign.Success) { throw "A stylesheet url() cannot be inlined: $($text.Substring($foreign.Index, [Math]::Min(80, $text.Length - $foreign.Index)))" }
+    if ($text -match '(?i)</style|<!--') { throw 'A stylesheet holds text that would end an inline <style> element.' }
+    return $text.Trim()
+}
+
 # Published JavaScript ships without whole-line comments (26 Nov 2026; about a
 # fifth of its gzip size), by the rule verify.ps1's Get-JsCodeBytes counts with:
 # a line whose first non-blank text is //, and a /* ... */ block whose /* starts

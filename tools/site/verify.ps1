@@ -261,6 +261,14 @@ $routeCssOwners = @{
     'gallery.css' = @($eventPageNames + $journalPageNames)
 }
 $navSignatures = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+$inlineStylePattern = [regex]::new('(?s)<style data-href="(/?)(assets/css/[^"?]+)\?v=([0-9a-f]+)">(.*?)</style>')
+$expectedInlineCss = @{}
+# Page checks read the markup without its inline stylesheet text (kept as an
+# empty <style data-href>, so version references still show): a class name in a
+# rule must never satisfy, or trip, a check on the page's own content. The page
+# loop below compares each inline copy with its published file.
+function Remove-InlineStyleText([string]$Html) { return $script:inlineStylePattern.Replace($Html, '<style data-href="$1$2?v=$3"></style>') }
+function Read-PageMarkup([string]$Name) { return Remove-InlineStyleText (Get-Content -LiteralPath (Join-Path $dist $Name) -Raw -Encoding UTF8) }
 
 foreach ($page in $pages) {
     $html = Get-Content -LiteralPath $page.FullName -Raw -Encoding UTF8
@@ -268,7 +276,7 @@ foreach ($page in $pages) {
     # <!-- KYOTO --> section notes); one left over is a block that never shipped.
     $leftoverMarker = [regex]::Match($html, '<!-- [A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+ -->')
     if ($leftoverMarker.Success) { throw "$($page.Name) still holds the build marker $($leftoverMarker.Value)." }
-    $scan = [regex]::Replace($html, '<!--.*?-->', '', 'Singleline')
+    $scan = [regex]::Replace((Remove-InlineStyleText $html), '<!--.*?-->', '', 'Singleline')
     if ($scan -match 'href="(?:/)?experience(?:\.html)?(?:[?#][^"]*)?"') { throw "$($page.Name) should link straight to Work." }
     if ($scan -match 'href="(?:/)?skills(?:\.html)?(?:[?#][^"]*)?"') { throw "$($page.Name) still links to the archived Skills page." }
     if ($page.Name -eq '404.html') {
@@ -365,7 +373,15 @@ foreach ($page in $pages) {
             if ($imagePreloads[0].Value -ne $bannerPreloadMirror) { throw "$($page.Name) banner preload must mirror the banner's src, srcset and sizes exactly." }
         }
     } elseif ($scan -match 'assets/js/journal-progress\.js') { throw "$($page.Name) must not load the journal progress bundle." }
-    if ($journalPageNames -notcontains $page.Name -and [regex]::IsMatch($scan, '<link\b[^>]*\brel="preload"[^>]*\bas="image"')) { throw "$($page.Name) must not preload a banner image it does not render." }
+    # Personal, House and Pre-wedding preload their opening photo (14 Dec 2026):
+    # with inline styles the body fonts were requested as early as that photo
+    # and delayed it on slow phones. The preload mirrors the <img> exactly.
+    $pageImagePreloads = [regex]::Matches($scan, '<link\b[^>]*\brel="preload"[^>]*\bas="image"[^>]*>')
+    if (@('personal.html', 'house.html', 'prewed.html') -contains $page.Name) {
+        $leadPhoto = [regex]::Match($scan, '<img\b[^>]*\bfetchpriority="high"[^>]*>')
+        $leadMirror = '<link rel="preload" as="image" href="{0}" imagesrcset="{1}" imagesizes="{2}" fetchpriority="high" />' -f [regex]::Match($leadPhoto.Value, '\ssrc="([^"]+)"').Groups[1].Value, [regex]::Match($leadPhoto.Value, '\ssrcset="([^"]+)"').Groups[1].Value, [regex]::Match($leadPhoto.Value, '\ssizes="([^"]+)"').Groups[1].Value
+        if (-not $leadPhoto.Success -or $leadPhoto.Value -notmatch '\bloading="eager"' -or $pageImagePreloads.Count -ne 1 -or $pageImagePreloads[0].Value -ne $leadMirror) { throw "$($page.Name) must preload exactly its eager opening photo, mirroring its src, srcset and sizes." }
+    } elseif ($journalPageNames -notcontains $page.Name -and $pageImagePreloads.Count -gt 0) { throw "$($page.Name) must not preload a banner image it does not render." }
     foreach ($routeCss in $routeCssOwners.Keys) {
         $hasRouteCss = $scan -match [regex]::Escape("assets/css/$routeCss")
         $expectsRouteCss = $routeCssOwners[$routeCss] -contains $page.Name
@@ -467,23 +483,47 @@ foreach ($page in $pages) {
     # roughly 6-8x over the wire, so the transfer cost is a few KB, not the raw delta.
     # Since 8 Nov 2026 the scenes ship in assets/data/travel-scenes.svg (budget below)
     # and travel.html is about 80 KB; the 320 KB ceiling stays for the journals.
-    if ($page.Length -gt 320KB) { throw "$($page.Name) exceeds the 320 KB generated-HTML budget." }
-    Warn-BudgetHeadroom "$($page.Name) HTML" $page.Length 320KB
+    # Inline stylesheets (14 Dec 2026): every page carries its CSS in <style
+    # data-href> elements instead of render-blocking links. Each must be the
+    # published file's text (so the per-file CSS budgets below still bound it),
+    # under the file's current content hash, shared sheets first. The 320 KB
+    # ceiling keeps measuring the markup: the inline CSS is counted apart.
+    if ($html -match '(?<!<noscript>)<link rel="stylesheet"') { throw "$($page.Name) must inline its stylesheets; only noscript.css stays a link." }
+    $cssPrefix = if ($page.Name -eq '404.html') { '/' } else { '' }
+    $inlineStyles = $inlineStylePattern.Matches($html)
+    $inlineStyleNames = @(foreach ($inlineStyle in $inlineStyles) { $inlineStyle.Groups[2].Value })
+    if ($inlineStyleNames.Count -lt 3 -or (($inlineStyleNames[0..2]) -join '|') -ne 'assets/css/icons.css|assets/css/main.css|assets/css/custom.css') { throw "$($page.Name) must inline icons.css, main.css and custom.css first, in that order." }
+    if (@($inlineStyleNames | Sort-Object -Unique).Count -ne $inlineStyleNames.Count) { throw "$($page.Name) inlines a stylesheet twice." }
+    $inlineCssBytes = 0
+    foreach ($inlineStyle in $inlineStyles) {
+        $cssPath = $inlineStyle.Groups[2].Value
+        if ($inlineStyle.Groups[1].Value -ne $cssPrefix -or "$cssPath`?v=$($inlineStyle.Groups[3].Value)" -ne (Get-DistAssetRef $cssPath)) { throw "$($page.Name) inlines $cssPath under a stale version or the wrong root." }
+        $cssKey = $cssPrefix + $cssPath
+        if (-not $expectedInlineCss.ContainsKey($cssKey)) {
+            $expectedInlineCss[$cssKey] = ConvertTo-InlineCss (Get-Content -LiteralPath (Join-Path $dist ($cssPath -replace '/', '\')) -Raw -Encoding UTF8) $cssPrefix
+        }
+        if (-not [string]::Equals($inlineStyle.Groups[4].Value, $expectedInlineCss[$cssKey], [StringComparison]::Ordinal)) { throw "$($page.Name) inline copy of $cssPath differs from the published stylesheet." }
+        $inlineCssBytes += [Text.Encoding]::UTF8.GetByteCount($inlineStyle.Value)
+    }
+    $markupBytes = $page.Length - $inlineCssBytes
+    Write-Host ("HTML: {0} markup {1} bytes, inline CSS {2} bytes" -f $page.Name, $markupBytes, $inlineCssBytes)
+    if ($markupBytes -gt 320KB) { throw "$($page.Name) exceeds the 320 KB generated-HTML budget (inline CSS excluded)." }
+    Warn-BudgetHeadroom "$($page.Name) HTML" $markupBytes 320KB
 }
 
 if ($navSignatures.Count -ne 1) { throw "Generated pages do not share one consistent navigation block." }
 
-$travel = Get-Content -LiteralPath (Join-Path $dist 'travel.html') -Raw -Encoding UTF8
-$homeHtml = Get-Content -LiteralPath (Join-Path $dist 'index.html') -Raw -Encoding UTF8
-$experience = Get-Content -LiteralPath (Join-Path $dist 'work.html') -Raw -Encoding UTF8
+$travel = Read-PageMarkup 'travel.html'
+$homeHtml = Read-PageMarkup 'index.html'
+$experience = Read-PageMarkup 'work.html'
 foreach ($detail in @('sp-complete', 'lg-beams', 'lgab-grid')) {
     if ([regex]::Matches($experience, 'class="' + $detail + '"').Count -ne 2) {
         throw "Missing $detail in the desktop or phone internship illustration. Run both tools/scenes apply scripts."
     }
 }
-$personal = Get-Content -LiteralPath (Join-Path $dist 'personal.html') -Raw -Encoding UTF8
-$house = Get-Content -LiteralPath (Join-Path $dist 'house.html') -Raw -Encoding UTF8
-$prewed = Get-Content -LiteralPath (Join-Path $dist 'prewed.html') -Raw -Encoding UTF8
+$personal = Read-PageMarkup 'personal.html'
+$house = Read-PageMarkup 'house.html'
+$prewed = Read-PageMarkup 'prewed.html'
 # Byte-copied runtime assets must match their sources, or dist predates the
 # working tree and every self-consistent hash check below would tell us nothing.
 foreach ($copiedAsset in @('assets/css/icons.css', 'assets/css/main.css', 'assets/css/noscript.css',
@@ -517,7 +557,7 @@ if ($sharedCustomCss -notmatch '(?s)@media screen and \(min-width: 981px\)\s*\{\
 $personalTimelineJs = Get-Content -LiteralPath (Join-Path $dist 'assets\js\personal-timeline.js') -Raw -Encoding UTF8
 $galleryJs = Get-Content -LiteralPath (Join-Path $dist 'assets\js\gallery.js') -Raw -Encoding UTF8
 $routeThumb = 'images/travel/2026_chengdu_zhangjiajie/day2/raccoon-feeding-thumb.webp'
-$chengduPage = Get-Content -LiteralPath (Join-Path $dist 'travel_2026_chengdu_zhangjiajie.html') -Raw -Encoding UTF8
+$chengduPage = Read-PageMarkup 'travel_2026_chengdu_zhangjiajie.html'
 if (-not $chengduPage.Contains('data-thumb="' + $routeThumb + '"') -or -not $galleryJs.Contains('thumb.src = first.dataset.thumb || stillOf(first)')) {
     throw 'Route previews must use the small crop where provided and keep the first gallery still as fallback.'
 }
@@ -552,7 +592,7 @@ Assert-FileSizeBudget 'assets\js\travel-chronology.js' 30
 # The phone rail's player (9 Nov 2026): flick hold, opening beat, movers and rest.
 Assert-FileSizeBudget 'assets\js\travel-rail.js' 8
 $chronologySource = Get-Content -LiteralPath (Join-Path $dist 'assets/js/travel-chronology.js') -Raw -Encoding UTF8
-$travelDeferredMarkup = Get-Content -LiteralPath (Join-Path $dist 'travel.html') -Raw -Encoding UTF8
+$travelDeferredMarkup = Read-PageMarkup 'travel.html'
 if ($travelDeferredMarkup -notmatch "(?s)<head>.*?classList.add\('travel-timeline','travel-phone-rail'\).*?</head>") { throw 'Travel must apply its layout before first paint.' }
 # Nov 2026: the chronology runtime moved the atlas below the journals at ~1s (desktop CLS 0.046).
 $travelNavigationCss = Get-Content -LiteralPath (Join-Path $dist 'assets\css\travel-navigation.css') -Raw -Encoding UTF8
@@ -893,7 +933,7 @@ foreach ($property in $tagVocabulary.PSObject.Properties) { [void]$vocabularyTag
 # the pages (a missed tile, a renumbered section) fails here.
 $journalTiles = [System.Collections.Generic.List[object]]::new()
 foreach ($journal in $journalManifest) {
-    $journalHtml = [regex]::Replace((Get-Content -LiteralPath (Join-Path $dist "$($journal.slug).html") -Raw -Encoding UTF8), '<!--.*?-->', '', 'Singleline')
+    $journalHtml = [regex]::Replace((Read-PageMarkup "$($journal.slug).html"), '<!--.*?-->', '', 'Singleline')
     $sectionId = ''
     foreach ($token in [regex]::Matches($journalHtml, '<h2\b[^>]*>|<(?:img|video)\b[^>]*>', 'IgnoreCase')) {
         if ($token.Value -match '^<h2') {
@@ -951,6 +991,10 @@ $unusedTags = @($indexedTags | Where-Object { [int]$_.count -eq 0 } | ForEach-Ob
 if ($unusedTags.Count) { Write-Warning "$($unusedTags.Count) vocabulary tags have no photos (tag them or prune them): $($unusedTags -join ', ')." }
 if ($listingEffectsJs -notmatch 'prefers-reduced-motion: reduce' -or $listingEffectsJs -notmatch '\.travel-grid \.travel-card' -or $listingEffectsJs -match 'js-tilt|rotateX|rotateY') { throw 'Listing effects must preserve reduced-motion reveals for travel cards, without the 3D pointer tilt removed on 26 Nov 2026.' }
 if ($listingEffectsJs -notmatch 'REVEAL_DURATION = 480' -or $listingEffectsJs -notmatch 'REVEAL_STAGGER = 60' -or $listingEffectsJs -notmatch "removeProperty\('--reveal-delay'\)" -or $listingEffectsJs -notmatch "classList\.add\('is-reveal-settled'\)") { throw 'Listing reveals must use the compact 480ms motion with a temporary 60ms stagger, then restore immediate hover feedback.' }
+# 14 Dec 2026: the phone sheet leaves a tapped link to the browser (it held the
+# navigation for 290 ms), and only the open menu warms pages for browsers
+# without working Speculation Rules.
+if ($mainJs -match 'panelDelay \+ 10|window\.location\.href = href' -or $mainJs -notmatch '!navigator\.userAgentData' -or $mainJs -match "addEventListener\('touchstart', function\(event\) \{ (?:soon|warm)") { throw 'The phone menu must follow its links at once and warm pages only when it opens.' }
 if ($mainJs -match '\bjQuery\b|\$\(|\bbreakpoints\s*\(|\.scrollex\b|\bbrowser\.' -or $mainJs -notmatch "window\.matchMedia\('\(max-width: 980px\)'\)" -or $mainJs -notmatch 'new MutationObserver\(syncNavPanelState\)' -or $mainJs -notmatch "navPanelToggle\.addEventListener\('click'" -or $mainJs -notmatch "event\.key === 'Escape'" -or $mainJs -notmatch "returnToTop\.classList\.toggle\('is-visible'" -or $mainJs -notmatch "window\.scrollTo\(\{ top: 0") { throw 'Shared interactions must remain dependency-free while preserving responsive navigation, modal focus, and return-to-top behavior.' }
 if ($customCss -notmatch '--motion-fast:\s*150ms' -or $customCss -notmatch '--motion-standard:\s*220ms' -or $customCss -notmatch '--motion-slow:\s*320ms' -or $customCss -notmatch '--motion-reveal:\s*480ms' -or $customCss -notmatch '--motion-spatial:\s*520ms') { throw 'Shared motion duration tokens are missing from custom.css.' }
 if ($customCss -match 'transition:\s*all\b') { throw 'Custom CSS must name transition properties instead of animating all properties.' }
@@ -999,16 +1043,16 @@ foreach ($mapLabel in @('US West', 'US East', 'Canada', 'Western Europe', 'Germa
     if ($travelMapMarkup -notmatch ('class="travel-map__place"[^>]*>' + [regex]::Escape($mapLabel) + '</span>')) { throw "Travel map is missing normalized place label: $mapLabel" }
 }
 if ($travelMapMarkup -match '<small>\s*20\d{2}' -or $travelMapMarkup -match 'class="travel-map__place"[^>]*>(?:USA|[^<]*WA|[^<]*''\d{2})</span>') { throw "Travel map labels or popup summaries still contain inconsistent regions or years." }
-if ((Get-Content -LiteralPath (Join-Path $dist 'travel_2019_siliconvalley.html') -Raw -Encoding UTF8) -notmatch '<h2 id="trip-section-1"[^>]*>The League</h2>') { throw "The Silicon Valley map link must land on the first journal chapter without repeating the journal title." }
-$guangzhou = Get-Content -LiteralPath (Join-Path $dist 'travel_2026_guangzhou.html') -Raw -Encoding UTF8
-$japan = Get-Content -LiteralPath (Join-Path $dist 'travel_2025_japan.html') -Raw -Encoding UTF8
-$australia = Get-Content -LiteralPath (Join-Path $dist 'travel_2024_australia.html') -Raw -Encoding UTF8
-$europe = Get-Content -LiteralPath (Join-Path $dist 'travel_2022_europe.html') -Raw -Encoding UTF8
-$perth = Get-Content -LiteralPath (Join-Path $dist 'travel_2023_perth.html') -Raw -Encoding UTF8
-$usaCanada = Get-Content -LiteralPath (Join-Path $dist 'travel_2023_usacanada.html') -Raw -Encoding UTF8
-$siliconValley = Get-Content -LiteralPath (Join-Path $dist 'travel_2019_siliconvalley.html') -Raw -Encoding UTF8
-$germany = Get-Content -LiteralPath (Join-Path $dist 'travel_2024_germany.html') -Raw -Encoding UTF8
-$seoul = Get-Content -LiteralPath (Join-Path $dist 'travel_2017_seoul.html') -Raw -Encoding UTF8
+if ((Read-PageMarkup 'travel_2019_siliconvalley.html') -notmatch '<h2 id="trip-section-1"[^>]*>The League</h2>') { throw "The Silicon Valley map link must land on the first journal chapter without repeating the journal title." }
+$guangzhou = Read-PageMarkup 'travel_2026_guangzhou.html'
+$japan = Read-PageMarkup 'travel_2025_japan.html'
+$australia = Read-PageMarkup 'travel_2024_australia.html'
+$europe = Read-PageMarkup 'travel_2022_europe.html'
+$perth = Read-PageMarkup 'travel_2023_perth.html'
+$usaCanada = Read-PageMarkup 'travel_2023_usacanada.html'
+$siliconValley = Read-PageMarkup 'travel_2019_siliconvalley.html'
+$germany = Read-PageMarkup 'travel_2024_germany.html'
+$seoul = Read-PageMarkup 'travel_2017_seoul.html'
 $responsiveJournalMarkup = @($europe, $perth, $siliconValley, $germany, $guangzhou) -join "`n"
 # JPEG originals' tiers are WebP since 5 Nov 2026 (banners since 6 Nov);
 # dusseldorf3's WebP saved under a tenth, so it keeps JPEG tiers.
@@ -1312,7 +1356,10 @@ if ($experience -match 'data-scramble|scramble-reveal\.js') { throw "Keep the Wo
 if ($experience -match 'og:image' -or $experience -match 'twitter:card') { throw "The experience page opts out of a share-preview image." }
 # 40 -> 46 (9 Nov 2026): a More features row of three cards on each app.
 # 46 -> 47 (17 Nov 2026): each demo's caption row names its app (icon, name, kind), owner-approved; static so nothing moves after load.
-Assert-FileSizeBudget 'projects.html' 47
+# The markup's budget; its inline stylesheets keep their own per-file budgets (14 Dec 2026).
+$projectsMarkupBytes = [Text.Encoding]::UTF8.GetByteCount((Read-PageMarkup 'projects.html'))
+if ($projectsMarkupBytes -gt 47KB) { throw "projects.html exceeds its 47 KB markup budget ($([math]::Round($projectsMarkupBytes / 1KB, 1)) KB, inline CSS excluded)." }
+Warn-BudgetHeadroom 'projects.html markup' $projectsMarkupBytes 47KB
 $projectsCss = Get-Content -LiteralPath (Join-Path $dist 'assets/css/projects.css') -Raw -Encoding UTF8
 $projectsCss += Get-Content -LiteralPath (Join-Path $dist 'assets/css/projects-packing.css') -Raw -Encoding UTF8
 $flatProjectsCss = [regex]::Replace($projectsCss, '(?s)@keyframes\s+[\w-]+\s*\{(?:[^{}]|\{[^{}]*\})*\}', '')
@@ -1320,7 +1367,7 @@ $flatProjectsCss = [regex]::Replace($projectsCss, '(?s)@keyframes\s+[\w-]+\s*\{(
 $flatProjectsCss = [regex]::Replace($flatProjectsCss, '@(?:media|supports)[^{}]*\{', '')
 if ($flatProjectsCss -match '\{[^{}]*\{') { throw 'Projects CSS must stay unnested for iOS 16.' }
 # Projects: four equal interactive sample demos, route-only assets and no household source links.
-$projectsHtml = Get-Content -LiteralPath (Join-Path $dist 'projects.html') -Raw -Encoding UTF8
+$projectsHtml = Read-PageMarkup 'projects.html'
 if ($projectsHtml -notmatch 'class="page-opening-eyebrow projects-intro">[^<]*sample data') { throw 'Identify the sample data in the Projects opening.' }
 $projectPicker = [regex]::Match($projectsHtml, '(?s)<nav class="projects-picker" aria-label="Projects">.*?</nav>').Value
 if ($projectPicker -match '<img\b') { throw 'Load phone shortcut artwork only on small screens.' }
@@ -1445,7 +1492,7 @@ foreach ($eventMarkup in @($house, $prewed)) {
 # share one phone gutter, the day-strip chip and eyebrow; Travel's headings match.
 if ([regex]::Matches($homeHtml, '<span class="page-opening-eyebrow">About me</span>').Count -ne 2 -or $homeHtml -notmatch '<h2 class="intro-swipe__title">Hi, I''m Nicholas\.</h2>' -or $homeHtml -match '<h2>About me</h2>') { throw "About must open with the teal eyebrow and serif title (head for phones, text column for desktop)." }
 if ($homeCss -notmatch '(?s)\.intro-swipe__text h2,\s*\.intro-swipe__head \.intro-swipe__title\s*\{[^}]*font-family:\s*var\(--font-body\)[^}]*font-weight:\s*700[^}]*text-transform:\s*none' -or $homeCss -notmatch '(?s)\.intro-swipe__photo img\s*\{[^}]*box-shadow:\s*0 0\.45rem 1\.35rem rgba\(3, 14, 30, 0\.1\)' -or $homeCss -notmatch '(?s)@media screen and \(max-width: 736px\).*?\.intro-swipe__text \.page-opening-eyebrow,\s*\.intro-swipe__text h2\s*\{[^}]*display:\s*none') { throw "About opening, title or card shadow drifted." }
-$notFoundHtml = Get-Content -LiteralPath (Join-Path $dist '404.html') -Raw -Encoding UTF8
+$notFoundHtml = Read-PageMarkup '404.html'
 if ($notFoundHtml -notmatch '<h1>404 <span aria-hidden="true">&middot;</span> Page not found</h1>' -or $sharedCustomCss -notmatch '(?s)#main > \.notfound header\.major > h1\s*\{[^}]*font-size:\s*var\(--eyebrow-size\)[^}]*text-transform:\s*uppercase' -or $sharedCustomCss -notmatch '(?s)#main > \.notfound header\.major p\s*\{[^}]*font-style:\s*normal[^}]*line-height:\s*1\.65' -or $sharedCustomCss -notmatch '(?s)\.notfound \.homepage-link\s*\{[^}]*background-image:\s*none[^}]*box-shadow:\s*none') { throw "404 must use the tab-page opening (eyebrow, serif title, upright lede) and plain homepage cards." }
 if ($sharedCustomCss -notmatch '(?s)\.page-event #main > article > header\.major:has\(h2\) \.date\s*\{[^}]*margin-bottom:\s*1\.5rem' -or $sharedCustomCss -notmatch '(?s)\.page-event #main > article > header\.major h2\s*\{[^}]*font-family:\s*"Raleway"[^}]*font-weight:\s*400[^}]*text-transform:\s*none' -or $sharedCustomCss -notmatch '(?s)\.page-event #main > article > header\.major h2 \+ p\s*\{[^}]*font-style:\s*normal') { throw "House must open like the journals (Raleway title-case title, upright credit) without moving Pre-wedding's wordmark." }
 if ($travelJournalCss -notmatch '(?s)@media screen and \(max-width: 600px\)\s*\{\s*\.page-travel-journal #main > \.guangzhou-day\s*\{[^}]*padding-left:\s*1\.1rem[^}]*padding-right:\s*1\.1rem[^}]*border-top:\s*0' -or $travelJournalCss -notmatch '(?s)\.page-travel-journal \.travel-route__more\s*\{[^}]*border:\s*1px solid[^}]*border-radius:\s*999px[^}]*color:\s*var\(--color-brand-700\) !important[^}]*text-transform:\s*none' -or $travelJournalCss -notmatch '(?s)\.page-travel-journal \.travel-route__more::after\s*\{[^}]*inset:\s*-0\.3rem 0' -or $travelJournalCss -notmatch '(?s)\.journal-crumb\s*\{[^}]*font:\s*600 max\(var\(--text-floor\), 0\.875rem\)/1\.2 var\(--font-display\)' -or $travelJournalCss -notmatch '(?s)@media screen and \(min-width: 737px\)\s*\{\s*\.travel-jump-groups\s*\{[^}]*mask-image') { throw "Journals must share the 16px phone gutter, inset day divider, teal route chip (3rem phone hit area), breadcrumb type and desktop strip fade." }
@@ -1503,7 +1550,7 @@ if ($sharedCustomCss -notmatch '(?s):root\s*\{\s*--text-floor:\s*0px;\s*\}\s*@me
 # Seoul and Guangzhou are 2:1 banners cover-cropped into the ~1.58:1 phone box, so
 # a DPR-3 phone needs ~1364 device px and a 1200 tier would upscale them.
 foreach ($fullBannerJournal in @('travel_2017_seoul', 'travel_2026_guangzhou')) {
-    $fullBannerHtml = Get-Content -LiteralPath (Join-Path $dist "$fullBannerJournal.html") -Raw -Encoding UTF8
+    $fullBannerHtml = Read-PageMarkup "$fullBannerJournal.html"
     if ($fullBannerHtml -match '-1200\.webp 1200w') { throw "$fullBannerJournal banner must not offer a -1200 tier; its phone crop needs more pixels." }
 }
 # Perth, Australia and Germany use the unlettered gallery photos with WebP tiers.
@@ -1514,7 +1561,7 @@ $expectedBannerTiers = [ordered]@{
     'travel_2024_australia' = 'webp'; 'travel_2024_germany' = 'webp'; 'travel_2025_japan' = 'webp'
 }
 foreach ($bannerJournal in $expectedBannerTiers.Keys) {
-    $bannerHtml = Get-Content -LiteralPath (Join-Path $dist "$bannerJournal.html") -Raw -Encoding UTF8
+    $bannerHtml = Read-PageMarkup "$bannerJournal.html"
     $bannerTag = [regex]::Match($bannerHtml, '<img\b[^>]*\bclass="[^"]*\bjournal-banner\b[^"]*"[^>]*>').Value
     $bannerOriginal = [regex]::Match($bannerTag, '\ssrc="([^"]+\.jpg)"').Groups[1].Value
     $tierWidths = @(480, 800, 1200)

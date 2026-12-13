@@ -161,9 +161,29 @@
 	var navContent = Array.prototype.slice.call(nav.children);
 	var panelDelay = 280;
 
+	// Safari and Firefox do not act on the Speculation Rules in the page foot
+	// (14 Dec 2026). When the phone menu opens, fetch its other sections, as
+	// the eager rule does for Chromium. Each page carries its styles, so the one
+	// fetch is all its first paint needs; it lands in the HTTP cache, where the
+	// tap's navigation finds it. Only the menu: a fetch begun on touch cannot
+	// finish before the click on a slow line, and unlike Chromium's prefetch the
+	// navigation cannot adopt it mid-flight, so it would download twice.
+	// Chromium is told apart by userAgentData, not by
+	// HTMLScriptElement.supports('speculationrules'): WebKit 27 answers true
+	// there and still prefetched nothing.
+	var warmed = {};
+	var canWarm = window.fetch && !navigator.userAgentData &&
+		!(navigator.connection && navigator.connection.saveData);
+	function warm(link) {
+		if (!canWarm || link.origin !== location.origin || warmed[link.pathname]) return;
+		warmed[link.pathname] = true;
+		fetch(link.origin + link.pathname, { credentials: 'same-origin' }).catch(function() { warmed[link.pathname] = false; });
+	}
+
 	function setPanelOpen(open) {
 		document.documentElement.classList.toggle('has-nav-gutter', open && window.innerWidth > document.documentElement.clientWidth);
 		body.classList.toggle('is-navPanel-visible', open);
+		if (open) Array.prototype.forEach.call(navPanel.querySelectorAll('.links a:not([aria-current])'), warm);
 	}
 
 	function closePanel() {
@@ -193,15 +213,11 @@
 			closePanel();
 			return;
 		}
-		if (link.target === '_blank') {
-			closePanel();
-			return;
-		}
-		event.preventDefault();
+		// Follow the link at once (14 Dec 2026). The sheet closes while the next
+		// page arrives; it used to finish its 280ms slide before navigating, which
+		// every phone visit paid. Left to the browser, a modified click also opens
+		// its new tab and the prefetched page is used as it stands.
 		closePanel();
-		window.setTimeout(function() {
-			window.location.href = href;
-		}, panelDelay + 10);
 	});
 
 	// (iOS sends no click for a tap on the dim)

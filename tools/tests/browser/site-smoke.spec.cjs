@@ -498,6 +498,32 @@ test('header artwork responds once per hover or press, respects reduced motion a
   expect(await pressArtwork(page.locator('#header .site-mark'))).toBe(0);
 });
 
+test('pages paint from inline styles and the phone menu follows its link at once', async ({ page }) => {
+  const stylesheets = [];
+  page.on('request', request => { if (request.resourceType() === 'stylesheet') stylesheets.push(request.url()); });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/work');
+  // Only noscript.css stays a link, and scripted browsers never request it.
+  expect(stylesheets).toEqual([]);
+  expect(await page.locator('head > style[data-href]').evaluateAll(styles => styles.map(style => style.dataset.href.replace(/\?.*/, ''))))
+    .toEqual(['assets/css/icons.css', 'assets/css/main.css', 'assets/css/custom.css', 'assets/css/experience-page.css', 'assets/css/internship-peek.css']);
+  await page.locator('#navPanelToggle').click();
+  await expect(page.locator('body')).toHaveClass(/is-navPanel-visible/);
+  // The sheet used to cancel the click and navigate 290ms later.
+  const followed = await page.evaluate(() => new Promise(resolve => {
+    document.addEventListener('click', event => {
+      resolve({ left: !event.defaultPrevented, closed: !document.body.classList.contains('is-navPanel-visible') });
+      event.preventDefault();
+    }, { once: true });
+    document.querySelector('#navPanel .links a[href="projects"]').click();
+  }));
+  expect(followed).toEqual({ left: true, closed: true });
+  await page.locator('#navPanelToggle').click();
+  await page.locator('#navPanel .links').getByRole('link', { name: 'Projects', exact: true }).click();
+  await expect(page).toHaveURL(/\/projects$/);
+  await expect(page.locator('body')).not.toHaveClass(/is-navPanel-visible/);
+});
+
 test('About opens the bio while the site name opens the top of Home', async ({ page }) => {
   for (const width of [1366, 390]) {
     await page.setViewportSize({ width, height: 844 });

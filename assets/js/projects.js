@@ -721,7 +721,7 @@ document.querySelectorAll('.app-demo[data-module]').forEach(app => {
    link.href = app.dataset.style;
    link.onload = resolve;
    link.onerror = () => { link.remove(); styles = null; reject(); };
-   document.querySelector('link[href*="projects.css"]').before(link);
+   document.querySelector('[data-href*="projects.css"]').before(link);
   });
  }
  function prepare() {

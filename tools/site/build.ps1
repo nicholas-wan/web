@@ -833,6 +833,7 @@ function Convert-MainLandmark([string]$Markup) {
     return $updated.Remove($closingIndex, 6).Insert($closingIndex, '</main>')
 }
 
+$leadPhotoPages = @('personal', 'house', 'prewed')
 function Get-BannerPreloadLink([string]$Markup, [string]$Slug) {
     # The journal banner is the LCP element on every travel journal. The image
     # already carries loading="eager" fetchpriority="high", but the browser
@@ -841,8 +842,15 @@ function Get-BannerPreloadLink([string]$Markup, [string]$Slug) {
     # is the LCP lever the prior work never took. Mirror the img's own resolved
     # src/srcset/sizes so the preload matches the resource the browser selects
     # (imagesrcset/imagesizes are the responsive-preload equivalents).
-    if ($tripOrder -notcontains $Slug) { return '' }
-    $bannerMatch = [regex]::Match($Markup, '<img\b[^>]*\bclass="[^"]*\bjournal-banner\b[^"]*"[^>]*>')
+    # Personal, House and Pre-wedding open on a photo too (14 Dec 2026). With the
+    # styles inline their body fonts are found as early as that photo, deep in
+    # the markup, and on a slow phone the fonts took the line first: arriving
+    # from Projects, Personal's photo landed at 1.40 s instead of 0.68 s. The
+    # preload asks for the photo during head parsing, ahead of the fonts.
+    $leadPhoto = $leadPhotoPages -contains $Slug
+    if ($tripOrder -notcontains $Slug -and -not $leadPhoto) { return '' }
+    $bannerPattern = if ($leadPhoto) { '<img\b[^>]*\bfetchpriority="high"[^>]*>' } else { '<img\b[^>]*\bclass="[^"]*\bjournal-banner\b[^"]*"[^>]*>' }
+    $bannerMatch = [regex]::Match($Markup, $bannerPattern)
     if (-not $bannerMatch.Success) { return '' }
     $tag = $bannerMatch.Value
     $srcMatch = [regex]::Match($tag, '\ssrc="([^"]+)"')
@@ -1007,6 +1015,21 @@ foreach ($bundle in $routeCssBundles.Keys) {
 }
 $assetVersions['assets/js/main.js'] = Get-ContentVersion $sharedMainJs
 $assetVersions['assets/js/canvas-background.js'] = Get-ContentVersion $canvasJs
+# The published text of every stylesheet, by its site path, for the inline
+# <style> copies the pages carry (ConvertTo-InlineCss, common.ps1).
+$publishedCss = @{ 'assets/css/custom.css' = $sharedCustomCss }
+foreach ($file in $runtimeCssText.Keys) { $publishedCss["assets/css/$file"] = $runtimeCssText[$file] }
+foreach ($bundle in $routeCssBundles.Keys) { $publishedCss["assets/css/$bundle"] = $routeCssBundles[$bundle] }
+$inlineStyleCache = @{}
+$stylesheetLinkPattern = [regex]::new('(?<!<noscript>)<link rel="stylesheet" href="/?(assets/css/[^"?]+)\?v=[0-9a-f]+" />')
+function Get-InlineStyle([string]$Path, [string]$Prefix) {
+    $key = $Prefix + $Path
+    if (-not $script:inlineStyleCache.ContainsKey($key)) {
+        if (-not $script:publishedCss.ContainsKey($Path)) { throw "No published stylesheet text for $Path" }
+        $script:inlineStyleCache[$key] = "<style data-href=`"$Prefix$(Get-AssetRef $Path)`">" + (ConvertTo-InlineCss $script:publishedCss[$Path] $Prefix) + '</style>'
+    }
+    return $script:inlineStyleCache[$key]
+}
 function Get-AssetRef([string]$Path) {
     if (-not $script:assetVersions.ContainsKey($Path)) { throw "No content version computed for $Path" }
     return "$Path`?v=$($script:assetVersions[$Path])"
@@ -1609,6 +1632,17 @@ $speculationRules
     if ($slug -eq '404') {
         $template = [regex]::Replace($template, '(\b(?:src|href)=")(?![a-zA-Z][a-zA-Z0-9+.-]*:|/|#)([^"]+)', '$1/$2')
     }
+    # Inline every stylesheet (14 Dec 2026): a cold phone visit painted a round
+    # trip sooner (Home 1012 to 644 ms, Work 1228 to 708 ms in the 13 Dec trial),
+    # and a prefetched page now arrives with its styles. The .css files still
+    # ship: noscript.css stays a link, projects-packing.css loads on demand, and
+    # verify.ps1 checks each inline copy against its file. Done after the 404
+    # rewrite so that only touches real attributes.
+    $cssPrefix = if ($slug -eq '404') { '/' } else { '' }
+    foreach ($styleLink in $stylesheetLinkPattern.Matches($template)) {
+        $template = $template.Replace($styleLink.Value, (Get-InlineStyle $styleLink.Groups[1].Value $cssPrefix))
+    }
+    if ($template -match '(?<!<noscript>)<link rel="stylesheet"') { throw "$($page.Name) kept a render-blocking stylesheet link." }
     Write-Utf8 (Join-Path $out $page.Name) $template
 }
 
