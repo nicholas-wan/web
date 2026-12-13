@@ -367,6 +367,7 @@ foreach ($page in $pages) {
     # pagereveal listener exists before first paint. Since 8 Nov 2026 each tab
     # holds an icon and a label, and the active link carries aria-current.
     if ($page.Name -ne '404.html' -and [regex]::Matches($sharedNav.Value, '<li class="active"><a\b[^>]*\baria-current="(?:page|true)"[^>]*>(?:(?!</a>).)*</a><span class="nav-active-mark" aria-hidden="true"></span></li>').Count -ne 1) { throw "$($page.Name) must carry exactly one nav-active-mark and aria-current inside its active tab." }
+    if ([regex]::Matches($sharedNav.Value, '<svg class="nav-icon" data-icon="(?:index|experience|projects|personal|travel)"').Count -ne 5 -or $sharedNav.Value -notmatch 'class="site-mark__pulse"') { throw "$($page.Name) is missing the interactive header artwork." }
     if ([regex]::Matches($sharedNav.Value, '<li\b[^>]*><a\b[^>]*><svg class="nav-icon"[^>]*aria-hidden="true"').Count -ne 5) { throw "$($page.Name) must give every primary tab its hidden icon." }
     # Footer band (17 Nov 2026): five tabs, the current section's marked by the
     # build (no script), and no retired Contact strip.

@@ -12,6 +12,24 @@
 	var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 	var mobileNav = window.matchMedia('(max-width: 980px)');
 
+	// The same anchors move into the phone sheet. Animate their artwork
+	// once per interaction, without waiting for it before following the link.
+	document.querySelectorAll('#nav .nav-icon, #nav .site-mark, #header .site-mark').forEach(function(icon) {
+		var link = icon.closest('a');
+		function respond(event) {
+			if (reducedMotion.matches || !event.isPrimary) return;
+			if ((event.type === 'pointerenter') !== (event.pointerType === 'mouse')) return;
+			icon.classList.add('is-moving');
+		}
+		function settle(event) {
+			if (event.target === icon) icon.classList.remove('is-moving');
+		}
+		icon.addEventListener('animationend', settle);
+		icon.addEventListener('animationcancel', settle);
+		link.addEventListener('pointerenter', respond);
+		link.addEventListener('pointerdown', respond);
+	});
+
 	// Native lazy loading reaches several screens past the first mobile view.
 	// Reserve the same space until the row is close. Leave all sources intact
 	// for no-script pages, gallery deep links and the full-size viewer.

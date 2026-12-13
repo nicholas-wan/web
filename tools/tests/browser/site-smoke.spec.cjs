@@ -376,6 +376,38 @@ test('return-to-top steps off the footer band, whose tabs show below 981px with 
   await expect(page.locator('.guangzhou-day__route .travel-route__more').first()).toBeVisible();
 });
 
+test('header artwork responds once per hover or press, respects reduced motion and keeps labels still', async ({page}) => {
+  await page.setViewportSize({width: 1366, height: 768});
+  await page.emulateMedia({reducedMotion: 'no-preference'});
+  await page.goto('/experience');
+  await page.evaluate(() => document.fonts.ready);
+  const icons = page.locator('#nav [data-icon]');
+  await expect(icons).toHaveCount(6);
+  for (const icon of await icons.all()) {
+    const link = icon.locator('..');
+    const before = await link.boundingBox();
+    await link.hover();
+    const played = await icon.evaluate(async el => {
+      const animations = () => el.getAnimations({subtree:true}).filter(a => !(a instanceof CSSTransition));
+      const tracks = animations();
+      await Promise.all(tracks.map(a => a.finished));
+      return tracks.length > 1 && animations().length === 0;
+    });
+    expect(played).toBe(true);
+    expect(await link.boundingBox()).toEqual(before);
+  }
+  await page.setViewportSize({width: 390, height: 844});
+  await page.locator('#navPanelToggle').click();
+  const press = icon => icon.evaluate(el => {
+    el.dispatchEvent(new PointerEvent('pointerdown', {bubbles:true, pointerType:'touch', isPrimary:true}));
+    return el.getAnimations({subtree:true}).filter(a => !(a instanceof CSSTransition)).length;
+  });
+  expect(await press(page.locator('#navPanel [data-icon=projects]'))).toBe(4);
+  await page.emulateMedia({reducedMotion:'reduce'});
+  expect(await press(page.locator('#navPanel [data-icon=travel]'))).toBe(0);
+  expect(await press(page.locator('#header .site-mark'))).toBe(0);
+});
+
 test('About opens the bio while the site name opens the top of Home', async ({ page }) => {
   for (const width of [1366, 390]) {
     await page.setViewportSize({ width, height: 844 });
