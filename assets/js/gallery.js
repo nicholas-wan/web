@@ -131,9 +131,10 @@
   };
   if ('IntersectionObserver' in window) {
     var lastY = scrollY, down = true, deferred = new Set(), recheck = null;
-    var openingMargin = document.body.classList.contains('page-travel-journal') ? 560 : (onPhone ? 850 : 900);
+    var phoneAlbum = onPhone && document.body.classList.contains('page-event');
+    var openingMargin = phoneAlbum ? 360 : document.body.classList.contains('page-travel-journal') ? 560 : (onPhone ? 850 : 900);
     var wanted = function (rect) {
-      // Match the journal preview distance in main.js. Event pages have no gate.
+      // Keep the opening photos ahead of the longer warmup used once scrolling.
       if (!scrollY && rect.top > innerHeight + openingMargin) return false;
       return down ? rect.bottom > -innerHeight / 2 : rect.top < innerHeight * 1.5;
     };
@@ -164,6 +165,12 @@
       // Offscreen photos have no box until released. Their fixed-ratio
       // wrapper still intersects, so fast scrolls can warm the next row.
       var box = image.parentElement;
+      if (phoneAlbum && image.closest('.brick:nth-child(n+3)')) {
+        // The albums mix portrait and landscape shots. Reserve each one's
+        // exact slot while the first two photos have the connection.
+        box.style.setProperty('--photo-ratio', image.getAttribute('width') + ' / ' + image.getAttribute('height'));
+        box.classList.add('awaiting-photo');
+      }
       imageWarmup.observe(box.classList.contains('awaiting-photo') ? box : image);
     });
   }

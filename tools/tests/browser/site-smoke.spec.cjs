@@ -831,8 +831,23 @@ for (const slug of ['house', 'prewed']) {
     expect(layout.background).toBe('rgba(25, 30, 35, 0.98)');
     expect(layout.menuFirst).toBe(true);
     expect(layout).toMatchObject({ gutter: 16, right: 16 });
-    const first = page.locator('#main .masonry img').first();
-    await expect.poll(() => first.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+    const photos = page.locator('#main .masonry img');
+    for (const index of [0, 1]) {
+      await expect.poll(() => photos.nth(index).evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+    }
+    const later = photos.nth(5), frame = later.locator('..');
+    await expect(frame).toHaveClass(/awaiting-photo/);
+    expect(await later.evaluate(img => img.naturalWidth)).toBe(0);
+    const height = await frame.evaluate(el => el.offsetHeight);
+    expect(height).toBeGreaterThan(100);
+    await frame.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await expect.poll(() => later.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+    expect(await frame.evaluate(el => el.offsetHeight)).toBe(height);
+    await frame.click();
+    const viewer = page.getByRole('dialog', { name: 'Media viewer' });
+    await expect(viewer).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(viewer).toBeHidden();
     await back.click();
     await expect(page).toHaveURL(/\/personal$/);
     expect(errors).toEqual([]);

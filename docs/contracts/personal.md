@@ -2,6 +2,8 @@
 
 The Personal timeline and its House and Pre-wedding pages.
 
+- 13 Dec 2026. On House and Pre-wedding at 736px and below, reserve each gallery photo’s own aspect ratio. Let the first two load normally and prepare the next 360px on arrival. Start the usual longer warmup on scroll. House starts its small second photo eagerly. Keep the second Pre-wedding photo lazy so its larger download does not delay the first. Retain the 800px phone sources and the full no-script galleries.
+
 - 13 Dec 2026. On phones, balance the intro and finish the rail at a small outlined marker beside 2016. This date belongs to the 2016–2017 service entry. Reserve full-size year headings for groups of events. The wedding lettering scales below 40px on narrow screens so both flourishes fit.
 
 Part of the site's behaviour contracts: recorded UX decisions that are intentional constraints. Read the README's [Owner preferences](../../README.md#owner-preferences) and [Dead ends](../../README.md#dead-ends-and-hidden-dependencies) first, and [site-wide.md](site-wide.md) for anything shared. Moved word for word from the README on 26 Nov 2026.

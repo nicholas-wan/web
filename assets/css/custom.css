@@ -886,6 +886,14 @@ html:has(> body.is-map-fullscreen) { scrollbar-gutter: stable; }
   }
 }
 
+/* Let the first two album photos load normally. The head script releases
+   the initial hold even if the gallery script fails to load. */
+@media (max-width: 736px) {
+  .preparing-photos .page-event .masonry .brick:nth-child(n+3) img[loading="lazy"],
+  .page-event .masonry .content.awaiting-photo > img { display: none; }
+  .page-event .masonry .content.awaiting-photo { aspect-ratio: var(--photo-ratio); }
+}
+
 /* Route bundle: gallery-masonry:end */
 
 /* Raleway is self-hosted via main.css font-face rules */
