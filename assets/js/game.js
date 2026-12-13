@@ -215,29 +215,113 @@
     template.replaceWith(template.content);
     var controls = frame.querySelector('.album-controls');
     var pictures = Array.from(frame.querySelectorAll('img'));
-    var current = 0, request = 0;
+    var caption = controls.querySelector('.album-caption');
+    var current = 0, turning = null, start = null, drag = null;
     function present(index) {
-      var previous = pictures[current];
       current = index;
       var photo = pictures[index];
       pictures.forEach(function (p) {
-        p.classList.toggle('is-previous', p === previous && p !== photo);
         p.classList.toggle('is-current', p === photo);
         p.setAttribute('aria-hidden', String(p !== photo));
       });
       controls.querySelector('small').textContent = 'Photo ' + (index + 1) + ' of ' + pictures.length + '. ';
-      controls.querySelector('.album-caption').textContent = photo.dataset.caption;
+      caption.textContent = photo.dataset.caption;
     }
-    async function move(step) {
-      request = (request + step + pictures.length) % pictures.length;
-      var index = request;
-      var photo = pictures[index];
-      try {
-        await photo.decode();
-      } catch (error) {
-        if (!photo.naturalWidth) return;
+
+    /* The album is a pile of prints. Going on, the top print slides off to the
+       left, past the one below it, and tucks in behind. Going back runs the
+       same timeline in reverse. CLEAR is the moment the print is off the pile,
+       where it can change sides unseen; a swipe scrubs the part before it. */
+    var TURN = 780, CLEAR = 0.46, HURRY = 2.2;
+    function startTurn(step, index, dragged) {
+      var lift = pictures[step > 0 ? current : index];
+      var base = pictures[step > 0 ? index : current];
+      var time = { duration: TURN, fill: 'both' };
+      // From and back to wherever the sheets rest, fanned under a mouse or not.
+      var sway = function (name, out) {
+        return frame.animate([{ easing: 'ease-in-out' }, { transform: 'rotate(' + out + 'deg)', offset: 0.5, easing: 'ease-in-out' }, {}],
+          { duration: TURN, fill: 'both', pseudoElement: name });
+      };
+      var animations = [
+        lift.animate([
+          { transform: 'none', easing: dragged ? 'linear' : 'cubic-bezier(.45, 0, .35, 1)' },
+          { transform: 'translateX(-118%) rotate(-7deg)', offset: CLEAR, easing: 'cubic-bezier(.4, 0, .2, 1)' },
+          { transform: 'rotate(-5deg) scale(.95)' }
+        ], time),
+        lift.animate([{ opacity: 1 }, { opacity: 1, offset: 0.88 }, { opacity: 0 }], time),
+        lift.animate([{ zIndex: 2, easing: 'step-end' }, { zIndex: 0, offset: CLEAR }, { zIndex: 0 }], time),
+        base.animate([
+          { transform: 'scale(.93)', filter: 'brightness(.72)', easing: 'cubic-bezier(.3, 0, .2, 1)' },
+          { transform: 'none', filter: 'brightness(1)', offset: 0.8 }, { transform: 'none', filter: 'brightness(1)' }
+        ], time),
+        base.animate({ opacity: [1, 1], zIndex: [1, 1] }, time),
+        sway('::before', -9),
+        sway('::after', 7)
+      ];
+      var turn = {
+        step: step,
+        index: index,
+        rate: step,
+        seek: function (part) {
+          animations.forEach(function (animation) { animation.pause(); animation.currentTime = part * TURN; });
+        },
+        run: function (rate) {
+          turn.rate = rate;
+          animations.forEach(function (animation) { animation.playbackRate = rate; animation.play(); });
+        },
+        end: function () {
+          animations.forEach(function (animation) { animation.cancel(); });
+          frame.classList.remove('is-turning');
+          turning = null;
+          advance();
+        }
+      };
+      animations[0].onfinish = turn.end;
+      frame.classList.add('is-turning');
+      turning = turn;
+      return turn;
+    }
+    function showCaption() {
+      caption.animate({ opacity: [0, 1], transform: ['translateY(6px)', 'none'] },
+        { duration: 320, delay: 200, fill: 'backwards', easing: 'ease-out' });
+    }
+
+    /* Presses queue up, so pressing on through a turn riffles the pile: the
+       running turn hurries along and the next follows it. */
+    var waiting = 0, choosing = false;
+    function move(step) {
+      if (drag) return;
+      var most = pictures.length - 1;
+      waiting = Math.max(-most, Math.min(most, waiting + step));
+      if (turning) turning.run(Math.sign(turning.rate) * HURRY);
+      else advance();
+    }
+    async function advance() {
+      if (choosing || turning || drag || !waiting) return;
+      choosing = true;
+      var step = waiting > 0 ? 1 : -1;
+      var index = current;
+      // Pass over a photo that failed to load.
+      for (var n = 1; n < pictures.length && index === current; n++) {
+        var next = (current + step * n + pictures.length * n) % pictures.length;
+        try { await pictures[next].decode(); } catch (error) {}
+        if (pictures[next].naturalWidth) index = next;
       }
-      if (request === index && index !== current) present(index);
+      choosing = false;
+      // A swipe may have taken over while the photo decoded.
+      if (turning || drag) return;
+      waiting = Math.sign(waiting) === step ? waiting - step : waiting;
+      if (index === current) { waiting = 0; return; }
+      if (reduce || !frame.animate) {
+        present(index);
+        advance();
+        return;
+      }
+      var turn = startTurn(step, index, false);
+      turn.seek(step > 0 ? 0 : 1);
+      turn.run(step * (waiting ? HURRY : 1));
+      present(index);
+      showCaption();
     }
     controls.addEventListener('click', function (event) {
       var button = event.target.closest('button');
@@ -249,19 +333,53 @@
       move(event.key === 'ArrowLeft' ? -1 : 1);
     });
     // Leave native scrolling and pinch zoom alone. The browser cancels a
-    // pointer when it takes over a vertical gesture.
-    var start;
+    // pointer when it takes over a vertical gesture. Once a swipe is clearly
+    // sideways the top print follows the finger.
+    function dropDrag(keep) {
+      var turn = drag;
+      drag = null;
+      if (keep) {
+        present(turn.index);
+        showCaption();
+      }
+      turn.run(keep ? turn.step : -turn.step);
+    }
     frame.addEventListener('pointerdown', function (event) {
+      if (drag) dropDrag(false);
       start = event.isPrimary && event.pointerType === 'touch' && !event.target.closest('button')
         ? { id: event.pointerId, x: event.clientX, y: event.clientY } : null;
     });
-    frame.addEventListener('pointercancel', function () { start = null; });
+    frame.addEventListener('pointermove', function (event) {
+      if (!start || event.pointerId !== start.id || reduce) return;
+      var dx = event.clientX - start.x;
+      if (!drag) {
+        if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(event.clientY - start.y) * 1.6) return;
+        var step = dx < 0 ? 1 : -1;
+        var index = (current + step + pictures.length) % pictures.length;
+        // A photo still on its way turns on release instead, once decoded.
+        if (!pictures[index].naturalWidth || !pictures[index].animate) return;
+        // Let a turn already under way finish under the finger.
+        waiting = 0;
+        if (turning) return;
+        drag = startTurn(step, index, true);
+        // The print moves from here, so it never jumps to the finger.
+        drag.from = event.clientX;
+      }
+      var part = Math.min(0.98, Math.max(0.02, (drag.from - event.clientX) * drag.step / (frame.offsetWidth * 1.18)));
+      drag.seek(CLEAR * (drag.step > 0 ? part : 1 - part));
+    });
+    frame.addEventListener('pointercancel', function () {
+      start = null;
+      if (drag) dropDrag(false);
+    });
     frame.addEventListener('pointerup', function (event) {
       if (!start || event.pointerId !== start.id) return;
       var dx = event.clientX - start.x;
       var dy = event.clientY - start.y;
       start = null;
-      if (Math.abs(dx) > Math.max(40, Math.abs(dy) * 1.6)) move(dx < 0 ? 1 : -1);
+      var swiped = Math.abs(dx) > Math.max(40, Math.abs(dy) * 1.6);
+      if (drag) dropDrag(swiped && dx * drag.step < 0);
+      else if (swiped) move(dx < 0 ? 1 : -1);
     });
     present(0);
     controls.hidden = false;

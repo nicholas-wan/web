@@ -322,15 +322,22 @@
   border-radius: .68rem;
   box-shadow: 0 3px 12px #102c3621;
   transform: rotate(-5deg);
+  transition: transform var(--motion-slow) var(--ease-standard);
 }
 .album-frame::after { background: #dbe8f3; transform: rotate(4deg); }
+/* Under a mouse the pile fans a little, as a hint that it turns. */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .album-frame:hover::before { transform: rotate(-7deg); }
+  .album-frame:hover::after { transform: rotate(5.5deg); }
+}
 .intro-swipe__photo .album-frame img {
   position: relative;
   opacity: 0;
   box-shadow: none;
   z-index: 0;
 }
-.intro-swipe__photo .album-frame img:first-child { opacity: 1; }
+/* Only until the script takes over: left showing, the cover would peek out from under later turns. */
+.intro-swipe__photo .album-frame:not(:has(.is-current)) img { opacity: 1; }
 .intro-swipe__photo .album-frame img:not(:first-child) {
   position: absolute;
   inset: 0;
@@ -370,12 +377,10 @@
 }
 .album-controls button:is(:hover,:focus-visible) { color: #092e32 !important; background: #a8f5e6; border-color: transparent; }
 .album-controls svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; }
-@media (prefers-reduced-motion:no-preference) {
-  .intro-swipe__photo .album-frame img.is-previous { opacity: 1; z-index: 1; }
-  .intro-swipe__photo .album-frame img.is-current { z-index: 2; }
-  .album-frame:has(.is-previous) .is-current { animation: turn-print .36s ease-out; }
-  @keyframes turn-print { from { opacity: 0; transform: rotate(-2deg) translateY(5px); } }
-}
+/* game.js slides a print off the pile and tucks it in behind; it casts a shadow only then. */
+.intro-swipe__photo .album-frame.is-turning img { box-shadow: 0 8px 26px #102c3645; }
+/* The stage clips the entrance; lifted here, or its edge slices the moving print. The page still clips sideways. */
+.intro-swipe__stage:has(.is-turning) { overflow: visible; }
 .intro-swipe__text .aboutblock p {
   margin: 0;
   color: var(--color-ink-700);
@@ -4306,7 +4311,26 @@ header.major .travel-journal__stats {
   stroke-width: 1.55;
   stroke-linecap: round;
   stroke-linejoin: round;
+  overflow: visible;
 }
+/* Each icon answers a mouse once, in its own way: the target turns a quarter
+   (it lands on itself) and pulses, the brackets open and the slash is
+   redrawn, the heart beats twice. Each settles in a held pose and eases back
+   on leaving, so a quick pass of the mouse never snaps. The linear() curves
+   run past their end to make the pulse and the two beats. */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .home-preview path { transform-box: view-box; transform-origin: center; }
+  .mark-ring { transition: transform 600ms var(--ease-standard); }
+  .mark-core, .mark-heart { transition: transform var(--motion-standard) ease; }
+  .mark-left, .mark-right { transition: transform var(--motion-slow) var(--ease-standard); }
+  .homepage-link:is(:hover, :focus-visible) .mark-ring { transform: rotate(90deg); }
+  .homepage-link:is(:hover, :focus-visible) .mark-core { transform: scale(.84); transition: transform 600ms linear(0, .5 12%, 2 30%, 2.4 42%, 2 56%, 1.2 78%, 1); }
+  .homepage-link:is(:hover, :focus-visible) .mark-left { transform: translateX(-2px); }
+  .homepage-link:is(:hover, :focus-visible) .mark-right { transform: translateX(2px); }
+  .homepage-link:is(:hover, :focus-visible) .mark-slash { stroke-dasharray: 1; animation: mark-draw 420ms var(--ease-standard); }
+  .homepage-link:is(:hover, :focus-visible) .mark-heart { transform: scale(1.09); transition: transform 800ms linear(0, .9 8%, 1.9 18%, 1.2 28%, .1 38%, .9 46%, 1.8 55%, 1.2 68%, .9 82%, 1); }
+}
+@keyframes mark-draw { from { stroke-dashoffset: 1; } }
 @media (min-width: 737px) {
   .homepage .homepage-link__label { white-space: nowrap; }
 }

@@ -418,6 +418,75 @@ test('About album keeps the portrait frame and supports both arrows', async ({ p
   await expect(page.locator('.about-journals')).toHaveAttribute('href', 'travel');
 });
 
+test('the About album turns like a pile of prints, follows a swipe, and swaps at once under reduced motion', async ({ browser, browserName }) => {
+  const open = async (options) => {
+    const page = await (await browser.newContext(options)).newPage();
+    await page.goto(BASE + '/index');
+    await page.locator('.album-frame').scrollIntoViewIfNeeded();
+    await page.waitForFunction(() => { const i = [...document.querySelectorAll('.album-frame img')]; return i.length === 4 && i.every(x => x.naturalWidth); });
+    return page;
+  };
+  const turning = (page) => page.locator('.album-frame.is-turning');
+  const page = await open({ viewport: { width: 1440, height: 900 }, reducedMotion: 'no-preference' });
+  await page.getByRole('button', { name: 'Next photo' }).click();
+  await expect(turning(page)).toHaveCount(1);
+  expect(await page.evaluate(() => getComputedStyle(document.querySelector('.intro-swipe__stage')).overflowX)).toBe('visible');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  // Presses during a turn riffle on through every photo in order, and nothing is left running.
+  await expect(turning(page)).toHaveCount(0);
+  const seen = await page.evaluate(async () => {
+    const caption = document.querySelector('.album-caption'), [back, next] = document.querySelectorAll('.album-controls button');
+    const seen = [], watch = new MutationObserver(() => seen.push(caption.textContent));
+    watch.observe(caption, { childList: true });
+    next.click(); next.click(); next.click();
+    await new Promise(r => setTimeout(r, 2600));
+    back.click();
+    await new Promise(r => setTimeout(r, 1200));
+    return seen;
+  });
+  expect(seen).toEqual(['Osaka · 2025', 'Ine · 2025', 'Japan · 2025', 'Ine · 2025']);
+  await expect(turning(page)).toHaveCount(0);
+  expect(await page.locator('.album-frame img').evaluateAll(es => es.map(e => [getComputedStyle(e).opacity, e.getAnimations().length]))).toEqual([['0', 0], ['0', 0], ['0', 0], ['1', 0]]);
+  // The card icons answer the mouse.
+  const marks = page.locator('.homepage-link');
+  await marks.nth(0).hover();
+  await expect.poll(() => page.locator('.mark-ring').evaluate(e => getComputedStyle(e).transform)).toMatch(/^matrix\((0|-?\d\.\d+e-\d+), 1, -1/);
+  await marks.nth(1).hover();
+  await expect.poll(() => page.locator('.mark-left').evaluate(e => getComputedStyle(e).transform)).toBe('matrix(1, 0, 0, 1, -2, 0)');
+  await marks.nth(2).hover();
+  await expect.poll(() => page.locator('.mark-heart').evaluate(e => getComputedStyle(e).transform)).toBe('matrix(1.09, 0, 0, 1.09, 0, 0)');
+  // Both ease back once the mouse has moved on.
+  await expect.poll(() => page.locator('.mark-ring, .mark-left').evaluateAll(es => es.map(e => getComputedStyle(e).transform))).toEqual(['none', 'none']);
+  await page.context().close();
+
+  const still = await open({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+  await still.getByRole('button', { name: 'Next photo' }).click();
+  await expect(still.locator('.album-caption')).toHaveText('Sichuan · 2026');
+  await expect(turning(still)).toHaveCount(0);
+  await still.context().close();
+
+  if (browserName !== 'chromium') return; // Touch is driven through Chromium's own protocol.
+  const phone = await open({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'no-preference' });
+  const touch = await phone.context().newCDPSession(phone);
+  const box = await phone.locator('.album-frame').boundingBox(), y = box.y + box.height * 0.4;
+  const swipe = async (from, moves) => {
+    const at = (type, x) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+    await at('touchStart', from);
+    for (const dx of moves) await at('touchMove', from + dx);
+    await expect(turning(phone)).toHaveCount(1);
+    await at('touchEnd');
+    await expect(turning(phone)).toHaveCount(0);
+  };
+  const caption = phone.locator('.album-caption'), middle = box.x + box.width / 2;
+  await swipe(middle, [-15, -60, -110]);
+  await expect(caption).toHaveText('Sichuan · 2026');
+  await swipe(middle, [-15, -60, -20]); // brought back: stays
+  await expect(caption).toHaveText('Sichuan · 2026');
+  await swipe(middle, [15, 60, 110]);
+  await expect(caption).toHaveText('Japan · 2025');
+  await phone.context().close();
+});
+
 test('old Skills bookmarks land on Projects without offering an archived tab', async ({ page }) => {
   for (const path of ['/skills', '/skills.html']) {
     await page.goto(path);
