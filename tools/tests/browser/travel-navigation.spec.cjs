@@ -180,6 +180,17 @@ test('a phone tap on a cover scene or its name opens the journal', async ({ page
 test.describe('destination scene interactions', () => {
   test.use({ reducedMotion: 'no-preference' });
 
+  // The route removes itself when its fade ends, sometimes between two
+  // geometry reads on CI. Hold only that fade while sampling the real path.
+  const holdFlightForMeasurements = gallery => gallery.locator('.chronology-track').evaluate(track => {
+    new MutationObserver(() => {
+      const fade = track.querySelector('.journal-flight')?.getAnimations()[0];
+      if (!fade || fade.playState !== 'running') return;
+      fade.pause();
+      fade.currentTime = fade.effect.getTiming().duration / 2;
+    }).observe(track, { childList: true });
+  });
+
   test('visible gallery tours clockwise, rests, and repeats without reordering links', async ({ page }) => {
     await page.clock.install();
     // Freeze before the tour starts so the loop boundary is exact.
@@ -225,6 +236,7 @@ test.describe('destination scene interactions', () => {
       await page.setViewportSize({ width, height: 900 });
       await page.goto('/travel');
       const gallery = page.locator('.journal-chronology');
+      await holdFlightForMeasurements(gallery);
       const trips = gallery.locator('.chronology-trip');
       for (const [from, to] of [[4, 9], [5, 0]]) {
         for (const index of [from, to]) {
@@ -232,6 +244,7 @@ test.describe('destination scene interactions', () => {
           await expect(trips.nth(index).locator('.authored-scene')).toHaveClass(/is-active/);
         }
         const dots = gallery.locator('.journal-flight circle');
+        await expect(dots).toHaveCount(2);
         for (const [i, index] of [from, to].entries()) {
           const tile = await trips.nth(index).locator('.authored-scene').boundingBox();
           const dot = await dots.nth(i).boundingBox();
@@ -249,6 +262,8 @@ test.describe('destination scene interactions', () => {
         else expect(mid.right).toBeLessThan(tile.x);
         expect(mid.left).toBeGreaterThan(0);
         expect(mid.right).toBeLessThan(width);
+        await gallery.locator('.journal-flight').evaluate(el => el.getAnimations()[0].finish());
+        await expect(gallery.locator('.journal-flight')).toHaveCount(0);
       }
     });
   }
@@ -257,12 +272,14 @@ test.describe('destination scene interactions', () => {
     await page.setViewportSize({ width: 1366, height: 850 });
     await page.goto('/travel');
     const gallery = page.locator('.journal-chronology');
+    await holdFlightForMeasurements(gallery);
     const trips = gallery.locator('.chronology-trip');
     const plane = gallery.locator('.journal-plane');
     await trips.first().hover();
     await expect(trips.first().locator('.authored-scene')).toHaveClass(/is-active/);
     const checkDestination = async index => {
       const tile = trips.nth(index);
+      await expect(gallery.locator('.journal-flight circle')).toHaveCount(2);
       const target = await tile.boundingBox();
       const centre = await gallery.locator('.journal-flight circle').last().evaluate(dot => {
         const box = dot.getBoundingClientRect();
@@ -304,6 +321,7 @@ test.describe('destination scene interactions', () => {
     await trips.nth(1).hover();
     await expect(trips.nth(1).locator('.authored-scene')).toHaveClass(/is-active/);
     const upper = await trips.nth(1).locator('.authored-scene').boundingBox();
+    await expect(gallery.locator('.journal-flight circle')).toHaveCount(2);
     const middleStop = await gallery.locator('.journal-flight circle').last().boundingBox();
     expect(middleStop.x + middleStop.width / 2).toBeCloseTo(upper.x + upper.width + 6, 0);
     expect(middleStop.y + middleStop.height / 2).toBeCloseTo(upper.y + upper.height / 2, 0);

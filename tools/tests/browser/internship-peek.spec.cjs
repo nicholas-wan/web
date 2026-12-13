@@ -4,6 +4,10 @@ const chip=root=>root.locator('.internship-demo-peek__chip');
 const card=root=>root.locator('.internship-demo-card');
 
 test('Cyber Detection plays the three full charts inline and pauses on request or off screen',async({page})=>{
+ // Advance real animation frames at fixed intervals. A busy CI machine can
+ // otherwise miss the packet, which crosses the graph in only 900 ms.
+ await page.clock.install();
+ await page.clock.pauseAt(await page.evaluate(()=>Date.now()+1000));
  await page.setViewportSize({width:390,height:844});
  await page.emulateMedia({reducedMotion:'no-preference'});
  await page.goto('/work');
@@ -21,24 +25,30 @@ test('Cyber Detection plays the three full charts inline and pauses on request o
  await row.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
  const y=await page.evaluate(()=>scrollY);
  const tag=row.locator('.peek-tag').locator('..');
- await expect(tag).toHaveCSS('opacity','1',{timeout:10000});
+ await expect(selected).not.toHaveClass(/is-paused/);
+ await page.clock.runFor(5000);
+ await expect(tag).toHaveCSS('opacity','1');
  await pause.click();
  await expect(pause).toHaveAccessibleName('Play charts');
  const held=await progress();
- await page.waitForTimeout(250);
+ await page.clock.runFor(250);
  expect(await progress()).toBe(held);
  await pause.click();
- await expect(selected.locator('.peek-line')).toBeVisible({timeout:10000});
+ // Each chart has an eight-second slot. Inspect the series at 9s and
+ // the moving packet one second into the graph at 17s.
+ await page.clock.runFor(4000);
+ await expect(selected.locator('.peek-line')).toBeVisible();
  await expect(selected.locator('.peek-flag').first()).toBeVisible();
  expect((await row.boundingBox()).height).toBe(h);
- await expect(selected.locator('.peek-odd')).toBeVisible({timeout:14000});
+ await page.clock.runFor(8000);
+ await expect(selected.locator('.peek-odd')).toBeVisible();
  await expect(selected.locator('.peek-odd-packet')).toHaveAttribute('visibility','visible');
  expect((await row.boundingBox()).height).toBe(h);
  expect(await page.evaluate(()=>scrollY)).toBe(y);
  await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}));
  await expect(selected).toHaveClass(/is-paused/);
  const offscreen=await progress();
- await page.waitForTimeout(250);
+ await page.clock.runFor(250);
  expect(await progress()).toBe(offscreen);
  await row.locator('[data-peek=site]').click();
  await page.emulateMedia({reducedMotion:'reduce'});
