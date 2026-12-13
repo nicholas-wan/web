@@ -482,7 +482,7 @@ foreach ($copiedAsset in @('assets/css/icons.css', 'assets/css/main.css', 'asset
         'assets/js/travel-discovery.js', 'assets/js/photo-search.js', 'assets/js/page-transitions.js',
         'assets/js/anomaly-peek.js', 'assets/js/travel-shortcuts.js', 'assets/js/travel-rail.js', 'assets/js/travel-effects.js', 'assets/js/travel-chronology.js',
         'assets/css/internship-peek.css', 'assets/js/internship-peek.js',
-        'assets/css/projects.css', 'assets/js/projects.js')) {
+        'assets/css/projects.css', 'assets/js/projects.js', 'images/projects/picker-scenes.svg')) {
     Assert-DistMatchesSource $copiedAsset
 }
 
@@ -1311,6 +1311,7 @@ if ($flatProjectsCss -match '\{[^{}]*\{') { throw 'Projects CSS must stay unnest
 $projectsHtml = Get-Content -LiteralPath (Join-Path $dist 'projects.html') -Raw -Encoding UTF8
 if ($projectsHtml -notmatch 'class="page-opening-eyebrow projects-intro">[^<]*sample data') { throw 'Identify the sample data in the Projects opening.' }
 $projectPicker = [regex]::Match($projectsHtml, '(?s)<nav class="projects-picker" aria-label="Projects">.*?</nav>').Value
+if ($projectPicker -match '<img\b') { throw 'Use one illustration per phone project link. Keep app logos on the demo headings and desktop tabs.' }
 if ([regex]::Matches($projectPicker, '<small aria-hidden="true">[^<]+ &#8594;</small>').Count -ne 4) { throw 'Each app in the phone picker needs a short invitation.' }
 $projectTargets = @([regex]::Matches($projectPicker, 'href="#([^"]+)"') | ForEach-Object { $_.Groups[1].Value })
 $projectTabs = @([regex]::Matches($projectsHtml, 'class="app-rail__tab"[^>]*aria-controls="([^"]+)"') | ForEach-Object { $_.Groups[1].Value })

@@ -905,8 +905,13 @@ test('The phone portrait opens the album and the caption opens its chapter', asy
     await page.evaluate(() => document.fonts.ready);
     const portrait = page.locator('.hero-about');
     await expect(portrait).toBeInViewport({ ratio: 1 });
+    const target = await portrait.boundingBox();
+    expect(target.height).toBeGreaterThanOrEqual(48);
+    const face = portrait.locator('.hero-about__portrait');
+    await expect(face).toHaveCSS('border-radius', '50%');
+    expect(await face.boundingBox()).toMatchObject({ width: 32, height: 32 });
     const actions = await page.locator('.portfolio-hero__actions').boundingBox();
-    expect((await portrait.boundingBox()).y).toBeGreaterThan(actions.y + actions.height);
+    expect(target.y).toBeGreaterThan(actions.y + actions.height);
     await portrait.click();
     await expect(page.locator('.album-journal')).toBeInViewport();
     expect(await page.locator('.hero-about img,.album-frame img:first-child').evaluateAll(

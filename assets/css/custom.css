@@ -8567,26 +8567,28 @@ body.page-home #intro {
     transform: translateX(-50%);
     display: flex;
     align-items: center;
-    gap: .7rem;
+    gap: 9px;
     min-height: 48px;
     padding: 0 .8rem;
     border: 0;
-    font: 520 14px/1.2 Display, Arial, sans-serif;
+    border-radius: 24px;
+    font: 560 14px/1.2 Display, Arial, sans-serif;
     color: #e0eeec !important;
     text-shadow: 0 1px 5px #000;
   }
-  #intro .hero-about svg { color: #99efdc; }
+  #intro .hero-about:active { color: #99efdc !important; }
+  #intro .hero-about:focus-visible { outline: 2px solid #99efdc; outline-offset: 2px; }
+  #intro .hero-about svg { width: 16px; height: 16px; color: #99efdc; }
   .hero-about__portrait {
-    width: 34px;
-    height: 40px;
-    border-radius: 6px;
-    border: 1.5px solid #dfefeb;
+    width: 32px;
+    height: 32px;
+    margin-right: 4px;
+    border-radius: 50%;
     overflow: hidden;
-    transform: rotate(-7deg);
-    box-shadow: 3px 2px 0 #92c7bf;
+    box-shadow: 0 0 0 2px #031310, 0 0 0 3px #8cebd995;
     background: #183d3a;
   }
-  .hero-about__portrait img { width: 100%; height: 100%; object-fit: cover; transform: scale(2.7); transform-origin: 50% 31%; }
+  .hero-about__portrait img { width: 100%; height: 100%; object-fit: cover; transform: scale(3.65); transform-origin: 50% 31%; }
 }
 
 /* The identity and CTA are meaningful first-paint content; do not leave an

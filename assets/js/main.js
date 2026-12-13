@@ -46,13 +46,15 @@
 		if (mobileNav.matches) selector += ', .personal-event-card__image > img:first-child[loading="lazy"], .app-more li > img[loading="lazy"]';
 		var rows = main.querySelectorAll(selector);
 		if (rows.length) {
+			// Keep the screenshot row below the compact project cards out of the first phone download.
+			var margin = body.classList.contains('page-projects') ? '360px' : '560px 360px';
 			var nearby = new IntersectionObserver(function(entries) {
 				entries.forEach(function(entry) {
 					if (!entry.isIntersecting) return;
 					entry.target.classList.remove('awaiting-photo');
 					nearby.unobserve(entry.target);
 				});
-			}, {rootMargin: '560px 360px'});
+			}, {rootMargin: margin});
 			rows.forEach(function(image) {
 				var box = image.parentElement;
 				box.classList.add('awaiting-photo');

@@ -792,6 +792,8 @@ test('Phone picker shows four illustrated actions before the first feature scree
   await page.evaluate(() => document.fonts.ready);
   const actions = page.locator('.pj-go a');
   await expect(actions).toHaveCount(4);
+  expect((await page.locator('.pj-go').boundingBox()).height).toBeLessThanOrEqual(150);
+  await expect(actions.locator('img')).toHaveCount(0);
   for (const action of await actions.all()) {
     await expect(action).toBeInViewport({ ratio: 1 });
     await expect(action.locator('small')).toBeVisible();
@@ -803,4 +805,49 @@ test('Phone picker shows four illustrated actions before the first feature scree
   await feature.scrollIntoViewIfNeeded();
   await expect.poll(() => feature.locator('img').evaluate(e => e.naturalWidth)).toBeGreaterThan(0);
   expect(await feature.evaluate(e => e.offsetHeight)).toBe(height);
+});
+
+test('Compact project links keep their artwork and text clear on smaller phones', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('/projects');
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [320, 360, 390, 430]) {
+    await page.setViewportSize({ width, height: 700 });
+    const cards = await page.locator('.pj-go a').evaluateAll(links => links.map(link => {
+      const art = getComputedStyle(link, '::before');
+      const hint = link.querySelector('small').getBoundingClientRect();
+      const card = link.getBoundingClientRect();
+      const lines = [...link.querySelectorAll('span, small')].map(el =>
+        Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)));
+      // Each scene leaves the left 30% of its cell blank for the prompt.
+      const sceneLeft = card.right - parseFloat(art.right) - parseFloat(art.width) * 0.7;
+      return { lines, height: card.height, gap: sceneLeft - hint.right };
+    }));
+    expect(cards).toHaveLength(4);
+    for (const card of cards) {
+      expect(card.lines).toEqual([1, 1]);
+      expect(card.gap).toBeGreaterThanOrEqual(4);
+      expect(card.height).toBeGreaterThanOrEqual(48);
+      expect(card.height).toBeLessThanOrEqual(74);
+    }
+  }
+});
+
+test.describe('Phone project navigation', () => {
+  test.use({ viewport: { width: 320, height: 568 }, hasTouch: true });
+
+  test('All projects restores the site name and chooser without leaving a tile selected', async ({ page }) => {
+    await page.goto('/projects');
+    const picker = page.locator('.projects-picker');
+    const nag = picker.getByRole('link', { name: 'Nag-bot', exact: true });
+    const resting = await nag.evaluate(a => getComputedStyle(a).boxShadow);
+    await nag.tap();
+    await expect(page).toHaveURL(/#nag-bot$/);
+    await expect(page.locator('#nag-bot h2')).toBeInViewport();
+    await page.locator('#nag-bot .pj-up').tap();
+    await expect(page).toHaveURL(/#side-projects$/);
+    await expect(page.locator('#header .site-name')).toBeInViewport({ ratio: 1 });
+    await expect(picker).toBeInViewport({ ratio: 1 });
+    await expect(nag).toHaveCSS('box-shadow', resting);
+  });
 });

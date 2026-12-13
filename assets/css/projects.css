@@ -12,7 +12,7 @@
 .page-projects .app-demo{position:relative;width:300px;height:560px;overflow:hidden;border-radius:33px;isolation:isolate;text-align:left}
 .page-projects .app-card__foot{display:flex;align-items:center;justify-content:space-between;gap:.5rem}
 .page-projects .app-demo__reset{display:inline-flex;flex:none;align-items:center;gap:.35rem;height:44px!important;min-height:44px;margin:0 -.5rem 0 0;padding:0 .85rem!important;border:0;border-radius:999px;background:transparent!important;box-shadow:none!important;font:600 .875rem/1 Archivo,system-ui,sans-serif!important;letter-spacing:.02em!important;text-transform:none!important;cursor:pointer}
-@media screen and (max-width: 980px){.page-projects .app-grid{grid-template-columns:minmax(0,1fr);padding-top:1.4rem}
+@media screen and (max-width: 980px){.page-projects .app-grid{grid-template-columns:minmax(0,1fr);padding-top:.45rem}
 }
 @media screen and (max-width: 736px){.page-projects .app-stage{padding:1.3rem .5rem;border-radius:14px}
 }
@@ -792,23 +792,30 @@ html .page-projects .portfolio-headline h1{color:#ecedf0}
 .page-projects .app-card__icon{width:46px;height:46px}}
 .projects-picker,.pj-up{display:none}
 @media(max-width:980px){
- .projects-picker{display:block;margin-top:18px}
- /* Each scene occupies one quarter of a single phone-only SVG. */
- ul.pj-go{display:grid;grid-template-columns:1fr 1fr;margin:0;padding:0;list-style:none;gap:9px}
+ /* Restore the name row, with room for the floating Menu on the way up. */
+ #side-projects{scroll-margin-top:6rem}
+ .projects-picker{display:block;margin-top:14px}
+ ul.pj-go{display:grid;grid-template-columns:1fr 1fr;margin:0;padding:0;list-style:none;gap:8px}
  .pj-go li{padding:0}
- .pj-up{align-self:flex-end;margin:-1rem 0 1rem;color:#83dbce!important}
- .pj-up,.pj-go a{display:flex;align-items:center;gap:9px;min-height:46px;padding:8px 11px;border:0;font:640 clamp(12px,3.42vw,15px)/1.18 Archivo,sans-serif;letter-spacing:-.02em;color:#f2f5f6}
- .pj-go a{position:relative;isolation:isolate;overflow:hidden;flex-direction:column;align-items:start;gap:4px;padding:12px;border-radius:14px;background:#1a1e22;color:#fff!important;font-size:clamp(14px,3.95vw,17px);box-shadow:inset 0 0 0 1px #ffffff16}
- .pj-go a::before{content:"";position:absolute;z-index:-1;top:4px;right:0;width:min(69%,132px);aspect-ratio:160/72;background:url(../../images/projects/picker-scenes.svg) var(--scene,0) 0/400% no-repeat}
+ .page-projects .pj-up{display:flex;align-self:flex-end;align-items:center;min-height:46px;margin:-1rem 0 1rem;padding:8px 11px;border:0;border-radius:10px;font:640 clamp(12px,3.42vw,15px)/1.18 Archivo,sans-serif;letter-spacing:-.02em;color:#83dbce!important}
+ .pj-go a{position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:start;gap:6px;padding:12px 11px 16px;border:0;border-radius:12px;font:640 clamp(14px,3.95vw,17px)/1.18 Archivo,sans-serif;letter-spacing:-.02em;color:var(--pj-ink)!important;box-shadow:inset 0 0 0 1px #ffffff12;
+   background-color:#181b1f;background-image:radial-gradient(ellipse 76% 100% at 100% 100%,color-mix(in srgb,var(--app) 11%,transparent),transparent)}
+ /* One phone-only sprite. The left 30% of each cell leaves room for the invitation. */
+ .pj-go a::before{content:"";position:absolute;z-index:-1;bottom:4px;right:6px;width:clamp(66px,34vw - 40px,110px);aspect-ratio:160/72;background:url(../../images/projects/picker-scenes.svg?v=2) var(--scene,0) 0/400% no-repeat}
  .pj-go [href="#nag-bot"]{--scene:33.333%}
  .pj-go [href="#finance-tracker"]{--scene:66.667%}
  .pj-go [href="#travel-packing"]{--scene:100%}
- .pj-go img{border-radius:25%;width:30px;height:30px;margin-bottom:clamp(10px,4vw,24px)}
- .pj-go small{color:var(--app);font:510 clamp(12px,3.2vw,14px)/1.35 Archivo,sans-serif;letter-spacing:-.01em}
- .pj-go a:is(:hover,:active){background:#23292e;box-shadow:inset 0 0 0 1px var(--app)}
+ .pj-go small{color:var(--app);font:510 clamp(12px,3.2vw,14px)/1.25 Archivo,sans-serif;letter-spacing:-.01em}
+ .pj-go a:is(:active,:focus-visible){background-color:color-mix(in srgb,var(--app) 12%,#181b1f);box-shadow:inset 0 0 0 1px var(--app)}
+ .pj-up:is(:active,:focus-visible){background-color:#83dbce1a}
+ @media(hover:hover){
+  .pj-go a:hover{background-color:#23292e;box-shadow:inset 0 0 0 1px var(--app)}
+  .pj-up:hover{background-color:#83dbce1a}
+ }
+ .pj-go a:active,.pj-up:active{transition:none}
+ @media(min-width:520px){.pj-go a::before{right:10px;bottom:9px}}
  .page-projects .app-card{scroll-margin-top:14px}
 }
-@media(max-width:355px){.pj-go a{padding:9px}.pj-go img{width:26px;height:26px}}
 
 @media(max-width:980px){
 /* Reserve the screenshot slot during parsing as well as after main.js
