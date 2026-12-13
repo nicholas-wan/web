@@ -766,6 +766,12 @@ body.pj-under #navPanelToggle{visibility:hidden}
 .app-demo--finance .c-transport{--cb:#221f3d;--cf:#afa9ec;--dot:#afa9ec}
 .app-demo--finance .c-flag{--cb:#341313;--cf:#f09595;--dot:#f09595}
 .app-demo--finance .k1{--dot:#fac775}
+/* Inherit the demos' existing sans face even for whitespace and icon boxes.
+   Otherwise layout requests the full body serif without painting any glyphs. */
+body.page-projects{font-family:Archivo,system-ui,sans-serif}
+/* “Side projects” from tools/fonts/subset-home.py. Leave all other glyphs
+   to the shared Merriweather face so the title keeps the site typography. */
+@font-face{font-family:Merriweather;font-weight:700;font-display:swap;src:url("../fonts/merriweather-projects.woff2") format("woff2");unicode-range:U+0020,U+0053,U+0063-0065,U+0069-006A,U+006F-0070,U+0072-0074}
 html .page-projects .portfolio-headline h1{color:#ecedf0}
 .page-projects .page-opening-eyebrow{color:#8d939c}
 .page-projects .site-pager{background:#111214}

@@ -1,4 +1,4 @@
-"""Rebuild the Home hero fonts from the repository's existing Latin cuts."""
+"""Rebuild the Home and Projects heading fonts from the existing Latin cuts."""
 from pathlib import Path
 from fontTools import subset
 from fontTools.ttLib import TTFont
@@ -29,3 +29,4 @@ def cut(source, output, characters, axes=None):
 cut("archivo-latin.woff2", "archivo-home.woff2",
     "".join(map(chr, range(32, 127))) + "\u00b7", {"wdth": 100})
 cut("merriweather-300-italic-latin.woff2", "merriweather-wan.woff2", "Wan ")
+cut("merriweather-700-latin.woff2", "merriweather-projects.woff2", "Side projects")

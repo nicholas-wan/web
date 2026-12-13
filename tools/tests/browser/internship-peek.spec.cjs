@@ -3,6 +3,33 @@ const peek=(page,company)=>page.locator('[data-company="'+company+'"]');
 const chip=root=>root.locator('.internship-demo-peek__chip');
 const card=root=>root.locator('.internship-demo-card');
 
+test('phone diagrams leave space for the opening and finish before the reading pause', async ({ browser }) => {
+  const context = await browser.newContext({
+    baseURL: test.info().project.use.baseURL, viewport: { width: 390, height: 844 },
+    isMobile: true, hasTouch: true, reducedMotion: 'no-preference'
+  });
+  const page = await context.newPage();
+  await page.goto('/experience');
+  for (const company of ['shopee', 'league', 'league-ab']) {
+    const root = peek(page, company);
+    await chip(root).evaluate(button => button.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await chip(root).tap();
+    const svg = card(root).locator('.internship-demo-card__plot > svg:visible');
+    await expect(svg).toBeVisible();
+    const times = await svg.evaluate(scene => scene.getAnimations({ subtree: true })
+      .filter(a => a.animationName).map(a => {
+        const { delay, endTime } = a.effect.getComputedTiming();
+        return { delay, endTime };
+      }));
+    expect(times.length).toBeGreaterThan(5);
+    expect(Math.min(...times.map(t => t.delay))).toBeGreaterThanOrEqual(350);
+    expect(Math.max(...times.map(t => t.endTime))).toBeLessThan(7000);
+    await page.keyboard.press('Escape');
+    await expect(card(root)).toBeHidden();
+  }
+  await context.close();
+});
+
 test('Cyber Detection charts align with both outside edges of the three tiles', async ({page}) => {
   await page.goto('/experience');
   const chips = page.locator('.anomaly-peek__chip');

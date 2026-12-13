@@ -2,6 +2,8 @@
 
 - Work on `master` unless the user requests another branch. Preserve unrelated changes and existing public URLs.
 - Edit source files, never `dist/`; it is generated and ignored.
+- Always give Nicholas a direct, clickable link for inspecting web changes in Chrome. Label localhost previews and live pages clearly, and deep-link to the affected view when possible.
+- For every frontend change, serve annotated before-and-after mockups side by side on localhost. Explain what changed and where to look, include matched playback for motion changes, and link to the working page. Verify the Chrome link, leave the preview running for inspection, and include the localhost URL in the final reply.
 - `tools/site.ps1 check` is the clean build plus verification. CI also runs the unit and browser tests; `tools/site.ps1 test` runs all three, so use it before pushing (set `PW_PORT` if port 4321 is taken).
 - On Windows, run these with `powershell.exe -NoProfile -File tools/site.ps1 check` (or `test`) to match CI's Windows PowerShell 5.1. A PowerShell 7 pass alone is insufficient: their `ConvertFrom-Json` pipeline enumeration differs for root arrays.
 - Read the README's "Owner preferences" and "Dead ends and hidden dependencies", then the page's file in `docs/contracts/` (and `site-wide.md` for anything shared) before changing site content, behavior, layout, travel journals, the atlas, or shared assets. Their recorded UX decisions are intentional constraints. Record new decisions in the same file.

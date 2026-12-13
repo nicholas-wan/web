@@ -284,7 +284,7 @@ foreach ($page in $pages) {
     # Only text-first pages preload Merriweather; on the homepage and the
     # photo-led pages it competed with the banner on slow phones (Nov 2026).
     $bodyFontPreload = $scan -match '<link rel="preload" href="assets/fonts/merriweather-300-latin\.woff2" as="font" type="font/woff2" crossorigin />'
-    $textFirstPage = @('experience.html', 'projects.html', '404.html') -contains $page.Name
+    $textFirstPage = @('experience.html', '404.html') -contains $page.Name
     if (-not $textFirstPage -and $bodyFontPreload) { throw "$($page.Name) must not preload the body font." }
     if ($textFirstPage -and -not $bodyFontPreload) { throw "$($page.Name) is missing the body-font preload." }
     # Oct 2026: the display font swaps in on every page's nav and headings and
@@ -325,21 +325,35 @@ foreach ($page in $pages) {
         # -phone- crop for every <img> srcset width at 100vw, and the head preload
         # splits by the same media query, each half mirroring its own element.
         $imagePreloads = [regex]::Matches($scan.Substring(0, $headEnd), '<link\b[^>]*\brel="preload"[^>]*\bas="image"[^>]*>')
-        $phonePicture = [regex]::Match($scan, '<picture><source media="\(max-width: 736px\)" type="image/webp" srcset="([^"]+)" sizes="100vw" width="(\d+)" height="(\d+)" />' + [regex]::Escape($bannerImg.Value) + '</picture>')
         $bannerSrcset = [regex]::Match($bannerImg.Value, '\ssrcset="([^"]+)"').Groups[1].Value
         $bannerSizes = [regex]::Match($bannerImg.Value, '\ssizes="([^"]+)"').Groups[1].Value
-        if ($phonePicture.Success) {
+        $avif = $page.Name -in @('travel_2023_perth.html', 'travel_2024_germany.html', 'travel_2025_japan.html')
+        $crop = $page.Name -eq 'travel_2025_japan.html'
+        if ($avif -or $crop) {
             $bannerBase = $bannerSrc -replace '\.(jpg|jpeg|webp)$', ''
-            $expectedPhone = @(foreach ($candidate in ($bannerSrcset -split ',\s*')) { $width = ($candidate -split '\s+')[1] -replace 'w$', ''; '{0}-phone-{1}.webp {1}w' -f $bannerBase, $width }) -join ', '
-            if ($phonePicture.Groups[1].Value -ne $expectedPhone) { throw "$($page.Name) phone banner source must list a -phone- crop for every banner srcset width." }
-            foreach ($candidate in ($expectedPhone -split ',\s*')) {
-                if (-not (Test-Path -LiteralPath (Join-Path $dist (($candidate -split '\s+')[0] -replace '/', '\')))) { throw "$($page.Name) phone banner crop $candidate is not published." }
+            $phoneSizes = if ($crop) { '100vw' } else { $bannerSizes }
+            $dimensions = if ($crop) { ' width="1600" height="808"' } else { '' }
+            $picture = '<picture>'
+            $formats = @()
+            if ($avif) { $formats += 'avif' }
+            if ($crop) { $formats += 'webp' }
+            foreach ($format in $formats) {
+                $phoneSet = @(foreach ($candidate in ($bannerSrcset -split ',\s*')) {
+                    $width = ($candidate -split '\s+')[1] -replace 'w$', ''
+                    $file = '{0}-phone-{1}.{2}' -f $bannerBase, $width, $format
+                    if (-not (Test-Path -LiteralPath (Join-Path $dist $file))) { throw "$file is not published." }
+                    "$file $($width)w"
+                }) -join ', '
+                $picture += '<source media="(max-width: 736px)" type="image/{0}" srcset="{1}" sizes="{2}"{3} />' -f $format, $phoneSet, $phoneSizes, $dimensions
+                if ($format -eq $formats[0]) {
+                    $phonePreload = '<link rel="preload" as="image" href="{0}" imagesrcset="{1}" imagesizes="{2}" type="image/{3}" media="(max-width: 736px)" fetchpriority="high" />' -f $file, $phoneSet, $phoneSizes, $format
+                }
             }
+            if (-not $scan.Contains($picture + $bannerImg.Value + '</picture>')) { throw "$($page.Name) phone sources must preserve each tier and its framing." }
             $desktopPreload = '<link rel="preload" as="image" href="{0}" imagesrcset="{1}" imagesizes="{2}" media="(min-width: 737px)" fetchpriority="high" />' -f $bannerSrc, $bannerSrcset, $bannerSizes
-            $phonePreload = '<link rel="preload" as="image" href="{0}" imagesrcset="{1}" imagesizes="100vw" type="image/webp" media="(max-width: 736px)" fetchpriority="high" />' -f (($expectedPhone -split ',\s*')[-1] -replace '\s+\d+w$', ''), $expectedPhone
-            if ($imagePreloads.Count -ne 2 -or $imagePreloads[0].Value -ne $desktopPreload -or $imagePreloads[1].Value -ne $phonePreload) { throw "$($page.Name) must preload the banner <img> above 736px and its phone crop source at 736px and below." }
+            if ($imagePreloads.Count -ne 2 -or $imagePreloads[0].Value -ne $desktopPreload -or $imagePreloads[1].Value -ne $phonePreload) { throw "$($page.Name) must preload only the preferred phone source and the desktop image on separate media queries." }
         } else {
-            if ($scan -match '-phone-\d+\.webp') { throw "$($page.Name) references a phone banner crop outside the banner <picture>." }
+            if ($scan -match '-phone-\d+\.(webp|avif)') { throw "$($page.Name) references an unexpected phone banner." }
             if ($imagePreloads.Count -ne 1 -or $imagePreloads[0].Value -match '\smedia=') { throw "$($page.Name) must keep one unconditional banner preload." }
             $bannerPreloadMirror = '<link rel="preload" as="image" href="{0}" imagesrcset="{1}" imagesizes="{2}" fetchpriority="high" />' -f $bannerSrc, $bannerSrcset, $bannerSizes
             if ($imagePreloads[0].Value -ne $bannerPreloadMirror) { throw "$($page.Name) banner preload must mirror the banner's src, srcset and sizes exactly." }
@@ -640,6 +654,11 @@ foreach ($leagueCut in @('playfair-900-italic-league', 'librebaskerville-400-lea
 Assert-FileSizeBudget 'assets\fonts\archivo-latin.woff2' 56
 # Home keeps Archivo's weight axis and uses the italic face only for Wan.
 Assert-FileSizeBudget 'assets\fonts\archivo-home.woff2' 21
+Assert-FileSizeBudget 'assets\fonts\merriweather-projects.woff2' 5
+# Journal banners most frequently selected on high-density phones.
+Assert-FileSizeBudget 'images\travel\2023_perth\day2\porpoise_bay_02-phone-800.avif' 75
+Assert-FileSizeBudget 'images\travel\2024_germany\kleve\kleve1-phone-800.avif' 79
+Assert-FileSizeBudget 'images\travel\2025_japan\japan_banner_japan-phone-1200.avif' 83
 Assert-FileSizeBudget 'assets\fonts\merriweather-wan.woff2' 2
 $mainCss = Get-Content -LiteralPath (Join-Path $dist 'assets\css\main.css') -Raw -Encoding UTF8
 # Nov 2026: the latin-ext faces hold only the latin-ext letters the site sets
@@ -1489,7 +1508,7 @@ foreach ($bannerJournal in $expectedBannerTiers.Keys) {
 }
 # Japan's 10rem phone strip shows about two-thirds of its banner, so phones take
 # the cropped WebP tiers (5 Nov 2026, tools/images/phone-banner-crops.json).
-if ($japan -notmatch '<picture><source media="\(max-width: 736px\)" type="image/webp" srcset="images/travel/2025_japan/japan_banner_japan-phone-480\.webp 480w, [^"]*japan_banner_japan-phone-1600\.webp 1600w" sizes="100vw" width="1600" height="808" /><img class="journal-banner"') { throw "Japan's banner must keep its phone crop source." }
+if ($japan -notmatch '<source media="\(max-width: 736px\)" type="image/webp" srcset="images/travel/2025_japan/japan_banner_japan-phone-480\.webp 480w, [^"]*japan_banner_japan-phone-1600\.webp 1600w" sizes="100vw" width="1600" height="808" /><img class="journal-banner"') { throw "Japan's banner must keep its phone crop source." }
 if ($prewed -match '<style>' -or $house -match '<style>' -or $sharedCustomCss -notmatch '(?s)@font-face\s*\{\s*font-family:\s*Wedding;\s*src:\s*url\("\.\./fonts/josephsophia-wordmark\.woff2"\)' -or (Test-Path -LiteralPath (Join-Path $dist 'assets\fonts\josephsophia.otf'))) { throw "The pre-wedding wordmark must use the subset WOFF2 from shared CSS, not the 82 KB OTF or an inline style block." }
 Assert-FileSizeBudget 'assets\fonts\josephsophia-wordmark.woff2' 16
 if ($personalPageCss -notmatch '(?s)@media \(hover: none\).*?\.personal-timeline-event:not\(\.is-gallery-active\):not\(\[data-gallery-warm="true"\]\) \.personal-event-card__image--slideshow img:not\(:first-child\)\s*\{\s*display:\s*none') { throw "Touch galleries must keep later frames out of layout until their card activates." }

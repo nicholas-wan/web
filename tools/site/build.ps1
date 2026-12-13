@@ -300,33 +300,44 @@ function Add-ImagePerformanceAttributes([string]$Markup, [string]$ImageRoot, [ha
     })
 }
 
-# Phone banner crops (5 Nov 2026, owner-approved): phones show a cover-fit
-# strip of the banner, so tools/images/phone-banner-crops.json cuts each srcset
-# tier to the rows phones can see (<stem>-phone-<width>.webp). They ship only
-# through a (max-width: 736px) <source> listing the same widths, so a phone
-# picks the same tier and density as before and sees the same framing; the
-# <img>, and so desktop, is untouched. All or nothing: a missing tier keeps
-# the plain <img>. Get-BannerPreloadLink mirrors this source.
+# Use the same width ladder for all phone formats and mirror the first
+# source in Get-BannerPreloadLink. Japan's crop comes from phone-banner-crops.json.
+# The original img remains the desktop and legacy fallback.
 function Add-PhoneBannerSource([string]$Tag, [string]$Path, [string]$Src, [hashtable]$SourceIndex) {
     $srcsetMatch = [regex]::Match($Tag, '\ssrcset="([^"]+)"')
     if (-not $srcsetMatch.Success) { return $Tag }
     $directory = [IO.Path]::GetDirectoryName($Path)
     $stem = [IO.Path]::GetFileNameWithoutExtension($Path)
     $srcBase = $Src -replace '\.(jpg|jpeg|webp)$', ''
-    $candidates = @()
-    $largestWidth = 0
-    $largestFile = $null
-    foreach ($candidate in ($srcsetMatch.Groups[1].Value -split ',\s*')) {
-        $width = [int](($candidate.Trim() -split '\s+')[1] -replace 'w$', '')
-        $file = Join-Path $directory ($stem + '-phone-' + $width + '.webp')
-        if (-not (Get-SourceImageInfo $file $SourceIndex)) { return $Tag }
-        $candidates += ('{0}-phone-{1}.webp {1}w' -f $srcBase, $width)
-        if ($width -gt $largestWidth) { $largestWidth = $width; $largestFile = $file }
+    $widths = @([regex]::Matches($srcsetMatch.Groups[1].Value, ' (\d+)w') | ForEach-Object { [int]$_.Groups[1].Value })
+    $sizes = [regex]::Match($Tag, '\ssizes="([^"]+)"').Groups[1].Value
+    $dimensions = ''
+    $sources = ''
+    # A complete WebP set defines a distinct crop. AVIF follows its geometry
+    # when present, otherwise it uses the original img's framing and sizes.
+    foreach ($format in @('webp', 'avif')) {
+        $candidates = @()
+        foreach ($width in $widths) {
+            $file = Join-Path $directory "$stem-phone-$width.$format"
+            if (Get-SourceImageInfo $file $SourceIndex) {
+                $candidates += "$srcBase-phone-$width.$format $($width)w"
+            }
+        }
+        if (-not $candidates.Count) { continue }
+        if ($candidates.Count -ne $widths.Count) { throw "Incomplete $format phone banner set for $Src." }
+        if ($format -eq 'webp') {
+            $largestWidth = ($widths | Measure-Object -Maximum).Maximum
+            $largestFile = Join-Path $directory "$stem-phone-$largestWidth.webp"
+            $crop = Get-CachedImageDimensions $largestFile $SourceIndex
+            if (-not $crop -or $crop.Width -ne $largestWidth) { throw "Phone banner crop $largestFile must be $largestWidth px wide." }
+            $sizes = '100vw'
+            $dimensions = ' width="{0}" height="{1}"' -f $crop.Width, $crop.Height
+        }
+        $source = '<source media="(max-width: 736px)" type="image/{0}" srcset="{1}" sizes="{2}"{3} />' -f $format, ($candidates -join ', '), $sizes, $dimensions
+        $sources = $source + $sources
     }
-    $phoneDimensions = Get-CachedImageDimensions $largestFile $SourceIndex
-    if (-not $phoneDimensions -or $phoneDimensions.Width -ne $largestWidth) { throw "Phone banner crop $largestFile must be $largestWidth px wide." }
-    $source = '<source media="(max-width: 736px)" type="image/webp" srcset="{0}" sizes="100vw" width="{1}" height="{2}" />' -f ($candidates -join ', '), $phoneDimensions.Width, $phoneDimensions.Height
-    return '<picture>' + $source + $Tag + '</picture>'
+    if (-not $sources) { return $Tag }
+    return '<picture>' + $sources + $Tag + '</picture>'
 }
 
 function Normalize-MissingJpegReferences([string]$Markup, [string]$ImageRoot) {
@@ -834,7 +845,8 @@ function Get-BannerPreloadLink([string]$Markup, [string]$Slug) {
     if ($sizesMatch.Success) { $attributes += ('imagesizes="{0}"' -f $sizesMatch.Groups[1].Value) }
     # A phone crop <source> (Add-PhoneBannerSource) splits the preload by the
     # same media query: phones preload the crop, wider screens the <img> as before.
-    $phoneSource = [regex]::Match($Markup, '<picture><source media="\(max-width: 736px\)" type="image/webp" srcset="([^"]+)" sizes="([^"]+)"[^>]*>' + [regex]::Escape($tag))
+    # Only preload the preferred format. A second phone link would fetch both.
+    $phoneSource = [regex]::Match($Markup, '<picture><source media="\(max-width: 736px\)" type="image/(?<format>avif|webp)" srcset="([^"]+)" sizes="([^"]+)"[^>]*>(?:<source [^>]+>)*' + [regex]::Escape($tag))
     if (-not $phoneSource.Success) {
         $attributes += 'fetchpriority="high"'
         return '    <link ' + ($attributes -join ' ') + ' />'
@@ -842,7 +854,7 @@ function Get-BannerPreloadLink([string]$Markup, [string]$Slug) {
     $attributes += @('media="(min-width: 737px)"', 'fetchpriority="high"')
     $phoneSrcset = $phoneSource.Groups[1].Value
     $phoneHref = ($phoneSrcset -split ',\s*')[-1] -replace '\s+\d+w$', ''
-    $phoneAttributes = @('rel="preload"', 'as="image"', ('href="{0}"' -f $phoneHref), ('imagesrcset="{0}"' -f $phoneSrcset), ('imagesizes="{0}"' -f $phoneSource.Groups[2].Value), 'type="image/webp"', 'media="(max-width: 736px)"', 'fetchpriority="high"')
+    $phoneAttributes = @('rel="preload"', 'as="image"', ('href="{0}"' -f $phoneHref), ('imagesrcset="{0}"' -f $phoneSrcset), ('imagesizes="{0}"' -f $phoneSource.Groups[2].Value), ('type="image/{0}"' -f $phoneSource.Groups['format'].Value), 'media="(max-width: 736px)"', 'fetchpriority="high"')
     return '    <link ' + ($attributes -join ' ') + ' />' + "`n" + '    <link ' + ($phoneAttributes -join ' ') + ' />'
 }
 
@@ -1489,7 +1501,7 @@ foreach ($page in $pages) {
     $shareImageMeta = if ($slug -eq 'experience') { '' } else { "    <meta property=`"og:image`" content=`"__OGIMAGE__`" />`n    <meta name=`"twitter:card`" content=`"summary_large_image`" />" }
     $introLine = if ($intro) { "    $intro" } else { "" }
     $canvasMarkup = if ($slug -eq 'index') { '    <canvas id="nokey" width="800" height="800" aria-hidden="true"></canvas>' } else { '' }
-    $bodyFontPreloadPages = @('experience', 'projects', '404')
+    $bodyFontPreloadPages = @('experience', '404')
     $preloadMarkup = '    <link rel="preload" href="assets/fonts/source-sans-pro-900-latin.woff2" as="font" type="font/woff2" crossorigin />'
     # Nov 2026: only pages whose first screen is body text preload Merriweather.
     # On the homepage it starts ~1400px down; on the photo-led pages (journals,

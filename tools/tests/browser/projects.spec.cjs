@@ -6,6 +6,18 @@ async function show(page, id) {
   if (await tab.isVisible()) await tab.click();
 }
 
+test('Projects loads the title cut without either full serif font', async ({ page }) => {
+  const fonts = [];
+  page.on('request', request => {
+    if (request.url().includes('/merriweather-')) fonts.push(request.url().split('/').pop());
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/projects');
+  await page.evaluate(() => document.fonts.ready);
+  await expect(page.locator('#portfolio-title')).toHaveText('Side projects');
+  expect(fonts).toEqual(['merriweather-projects.woff2']);
+});
+
 test('Projects has four equal apps, sample labels and safe source links between Work and Personal', async ({ page }) => {
   await page.goto('/projects');
   await expect(page.locator('#nav .links li.active a')).toHaveText('Projects');

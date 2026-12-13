@@ -325,20 +325,41 @@ test('phone deep links land with the day date visible below the toolbar', async 
   await context.close();
 });
 
-// Phone banner crops (5 Nov 2026): phones fetch only the cropped WebP tier their
-// width and density pick, wider screens only the <img> tier, never both.
-for (const [width, scale, expected] of [[390, 3, 'japan_banner_japan-phone-1200.webp'], [390, 2, 'japan_banner_japan-phone-800.webp'], [1366, 1, 'japan_banner_japan-1200.webp']]) {
-  test(`Japan banner fetches only ${expected} at ${width}px DPR ${scale}`, async ({ browser }) => {
+// Check actual requests as well as currentSrc. A mismatched preload can
+// silently fetch the fallback in addition to the image that gets painted.
+for (const [slug, stem, width, scale, tier] of [
+  ['2025_japan', 'japan_banner_japan', 390, 3, 'phone-1200.avif'],
+  ['2025_japan', 'japan_banner_japan', 390, 2, 'phone-800.avif'],
+  ['2025_japan', 'japan_banner_japan', 430, 3, 'phone-1600.avif'],
+  ['2025_japan', 'japan_banner_japan', 1366, 1, '1200.webp'],
+  ['2023_perth', 'porpoise_bay_02', 390, 3, 'phone-800.avif'],
+  ['2024_germany', 'kleve1', 390, 3, 'phone-800.avif'],
+  ['2024_germany', 'kleve1', 737, 1, '800.webp'],
+]) {
+  test(`${slug} banner fetches only one tier at ${width}px DPR ${scale}`, async ({ browser, browserName }) => {
     const context = await browser.newContext({ viewport: { width, height: 844 }, deviceScaleFactor: scale });
     const page = await context.newPage();
     const banners = [];
-    page.on('request', request => { if (/japan_banner_japan/.test(request.url())) banners.push(request.url().split('/').pop()); });
-    await page.goto('/travel_2025_japan');
+    page.on('request', request => {
+      if (request.url().includes('/' + stem + '-') || request.url().endsWith('/' + stem + '.jpg')) banners.push(request.url().split('/').pop());
+    });
+    await page.goto('/travel_' + slug);
     const banner = page.locator('img.journal-banner');
     await expect.poll(() => banner.evaluate(image => image.complete && image.naturalWidth > 0)).toBe(true);
     await page.waitForTimeout(500);
+    // WebKit's AVIF decoder depends on the host. Probe a different asset
+    // without a network request so a broken picture cannot pass as fallback.
+    const sample = require('node:fs').readFileSync(require.resolve('../../../images/travel/2025_japan/japan_banner_japan-phone-480.avif'));
+    const supportsAvif = await page.evaluate(async data => {
+      const image = new Image();
+      image.src = 'data:image/avif;base64,' + data;
+      return image.decode().then(() => true, () => false);
+    }, sample.toString('base64'));
+    if (browserName === 'chromium') expect(supportsAvif).toBe(true);
+    const fallback = tier.replace('.avif', '.webp').replace('phone-', slug === '2025_japan' ? 'phone-' : '');
+    const expected = stem + '-' + (supportsAvif ? tier : fallback);
     expect(await banner.evaluate(image => image.currentSrc.split('/').pop())).toBe(expected);
-    expect([...new Set(banners)]).toEqual([expected]);
+    expect(banners).toEqual([expected]);
     await context.close();
   });
 }

@@ -206,6 +206,17 @@
     void c.offsetWidth;
     const still = motion.matches;
     c.classList.add(still ? 'is-still' : 'is-playing');
+    // On phones let the card unfold before the first scan or split. Scale
+    // every track together so captions, labels and moving targets stay aligned.
+    if (!still && phone.matches && !r.handoff) {
+      for (const scene of c.querySelectorAll('svg.sp-brand--m, svg.league-brand-scene--m, svg.lgab-scene--m')) {
+        for (const animation of scene.getAnimations({ subtree: true })) {
+          if (!animation.animationName) continue;
+          const { delay, duration } = animation.effect.getTiming();
+          animation.effect.updateTiming({ delay: 350 + delay * .85, duration: duration * .85 });
+        }
+      }
+    }
     if (r.handoff) {
       r.awaitingHunt = !still;
       r.control.hidden = still;

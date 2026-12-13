@@ -2,6 +2,8 @@
 
 The Experience (Work) page: case studies, anomaly charts, internship peeks and the Agentic AI glance chart.
 
+- 13 Dec 2026. On screens up to 736px, the Shopee, League risk and League A/B diagrams give the opening card 350 ms before playing their tracks at 85% of desktop duration. Scale the delays and durations together to keep the labels attached to their targets. Keep the result readable through the replay pause and show it immediately for reduced motion.
+
 - 13 Dec 2026. In the internship previews, keep each product and the decision it illustrates in view together. Shopee shows the model and empty specs in outline while the title splits, then highlights each prediction and checks the listing. The League profile scans the labelled photo, bio and interests before the decision tree and dial respond. The A/B phones start together on desktop and move aside for the comparison. Both curves carry a marker at the peak. Explain the method without claiming that either design won or that the difference was significant. Reduced motion shows completed diagrams with no scan or write highlights.
 - The desktop and phone apply scripts use `tools/scenes/internship-details.cjs` to place shared SVG details without a runtime script. Generate desktop A/B first, then phone A/B from that clean drawing. Run both apply scripts after editing the shared details.
 
