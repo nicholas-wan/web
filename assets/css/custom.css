@@ -41,6 +41,7 @@
 }
 
 
+/* Route bundle: home-about:start */
 /* Scroll eases the album and copy into place. Keep both inside the column
    even midway through a scroll. Without JS they start settled. */
 .intro-swipe__stage {
@@ -444,6 +445,7 @@
   margin: 0 auto 2rem;
   line-height: 1.75;
 }
+/* Route bundle: home-about:end */
 
 .homepage-links {
   display: grid;
@@ -4114,6 +4116,7 @@ header.major .travel-journal__stats {
   border: 0 !important;
 }
 
+/* Route bundle: home-actions:start */
 /* Hero type in three levels (17 Nov 2026): the name in display caps, the
    claim as a sentence in the bio's serif, the role as a small teal label.
    Spacing is set by each block's top margin, not a gap. */
@@ -4301,6 +4304,7 @@ header.major .travel-journal__stats {
 #intro + #header {
   margin-top: -8rem;
 }
+/* Route bundle: home-actions:end */
 
 #header {
   height: 10rem;
@@ -4313,6 +4317,7 @@ header.major .travel-journal__stats {
   padding: 0.8rem 1.25rem;
 }
 
+/* Route bundle: home-links:start */
 /* Home navigation echoes the header, with one column per destination. */
 .homepage .homepage-links {
   --mark-width: 26px;
@@ -4460,6 +4465,7 @@ header.major .travel-journal__stats {
     line-height: 1.5;
   }
 }
+/* Route bundle: home-links:end */
 
 /* Route bundle: experience-base:start */
 /* The headline and overview spacing Work shares with Projects is last in the
@@ -5583,6 +5589,7 @@ body:not(.page-home) #wrapper.fade-in::before {
   stroke-linejoin: round;
 }
 
+/* Route bundle: home-buttons:start */
 @media screen and (max-width: 980px) {
   #intro .portfolio-hero__cta,
   #intro .portfolio-hero__cta:hover,
@@ -5624,7 +5631,10 @@ body:not(.page-home) #wrapper.fade-in::before {
   #intro .portfolio-hero__actions .portfolio-hero__cta { min-height: 48px; height: 48px; }
   #intro .portfolio-hero__cta-label { font-size: 15px; letter-spacing: 0.01em; text-transform: none; }
   #intro .portfolio-hero__cta--projects { background: transparent; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3); }
+}
+/* Route bundle: home-buttons:end */
 
+@media screen and (max-width: 980px) {
   /* Dark like the bar, with a teal menu icon (15 Nov 2026 review: the
      light-grey pill was the brightest off-palette object on every page).
      .alt too: the theme's scrolled .alt out-ranks a bare id. */
@@ -5939,6 +5949,7 @@ body:not(.page-home) #wrapper.fade-in::before {
   }
 }
 
+/* Route bundle: home-phone:start */
 @media screen and (max-width: 736px) {
   #intro {
     min-height: 82vh;
@@ -5973,7 +5984,10 @@ body:not(.page-home) #wrapper.fade-in::before {
   #intro + #header {
     margin-top: -5rem;
   }
+}
+/* Route bundle: home-phone:end */
 
+@media screen and (max-width: 736px) {
   /* The home button forms one toolbar row with the fixed Menu pill
      (top 0.75rem, 3rem tall): same height, same vertical centre, and
      1rem of clear black between the button and the white sheet below —
@@ -7563,12 +7577,16 @@ body.lightbox-open {
 
 /* Route bundle: gallery-lightbox:end */
 
+/* Route bundle: home-narrow:start */
 @media screen and (max-width: 600px) {
   #intro {
     min-height: 72vh;
     padding: 2rem 1rem;
   }
+}
+/* Route bundle: home-narrow:end */
 
+@media screen and (max-width: 600px) {
   /* 3rem = 44px at the theme's 14.67px mobile root, matching #navPanelToggle
      and the lightbox buttons. 2.75rem was 40.3px — aimed at the touch minimum
      and landed under it. */
@@ -8473,6 +8491,7 @@ body.page-event #nav {
   line-height: 1.65;
 }
 
+/* Route bundle: home-entrance:start */
 /* 100lvh, not svh: with the iPhone URL bar retracted the visual viewport
    exceeds svh and a white band of #main entered the opening screen. The
    large-viewport height keeps the first screen fully black in both bar
@@ -8594,6 +8613,7 @@ body.page-home #intro {
     animation-delay: 660ms !important;
   }
 }
+/* Route bundle: home-entrance:end */
 
 .page-travel-journal .travel-journal__hero-image,
 .page-travel-journal .guangzhou-journal__hero-image,
@@ -8679,6 +8699,7 @@ body.page-home #intro {
 }
 
 /* Route bundle: journal-japan:end */
+/* Route bundle: home-dock:start */
 body.page-home #nav {
   margin-top: 0;
 }
@@ -8708,6 +8729,7 @@ body.page-home #nav {
     margin-top: 1rem;
   }
 }
+/* Route bundle: home-dock:end */
 
 @media (prefers-reduced-motion: reduce) {
   .journal-gallery-controls .journal-gallery-arrow {
@@ -11119,6 +11141,7 @@ html.place-card-open { overflow: hidden; overscroll-behavior: none; }
   }
 }
 
+/* Route bundle: home-masthead:start */
 /* Home masthead */
 @font-face { font-family: Display; font-display: swap; src: url(../fonts/archivo-home.woff2); font-weight: 100 900 }
 @font-face { font-family: Book; font-display: swap; src: url(../fonts/merriweather-wan.woff2) }
@@ -11164,6 +11187,7 @@ body.page-home #intro h1 em { font: normal .86em Book,serif; letter-spacing: -.0
 @media (max-width:980px) {
   #intro .portfolio-hero__cta { border-radius: 24px !important; font: 600 15px Display,Arial !important }
 }
+/* Route bundle: home-masthead:end */
 
 /* Keep the same tile size while its lazy photo waits. Lead and tall tiles
    already stretch the wrapper to fill their two grid rows. */

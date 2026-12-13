@@ -902,6 +902,15 @@ function Get-FileContentVersion([string]$Path) {
 # exact bytes that get written later. The write-out below reuses these values.
 $customCssSource = Read-SourceText (Join-Path $root 'assets\css\custom.css')
 $cssSegments = @(
+    [pscustomobject]@{ Bundle = 'home.css'; Name = 'home-about' },
+    [pscustomobject]@{ Bundle = 'home.css'; Name = 'home-actions' },
+    [pscustomobject]@{ Bundle = 'home.css'; Name = 'home-links' },
+    [pscustomobject]@{ Bundle = 'home.css'; Name = 'home-buttons' },
+    [pscustomobject]@{ Bundle = 'home.css'; Name = 'home-phone' },
+    [pscustomobject]@{ Bundle = 'home.css'; Name = 'home-narrow' },
+    [pscustomobject]@{ Bundle = 'home.css'; Name = 'home-entrance' },
+    [pscustomobject]@{ Bundle = 'home.css'; Name = 'home-dock' },
+    [pscustomobject]@{ Bundle = 'home.css'; Name = 'home-masthead' },
     [pscustomobject]@{ Bundle = 'travel-navigation.css'; Name = 'travel-navigation' },
     [pscustomobject]@{ Bundle = 'travel-map-page.css'; Name = 'travel-map' },
     [pscustomobject]@{ Bundle = 'travel-journal.css'; Name = 'journal-guangzhou' },
@@ -980,9 +989,13 @@ $assetVersions = @{}
 foreach ($file in $runtimeCssText.Keys) {
     $assetVersions["assets/css/$file"] = Get-ContentVersion $runtimeCssText[$file]
 }
+# Bind pagereveal and reserve lazy photos before the body is parsed.
+# Inline the small script so it needs no separate network round trip.
+$pageTransitionsJs = Remove-JsCommentLines (Read-SourceText (Join-Path $root 'assets\js\page-transitions.js'))
+if ($pageTransitionsJs -match '</script') { throw 'Unsafe inline page transition script.' }
 # Publish only runtime assets used by the generated Pages site; each ships
 # without its whole-line comments (Remove-JsCommentLines, common.ps1).
-$runtimeJs = @('game.js', 'listing-effects.js', 'journal-progress.js', 'gallery.js', 'travel-nav.js', 'travel-map.js', 'travel-discovery.js', 'personal-timeline.js', 'scramble-reveal.js', 'photo-search.js', 'page-transitions.js', 'anomaly-peek.js', 'internship-peek.js', 'travel-shortcuts.js', 'travel-rail.js', 'travel-effects.js', 'travel-chronology.js', 'projects.js', 'projects-packing.js', 'projects-finance.js', 'projects-laptop.js', 'projects-companions.js', 'place-card.js')
+$runtimeJs = @('game.js', 'listing-effects.js', 'journal-progress.js', 'gallery.js', 'travel-nav.js', 'travel-map.js', 'travel-discovery.js', 'personal-timeline.js', 'scramble-reveal.js', 'photo-search.js', 'anomaly-peek.js', 'internship-peek.js', 'travel-shortcuts.js', 'travel-rail.js', 'travel-effects.js', 'travel-chronology.js', 'projects.js', 'projects-packing.js', 'projects-finance.js', 'projects-laptop.js', 'projects-companions.js', 'place-card.js')
 $runtimeJsText = @{}
 foreach ($file in $runtimeJs) {
     $runtimeJsText[$file] = Remove-JsCommentLines (Read-SourceText (Join-Path $root "assets\js\$file"))
@@ -1488,8 +1501,9 @@ foreach ($page in $pages) {
     $canvasScript = if ($slug -eq 'index') { "<script src=`"$(Get-AssetRef 'assets/js/canvas-background.js')`"></script>" } else { "" }
     $travelNavigationScripts = if ($slug -eq 'travel') { "<script src=`"$(Get-AssetRef 'assets/js/travel-shortcuts.js')`"></script>`n    <script src=`"$(Get-AssetRef 'assets/js/travel-rail.js')`"></script>`n    <script data-effects=`"$(Get-AssetRef 'assets/js/travel-effects.js')`" src=`"$(Get-AssetRef 'assets/js/travel-chronology.js')`"></script>" } else { "" }
     $optionalScripts = (@($gameScript, $listingEffectsScript, $journalProgressScript, $canvasScript, $galleryScript, $travelNavScript, $travelDiscoveryScript, $travelNavigationScripts, $personalTimelineScript, $scrambleRevealScript, $anomalyPeekScript, $projectsScript) | Where-Object { $_ }) -join "`n    "
-    $bodyClass = if ($slug -eq 'index') { 'is-preload page-home' } elseif ($eventPages -contains $slug) { 'is-preload page-personal page-event' } elseif ($tripOrder -contains $slug) { 'is-preload page-travel-journal' } elseif ($slug -eq 'projects') { 'is-preload page-experience page-projects' } elseif ($slug -eq 'work') { 'is-preload page-experience' } elseif ($activePage -eq 'personal') { 'is-preload page-personal' } else { 'is-preload' }
+    $bodyClass = if ($slug -eq 'index') { 'is-preload page-home' } elseif ($eventPages -contains $slug) { 'is-preload page-personal page-event' } elseif ($tripOrder -contains $slug) { 'page-travel-journal' } elseif ($slug -eq 'projects') { 'is-preload page-experience page-projects' } elseif ($slug -eq 'work') { 'is-preload page-experience' } elseif ($activePage -eq 'personal') { 'is-preload page-personal' } else { 'is-preload' }
     $routeStylesheets = @()
+    if ($slug -eq 'index') { $routeStylesheets += "    <link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/home.css')`" />" }
     if ($slug -eq 'travel') { $routeStylesheets += "    <link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/travel-map-page.css')`" />" }
     if ($slug -eq 'travel') { $routeStylesheets += "    <link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/travel-search.css')`" />"; $routeStylesheets += "    <link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/travel-navigation.css')`" />" }
     # gallery.css first: its rules came before every journal rule in custom.css.
@@ -1534,7 +1548,14 @@ foreach ($page in $pages) {
     # Last in <body>, not in <head>: in the head, WebKit crashed on click-navigating
     # into Travel (with its parse-time photo-seeds script) and grew a Personal
     # card by 32px (15 Nov 2026).
-    $speculationRules = '    <script type="speculationrules">{"prefetch":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/*.*"}},{"not":{"selector_matches":"[download],[target=_blank]"}}]},"eagerness":"moderate"}]}</script>'
+    # Opening the mobile menu signals interest in the other four tabs. Only
+    # fetch their HTML while the sheet is open. The rest stay moderate.
+    $speculationRules = '    <script type="speculationrules">{"prefetch":[{"where":{"selector_matches":"body.is-navPanel-visible #navPanel .links a:not([aria-current])"},"eagerness":"eager"},{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/*.*"}},{"not":{"selector_matches":"[download],[target=_blank]"}}]},"eagerness":"moderate"}]}</script>'
+    # Long journals paint sooner when parsing waits for their grid CSS.
+    # Other pages can parse the body while styles are still downloading.
+    $earlyScript = $lateScript = ''
+    if ($tripOrder -contains $slug) { $lateScript = "    <script>$pageTransitionsJs</script>" }
+    else { $earlyScript = "    <script>$pageTransitionsJs</script>" }
     $template = @"
 <!DOCTYPE HTML>
 <html lang="en">
@@ -1543,6 +1564,7 @@ foreach ($page in $pages) {
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 $travelLayoutBootstrap
+$earlyScript
     <meta name="description" content="$description" />
     <meta name="theme-color" content="#11807d" />
     <link rel="canonical" href="__CANONICAL__" />
@@ -1560,7 +1582,7 @@ $routeStylesheetMarkup
     <link rel="shortcut icon" type="image/png" href="images/favicon.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="images/apple-touch-icon.png" />
     <link rel="manifest" href="site.webmanifest" />
-    <script src="$(Get-AssetRef 'assets/js/page-transitions.js')"></script>
+$lateScript
 </head>
 <body class="$bodyClass">
 $canvasMarkup

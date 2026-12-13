@@ -247,7 +247,10 @@ foreach ($retiredPath in $retiredPaths) {
 }
 $eventPageNames = @('house.html', 'prewed.html')
 $journalPageNames = @($journalManifest | ForEach-Object { "$($_.slug).html" })
+$pageTransitionsJs = Remove-JsCommentLines (Read-SourceText (Join-Path $root 'assets\js\page-transitions.js'))
+$transitionBytes = [Text.Encoding]::UTF8.GetByteCount($pageTransitionsJs)
 $routeCssOwners = @{
+    'home.css' = @('index.html')
     'travel-navigation.css' = @('travel.html')
     'travel-map-page.css' = @('travel.html')
     'travel-search.css' = @('travel.html')
@@ -391,9 +394,13 @@ foreach ($page in $pages) {
     $footerTabs = [regex]::Match($scan, '(?s)<footer id="footer">\s*<div class="footer-band__inner">.*?<nav class="footer-band__tabs"[^>]*>(.*?)</nav>')
     if (-not $footerTabs.Success -or [regex]::Matches($footerTabs.Groups[1].Value, '<a\b').Count -ne 5 -or $scan -match 'class="split contact"') { throw "$($page.Name) must end with the footer band and its five tabs." }
     if ($page.Name -ne '404.html' -and [regex]::Matches($footerTabs.Groups[1].Value, '<a aria-current="(?:page|true)"').Count -ne 1) { throw "$($page.Name) must mark exactly one current tab in the footer band." }
+    if (!$scan.Contains('"selector_matches":"body.is-navPanel-visible #navPanel .links a:not([aria-current])"},"eagerness":"eager"')) { throw "$($page.Name) must limit eager prefetch to other sections in the open phone menu." }
     $pageHeadEnd = $scan.IndexOf('</head>')
-    $transitionsScript = $scan.IndexOf('assets/js/page-transitions.js')
-    if ($transitionsScript -lt 0 -or $pageHeadEnd -lt 0 -or $transitionsScript -gt $pageHeadEnd) { throw "$($page.Name) must load page-transitions.js in its <head>." }
+    $transitionsScript = $scan.IndexOf("<script>$pageTransitionsJs</script>")
+    $afterStyles = $transitionsScript -gt $scan.LastIndexOf('rel="stylesheet"')
+    if ($transitionsScript -lt 0 -or $transitionsScript -gt $pageHeadEnd -or $afterStyles -ne ($journalPageNames -contains $page.Name) -or $scan.Contains('assets/js/page-transitions.js')) {
+        throw "$($page.Name) must inline page-transitions.js in the correct head position."
+    }
     $navSignature = (((($sharedNav.Value -replace ' class="active"', '') -replace ' aria-current="(?:page|true)"', '') -replace '<span class="nav-active-mark" aria-hidden="true"></span>', '') -replace '\s+', ' ').Trim()
     [void]$navSignatures.Add($navSignature)
     if ([regex]::IsMatch($scan, '<img\b(?=[^>]*\balt="")[^>]*>', 'IgnoreCase')) { throw "$($page.Name) contains an image with empty alt text." }
@@ -435,8 +442,9 @@ foreach ($page in $pages) {
         }
         if (-not $exists) { throw "$($page.Name) references missing file: $reference" }
     }
-    $scriptBytes = 0
-    $scriptRawBytes = 0
+    # Count the inline head script toward the same ceiling as external scripts.
+    $scriptBytes = $transitionBytes
+    $scriptRawBytes = $transitionBytes
     foreach ($scriptMatch in [regex]::Matches($scan, '<script\b[^>]*\bsrc="(assets/js/[^"?]+)')) {
         $scriptPath = Join-Path $dist ($scriptMatch.Groups[1].Value -replace '/', '\')
         $scriptRawBytes += (Get-Item -LiteralPath $scriptPath).Length
@@ -482,7 +490,7 @@ foreach ($copiedAsset in @('assets/css/icons.css', 'assets/css/main.css', 'asset
         'assets/js/game.js', 'assets/js/listing-effects.js', 'assets/js/journal-progress.js',
         'assets/js/gallery.js', 'assets/js/travel-nav.js', 'assets/js/travel-map.js',
         'assets/js/personal-timeline.js', 'assets/icons/phosphor.svg', 'assets/js/scramble-reveal.js',
-        'assets/js/travel-discovery.js', 'assets/js/photo-search.js', 'assets/js/page-transitions.js',
+        'assets/js/travel-discovery.js', 'assets/js/photo-search.js',
         'assets/js/anomaly-peek.js', 'assets/js/travel-shortcuts.js', 'assets/js/travel-rail.js', 'assets/js/travel-effects.js', 'assets/js/travel-chronology.js',
         'assets/css/internship-peek.css', 'assets/js/internship-peek.js',
         'assets/css/projects.css', 'assets/js/projects.js', 'images/projects/picker-scenes.svg')) {
@@ -496,14 +504,15 @@ $experiencePageCss = Get-Content -LiteralPath (Join-Path $dist 'assets\css\exper
 $personalPageCss = Get-Content -LiteralPath (Join-Path $dist 'assets\css\personal-page.css') -Raw -Encoding UTF8
 $galleryCss = Get-Content -LiteralPath (Join-Path $dist 'assets\css\gallery.css') -Raw -Encoding UTF8
 $iconsCss = Get-Content -LiteralPath (Join-Path $dist 'assets\css\icons.css') -Raw -Encoding UTF8
-$customCss = @($sharedCustomCss, $galleryCss, $travelMapPageCss, $travelJournalCss, $experiencePageCss, $personalPageCss) -join "`n"
+$homeCss = Get-Content -LiteralPath (Join-Path $dist 'assets\css\home.css') -Raw -Encoding UTF8
+if ($sharedCustomCss.Contains('archivo-home.woff2') -or !$homeCss.Contains('archivo-home.woff2')) { throw 'Keep the masthead in home.css.' }
+$customCss = @($sharedCustomCss, $homeCss, $galleryCss, $travelMapPageCss, $travelJournalCss, $experiencePageCss, $personalPageCss) -join "`n"
 # Page changes (Oct 2026): content pages skip the theme's black load overlay, pages
 # opt in to cross-document view transitions on the 220ms token, and reduced motion
 # opts out. See "Page changes" in docs/contracts/site-wide.md.
 if ($sharedCustomCss -notmatch '(?s)body:not\(\.page-home\) #wrapper\.fade-in::before\s*\{\s*display:\s*none' -or $sharedCustomCss -notmatch '(?s)@view-transition\s*\{\s*navigation:\s*auto' -or $sharedCustomCss -notmatch '(?s)prefers-reduced-motion: reduce\)\s*\{\s*@view-transition\s*\{\s*navigation:\s*none' -or $sharedCustomCss -notmatch '(?s)::view-transition-group\(\*\).*?animation-duration:\s*var\(--motion-standard\)' -or $sharedCustomCss -notmatch '(?s)#nav \.nav-active-mark\s*\{[^}]*view-transition-name:\s*nav-active-mark') { throw "Content pages must skip the black load overlay and keep the 220ms page transition with its reduced-motion opt-out and gliding tab mark." }
 # Desktop tab-page titles glide too (Oct 2026), the old title gone by halfway so two
 # different words never overlap, and page-transitions.js sits them out off-screen.
-$pageTransitionsJs = Get-Content -LiteralPath (Join-Path $dist 'assets\js\page-transitions.js') -Raw -Encoding UTF8
 if ($sharedCustomCss -notmatch '(?s)@media screen and \(min-width: 981px\)\s*\{\s*#portfolio-title,\s*#personal-timeline-title,\s*#travel-atlas-title\s*\{[^}]*view-transition-name:\s*page-title' -or $sharedCustomCss -notmatch '(?s)@keyframes page-title-out\s*\{\s*50%, 100%\s*\{\s*opacity:\s*0' -or $pageTransitionsJs -notmatch "viewTransitionName === 'page-title'") { throw "Desktop tab-page titles must glide between pages without overlapping, and sit out off-screen." }
 $personalTimelineJs = Get-Content -LiteralPath (Join-Path $dist 'assets\js\personal-timeline.js') -Raw -Encoding UTF8
 $galleryJs = Get-Content -LiteralPath (Join-Path $dist 'assets\js\gallery.js') -Raw -Encoding UTF8
@@ -525,7 +534,8 @@ $gameJs = Get-Content -LiteralPath (Join-Path $dist 'assets\js\game.js') -Raw -E
 $listingEffectsJs = Get-Content -LiteralPath (Join-Path $dist 'assets\js\listing-effects.js') -Raw -Encoding UTF8
 $journalProgressJs = Get-Content -LiteralPath (Join-Path $dist 'assets\js\journal-progress.js') -Raw -Encoding UTF8
 $scrambleRevealJs = Get-Content -LiteralPath (Join-Path $dist 'assets\js\scramble-reveal.js') -Raw -Encoding UTF8
-Assert-FileSizeBudget 'assets\css\custom.css' 90
+Assert-FileSizeBudget 'assets\css\custom.css' 56
+Assert-FileSizeBudget 'assets\css\home.css' 26
 # 40 -> 42: phone-overlay legibility pass (Jul 2026) added overlay-scoped type sizes.
 # 42 -> 46: two-pass mobile teaser route/tap preview (Jul 2026).
 # 46 -> 48: ellipse-matched mobile route tracer (Jul 2026).
@@ -1148,7 +1158,7 @@ foreach ($journalName in $journalPageNames) {
     foreach ($heading in [regex]::Matches($journalMarkup, '<h2 id="(trip-section-\d+)"[^>]*>(.*?)</h2>')) {
         if ($sectionNav -notmatch ('href="#' + $heading.Groups[1].Value + '"')) { throw "$journalName has an unreachable journal section: $($heading.Groups[1].Value)" }
     }
-    if ($journalMarkup -notmatch '<body class="is-preload page-travel-journal">') { throw "$journalName is missing the shared mobile travel-navigation scope." }
+    if ($journalMarkup -notmatch '<body class="page-travel-journal">') { throw "$journalName is missing the shared mobile travel-navigation scope." }
     if ($journalMarkup -notmatch '<li class="active"><a aria-current="true" href="travel"><svg class="nav-icon"[^>]*>.*?</svg><span>Travel</span></a>') { throw "$journalName must highlight Travel in the global navigation." }
     if ($journalMarkup -notmatch 'class="[^"]*journal-banner[^"]*"') { throw "$journalName is missing its explicit high-resolution journal banner marker." }
     if ($journalMarkup -notmatch '<main id="main"[^>]*data-journal-template="v2"' -or [regex]::Matches($journalMarkup, 'class="travel-section-nav').Count -ne 1 -or [regex]::Matches($journalMarkup, 'class="travel-pagination"').Count -ne 1 -or $journalMarkup -notmatch [regex]::Escape((Get-DistAssetRef 'assets/css/travel-journal.css')) -or $journalMarkup -notmatch [regex]::Escape((Get-DistAssetRef 'assets/js/travel-nav.js')) -or $journalMarkup -match '{{[A-Z_]+}}') { throw "$journalName is not rendered exactly once through the shared travel journal template and scroll guard." }
@@ -1434,7 +1444,7 @@ foreach ($eventMarkup in @($house, $prewed)) {
 # Site polish (7 Nov 2026): About, 404 and House open like the tab pages and journals; journals
 # share one phone gutter, the day-strip chip and eyebrow; Travel's headings match.
 if ([regex]::Matches($homeHtml, '<span class="page-opening-eyebrow">About me</span>').Count -ne 2 -or $homeHtml -notmatch '<h2 class="intro-swipe__title">Hi, I''m Nicholas\.</h2>' -or $homeHtml -match '<h2>About me</h2>') { throw "About must open with the teal eyebrow and serif title (head for phones, text column for desktop)." }
-if ($sharedCustomCss -notmatch '(?s)\.intro-swipe__text h2,\s*\.intro-swipe__head \.intro-swipe__title\s*\{[^}]*font-family:\s*var\(--font-body\)[^}]*font-weight:\s*700[^}]*text-transform:\s*none' -or $sharedCustomCss -notmatch '(?s)\.intro-swipe__photo img\s*\{[^}]*box-shadow:\s*0 0\.45rem 1\.35rem rgba\(3, 14, 30, 0\.1\)' -or $sharedCustomCss -notmatch '(?s)@media screen and \(max-width: 736px\).*?\.intro-swipe__text \.page-opening-eyebrow,\s*\.intro-swipe__text h2\s*\{[^}]*display:\s*none') { throw "About opening, title or card shadow drifted." }
+if ($homeCss -notmatch '(?s)\.intro-swipe__text h2,\s*\.intro-swipe__head \.intro-swipe__title\s*\{[^}]*font-family:\s*var\(--font-body\)[^}]*font-weight:\s*700[^}]*text-transform:\s*none' -or $homeCss -notmatch '(?s)\.intro-swipe__photo img\s*\{[^}]*box-shadow:\s*0 0\.45rem 1\.35rem rgba\(3, 14, 30, 0\.1\)' -or $homeCss -notmatch '(?s)@media screen and \(max-width: 736px\).*?\.intro-swipe__text \.page-opening-eyebrow,\s*\.intro-swipe__text h2\s*\{[^}]*display:\s*none') { throw "About opening, title or card shadow drifted." }
 $notFoundHtml = Get-Content -LiteralPath (Join-Path $dist '404.html') -Raw -Encoding UTF8
 if ($notFoundHtml -notmatch '<h1>404 <span aria-hidden="true">&middot;</span> Page not found</h1>' -or $sharedCustomCss -notmatch '(?s)#main > \.notfound header\.major > h1\s*\{[^}]*font-size:\s*var\(--eyebrow-size\)[^}]*text-transform:\s*uppercase' -or $sharedCustomCss -notmatch '(?s)#main > \.notfound header\.major p\s*\{[^}]*font-style:\s*normal[^}]*line-height:\s*1\.65' -or $sharedCustomCss -notmatch '(?s)\.notfound \.homepage-link\s*\{[^}]*background-image:\s*none[^}]*box-shadow:\s*none') { throw "404 must use the tab-page opening (eyebrow, serif title, upright lede) and plain homepage cards." }
 if ($sharedCustomCss -notmatch '(?s)\.page-event #main > article > header\.major:has\(h2\) \.date\s*\{[^}]*margin-bottom:\s*1\.5rem' -or $sharedCustomCss -notmatch '(?s)\.page-event #main > article > header\.major h2\s*\{[^}]*font-family:\s*"Raleway"[^}]*font-weight:\s*400[^}]*text-transform:\s*none' -or $sharedCustomCss -notmatch '(?s)\.page-event #main > article > header\.major h2 \+ p\s*\{[^}]*font-style:\s*normal') { throw "House must open like the journals (Raleway title-case title, upright credit) without moving Pre-wedding's wordmark." }
