@@ -302,8 +302,8 @@
 .sp-brand .sp-counter { font-size: 5.5px; font-weight: 500; fill: #fff; }
 .sp-brand .sp-code { font-size: 7px; font-weight: 700; fill: #fff; }
 .sp-brand .sp-word { font-size: 9.5px; font-weight: 500; }
-.sp-brand .sp-key { font-size: 8.5px; font-weight: 400; fill: #8a8f8c; }
-.sp-brand .sp-value { font-size: 9.5px; font-weight: 500; fill: #222; }
+.sp-brand .sp-key { font-size: 8.5px; font-weight: 400; fill: #635450; }
+.sp-brand .sp-value { font-size: 9.5px; font-weight: 700; fill: #222; }
 .sp-brand .sp-arrow { fill: none; stroke: #cf7a5c; stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; }
 .sp-brand .sp-nodes circle { transform-box: fill-box; transform-origin: center; }
 .sp-brand .sp-card { transform: translateX(120px); }
@@ -365,8 +365,8 @@
 }
 /* Each chip lifts off its word (a small rise and scale; the chips layer
    carries a soft shadow), slides along its own line until it clears the
-   listing's text (x 97), so it never crosses the price or badge, then
-   travels to its row and lands as that row's word: it scales about its own
+   listing's text, so it never crosses the price or badge. The upper words
+   turn up before the filled rows, then scale about their own
    text anchor to the row's size (the title is 11, rows are 9.5) and its
    anchor lands on the row word's (x 154.5), so the crossfade never jumps.
    It holds there until its row has fully faded in over it, then fades: a
@@ -377,14 +377,16 @@
 @keyframes sp-chip-1 {
   0% { opacity: 0; transform: none; }
   9% { opacity: 1; transform: translate(0, -1.2px) scale(1.05); animation-timing-function: ease-in; }
-  33.75% { transform: translate(89px, -1.2px) scale(1.05); animation-timing-function: ease-out; }
+  31% { transform: translate(82px, -1.2px) scale(.96); animation-timing-function: linear; }
+  41% { transform: translate(97px, -26px) scale(.88); animation-timing-function: ease-out; }
   61.5%, 86.5% { opacity: 1; transform: translate(146.5px, -27.6px) scale(0.864); }
   100% { opacity: 0; transform: translate(146.5px, -27.6px) scale(0.864); }
 }
 @keyframes sp-chip-2 {
   0% { opacity: 0; transform: none; }
   9% { opacity: 1; transform: translate(0, -1.2px) scale(1.05); animation-timing-function: ease-in; }
-  33.75% { transform: translate(50.95px, -1.2px) scale(1.05); animation-timing-function: ease-out; }
+  31% { transform: translate(43.95px, -1.2px) scale(.96); animation-timing-function: linear; }
+  41% { transform: translate(64px, -13px) scale(.9); animation-timing-function: ease-out; }
   61.5%, 86.5% { opacity: 1; transform: translate(108.45px, -13.6px) scale(0.864); }
   100% { opacity: 0; transform: translate(108.45px, -13.6px) scale(0.864); }
 }
@@ -1141,7 +1143,7 @@
 .sp-brand--m .sp-m-chip { opacity: 0; }
 /* One plain note per step, in the anomaly cards' note style; each
    fades in just after its step arrives and holds in the final frame. */
-.sp-brand--m .sp-m-note { font-family: "Merriweather", "Merriweather Fallback", Georgia, serif; font-size: 13px; font-weight: 300; fill: #596273; }
+.sp-brand--m .sp-m-note { font-family: "Merriweather", Georgia, serif; font-size: 13px; font-weight: 300; fill: #596273; }
 .is-playing .sp-brand--m .sp-m-note-1 { animation: sp-m-reveal 0.5s 1.95s both; }
 .is-playing .sp-brand--m .sp-m-note-2 { animation: sp-m-reveal 0.5s 4.35s both; }
 .is-playing .sp-brand--m .sp-m-note-3 { animation: sp-m-reveal 0.5s 5.75s both; }
@@ -1183,7 +1185,8 @@
 @keyframes sp-m-chip-1 {
   0% { opacity: 0; transform: none; }
   9% { opacity: 1; transform: translate(0, -1.74px) scale(1.05); animation-timing-function: ease-in; }
-  33.75% { transform: translate(129.05px, -1.74px) scale(1.05); animation-timing-function: ease-out; }
+  31% { transform: translate(118.9px, -1.74px) scale(.96); animation-timing-function: linear; }
+  41% { transform: translate(139.2px, -22.08px) scale(.92); animation-timing-function: ease-out; }
   61.5%, 86.5% { opacity: 1; transform: translate(212px, -23.08px) scale(0.9091); }
   100% { opacity: 0; transform: translate(212px, -23.08px) scale(0.9091); }
 }
@@ -1297,7 +1300,7 @@
 .lgab-scene--m .lgab-m-t { font-size: 13.5px; }
 .lgab-scene--m .lgab-m-s { font-size: 12.5px; }
 .lgab-scene--m .lgab-m-arm { font-size: 14px; }
-.lgab-scene--m .lgab-m-note { font-family: "Merriweather", "Merriweather Fallback", Georgia, serif; font-size: 13px; font-weight: 300; fill: #596273; }
+.lgab-scene--m .lgab-m-note { font-family: "Merriweather", Georgia, serif; font-size: 13px; font-weight: 300; fill: #596273; }
 .lgab-scene--m .lgab-m-tx-a { transform: translateX(121.357px); }
 .lgab-scene--m .lgab-m-tx-b { transform: translateX(146.714px); }
 .is-playing .lgab-scene--m .lgab-m-tx-a { animation: lgab-m-tx-a 3.868s cubic-bezier(0.25,0.25,0.7,1) 1.232s both, lgab-show .6s ease 1.832s both; }
@@ -1319,7 +1322,7 @@
    viewBox is 360x144. Base styles are the final frame; each note fades in
    just after its step arrives, on the phone's timings. */
 .internship-demo-card__plot > svg.sp-brand:not(.sp-brand--m) { aspect-ratio: 360 / 144; }
-svg.sp-brand:not(.sp-brand--m) .sp-d-note { font-family: "Merriweather", "Merriweather Fallback", Georgia, serif; font-size: 11.14px; font-weight: 300; fill: #596273; }
+svg.sp-brand:not(.sp-brand--m) .sp-d-note { font-family: "Merriweather", Georgia, serif; font-size: 11.14px; font-weight: 300; fill: #596273; }
 .is-playing svg.sp-brand:not(.sp-brand--m) .sp-d-note-1 { animation: sp-d-note-in 0.5s 1.95s both; }
 .is-playing svg.sp-brand:not(.sp-brand--m) .sp-d-note-2 { animation: sp-d-note-in 0.5s 4.35s both; }
 .is-playing svg.sp-brand:not(.sp-brand--m) .sp-d-note-3 { animation: sp-d-note-in 0.5s 5.75s both; }
@@ -1348,11 +1351,153 @@ svg.league-brand-scene:not(.league-brand-scene--m) .lg-d-note { font-family: Mer
 /* Desktop League A/B (> 736px), generated by tools/scenes/desktop/league-ab/gen.py:
    the 360x150 scene, scaled to fit, over a band of step notes, as on phones. Base styles are
    the final frame; while playing, Randomise's note fades in as the die starts
-   rocking and Measure's with B's win, both taken from league-ab-motion.py. */
+   rocking and Measure's with the curves, both taken from league-ab-motion.py. */
 .internship-demo-card__plot > svg.lgab-scene:not(.lgab-scene--m) { aspect-ratio: 360 / 160; }
 svg.lgab-scene:not(.lgab-scene--m) .lgab-cap text { font-size: 11px; }
-svg.lgab-scene:not(.lgab-scene--m) .lgab-d-note { font-family: "Merriweather", "Merriweather Fallback", Georgia, serif; font-size: 9.8px; font-weight: 300; fill: #596273; }
+svg.lgab-scene:not(.lgab-scene--m) .lgab-d-note { font-family: "Merriweather", Georgia, serif; font-size: 9.8px; font-weight: 300; fill: #596273; }
 .is-playing svg.lgab-scene:not(.lgab-scene--m) .lgab-d-note-1 { animation: lgab-d-show .5s ease 0.65s both; }
-.is-playing svg.lgab-scene:not(.lgab-scene--m) .lgab-d-note-2 { animation: lgab-d-show .6s ease 5.2s both; }
+.is-playing svg.lgab-scene:not(.lgab-scene--m) .lgab-d-note-2 { animation: lgab-d-show .6s ease 1.474s both; }
 @keyframes lgab-d-show { from { opacity: 0; } to { opacity: 1; } }
 /* desktop-notes:end */
+
+/* Shared drawing details from tools/scenes/internship-details.cjs.
+   Keep the same timelines for the phone and desktop drawings. */
+.page-experience #main [data-company="shopee"] .internship-demo-card {
+  background: radial-gradient(ellipse at 12% 0, #ffede3, transparent 66%), #fffcfa;
+}
+.page-experience #main [data-company="league"] .internship-demo-card {
+  background: radial-gradient(ellipse at 43% 8%, #e1f6f2, transparent 67%), #fbfdfc;
+}
+.page-experience #main [data-company="league-ab"] .internship-demo-card {
+  background: linear-gradient(110deg, #f3f1ff, #fff 52%, #fff3f6);
+}
+
+/* The stack and empty specs arrive in outline while the words travel.
+   The dark front card wakes up as its layers begin to fire. */
+.sp-brand .sp-stack + rect { fill: #532822; stroke: #a24d39; }
+.sp-brand .sp-stack rect { fill: #fff3ed; stroke: #e69f86; }
+.sp-brand .sp-label { fill: #9a3921; }
+.sp-brand .sp-arrow { stroke: #de552d; }
+.sp-brand :is(.sp-slot, .sp-m-slot) rect:first-child { fill: #ffdfd1; }
+.sp-brand :is(.sp-crop, .sp-m-crop) { fill-opacity: .22; }
+.sp-brand .sp-write { fill: #ffbd91; opacity: 0; }
+.is-playing .sp-brand :is(.sp-model, .sp-m-model) {
+  animation: sp-stage 3.45s 1.15s both;
+}
+.is-playing .sp-brand :is(.sp-result, .sp-m-result) {
+  animation: sp-stage 4.25s 1.6s both;
+}
+@keyframes sp-stage {
+  0% { opacity: 0; }
+  16%, 86% { opacity: .23; }
+  100% { opacity: 1; }
+}
+.is-playing .sp-brand .sp-stack rect {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sp-fan .56s 4s both;
+}
+@keyframes sp-fan { from { transform: translateY(7px) scaleX(.95); } }
+.is-playing .sp-brand .sp-write {
+  transform-box: fill-box;
+  transform-origin: left;
+  animation: sp-write .6s var(--at) both;
+}
+@keyframes sp-write {
+  0% { transform: scaleX(0); opacity: 0; }
+  45% { transform: scaleX(1); opacity: .72; }
+  100% { transform: scaleX(1); opacity: 0; }
+}
+.is-playing .sp-brand .sp-complete {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sp-check .48s 6.62s both;
+}
+@keyframes sp-check {
+  0% { opacity: 0; transform: scale(.35); }
+  60% { opacity: 1; transform: scale(1.18); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+/* A scan follows the same vertical span as the active region.
+   Signals share a neutral ink until the tree reaches its amber leaf. */
+.lg-keys { font: 700 9px var(--font-display); fill: #28524e; }
+.league-brand-scene--m :is(.lg-caps text:nth-child(-n+2), .lg-m-note-1, .lg-m-note-2) {
+  transform: translateY(-10px);
+}
+.lg-beams { stroke: #008f85; stroke-width: 1.6; }
+.lg-beams path { opacity: 0; }
+.league-brand-scene :is(.lg-bar,.lg-m-bar) { fill: #387974; }
+.league-brand-scene :is(.lg-link,.lg-m-link,.lg-wire,.lg-m-wire) { stroke: #468d85; }
+.league-brand-scene :is(.lg-frame,.lg-m-frame) { fill: #37e1ca; fill-opacity: .13; }
+.lg-model > rect { stroke: #74b2a9; rx: 7px; }
+.league-brand-scene :is(.lg-route,.lg-m-route) { stroke: #05635e; stroke-width: 2.5px; }
+.lg-ticks { stroke: #577472; stroke-width: 1.15; stroke-linecap: round; }
+.is-playing .lg-beams path { animation: lg-read .51s var(--at) ease-in-out both; }
+@keyframes lg-read {
+  0% { opacity: 0; transform: translateY(0); }
+  18%, 78% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(var(--depth)); }
+}
+.is-playing .lg-keys text { animation: lg-key .37s var(--at) both; }
+@keyframes lg-key { from { opacity: .18; transform: translateX(-4px); } }
+.is-playing .lg-model, .is-playing .lg-ticks {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: lg-arm .5s 2.28s both;
+}
+.is-playing .lg-ticks { animation-delay: 3.93s; }
+@keyframes lg-arm {
+  from { opacity: .23; transform: scale(.87); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+/* Both arms keep the same colours from the phone to the moving peak.
+   Follow the existing bell curves, never animate a second estimate. */
+.lgab-grid { stroke: #d9d9e6; stroke-dasharray: 2 3; fill: none; }
+.lgab-peak { stroke: white; stroke-width: 1.2; }
+.lgab-scene .lgab-hill-a .lgab-hill-area { fill-opacity: .24; }
+.lgab-scene .lgab-hill-a .lgab-hill-line { stroke-width: 2; }
+.lgab-scene .lgab-base { stroke: #536273; }
+.lgab-scene .lgab-s { fill: #4c566c; }
+.lgab-scene .lgab-t { fill: #34304f; }
+.lgab-scene .lgab-cap text { fill: #3e356b; }
+.is-playing .lgab-pair, .is-playing .lgab-scene:not(.lgab-scene--m) .lgab-cap text:first-child {
+  animation: lgab-dock .78s .78s cubic-bezier(.45,0,.2,1) both;
+}
+.is-playing .lgab-pair { --start-x: 88px; }
+.is-playing svg.lgab-scene:not(.lgab-scene--m) .lgab-d-note-1 {
+  animation: lgab-dock .78s .78s cubic-bezier(.45,0,.2,1) both, lgab-d-show .5s .32s both;
+}
+@keyframes lgab-dock {
+  from { transform: translateX(var(--start-x, 81px)); }
+  to { transform: none; }
+}
+.is-playing .lgab-chart, .is-playing .lgab-scene:not(.lgab-scene--m) .lgab-cap text:last-child {
+  animation: lgab-plot .54s 1.16s both;
+}
+@keyframes lgab-plot {
+  from { opacity: 0; transform: translateX(18px); }
+  to { opacity: 1; transform: none; }
+}
+.is-playing .lgab-phone { animation: lgab-enter .6s cubic-bezier(.22,1,.36,1) both; }
+.is-playing .lgab-phone + .lgab-phone { animation-delay: .14s; }
+@keyframes lgab-enter {
+  from { opacity: 0; translate: 0 8px; }
+  to { opacity: 1; translate: 0 0; }
+}
+.is-playing .lgab-scene .lgab-frame-g > rect:first-child {
+  stroke-dasharray: 266;
+  animation: lgab-trace .95s .26s both;
+}
+@keyframes lgab-trace { from { stroke-dashoffset: 266; } to { stroke-dashoffset: 0; } }
+.is-playing .lgab-scene .lgab-badge-g {
+  animation: lgab-stamp .75s .56s both;
+}
+@keyframes lgab-stamp {
+  0% { opacity: 0; transform: translateY(3px) scale(.72); }
+  55% { opacity: 1; transform: translateY(-2px) scale(1.08); }
+  100% { opacity: 1; transform: none; }
+}
+.is-playing .lgab-scene--m .lgab-m-note { animation: lgab-d-show .5s .65s both; }
+.is-playing .lgab-scene--m .lgab-m-note:last-child { animation-delay: 1.474s; }

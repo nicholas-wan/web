@@ -8,6 +8,7 @@
 // the desktop-notes markers in assets/css/internship-peek.css. Rebuild a
 // folder's scene-d.* with its gen script first.
 const fs = require('fs'); const path = require('path');
+const details = require('../internship-details.cjs');
 const root = path.join(__dirname, '..', '..', '..');
 const SCENES = [['shopee', 'sp-brand'], ['league', 'league-brand-scene'], ['league-ab', 'lgab-scene']];
 const pageFile = path.join(root, 'experience.html');
@@ -26,7 +27,7 @@ for (const [dir, cls] of SCENES) {
   if (!svg.startsWith(`<svg class="${cls}"`)) throw new Error(`${dir}: scene-d.html must start with <svg class="${cls}"`);
   const at = page.indexOf(`<svg class="${cls}"`);
   if (at < 0) throw new Error(`no desktop svg.${cls} in experience.html`);
-  page = page.slice(0, at) + svg + page.slice(close(page, at));
+  page = page.slice(0, at) + details(svg, dir, false) + page.slice(close(page, at));
   css += `\n/* ${dir} */\n` + fs.readFileSync(path.join(__dirname, dir, 'scene-d.css'), 'utf8').replace(/\r\n/g, '\n').trim() + '\n';
 }
 fs.writeFileSync(pageFile, page);

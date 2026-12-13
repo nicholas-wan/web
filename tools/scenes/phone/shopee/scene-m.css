@@ -55,7 +55,8 @@
 @keyframes sp-m-chip-1 {
   0% { opacity: 0; transform: none; }
   9% { opacity: 1; transform: translate(0, -1.74px) scale(1.05); animation-timing-function: ease-in; }
-  33.75% { transform: translate(129.05px, -1.74px) scale(1.05); animation-timing-function: ease-out; }
+  31% { transform: translate(118.9px, -1.74px) scale(.96); animation-timing-function: linear; }
+  41% { transform: translate(139.2px, -22.08px) scale(.92); animation-timing-function: ease-out; }
   61.5%, 86.5% { opacity: 1; transform: translate(212px, -23.08px) scale(0.9091); }
   100% { opacity: 0; transform: translate(212px, -23.08px) scale(0.9091); }
 }

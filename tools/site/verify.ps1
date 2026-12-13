@@ -451,6 +451,11 @@ if ($navSignatures.Count -ne 1) { throw "Generated pages do not share one consis
 $travel = Get-Content -LiteralPath (Join-Path $dist 'travel.html') -Raw -Encoding UTF8
 $homeHtml = Get-Content -LiteralPath (Join-Path $dist 'index.html') -Raw -Encoding UTF8
 $experience = Get-Content -LiteralPath (Join-Path $dist 'experience.html') -Raw -Encoding UTF8
+foreach ($detail in @('sp-complete', 'lg-beams', 'lgab-grid')) {
+    if ([regex]::Matches($experience, 'class="' + $detail + '"').Count -ne 2) {
+        throw "Missing $detail in the desktop or phone internship illustration. Run both tools/scenes apply scripts."
+    }
+}
 $personal = Get-Content -LiteralPath (Join-Path $dist 'personal.html') -Raw -Encoding UTF8
 $house = Get-Content -LiteralPath (Join-Path $dist 'house.html') -Raw -Encoding UTF8
 $prewed = Get-Content -LiteralPath (Join-Path $dist 'prewed.html') -Raw -Encoding UTF8

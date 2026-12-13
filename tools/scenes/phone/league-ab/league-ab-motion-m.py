@@ -4,7 +4,8 @@ usage: python -I league-ab-motion-m.py [--check]
 
 Adapted from tools/scenes/league-ab-motion.py (the model below is a verbatim
 copy: solve, position, check). It reads the desktop scene's markup from
-experience.html (read-only) and writes scene-m.html and scene-m.css next to
+desktop/league-ab/scene-d.html before the layout-specific additions in
+apply.cjs. It writes scene-m.html and scene-m.css next to
 this file. The phone layout stacks the story: Randomise (people, die, lanes
 and the two phones, the desktop group drawn K times larger) over Measure
 (the chart, full width).
@@ -27,7 +28,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[4]
-HTML = ROOT / "experience.html"   # read only
+HTML = ROOT / "tools/scenes/desktop/league-ab/scene-d.html"
 HERE = Path(__file__).resolve().parent
 
 ARMS = "abbabaababba"             # the random assignment, A or B per user
@@ -144,7 +145,7 @@ TITLE_Y, TOP, BASE, XLAB = 196.0, 204.0, 291.0, 305.0
 SX, SY = (X1 - X0) / 168, (BASE - TOP) / 90   # the plot, scaled from the desktop's 168 x 90
 STEPS = [  # caption, note lines, the figure's vertical centre it sits beside
     ("Randomise", ["Each user", "sees A or B", "at random."], None),
-    ("Measure", ["B's match rate", "is higher, and", "it's significant."], None),
+    ("Measure", ["Compare match", "rates as more", "people join."], None),
 ]
 
 
@@ -202,7 +203,7 @@ def html(L):
     hills = re.sub(r'(class="lgab-hill-area" d=")[^"]*"', lambda m: m.group(1) + "M" + pts + 'Z"', hills)
     hills = re.sub(r'(class="lgab-hill-line" d=")[^"]*"', lambda m: m.group(1) + "M" + pts + '"', hills)
     label = re.search(r'aria-label="([^"]*)"', svg).group(1)
-    # The desktop label already says it all, verdict included; phones keep it.
+    # Keep the same accessible explanation on both layouts.
     b, top = L["base"], L["top"]
     ly = -(72 * SY + 4.5)
     (c1, n1, _), (c2, n2, _) = STEPS

@@ -226,13 +226,17 @@ for n, (tx, ty, rx, ry, rw, rh, fill, alt, row, word) in enumerate(CHIPS, 1):
     fs = (9.5 if alt else 11) * S
     k = F_WORD / fs
     lift = LIFT * S
+    # Turn the long first word up before it passes the occupied Lari row.
     sx = S * (CLEAR_X - tx)
     gx, gy = TEXT_X - ox, row_base(row, alt) - oy
+    turn = (f"""31% {{ transform: translate({f(S * (90 - tx))}px, {f(-lift)}px) scale(.96); animation-timing-function: linear; }}
+  41% {{ transform: translate({f(S * (104 - tx))}px, {f(gy + 1)}px) scale(.92); animation-timing-function: ease-out; }}""" if n == 1 else
+            f"33.75% {{ transform: translate({f(sx)}px, {f(-lift)}px) scale(1.05); animation-timing-function: ease-out; }}")
     css.append(f'.sp-brand--m .sp-m-chip-{n} {{ transform-box: view-box; transform-origin: {f(ox)}px {f(oy)}px; }}')
     css.append(f'''@keyframes sp-m-chip-{n} {{
   0% {{ opacity: 0; transform: none; }}
   9% {{ opacity: 1; transform: translate(0, {f(-lift)}px) scale(1.05); animation-timing-function: ease-in; }}
-  33.75% {{ transform: translate({f(sx)}px, {f(-lift)}px) scale(1.05); animation-timing-function: ease-out; }}
+  {turn}
   61.5%, 86.5% {{ opacity: 1; transform: translate({f(gx)}px, {f(gy)}px) scale({k:.4f}); }}
   100% {{ opacity: 0; transform: translate({f(gx)}px, {f(gy)}px) scale({k:.4f}); }}
 }}''')

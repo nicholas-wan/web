@@ -9,6 +9,7 @@
 // assets/css/internship-peek.css. Phones (<=736px) see the phone svg; wider
 // screens the desktop one; the hidden one never renders or animates.
 const fs = require('fs'); const path = require('path');
+const details = require('../internship-details.cjs');
 const root = path.join(__dirname, '..', '..', '..');
 const SCENES = [['shopee', 'sp-brand'], ['league', 'league-brand-scene'], ['league-ab', 'lgab-scene']];
 let page = fs.readFileSync(path.join(root, 'experience.html'), 'utf8');
@@ -28,7 +29,7 @@ for (const [dir, cls] of SCENES) {
   const at = page.indexOf(`<svg class="${cls}"`);
   if (at < 0) throw new Error(`no desktop svg.${cls} in experience.html`);
   const end = close(page, at);
-  page = page.slice(0, end) + svg + page.slice(end);
+  page = page.slice(0, end) + details(svg, dir, true) + page.slice(end);
   css += `\n/* ${dir} */\n` + fs.readFileSync(path.join(__dirname, dir, 'scene-m.css'), 'utf8').replace(/\r\n/g, '\n').trim() + '\n';
 }
 fs.writeFileSync(path.join(root, 'experience.html'), page);

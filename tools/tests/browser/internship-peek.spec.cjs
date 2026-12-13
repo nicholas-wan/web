@@ -73,6 +73,11 @@ test('internship peeks: hover previews, click pins, focus drops a foreign pin, E
  // the phone, the classifier's route is drawn to its leaf, and the flag is
  // pinned to the photo.
  await expect(league.locator('svg.league-brand-scene:not(.league-brand-scene--m) .lg-bar')).toHaveCount(3);
+ for(const scene of await league.locator('svg.league-brand-scene').all()){
+  await expect(scene.locator('.lg-keys text')).toHaveText(['Photo','Bio','Interests']);
+  await expect(scene.locator('.lg-beams path')).toHaveCount(3);
+  await expect(scene.locator('.lg-beams path').first()).toHaveCSS('opacity','0');
+ }
  for(const link of await league.locator('svg.league-brand-scene:not(.league-brand-scene--m) .lg-link').all())await expect(link).toHaveCSS('stroke-dashoffset','0px');
  for(const frame of await league.locator('svg.league-brand-scene:not(.league-brand-scene--m) .lg-frame').all())await expect(frame).toHaveCSS('opacity','0');
  await expect(league.locator('svg.league-brand-scene:not(.league-brand-scene--m) .lg-route')).toHaveCSS('stroke-dashoffset','0px');
@@ -98,6 +103,8 @@ test('internship peeks: hover previews, click pins, focus drops a foreign pin, E
  await expect(shopee.locator('svg.sp-brand:not(.sp-brand--m) .sp-crop')).toHaveCSS('opacity','1');
  await expect(shopee.locator('svg.sp-brand:not(.sp-brand--m) .sp-slot')).toHaveCount(3);
  for(const svg of ['svg.sp-brand:not(.sp-brand--m)','svg.sp-brand--m']){
+  await expect(shopee.locator(svg+' .sp-write')).toHaveCount(4);
+  await expect(shopee.locator(svg+' .sp-complete')).toHaveCSS('opacity','1');
   await expect(shopee.locator(svg+' .sp-word')).toHaveText(['Sepatu','Lari','Pria']);
   await expect(shopee.locator(svg+' .sp-code')).toHaveText(['ID','ID','ID','ID']);
   await expect(shopee.locator(svg+' .sp-stack rect')).toHaveCount(4);
@@ -126,6 +133,11 @@ test('internship peeks: hover previews, click pins, focus drops a foreign pin, E
  const words=await ab.locator('svg.lgab-scene:not(.lgab-scene--m) text').allTextContents();
  expect(words).toEqual(expect.arrayContaining(['Match rate by design','How likely','Match rate','A · Border','B · Badge','Most compatible']));
  expect(words.join(' ')).not.toMatch(/\bCI\b|Ship|better|confidence|\d+%/);
+ for(const scene of await ab.locator('svg.lgab-scene').all()){
+  const story=await scene.evaluate(s=>s.getAttribute('aria-label')+' '+s.textContent);
+  expect(story).not.toMatch(/significan|winner|is higher/i);
+  await expect(scene.locator('.lgab-peak')).toHaveCount(2);
+ }
  await expect(ab.locator('svg.lgab-scene:not(.lgab-scene--m) .lgab-badge')).toHaveCount(2);
  await expect(ab.locator('svg.lgab-scene:not(.lgab-scene--m) .lgab-hill')).toHaveCount(2);
  const peaks=await ab.locator('svg.lgab-scene:not(.lgab-scene--m) .lgab-hill').evaluateAll(hs=>hs.map(h=>h.getBoundingClientRect()));
@@ -146,6 +158,17 @@ test('internship peeks: hover previews, click pins, focus drops a foreign pin, E
   const t=root.querySelector('svg.lgab-scene:not(.lgab-scene--m) '+sel+k).getAnimations()[0].effect.getTiming();return [t.delay,t.duration,t.easing].join();
  })));
  for(const arm of timing)expect(new Set(arm).size).toBe(1);
+ // The phones and their explanation move together as the chart appears.
+ const offsets=await ab.locator('.lgab-scene:not(.lgab-scene--m)').evaluate(svg=>{
+  const pair=svg.querySelector('.lgab-pair'), note=svg.querySelector('.lgab-d-note-1');
+  const centre=el=>{const r=el.getBoundingClientRect();return r.x+r.width/2;};
+  const tracks=svg.getAnimations({subtree:true});
+  return [800,1080,1320,1600].map(time=>{
+   tracks.forEach(a=>{a.pause();a.currentTime=time;});
+   return Math.abs(centre(pair)-centre(note));
+  });
+ });
+ for(const offset of offsets)expect(offset).toBeLessThan(3);
  await page.emulateMedia({reducedMotion:'reduce'});
  await ab.dispatchEvent('mouseleave');
  await page.keyboard.press('Escape');
