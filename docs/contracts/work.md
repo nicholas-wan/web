@@ -1,5 +1,7 @@
 # Work contracts
 
+- 14 Dec 2026. Centre manual detection choices and walkthrough opens or replays below the sticky navigation. Keep the controls with the scene when they fit. Internship entries retain their whole-entry preference within that same available space. Hover, pause and automatic rotation leave the scroll position alone.
+
 - 13 Dec 2026. In the mobile threat hunt, make Next the primary action with a teal surface and right arrow. Keep Back and playback secondary. Done uses the same button without the arrow and closes the walkthrough.
 
 The Work page: case studies, anomaly charts, internship peeks and the Agentic AI glance chart.

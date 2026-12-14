@@ -793,3 +793,63 @@ test('companies lead internship rows and Shopee matches one League tile',async({
   expect(tiles[1],String(width)).toEqual(tiles[2]);
  }
 });
+
+for (const [width,height] of [[390,844],[1366,900]]) {
+ test('Work chart choices centre smoothly from three positions at '+width,async({browser})=>{
+  const phone=width<737;
+  const page=await browser.newPage({viewport:{width,height},isMobile:phone,hasTouch:phone,reducedMotion:'no-preference'});
+  await page.goto('/work');
+  await page.evaluate(()=>document.fonts.ready);
+  const row=page.locator('.anomaly-peek');
+  for(const [name,start] of [['series',.84],['graph',.16],['site',.5]]){
+   const button=row.locator('[data-peek="'+name+'"]');
+   await button.evaluate((el,start)=>{
+    const b=el.getBoundingClientRect();
+    scrollBy(0,b.top+b.height/2-innerHeight*start);
+    window.positions=[scrollY];
+    window.onscroll=()=>window.positions.push(scrollY);
+   },start);
+   if(phone) await button.tap(); else await button.click();
+   await expect.poll(()=>row.evaluate(el=>{
+    const b=el.getBoundingClientRect();
+    const inset=parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop)||0;
+    return Math.abs((b.top+b.bottom-innerHeight-inset)/2);
+   })).toBeLessThan(8);
+   const ys=await page.evaluate(()=>window.positions);
+   const direction=Math.sign(ys.at(-1)-ys[0]);
+   expect(new Set(ys).size).toBeGreaterThan(2);
+   for(let i=1;i<ys.length;i++) expect((ys[i]-ys[i-1])*direction).toBeGreaterThanOrEqual(-1);
+  }
+  await page.close();
+ });
+}
+
+for (const [width,height] of [[390,844],[1366,900]]) {
+ test('Work scenes settle consistently from high, middle and low at '+width,async({browser})=>{
+  const phone=width<737;
+  const page=await browser.newPage({viewport:{width,height},isMobile:phone,hasTouch:phone,reducedMotion:'no-preference'});
+  for(const company of ['agentic','shopee','league','league-ab']){
+   const root=peek(page,company);
+   const button=company==='agentic'&&!phone ? root.locator('.ag-seek').nth(1) : chip(root);
+   const landings=[];
+   for(const start of [.16,.5,.84]){
+    await page.goto('/work');
+    await page.evaluate(()=>document.fonts.ready);
+    await button.evaluate((el,start)=>{
+     const b=el.getBoundingClientRect();
+     scrollBy(0,b.top+b.height/2-innerHeight*start);
+    },start);
+    await page.waitForTimeout(300);
+    if(phone) await button.tap(); else await button.click();
+    await expect(card(root)).toBeVisible();
+    await page.waitForTimeout(1200);
+    const box=await card(root).boundingBox();
+    expect(box.y,company).toBeGreaterThanOrEqual(phone?0:55);
+    expect(box.y+box.height,company).toBeLessThanOrEqual(height);
+    landings.push(Math.round(box.y));
+   }
+   expect(Math.max(...landings)-Math.min(...landings),company+' '+landings).toBeLessThan(10);
+  }
+  await page.close();
+ });
+}

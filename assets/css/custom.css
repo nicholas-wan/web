@@ -149,36 +149,26 @@
   opacity: 1 !important;
 }
 
-/* Mobile uses one viewport: the photo and text settle while the scene enters,
+/* On phones the photo and text settle as the scene enters,
    then the following cards move immediately with the next scroll. */
 @media screen and (max-width: 736px) {
-  /* The scene was one viewport tall with its copy centred, which left 60 to
-     140px of blank sheet between the bio and the links (103px at 390x844).
-     Since 17 Nov 2026 it ends --cut sooner and its centring starts --cut
-     lower, so the heading, photo and bio sit exactly where they did at every
-     scroll position and only the space under the bio shrinks (51px at
-     390x844). --cut estimates the spare from the photo's 39svh width (52svh
-     tall) and about 205px of heading and bio; it is 0 on short phones, so
-     nothing can overlap. */
+  /* The stage supplies the whole gap above About, including on tall phones. */
+  #main.homepage > .post.featured {
+    padding-top: 0;
+  }
+
   .intro-swipe {
-    --cut: max(0px, 24svh - 150px);
     height: auto;
     margin-bottom: 0;
   }
 
-  /* Mobile scene (10 Nov 2026): the cluster is centred in the scene, so the
-     spare height splits above the opening and below the copy. Bottom-anchored,
-     all of it sat above "About me" as one blank band. game.js scrubs from the
-     photo's settled top wherever that is. Inside the cluster the rhythm is
-     fixed: 1.25rem heading→photo, 1rem photo→text. */
   .intro-swipe__stage {
     position: relative;
     top: auto;
     box-sizing: border-box;
     height: auto;
-    min-height: calc(100svh - var(--cut));
-    padding-top: var(--cut);
-    justify-content: center;
+    min-height: 0;
+    padding-block: clamp(1rem, 3.5svh, 2rem) 2.5rem;
     /* Out to the sheet's edges by the 1rem the head and row pad back in, so
        the opening, photo and copy share the cards' left edge and the photo's
        shadow still has room inside the stage's clip. */
@@ -238,9 +228,6 @@
     text-align: left;
   }
 
-  .intro-swipe.is-static .intro-swipe__stage {
-    min-height: 0;
-  }
 }
 
 /* The desktop bio and project links share the viewport below the docked navigation. */

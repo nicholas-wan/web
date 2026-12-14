@@ -114,7 +114,7 @@
       if (r.sync !== sync) return;
       r.sync = null;
       control.textContent = 'Replay';
-      control.onclick = () => play(r, true);
+      control.onclick = () => { play(r, true); reveal(r); };
     };
     sync();
   }
@@ -169,7 +169,10 @@
       seek.type = 'button';
       seek.className = 'ag-seek';
       seek.setAttribute('aria-label', 'Replay from ' + title.lastChild.textContent);
-      seek.onclick = () => play(r, true, parseFloat(step.style.getPropertyValue('--delay')) * 1000);
+      seek.onclick = () => {
+        play(r, true, parseFloat(step.style.getPropertyValue('--delay')) * 1000);
+        reveal(r);
+      };
       title.append(seek);
     });
     // The page can suppress animation until its loading class clears.
@@ -286,12 +289,12 @@
         return a;
       } else done();
     },
-    frame(spans, native) {
+    frame(spans, native, inset = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0) {
       zoom.stop();
       const vv = window.visualViewport;
       if (vv && vv.scale > 1.05) return;
-      const vh = vv ? vv.height : innerHeight, fit = spans.find(([t, b]) => b - t <= vh - 8);
-      const by = Math.round(fit ? (fit[0] + fit[1]) / 2 - vh / 2 : spans[spans.length - 1][0] - 16);
+      const vh = (vv ? vv.height : innerHeight) - inset, fit = spans.find(([t, b]) => b - t <= vh - 8);
+      const by = Math.round(fit ? (fit[0] + fit[1]) / 2 - vh / 2 - inset : spans[spans.length - 1][0] - inset - 16);
       if (Math.abs(by) < 8) return;
       const y = scrollY + by, stops = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
       if (motion.matches) { scrollTo(0, y); return; }
@@ -322,6 +325,12 @@
     } };
   let at = '';
   addEventListener('mousemove', e => { const k = e.clientX + ' ' + e.clientY; if (k !== at) { at = k; zoom.lock = false; } }, { passive: true });
+  // Only explicit chart choices move the page. Rotation and hover stay put.
+  document.querySelector('.anomaly-peek')?.addEventListener('click', e => {
+    if (!e.target.closest('[data-peek]')) return;
+    const { top, bottom } = e.currentTarget.getBoundingClientRect();
+    zoom.frame([[top, bottom]], touch.matches);
+  });
   if (!roots.length) return;
 
   // `swap`: another card in the same row is opening in its place.
@@ -354,15 +363,18 @@
   // section in the center of the screen"), else the call to action, chips
   // and card, else the card, measured at the card's final height.
   function reveal(r) {
-    const c = card(r), grow = (r.finalHeight || c.offsetHeight) - c.offsetHeight, cardBottom = layoutTop(c) + c.offsetHeight + grow;
-    if (r.handoff && phone.matches) {
-      const y = chip(r).getBoundingClientRect().top;
-      if (y < 0 || cardBottom > innerHeight - 12) zoom.frame([[y, cardBottom]], true);
+    const c = card(r), top = layoutTop(c);
+    const grow = r.grow?.playState === 'running' ? r.finalHeight - c.offsetHeight : 0;
+    const cardBottom = top + c.offsetHeight + grow;
+    if (r.handoff) {
+      const button = chip(r);
+      const y = button.offsetHeight ? button.getBoundingClientRect().top : top;
+      zoom.frame([[y, cardBottom], [top, cardBottom]], touch.matches);
       return;
     }
     const art = r.closest('.case-study'), hint = art && art.querySelector('.internship-demo-hint');
     const a = (art || chip(r)).getBoundingClientRect();
-    const top = c.getBoundingClientRect().top, bottom = Math.max(cardBottom, chip(r).getBoundingClientRect().bottom);
+    const bottom = Math.max(cardBottom, chip(r).getBoundingClientRect().bottom);
     zoom.frame([[a.top, Math.max(a.bottom + grow, cardBottom)], [Math.min((hint || chip(r)).getBoundingClientRect().top, top), bottom], [top, cardBottom]], touch.matches);
   }
   function open(r) {
@@ -416,8 +428,7 @@
   }
 
   // Docked: the card unfolds below its chip (its margin with it, so its final
-  // top is measured first) and the page eases only as far as its foot needs,
-  // never taking the chip above 88px. A fold from past the chip brings it back.
+  // top is measured first). A fold from past the chip brings it back.
   function dockOpen(r) {
     r.dismissed = false;
     const c = card(r);
@@ -429,6 +440,7 @@
     c.classList.add('is-open');
     const top = zoom.top(c), g = zoom.grow(c, chip(r), true, 0);
     r.grow = g.a;
+    r.finalHeight = g.h;
     dock = r;
     chip(r).setAttribute('aria-expanded', 'true');
     breathe();
@@ -436,9 +448,8 @@
     loop(r);
     requestAnimationFrame(() => {
       if (dock !== r) return;
-      const vv = window.visualViewport, vh = vv ? vv.height : innerHeight;
-      const by = Math.min(top + g.h + 24 - vh, chip(r).getBoundingClientRect().top - 88);
-      if (by > 8) zoom.frame([[by + vh / 2 - 1, by + vh / 2 + 1]]);
+      const bottom = top + g.h;
+      zoom.frame([[chip(r).getBoundingClientRect().top, bottom], [top, bottom]]);
     });
   }
   function dockClose(r) {
@@ -456,7 +467,7 @@
     if (back && !gone) de.overflowAnchor = 'none';
     requestAnimationFrame(() => {
       const t = chip(r).getBoundingClientRect().top;
-      if (back && dock !== r) zoom.frame([[t - 121 + innerHeight / 2, t - 119 + innerHeight / 2]]);
+      if (back && dock !== r) zoom.frame([[t - 121 + innerHeight / 2, t - 119 + innerHeight / 2]], false, 0);
     });
     r.grow = zoom.shut(c, false, !gone, late => {
       de.overflowAnchor = '';

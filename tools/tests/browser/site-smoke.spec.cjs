@@ -179,11 +179,7 @@ test('desktop Home leaves short wheel movements alone in both directions', async
   expect(second).toBeGreaterThan(0);
 });
 
-// 10 Nov 2026 (owner: "the index page is kind of weird now"): the phone About cluster is centred in
-// its one-viewport scene; bottom-anchored, all the spare height was one blank band above "About me".
-// Since 17 Nov 2026 the scene ends --cut sooner and centres from --cut lower, so the cluster still sits
-// in the middle of the first viewport and only the space under the bio shrinks.
-test('phone About is centred in its scene with a 3:4 photo', async ({ browser }) => {
+test('phone About starts close to the top with a 3:4 photo', async ({ browser }) => {
   for (const [width, height] of [[390, 844], [390, 664], [320, 568]]) {
     const context = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true, reducedMotion: 'no-preference' });
     const page = await context.newPage();
@@ -197,16 +193,11 @@ test('phone About is centred in its scene with a 3:4 photo', async ({ browser })
       const head = document.querySelector('.intro-swipe__head').getBoundingClientRect();
       const copy = document.querySelector('.intro-swipe__text').getBoundingClientRect();
       const photo = document.querySelector('.intro-swipe__photo img').getBoundingClientRect();
-      const cut = parseFloat(getComputedStyle(document.querySelector('.intro-swipe__stage')).paddingTop);
-      return { cut, height: scene.height, vh: innerHeight, middle: (head.top + copy.bottom) / 2 - scene.top, above: head.top - scene.top - cut, below: scene.bottom - copy.bottom, ratio: photo.width / photo.height, left: photo.left, right: photo.right, vw: innerWidth };
+      return { above: head.top - scene.top, below: scene.bottom - copy.bottom, ratio: photo.width / photo.height, left: photo.left, right: photo.right, vw: innerWidth };
     });
-    expect(frame.cut).toBeGreaterThanOrEqual(0);
-    expect(Math.abs(frame.height - (frame.vh - frame.cut))).toBeLessThan(1);
-    // The cluster's middle is the first viewport's, as when the scene was a whole viewport.
-    expect(Math.abs(frame.middle - frame.vh / 2)).toBeLessThan(2);
-    expect(frame.above).toBeGreaterThanOrEqual(0);
-    expect(frame.below).toBeGreaterThanOrEqual(0);
-    expect(Math.abs(frame.above - frame.below)).toBeLessThan(4);
+    expect(frame.above).toBeGreaterThanOrEqual(14);
+    expect(frame.above).toBeLessThanOrEqual(33);
+    expect(frame.below).toBeGreaterThanOrEqual(30);
     expect(Math.abs(frame.ratio - 0.75)).toBeLessThan(0.01);
     expect(frame.left).toBeGreaterThanOrEqual(0);
     expect(frame.right).toBeLessThanOrEqual(frame.vw);
@@ -1033,6 +1024,9 @@ test('The phone About link scrolls smoothly and keeps native Back navigation', a
   await expect(page).toHaveURL(/#about-me$/);
   await expect(page.locator('html')).toHaveCSS('scroll-behavior', 'smooth');
   await expect.poll(() => about.evaluate(el => Math.abs(el.getBoundingClientRect().top))).toBeLessThan(2);
+  const heading = await page.locator('.intro-swipe__head').boundingBox();
+  expect(heading.y).toBeGreaterThan(20);
+  expect(heading.y).toBeLessThan(36);
   await page.goBack();
   await expect.poll(() => page.evaluate(() => scrollY)).toBeLessThan(2);
 });

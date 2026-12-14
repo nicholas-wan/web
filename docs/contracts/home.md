@@ -1,5 +1,7 @@
 # Home contracts
 
+- 14 Dec 2026. On phones, the About heading sits 3.5svh from the top, bounded by 1 and 2rem. Size the scene to its contents and leave 2.5rem after the bio. Keep native fragment scrolling and the desktop composition.
+
 The homepage: hero, lens and sonar, About and the section cards.
 
 - 13 Dec 2026. Keep the Home hero on its dedicated Archivo and Merriweather cuts. The italic face only sets Wan. See the README font instructions before changing the character set. At 390 and 1440px, both cuts rendered the same hero pixels as the larger faces in Chromium and WebKit.
@@ -36,10 +38,8 @@ Part of the site's behaviour contracts: recorded UX decisions that are intention
 - Homepage trigger: 180ms visible hold. Experience: observers arm 150ms after `DOMContentLoaded` (`PAGE_REVEAL_DELAY_MS`), then 70% of the Outcome row visible for the same hold; leaving cancels.
 - Never tie either trigger to image `load`.
 - Keep the intro stacking fix (load fade can cover the hero) when changing hero layers or entrances.
-- Phones: the About cluster (opening, photo, copy) is centred in the scene; `game.js` reads swipe progress from the photo's settled top, wherever it is.
+- On phones, `game.js` reads swipe progress from the photo's settled top, wherever it is.
   - 10 Nov 2026 (owner: "the index page is kind of weird now"): it was bottom-anchored, which put all the spare height above "About me" as one blank band (about 250px at 390×844). The photo has one size rule, `width: min(100%, 39svh)` (52svh tall at 3:4), never two caps, and the stage reaches 1rem past the column each side so the opening, photo and copy share the cards' left edge. Measured at 390×844: 251px above the opening → 114px above and 115px below; photo 266×354 → 302×403.
-- Phones: scene is one `svh` less `--cut`, not sticky, settling at the About top so the links follow the next scroll.
-  - 17 Nov 2026 (owner: "Build B"): the whole-viewport scene left 61 to 137px of blank sheet under the bio (103px at 390×844). It now ends `--cut: max(0px, 24svh - 150px)` sooner and its centring starts `--cut` lower (the stage's `min-height: calc(100svh - var(--cut))` and `padding-top: var(--cut)`), so the heading, photo and bio sit exactly where they did at every scroll position, the hero-to-sheet glide lands on the same scroll, and only the space under the bio shrinks: 51px at 390×844, 48 to 64px from 360×640 to 430×932. `--cut` is 0 on short phones, so nothing can overlap; reduced motion's static scene keeps no `min-height`.
 - About scroll, 13 Dec 2026. Keep the horizontal position of the photo and copy fixed throughout the scroll. The album settles vertically over 12px. The bio moves up to 24px on desktop and 12px on phones. Both ease with the visible fraction of the untransformed figure so reversing a scroll retraces the same path. No pin, scroll snapping or artificial travel.
 - Home ends with links to Work, Projects and Personal. Omit the extra Next section link to Work here.
 - Home links, 12 Dec 2026. Use small single-colour teal marks, light rules, and descriptions aligned with their titles. A split ring and diamond echo EDEN. Projects and Personal reuse the code and heart shapes in the header. Keep titles aligned from 737px and stack the links below that. Hover and focus accent the label and arrow, and the mark moves once (13 Dec 2026). Arrows stay beside desktop titles and sit at the end of each phone row. Keep the Travel link with the bio.
