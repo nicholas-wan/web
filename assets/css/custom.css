@@ -4347,6 +4347,10 @@ header.major .travel-journal__stats {
 /* One gesture per hover. Transitions also let an interrupted gesture
    ease back from its current pose. */
 .mark-hairs { opacity: 0; stroke-width: 1.25; }
+@media (max-width: 736px) and (prefers-reduced-motion: no-preference) {
+  .home-preview path { transform-box: view-box; transform-origin: center; }
+  .home-preview .mark-slash { stroke-dasharray: 1; }
+}
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .home-preview :is(path, g) { transform-box: view-box; transform-origin: center; }
   .mark-scope { transition: translate var(--motion-standard) ease; }

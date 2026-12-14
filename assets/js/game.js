@@ -42,6 +42,7 @@
   ready(function () {
     initIntroFade();
     initIntroSwipe();
+    initLinkIcons();
     initAlbum();
     initHeroBurst();
     initKonami();
@@ -61,6 +62,48 @@
       return function () { intro.classList.toggle('hidden', hidden); };
     });
     queueFrame();
+  }
+
+  // One pass each time the phone links come into view. Leave the links
+  // themselves at rest, so a tap always lands on the same target.
+  function initLinkIcons() {
+    const links = document.querySelector('.homepage-links');
+    if (!links || !links.animate || !window.IntersectionObserver) return;
+    const enabled = matchMedia('(max-width: 736px) and (prefers-reduced-motion: no-preference)');
+    let tracks = [], visible = 0;
+    function update() {
+      if (!enabled.matches || !visible) {
+        tracks.forEach(track => track.cancel());
+        tracks = [];
+        return;
+      }
+      if (tracks.length || visible < .9 || document.hidden) return;
+      function move(name, step, frames) {
+        const part = links.querySelector('.mark-' + name);
+        if (!part) return;
+        frames.easing = 'ease-in-out';
+        tracks.push(part.animate(frames, {
+          delay: 350 + step * 1850, duration: 1500
+        }));
+      }
+      move('hairs', 0, {
+        opacity: [0, 1, 1, 0],
+        strokeDasharray: ['0 5.5', '5.5 0', '5.5 0', '0 5.5'],
+        strokeDashoffset: [-2.75, 0, 0, -2.75]
+      });
+      move('ring', 0, { transform: ['none', 'scale(1.06)', 'scale(.96)', 'none'] });
+      move('core', 0, { transform: ['none', 'scale(.74)', 'scale(.74)', 'none'] });
+      move('left', 1, { transform: ['none', 'translateX(-2px)', 'translateX(-2px)', 'none'] });
+      move('right', 1, { transform: ['none', 'translateX(2px)', 'translateX(2px)', 'none'] });
+      move('slash', 1, { strokeDashoffset: [0, 0, .9, 0, 0] });
+      move('heart', 2, { transform: ['none', 'scale(1.16)', 'scale(1.02)', 'scale(1.1)', 'none'] });
+    }
+    new IntersectionObserver(([entry]) => {
+      visible = entry.intersectionRatio;
+      update();
+    }, { threshold: [0, .9] }).observe(links);
+    enabled.addEventListener('change', update);
+    document.addEventListener('visibilitychange', update);
   }
 
   /* Animate the portrait and bio from their positions in the viewport. */

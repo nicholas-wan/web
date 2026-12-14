@@ -1083,3 +1083,29 @@ test('Selected work opens with the whole mobile header and one walkthrough targe
     }
   }
 });
+
+test('phone link icons take turns once in view and stop for reduced motion', async ({ browser }) => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'no-preference' });
+  await page.goto(BASE + '/index');
+  const links = page.locator('.homepage-links');
+  const count = () => links.evaluate(el => el.getAnimations({ subtree: true }).length);
+  expect(await count()).toBe(0);
+  await page.locator('.hero-about').tap();
+  await expect.poll(count).toBeGreaterThan(0);
+  const result = await links.evaluate(el => {
+    const tracks = el.getAnimations({ subtree: true });
+    tracks.forEach(a => a.pause());
+    const icons = [...el.querySelectorAll('.home-preview')];
+    return [0, 1100, 2950, 4425, 5600].map(t => {
+      tracks.forEach(a => { a.currentTime = t; });
+      return icons.map(icon => [...icon.querySelectorAll('path')].some(part => {
+        const s = getComputedStyle(part);
+        return s.transform !== 'none' || parseFloat(s.strokeDashoffset) !== 0 || (part.matches('.mark-hairs') && +s.opacity > 0);
+      }));
+    });
+  });
+  expect(result).toEqual([[false,false,false],[true,false,false],[false,true,false],[false,false,true],[false,false,false]]);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect.poll(count).toBe(0);
+  await page.close();
+});

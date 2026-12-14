@@ -1,5 +1,7 @@
 # Home contracts
 
+- On phones, once 90% of the three links are visible, animate the target, brackets and heart in order. Each gesture lasts 1.5 seconds with a 350ms pause. Replay only after the links have fully left the viewport. Leave the text still, honour reduced motion and retain desktop hover.
+
 - 14 Dec 2026. On phones, the About heading sits 3.5svh from the top, bounded by 1 and 2rem. Let the three section links follow the bio directly. On phones, reserve room for the bio and all three links before sizing the album. Crop within the frame up to 52svh high, with a 150px floor to protect the photo controls. Allow scrolling when space runs out. Keep the original 3:4 desktop portrait with 2rem below it. Travel remains available in navigation and through the album captions. Keep native fragment scrolling and the desktop composition.
 
 The homepage: hero, lens and sonar, About and the section cards.
