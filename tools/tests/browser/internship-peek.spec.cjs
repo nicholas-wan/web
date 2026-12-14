@@ -801,11 +801,21 @@ for (const [width,height] of [[390,844],[1366,900]]) {
   await page.goto('/work');
   await page.evaluate(()=>document.fonts.ready);
   const row=page.locator('.anomaly-peek');
+  // Native smooth scrolling can coalesce into a single event on headless
+  // Windows. Record the browser request as well as the observed positions.
+  if(phone) await page.evaluate(()=>{
+   const scroll=window.scrollTo.bind(window);
+   window.scrollTo=(...args)=>{
+    if(args[0]?.behavior==='smooth') window.smoothTarget=args[0].top;
+    return scroll(...args);
+   };
+  });
   for(const [name,start] of [['series',.84],['graph',.16],['site',.5]]){
    const button=row.locator('[data-peek="'+name+'"]');
    await button.evaluate((el,start)=>{
     const b=el.getBoundingClientRect();
     scrollBy(0,b.top+b.height/2-innerHeight*start);
+    window.smoothTarget=null;
     window.positions=[scrollY];
     window.onscroll=()=>window.positions.push(scrollY);
    },start);
@@ -815,9 +825,16 @@ for (const [width,height] of [[390,844],[1366,900]]) {
     const inset=parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop)||0;
     return Math.abs((b.top+b.bottom-innerHeight-inset)/2);
    })).toBeLessThan(8);
-   const ys=await page.evaluate(()=>window.positions);
+   const startY=await page.evaluate(()=>window.positions[0]);
+   if(phone){
+    const target=await page.evaluate(()=>window.smoothTarget);
+    expect(target).toBeGreaterThan(0);
+    expect(Math.abs(target-startY)).toBeGreaterThan(8);
+    await expect.poll(()=>page.evaluate(()=>scrollY)).toBeCloseTo(target,0);
+   }
+   const ys=await page.evaluate(()=>[...window.positions,scrollY]);
+   if(!phone) expect(new Set(ys).size).toBeGreaterThan(2);
    const direction=Math.sign(ys.at(-1)-ys[0]);
-   expect(new Set(ys).size).toBeGreaterThan(2);
    for(let i=1;i<ys.length;i++) expect((ys[i]-ys[i-1])*direction).toBeGreaterThanOrEqual(-1);
   }
   await page.close();
