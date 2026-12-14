@@ -492,11 +492,14 @@ test('header artwork responds once per hover or press, respects reduced motion a
   await page.setViewportSize({width: 390, height: 844});
   await page.locator('#navPanelToggle').click();
   expect(await pressArtwork(page.locator('#navPanel [data-icon=projects]'))).toBe(4);
-  expect(await pressArtwork(page.locator('#navPanel .mail-flap').locator('..'))).toBeGreaterThan(1);
+  await expect(page.locator('#navPanel .icons')).toHaveCount(0);
+  await expect(page.locator('#footer a[href^="mailto:"]')).toBeVisible();
   await page.emulateMedia({reducedMotion:'reduce'});
   expect(await pressArtwork(page.locator('#navPanel [data-icon=travel]'))).toBe(0);
-  expect(await pressArtwork(page.locator('#navPanel .github-tail').locator('..'))).toBe(0);
   expect(await pressArtwork(page.locator('#header .site-mark'))).toBe(0);
+  await page.setViewportSize({width: 1366, height: 844});
+  await expect(page.locator('#nav .icons a')).toHaveCount(3);
+  expect(await pressArtwork(page.locator('#nav .github-tail').locator('..'))).toBe(0);
 });
 
 test('pages paint from inline styles and the phone menu follows its link at once', async ({ page }) => {

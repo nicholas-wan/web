@@ -16,6 +16,7 @@ const groups = {
 		['Pre-wedding', '25 photos', 'prewed', 'images/personal/prewed/0064-min-480.webp']
 	]],
 	travel: ['Explore', [
+		['Animated journals', '10 trips, newest first', 'travel#demo-timeline', 'M4 4h16v16H4z M10 9l5 3-5 3z'],
 		['Trip map', 'Trips by region', 'travel#demo-map', 'M3 6 9 3l6 3 6-3v15l-6 3-6-3-6 3zm6-3v15m6-12v15'],
 		['Photo search', 'By place or subject', 'travel#demo-find', 'M17.5 10.5a7 7 0 1 1-14 0 7 7 0 1 1 14 0M16 16l5 5']
 	]]
@@ -124,7 +125,7 @@ export function fill(panel, key) {
 	title.className = 'nav-topic';
 	function overview() {
 		if (panel === pop) return;
-		const labels = {work:'View all work', projects:'All projects', personal:'Timeline', travel:'All journals'};
+		const labels = {work:'View all work', projects:'All projects', personal:'Timeline', travel:'Travel overview'};
 		panel.previousElementSibling.querySelectorAll('a').forEach(a => {
 			const icon = a.querySelector('.nav-icon').dataset.icon;
 			if (icon === 'index') return;
@@ -178,6 +179,10 @@ export function land() {
 		// The gallery reserves space on the wrapper while distant images are hidden.
 		const photo = document.querySelectorAll('#main img.content-image')[Number(key.slice(6)) - 1];
 		return photo?.parentElement.scrollIntoView({block:'center', behavior:'instant'});
+	}
+	if (key === 'timeline') {
+		document.querySelector('.journal-show-all[aria-pressed="true"]')?.click();
+		return document.querySelector('[data-portal="journals"]')?.click();
 	}
 	if (key === 'map') return document.querySelector('[data-portal="map"]')?.click();
 	if (key === 'find') {

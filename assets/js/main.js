@@ -381,6 +381,7 @@
 		var destination = mobile ? navPanelInner : nav;
 		if (!mobile) closePanel();
 		navContent.forEach(function(node) {
+			if (mobile && node.classList.contains('icons')) return;
 			destination.appendChild(node);
 		});
 		if (mobile) navPanelInner.querySelector('.links').after(shortcuts);
@@ -391,9 +392,6 @@
 				a.removeAttribute('role');
 			});
 		}
-		Array.prototype.forEach.call(destination.querySelectorAll('.icons, .icon'), function(icon) {
-			icon.classList.toggle('alt', mobile);
-		});
 	}
 	mobileNav.addEventListener('change', syncNavMode);
 	syncNavMode();

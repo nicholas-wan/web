@@ -21,6 +21,28 @@ test('desktop hover previews a section, follows the pointer into its menu and le
   await expect(page).toHaveURL(/\/work$/);
 });
 
+for (const width of [390,1366]) test('Travel leads with the animated journals at '+width, async ({page}) => {
+  await page.setViewportSize({width,height:844});
+  await page.goto('/work');
+  if (width < 981) {
+    await page.locator('#navPanelToggle').click();
+    await page.locator('#navPanel .links a[href="travel"]').click();
+  } else await page.locator('#nav a[href="travel"]').hover();
+  const links = page.locator('.nav-shortcuts:visible .nav-cards a');
+  await expect(links.locator('strong')).toHaveText(['Animated journals','Trip map','Photo search']);
+  await links.first().click();
+  await expect(page).toHaveURL(/\/travel#demo-timeline$/);
+  await expect(page.locator('#travel-archive-title')).toBeInViewport();
+  if (width > 980) {
+    const grid = page.locator('.journal-show-all');
+    await grid.click();
+    await expect(grid).toHaveAttribute('aria-pressed','true');
+    await page.locator('#nav .links a[href="travel"]').hover();
+    await links.first().click();
+    await expect(grid).toHaveAttribute('aria-pressed','false');
+  }
+});
+
 test('early phone taps wait for shortcuts and still navigate if loading fails', async ({page}) => {
   await page.setViewportSize({width:390,height:844});
   for (const fail of [false,true]) {
@@ -49,7 +71,7 @@ test('phone sections preview in place before choosing a page or a demo', async (
   await page.locator('#navPanelToggle').tap();
   const panel = page.locator('#navPanel');
   await expect(panel.locator('.nav-cards a')).toHaveCount(3);
-  for (const [key,count] of [['projects',4],['personal',2],['travel',2],['work',3]]) {
+  for (const [key,count] of [['projects',4],['personal',2],['travel',3],['work',3]]) {
     await panel.locator('.links a[href="'+key+'"]').tap();
     await expect(panel.locator('.nav-topic a')).toHaveAttribute('href',new RegExp('/'+key+'$'));
     await expect(panel.locator('.nav-cards a')).toHaveCount(count);
@@ -64,7 +86,7 @@ test('phone sections preview in place before choosing a page or a demo', async (
 test('phone shortcuts open demos, albums and chapter lists on demand', async ({browser}) => {
   const page = await browser.newPage({viewport:{width:320,height:568},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
   const panel = page.locator('#navPanel');
-  for (const [path,count] of [['work',3],['projects',4],['personal',2],['travel',2]]) {
+  for (const [path,count] of [['work',3],['projects',4],['personal',2],['travel',3]]) {
     await page.goto('/'+path);
     await page.locator('#navPanelToggle').tap();
     await expect(panel.locator('.links a')).toHaveCount(5);

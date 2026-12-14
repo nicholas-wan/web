@@ -5571,7 +5571,6 @@ body:not(.page-home) #wrapper.fade-in::before {
 #navPanelToggle,
 #navPanel .close,
 #navPanel .links a,
-#navPanel .icons a,
 #nav .icons a {
   display: inline-flex;
   min-width: 3rem;
@@ -5769,7 +5768,7 @@ body:not(.page-home) #wrapper.fade-in::before {
     margin: 0;
     border-bottom: 1px solid var(--shortcut-line);
   }
-  #navPanel .links li, #navPanel .icons li { margin: 0; padding: 0; border: 0; }
+  #navPanel .links li { margin: 0; padding: 0; border: 0; }
   #navPanel .links li a {
     display: flex;
     flex-direction: column;
@@ -5793,28 +5792,7 @@ body:not(.page-home) #wrapper.fade-in::before {
     color: inherit;
     box-shadow: none;
   }
-  #navPanel .icons {
-    display: flex;
-    justify-content: space-between;
-    padding: 0;
-    margin: 0;
-    border-top: 1px solid var(--shortcut-line);
-  }
   #navPanel .links:has(+ .nav-shortcuts:empty) { border: 0; margin-bottom: 14px; }
-  #navPanel .icons a {
-    min-height: 50px;
-    width: auto;
-    gap: 6px;
-    border: none;
-    color: inherit;
-    box-shadow: none;
-  }
-  #navPanel .icons a::after {
-    content: attr(aria-label);
-    font: 700 14px/1 var(--font-display);
-    text-transform: none;
-    letter-spacing: 0;
-  }
 }
 .nav-expand { display: none; }
 @media (min-width:981px) {
@@ -5920,8 +5898,8 @@ body:not(.page-home) #wrapper.fade-in::before {
   letter-spacing: 0;
 }
 #navPanel .nav-cards { min-height: 158px; }
-#navPanel [data-section="work"] .nav-cards a { min-height: 52px; padding-block: 5px; }
-#navPanel :is([data-section="personal"],[data-section="travel"]) .nav-cards { grid-template-columns: 1fr; }
+#navPanel :is([data-section="work"],[data-section="travel"]) .nav-cards a { min-height: 52px; padding-block: 5px; }
+#navPanel [data-section="personal"] .nav-cards { grid-template-columns: 1fr; }
 .nav-cards { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
 .nav-shortcuts a {
   display: flex;
@@ -5944,12 +5922,12 @@ body:not(.page-home) #wrapper.fade-in::before {
 .nav-shortcuts[popover][data-section="personal"] .nav-cards a { padding-inline: 8px; gap: 7px; }
 #navPanel [data-section="personal"] .nav-cards img { width: 80px; height: 54px; }
 #navPanel [data-section="personal"] .nav-cards a { gap: 14px; }
-[data-section="work"] .nav-cards { display: block; }
+:is([data-section="work"],[data-section="travel"]) .nav-cards { display: block; }
 .nav-entries { max-height: calc(100dvh - 240px - env(safe-area-inset-bottom)); overflow-y: auto; overscroll-behavior: contain; }
 .nav-entries img { width: 56px; height: 44px; }
 .nav-entries span { display: flex; flex-direction: column-reverse; }
 .nav-entries small { margin: 0 0 3px; font: 700 12px/1.2 var(--font-display); letter-spacing: 1px; color: var(--shortcut-accent); text-transform: uppercase; opacity: 1; }
-.nav-entries a, [data-section="work"] .nav-cards a {
+.nav-entries a, :is([data-section="work"],[data-section="travel"]) .nav-cards a {
   min-height: 48px;
   padding: 7px 0;
   gap: 12px;
@@ -5958,25 +5936,25 @@ body:not(.page-home) #wrapper.fade-in::before {
   border-top: 1px solid var(--shortcut-line);
   border-radius: 0;
 }
-.nav-shortcuts[data-section="work"] .nav-cards {
+.nav-shortcuts:is([data-section="work"],[data-section="travel"]) .nav-cards {
   overflow: hidden;
   background: var(--shortcut-card);
   border: 1px solid var(--shortcut-line);
   border-radius: 10px;
 }
-.nav-shortcuts[data-section="work"] .nav-cards a { min-height: 62px; padding: 9px 13px; }
-.nav-shortcuts[data-section="work"] .nav-cards a:first-child { border: 0; }
-.nav-shortcuts[data-section="work"] .nav-cards svg {
+.nav-shortcuts:is([data-section="work"],[data-section="travel"]) .nav-cards a { min-height: 62px; padding: 9px 13px; }
+.nav-shortcuts:is([data-section="work"],[data-section="travel"]) .nav-cards a:first-child { border: 0; }
+.nav-shortcuts:is([data-section="work"],[data-section="travel"]) .nav-cards svg {
   box-sizing: content-box;
   padding: 8px;
   border-radius: 9px;
   background: color-mix(in srgb, var(--shortcut-accent) 9%, transparent);
 }
-.nav-shortcuts[data-section="work"] .nav-cards small { font-size: 13px; }
-.nav-shortcuts[data-section="work"] .nav-cards a:hover {
+.nav-shortcuts:is([data-section="work"],[data-section="travel"]) .nav-cards small { font-size: 13px; }
+.nav-shortcuts:is([data-section="work"],[data-section="travel"]) .nav-cards a:hover {
   background: color-mix(in srgb, var(--shortcut-accent) 6%, transparent);
 }
-.nav-shortcuts > button::after, .nav-entries a::after, [data-section="work"] .nav-cards a::after {
+.nav-shortcuts > button::after, .nav-entries a::after, :is([data-section="work"],[data-section="travel"]) .nav-cards a::after {
   content: "→";
   color: var(--shortcut-accent);
   margin-left: auto;
@@ -10008,7 +9986,11 @@ html .page-projects :is(a, button):focus-visible { outline-color:#5fe0d2; }
 @keyframes portal-front{0%,100%{transform:translate(0,4px)}45%,65%{transform:translate(0,6px)}}
 .travel-atlas__layout,#travel-archive-title{scroll-margin-top:2rem}
 /* Desktop's sticky bar is 3.5rem (56px at 1440, 75px at 1920); 2rem left the heading under it. */
-@media(min-width:981px){.travel-atlas__layout,#travel-archive-title{scroll-margin-top:calc(3.5rem + 1.5rem)}}
+@media(min-width:981px){
+  .travel-atlas__layout{scroll-margin-top:calc(3.5rem + 1.5rem)}
+  #travel-archive-title{scroll-margin-top:calc(3.5rem + 1rem)}
+}
+#travel-archive-title:focus-visible{outline:2px solid #137673;outline-offset:4px;border-radius:2px}
 /* The opening shortcut owns the animated invitation; the lower phone teaser rests. */
 .travel-map-teaser.is-previewing,.travel-map-teaser.is-previewing *{animation:none!important}
 .travel-map-teaser .travel-map-teaser__route-line,.travel-map-teaser .travel-map-teaser__pin{opacity:1}.travel-map-teaser{box-shadow:none!important}
