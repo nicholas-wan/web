@@ -108,7 +108,8 @@ test('desktop About settles with the photo and cards in one frame', async ({ pag
     });
     expect(frame.top).toBeGreaterThanOrEqual(0);
     expect(frame.bottom).toBeGreaterThanOrEqual(0);
-    expect(frame.gap).toBeLessThan(80);
+    expect(frame.gap).toBeGreaterThan(20);
+    expect(frame.gap).toBeLessThan(40);
     // Centred as one cluster: the space above the photo matches the space under the cards.
     expect(Math.abs(frame.top - frame.bottom)).toBeLessThan(40);
     // The photo keeps its 3:4 shape (portrait tablets once letterboxed it inside a tall white card).
@@ -179,8 +180,8 @@ test('desktop Home leaves short wheel movements alone in both directions', async
   expect(second).toBeGreaterThan(0);
 });
 
-test('phone About starts close to the top with a 3:4 photo', async ({ browser }) => {
-  for (const [width, height] of [[390, 844], [390, 664], [320, 568]]) {
+test('phone About fits the album, bio and all three links', async ({ browser }) => {
+  for (const [width, height] of [[390, 844], [390, 664], [320, 568], [360, 640], [430, 932]]) {
     const context = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true, reducedMotion: 'no-preference' });
     const page = await context.newPage();
     await page.goto(BASE + '/index');
@@ -193,12 +194,18 @@ test('phone About starts close to the top with a 3:4 photo', async ({ browser })
       const head = document.querySelector('.intro-swipe__head').getBoundingClientRect();
       const copy = document.querySelector('.intro-swipe__text').getBoundingClientRect();
       const photo = document.querySelector('.intro-swipe__photo img').getBoundingClientRect();
-      return { above: head.top - scene.top, below: scene.bottom - copy.bottom, ratio: photo.width / photo.height, left: photo.left, right: photo.right, vw: innerWidth };
+      const links = document.querySelector('.homepage-links').getBoundingClientRect();
+      return { above: head.top - scene.top, below: scene.bottom - copy.bottom,
+        height: photo.height, gap: links.top - copy.bottom, remaining: innerHeight - links.bottom,
+        left: photo.left, right: photo.right, vw: innerWidth };
     });
     expect(frame.above).toBeGreaterThanOrEqual(14);
     expect(frame.above).toBeLessThanOrEqual(33);
-    expect(frame.below).toBeGreaterThanOrEqual(30);
-    expect(Math.abs(frame.ratio - 0.75)).toBeLessThan(0.01);
+    expect(frame.below).toBeGreaterThanOrEqual(6);
+    expect(frame.below).toBeLessThan(10);
+    expect(frame.height).toBeGreaterThanOrEqual(149);
+    expect(frame.gap).toBeGreaterThanOrEqual(12);
+    expect(frame.remaining).toBeGreaterThanOrEqual(4);
     expect(frame.left).toBeGreaterThanOrEqual(0);
     expect(frame.right).toBeLessThanOrEqual(frame.vw);
     await context.close();
@@ -603,7 +610,7 @@ test('About album keeps the portrait frame and supports both arrows', async ({ p
   await expect(album.locator('.album-caption')).toHaveText('Ine · 2025');
   await next.press('ArrowRight');
   await expect(album.locator('.album-caption')).toHaveText('Japan · 2025');
-  await expect(page.locator('.about-journals')).toHaveAttribute('href', 'travel');
+  await expect(page.locator('.aboutblock a')).toHaveCount(0);
 });
 
 test('the About album dissolves between photos, follows a swipe, and swaps at once under reduced motion', async ({ browser, browserName }) => {
@@ -774,8 +781,7 @@ test('home has three links in nav order, arriving as one block', async ({ page }
 });
 
 // 17 Nov 2026: the links' type is capped, so it no longer grows with the base-size step above
-// 1680px (titles were 23.9px at 1920), and the phone scene leaves about 51px under the bio
-// (103px at 390x844 when the scene was a whole viewport).
+// 1680px (titles were 23.9px at 1920).
 test('home links keep capped type, and phones leave a short gap under the bio', async ({ browser }) => {
   for (const [width, height, title, desc] of [[1920, 1080, 18, 14.5], [1440, 900, 16.32, 13.44], [390, 844, 15, 12.61]]) {
     const phone = width < 737;
@@ -793,8 +799,8 @@ test('home links keep capped type, and phones leave a short gap under the bio', 
       await page.evaluate((y) => window.scrollTo(0, Math.ceil(y)), top);
       await expect.poll(() => page.evaluate(() => document.querySelector('.intro-swipe').style.getPropertyValue('--photo-p'))).toMatch(/^(1.0000|0.99)/);
       const gap = await page.evaluate(() => document.querySelector('.homepage-links').getBoundingClientRect().top - document.querySelector('.intro-swipe__text .aboutblock').getBoundingClientRect().bottom);
-      expect(gap).toBeGreaterThan(44);
-      expect(gap).toBeLessThan(58);
+      expect(gap).toBeGreaterThan(19);
+      expect(gap).toBeLessThan(26);
     }
     await context.close();
   }

@@ -1,6 +1,6 @@
 # Home contracts
 
-- 14 Dec 2026. On phones, the About heading sits 3.5svh from the top, bounded by 1 and 2rem. Size the scene to its contents and leave 2.5rem after the bio. Keep native fragment scrolling and the desktop composition.
+- 14 Dec 2026. On phones, the About heading sits 3.5svh from the top, bounded by 1 and 2rem. Let the three section links follow the bio directly. On phones, reserve room for the bio and all three links before sizing the album. Crop within the frame up to 52svh high, with a 150px floor to protect the photo controls. Allow scrolling when space runs out. Keep the original 3:4 desktop portrait with 2rem below it. Travel remains available in navigation and through the album captions. Keep native fragment scrolling and the desktop composition.
 
 The homepage: hero, lens and sonar, About and the section cards.
 
