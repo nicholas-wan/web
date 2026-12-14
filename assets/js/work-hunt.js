@@ -1,6 +1,6 @@
-/* The Work page's threat hunt walkthrough (docs/contracts/work.md, "Work walkthrough"; ported 14 Dec 2026 from the
-   round 8 prototype). One fictional hunt in four steps: a threat report becomes 12 sub-hunts on the Hunt Scope, one is
-   followed through Learn, Observe and Check, the AI flags a threat, and an analyst decides what happens next.
+/* The Work page's threat hunt walkthrough (docs/contracts/work.md, "Work walkthrough"; ported 15 Dec 2026 from the
+   round 11 prototype). One fictional hunt in three steps: a threat report becomes 12 sub-hunts on the Hunt Scope, one is
+   followed through Learn, Observe and Check, and the AI flags a threat, leaving its evidence for an analyst to decide.
    The markup is static, written into work.html by tools/scenes/work-hunt/apply.cjs; this script only animates it.
    Everything is drawn from `elapsed` in one paint(), so a step can be replayed from its start and a time jump never
    shows a half-moved frame. One area leads at a time (data-lead on the stage) and events follow one another.
@@ -12,25 +12,30 @@ if(!movie)return
 // the followed sub-hunt's slot on the scope, and the number of slots
 const F=4,N=12
 /* one table of times (ms) */
-const K={hl:[250,900],arm:900,fly:[1050,1800],out:1950,outStep:100,dot:680,plan:3950,run:5000,runStep:40,pick:6100,
+const K={hl:[250,900],arm:900,fly:[1050,1800],out:1950,outStep:150,dot:80,plan:4000,run:5000,runStep:40,pick:6100,
  cut1:6800,learn:[7350,8000],observe:[9000,9650],check:10500,q1:[10850,11500],r1:12050,q2:[13750,14400],rows:14800,rowStep:320,match:15800,
- cut2:16700,judge:16800,cmpA:[17700,18120],rule:18300,cmpB:[18750,20010],same:20200,flag:20650,hit:21200,chain:21850,ask:22550,
+ cut2:16700,judge:16800,cmpA:[17400,17760],rule:17900,cmpB:[18050,18410],ruleB:18550,look:19750,cmpC:[19950,20550],same:20650,flag:21150,hit:21550,chain:22000,ask:22700,
  cut3:23300,send:[23300,24150],open:23950,trail:24750,trailStep:520,asks:26450,answer:[26900,27700],cur:[28000,28650],press:28950,decide:29100,outcome:29750,end:31000}
-const T=K.end,CUTS=[0,K.cut1,K.cut2,K.cut3,T],MATCH=K.match
+const T=K.trail+2*K.trailStep+450,CUTS=[0,K.cut1,K.cut2,T],MATCH=K.match
+// first 12 characters of each SHA-256: the report's indicator, then the two files. Neither file is the report's; the second is
+// Windows PowerShell's own hash, under another name.
+const IOC='9f2c4e81a7d3',PS='b3e8d1f6c4a0',HASHES=['41d07b3c9e02',PS]
 const PERM=[3,7,0,9,1,10,5,2,11,6,4,8]
 // vendor-neutral query text: [text, class]. k = keyword, s = string
 const Q1=[['FROM ','k'],['task_events ',''],['WHERE ','k'],['cmd ',''],['LIKE ','k'],["'%updater.exe%'",'s']],Q2=[['FROM ','k'],['tasks','c'],[' WHERE ','k'],['cmd ',''],['LIKE ','k'],["'%updater.exe%'",'s']]
 // the scope's rim, as drawn by the generator
-const rad=d=>d*Math.PI/180,RIM=83,GAP=3.5/RIM*180/Math.PI,RIMLEN=rad(30-GAP)*RIM,fm=-75+30*F
+const rad=d=>d*Math.PI/180,RIM=80,GAP=3.5/RIM*180/Math.PI,RIMLEN=rad(30-GAP)*RIM
 const $=s=>movie.querySelector(s),$$=s=>[...movie.querySelectorAll(s)]
 const stage=$('.hn-stage'),ctrl=$('.hn-ctrl'),dial=$('.hn-dial'),slots=$$('.hn-slot'),clips=$$('clipPath circle'),marks=$$('.hn-paper [data-k]').sort((a,b)=>a.dataset.k-b.dataset.k)
 const rows=$$('.hn-plan li'),boxes=$$('.hn-chain .hn-box').sort((a,b)=>a.dataset.i-b.dataset.i),chevs=$$('.hn-chev'),tasks=$$('.hn-tasks li'),capEls=$$('.hn-caps li')
-const lock=$$('.hn-lock li'),dots=[...$('.hn-dots').children],shock=$('.hn-shock'),say=$('.hn-say')
-const refBars=[...$('.hn-ev-ref .hn-hex').children].slice(0,12),evs=$$('.hn-ev[data-c]'),evBars=evs.map(c=>[...c.querySelector('.hn-hex').children].slice(0,12))
-const flyFile=$('.hn-fly-file'),flyPill=$('.hn-fly-pill'),cursor=$('.hn-cursor'),go=$('.hn-go'),pass=$('.hn-pass'),trail=$$('.hn-trail li'),wireEl=$('.hn-wire'),runEl=$('.hn-run')
+const lock=$$('.hn-lock li'),say=$('.hn-say')
+const cmpEl=$('.hn-cmp'),zip=$$('.hn-zip i'),refCh=$$('.hn-h-ioc').map(h=>[...h.children].slice(0,12)),fileCh=$$('.hn-h-file').map(h=>[...h.children].slice(0,12)),outEl=$('.hn-eq-out span'),resRows=$$('.hn-res li')
+const qtag=$('.hn-qtag')
+const flyFile=$('.hn-fly-file'),flyPill=$('.hn-fly-pill'),cursor=$('.hn-cursor'),go=$('.hn-go'),pass=$('.hn-pass'),trail=$$('.hn-trail li')
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 const cl=v=>Math.max(0,Math.min(1,v)),out3=x=>1-Math.pow(1-x,3),io=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2,ioq=x=>x<.5?2*x*x:1-Math.pow(-2*x+2,2)/2
-const tOut=i=>K.out+i*K.outStep,tLand=i=>tOut(i)+K.dot,tRun=i=>K.run+i*K.runStep,dist=i=>Math.min((i-F+N)%N,(F-i+N)%N),tSet=i=>K.hit+dist(i)*60,tBox=i=>K.chain+i*30
+// the followed passage is tagged first and holds; the other eleven follow in order
+const tOut=i=>i===F?K.arm:K.out+(i<F?i:i-1)*K.outStep,tLand=i=>tOut(i)+K.dot,tRun=i=>K.run+i*K.runStep,dist=i=>Math.min((i-F+N)%N,(F-i+N)%N),tSet=i=>K.hit+dist(i)*60,tBox=i=>K.chain+i*12
 const ANSWER='No change ticket. Not IT.'
 const put=(el,k,v)=>{if(el['_'+k]!==v){el['_'+k]=v;k==='text'?el.textContent=v:k==='html'?el.innerHTML=v:k[0]==='-'?el.style.setProperty(k,v):k==='opacity'||k==='transform'?el.style[k]=v:el.setAttribute(k,v)}}
 const where=el=>{const a=el.getBoundingClientRect(),b=stage.getBoundingClientRect();return [a.left-b.left,a.top-b.top,a.width,a.height]}
@@ -62,31 +67,27 @@ const typedEl=$('.hn-typed'),noneEl=$('.hn-none'),tasksEl=$('.hn-tasks'),pillEl=
 
 function paint(){
  if(!L)layoutNow()
- const E=elapsed,seg=(a,b)=>cl((E-a)/(b-a)),n=E>=CUTS[3]?3:E>=CUTS[2]?2:E>=CUTS[1]?1:0,wide=L.wide,side=L.side
+ const E=elapsed,seg=(a,b)=>cl((E-a)/(b-a)),n=E>=CUTS[2]?2:E>=CUTS[1]?1:0,wide=L.wide,side=L.side
  const empty=E>=K.r1&&E<K.q2[0],second=E>=K.q2[0],matched=E>=MATCH,judging=E>=K.judge,flagged=E>=K.flag,hit=E>=K.hit,chained=E>=K.chain,decided=E>=K.decide
  put(movie,'data-frame',String(n));put(movie,'data-done',String(E>=T))
  put(stage,'data-scene',E<K.plan?'report':E<CUTS[1]?'plan':n===3&&!wide?'review':'card')
  put(stage,'data-body',judging?'evidence':E>=K.check?'search':E>=K.observe[0]-250?'observe':'learn')
- put(stage,'data-tone',flagged?'threat':matched?'match':empty?'empty':'run');put(stage,'data-hit',String(hit));put(stage,'data-chip',String(E>=K.chain+350))
+ put(stage,'data-tone',flagged?'threat':matched&&!judging?'match':empty?'empty':'run');put(stage,'data-hit',String(hit));put(stage,'data-chip',String(E>=K.chain+350))
  // one lead at a time: the areas not named here recede, so the eye is sent to one place
- put(stage,'data-lead',E>=K.outcome?'pane scope chain human':n===3?(wide?'human':'pane human'):chained?'pane scope chain':hit?'pane scope':E>=CUTS[1]?'pane':E>=K.out-250?'pane scope':'pane')
+ put(stage,'data-lead',E>=K.outcome?'pane scope chain human':E>=K.cut3?(wide?'human':'pane human'):chained?'pane scope chain':hit?'pane scope':E>=CUTS[1]?'pane':E>=K.arm?'pane scope':'pane')
  put(stage,'data-run',E<K.fly[1]?'idle':E<K.run?'plan':E<K.ask?'run':E<K.send[1]?'report':'done')
  swap(agentEl,E<K.fly[1]?'Waiting for a report':E<K.run?'Supervisor agent':E<CUTS[1]?'12 sub-hunts running':E<K.check?'Hypothesis agent':E<K.ask?'Detection agent':E<K.send[1]?'Report agent':'Hunt complete')
- // report: the sentence is marked first and the file goes into the hunt. Only then is each passage marked, and each sends a dot to its slot on the scope
+ // report: the sentence is marked first and the file goes into the hunt. Only then is each passage marked and tagged with its technique, and its slot on the scope lights
  put(marks[F],'--p',out3(seg(K.hl[0],K.hl[1])))
- for(let i=0;i<N;i++)if(i!==F)put(marks[i],'--p',out3(seg(tOut(i)-300,tOut(i)+60)))
+ for(let i=0;i<N;i++)if(i!==F)put(marks[i],'--p',out3(seg(tOut(i)-240,tOut(i))).toFixed(3))
  put($('.hn-file-src'),'data-armed',String(E>=K.arm))
  const f1=seg(K.fly[0],K.fly[1]);put($('.hn-slot-in'),'data-on',String(E>=K.fly[1]-80))
  if(f1>0&&f1<1){const [a,b]=geo('file',()=>[where($('.hn-file-src')),where($('.hn-file-in'))]),p=io(f1);put(flyFile,'transform','translate('+(a[0]+(b[0]-a[0])*p).toFixed(1)+'px,'+(a[1]+(b[1]-a[1])*p-Math.sin(p*Math.PI)*14).toFixed(1)+'px)');put(flyFile,'opacity',Math.min(1,f1*7,(1-f1)*7).toFixed(2))}else put(flyFile,'opacity','0')
- if(E>K.out&&E<tLand(N-1)){
-  const g=geo('dots',()=>{const d=where(dial);return marks.map((m,i)=>{const a=where(m),mid=rad(-75+30*i);return [a[0]+a[2]/2,a[1]+a[3]/2,d[0]+(100+RIM*Math.cos(mid))/200*d[2],d[1]+(100+RIM*Math.sin(mid))/200*d[3]]})})
-  for(let i=0;i<N;i++){
-   const p=seg(tOut(i),tLand(i)),d=dots[i]
-   if(p>0&&p<1){const [sx,sy,tx,ty]=g[i],q=ioq(p),lift=Math.min(24,Math.hypot(tx-sx,ty-sy)*.08)
-    put(d,'transform','translate('+(sx+(tx-sx)*q).toFixed(1)+'px,'+(sy+(ty-sy)*q-Math.sin(q*Math.PI)*lift).toFixed(1)+'px) scale('+(1-.45*cl((p-.75)/.25)).toFixed(2)+')');put(d,'opacity',Math.min(1,p*5,(1-p)*5).toFixed(2))}
-   else put(d,'opacity','0')
-  }
- }else for(const d of dots)put(d,'opacity','0')
+ // the ID shows as its highlight finishes; the slot on the scope lights in place a moment later (no travelling dots)
+ for(let i=0;i<N;i++)if(i!==F)put(marks[i],'--q',out3(seg(tOut(i),tOut(i)+140)).toFixed(2))
+ // one tag is active at a time: the newest keeps a ring until the next one lands
+ {const order=[...Array(N).keys()].sort((a,b)=>tOut(a)-tOut(b)),cur=order.filter(i=>E>=tOut(i)).pop();for(let i=0;i<N;i++){const on=i===cur&&E<K.plan;if(i===F)put(qtag,'data-now',String(on));else put(marks[i],'data-now',String(on))}}
+ {const q=out3(seg(tOut(F),tOut(F)+180));put(qtag,'opacity',q.toFixed(2));put(qtag,'transform','scale('+(.92+.08*q).toFixed(3)+')')}
  // scope, plan rows and chain boxes share one state per technique
  let planned=0
  for(let i=0;i<N;i++){
@@ -95,39 +96,40 @@ function paint(){
   if(E>=tLand(i))planned++
   const kind=!landed?'none':!run?'queued':!set?'running':focus?'threat':'clear'
   put(s,'data-kind',kind);put(rows[i],'data-kind',kind==='none'?'queued':kind)
-  put(boxes[i],'data-kind',!landed?'none':!run?'queued':!boxed?'running':focus?'threat':'clear')
+  put(boxes[i],'data-kind',!landed||E<K.plan+520+i*12?'none':!run?'queued':!boxed?'running':focus?'threat':'clear')
   put(s,'data-pop',String(landed&&E<tLand(i)+420))
-  if(focus)put(rim,'stroke-width',(7+4*Math.sin(Math.PI*seg(K.hit,K.hit+900))).toFixed(2))
+  if(focus)put(rim,'stroke-width',(5+2*Math.sin(Math.PI*seg(K.hit,K.hit+900))).toFixed(2))
   put(rim,'stroke-dashoffset',(RIMLEN*(1-out3(seg(tRun(i),tRun(i)+520)))).toFixed(2))
   // rings fill outward: Learn, Observe, Check. The followed sub-hunt keeps time with its card and stalls when its first query misses.
   // The other eleven fill slowly and evenly in the background until the verdict.
   const v=1+PERM[i]*.06,a=focus?seg(tRun(i),K.learn[1]):seg(tRun(i),tRun(i)+3000*v),b=focus?seg(K.learn[1],K.observe[1]):seg(tRun(i)+3000*v,tRun(i)+7400*v)
   const c=focus?.38*seg(K.check,K.r1)+.62*seg(K.q2[0],MATCH):seg(tRun(i)+7400*v,K.flag-300)
   const st=a<1?0:b<1?1:2
-  put(clips[i],'r',(a<1?36+11*ioq(a):b<1?50+11*ioq(b):64+11*(focus?c:ioq(c))).toFixed(2))
+  put(clips[i],'r',(a<1?38+8*ioq(a):b<1?50+8*ioq(b):62+8*(focus?c:ioq(c))).toFixed(2))
   ;[...wedge.children].forEach((band,k)=>put(band,'data-now',String(focus&&k===st)))
   put(wedge,'opacity',(run?1-seg(tSet(i),tSet(i)+380):0).toFixed(2))
-  put(rows[i],'opacity',out3(seg(K.plan+260+i*40,K.plan+620+i*40)).toFixed(2))
+  put(rows[i],'opacity',out3(seg(K.plan+60+i*18,K.plan+340+i*18)).toFixed(2))
   put(rows[i].lastChild,'data-st',String(!run?0:st+1))
  }
  put(stage,'data-focus',String(E>=K.pick));put(rows[F],'data-pick',String(E>=K.pick))
- put(shock,'r',(4+70*out3(seg(K.hit,K.hit+1100))).toFixed(1));put(shock,'opacity',(hit?.7*(1-seg(K.hit,K.hit+1100)):0).toFixed(2))
  // the read-out under the scope says where the hunt is, and leaves the detail to the card
- const read=E<K.out?['No hunt yet','Waiting for a report']:E<K.run?[planned+' of 12 techniques','Reading the report']:E<K.pick?['12 sub-hunts running','One per technique']:!hit?['12 sub-hunts running','Following T1053.005']:['1 threat flagged',decided?'Under investigation':E>=K.ask?'Review requested':'11 found no evidence']
- ;(E>=K.out+60&&E<K.run?hard:swap)(readA,read[0]);swap(readB,read[1]);put(readB,'data-ask',String(E>=K.ask))
+ const read=!planned?['No hunt yet','Waiting for a report']:E<K.plan?[planned+' of 12 techniques','Reading the report']:E<K.run?['12 sub-hunts queued','One per technique']:E<K.pick?['12 sub-hunts running','One per technique']:!hit?['12 sub-hunts running','Following T1053.005']:['1 threat flagged',decided?'Under investigation':E>=K.ask?'Review requested':E>=tBox(N-1)+250?'11 found no evidence':'Following T1053.005']
+ ;(planned&&E<K.plan?hard:swap)(readA,read[0]);swap(readB,read[1]);put(readB,'data-ask',String(E>=K.ask))
  chevs.forEach((c,k)=>{
   const go=E>=tRun(MINE[k][0])
-  put(c,'data-kind',chained?(k===2?'threat':'clear'):go?'running':'idle')
-  swap(c.querySelector('small'),!go?'':chained?(k===2?'1 threat':'No evidence'):'Checking')
+  const done=E>=Math.max(...MINE[k].map(tBox))
+  put(c,'data-kind',done?(k===2?'threat':'clear'):go?'running':'idle')
+  swap(c.querySelector('small'),!go?'':done?(k===2?'1 threat':'No evidence'):'Checking')
  })
  // the followed sub-hunt: Learn, Observe, then Check
- wire(side,E)
  const stageNow=E<K.learn[0]-250?-1:E<K.observe[0]-250?0:E<K.check?1:2
+ // the scope names the stage the followed sub-hunt is in, on its own track
+ put(stage,'data-stage',String(hit||E<CUTS[1]?-1:Math.max(0,stageNow)))
  lock.forEach((li,k)=>{
   put(li,'data-state',k===2&&flagged?'threat':k<stageNow?'done':k===stageNow?'now':'wait')
   if(k<2)put(li.querySelector('p span'),'--p',out3(seg(...(k?K.observe:K.learn))).toFixed(3))
  })
- swap(say,E<K.check+300?'':flagged?'<b>IOC hash match.</b> Unsigned, user-writable path.':judging?'Comparing SHA-256 hashes with the IOC.':matched?'<b>2 tasks launch it.</b> A name isn’t proof.':second?'Trying another source: registered tasks.':E>=K.r1+450?'<b>0 rows</b> isn’t an all-clear. Predates the logs?':'Querying task-creation events.',1)
+ swap(say,E<K.check+300?'':flagged?'<b>An admin tool in disguise:</b> PowerShell, renamed.':E>=K.look?'Checking against known Windows files.':E>=K.ruleB?'<b>No IOC match.</b> Hashes are easy to change.':judging?'Comparing SHA-256 hashes with the IOC.':matched?'<b>2 tasks launch it.</b> A name isn’t proof.':second?'Trying another source: registered tasks.':E>=K.r1+450?'<b>0 rows</b> isn’t an all-clear. Predates the logs?':'Querying task-creation events.',1)
  swap(pillEl,flagged?'Threat':'Running')
  put(typedEl,'html',second?typed(Q2,seg(K.q2[0]+150,K.q2[1])):typed(Q1,seg(K.q1[0],K.q1[1])))
  // the first query dims when it misses and fades before the second is typed
@@ -142,36 +144,42 @@ function paint(){
   put(li,'--c',out3(seg(t0,t0+320)).toFixed(2))
   put(li,'data-kind',E<t0?'wait':E<K.match?'scan':k?'match':'hit')
  })
- // the agent compares one file at a time with the report's indicator: the first differs at once, the second matches all the way along
- const stepB=(K.cmpB[1]-K.cmpB[0])/12
- put($('.hn-ev-ref'),'opacity',out3(seg(K.judge+300,K.judge+680)).toFixed(2))
- evs.forEach((c,k)=>{
-  const t0=k?K.cmpB[0]:K.cmpA[0],kind=E<t0?'wait':E<(k?K.same:K.rule)?'scan':k?(flagged?'threat':'same'):'out'
-  put(c,'opacity',out3(seg(K.judge+440+k*150,K.judge+820+k*150)).toFixed(2))
-  put(c,'data-kind',kind)
-  swap(c.querySelector('em span'),kind==='wait'?'Waiting':kind==='scan'?'Comparing':k?'IOC match':'No IOC match')
-  evBars[k].forEach((bar,j)=>{
-   const on=k?E>=t0+j*stepB:E>=(j?K.cmpA[1]:t0)
-   put(bar,'data-on',String(on));put(bar,'data-diff',String(on&&!k));put(bar,'data-now',String(k?on&&E<t0+(j+1)*stepB:!j&&on&&E<K.cmpA[1]))})
- })
- refBars.forEach((bar,j)=>put(bar,'data-now',String((!j&&E>=K.cmpA[0]&&E<K.cmpA[1])||(E>=K.cmpB[0]+j*stepB&&E<K.cmpB[0]+(j+1)*stepB))))
- put(stage,'data-flash',String(flagged&&E<K.flag+900))
+ // the comparison bench: the report's IOC on top, one file's hash beneath it, character for character. Neither file matches it.
+ // Then the AI looks the second file up: the top row becomes a known Windows file, and this time every character agrees.
+ put(cmpEl,'opacity',out3(seg(K.judge+300,K.judge+680)).toFixed(2))
+ const ph=E>=K.cmpC[0]-260?2:E>=K.cmpB[0]-260?1:0,c=ph?1:0,r=E>=K.look?1:0,P=[K.cmpA,K.cmpB,K.cmpC][ph],t0=P[0],D=P[1]-t0,REF=r?PS:IOC,
+  tk=k=>{const x=k/12;return ph===2?t0+D*(.5*x+.5*(x<.5?Math.sqrt(x/2):1-Math.sqrt((1-x)/2))):t0+k*30},
+  kind=E<t0?'wait':E<[K.rule,K.ruleB,K.same][ph]?'scan':ph===2?(flagged?'threat':'same'):'out'
+ put(cmpEl,'data-c',String(c));put(cmpEl,'data-r',String(r));put(cmpEl,'data-p',String(ph));put(cmpEl,'data-kind',kind)
+ // a mark keeps its shape while it fades out, and takes the new one as it comes back
+ zip.forEach((z,k)=>{const on=E>=tk(k+1);put(z,'data-on',String(on));if(on)put(z,'data-m',HASHES[c][k]===REF[k]?'y':'n')})
+ refCh.forEach((arr,ri)=>arr.forEach((ch,k)=>put(ch,'data-now',String(ri===r&&E>=tk(k)&&E<tk(k+1)))))
+ fileCh.forEach((arr,ci)=>arr.forEach((ch,k)=>{put(ch,'data-now',String(ci===c&&E>=tk(k)&&E<tk(k+1)));put(ch,'data-on',String(ci===c&&E>=tk(k+1)))}))
+ swap(outEl,kind==='wait'||kind==='scan'?(ph===2?'Looking up':'Comparing'):ph===2?'<b>=</b><span>PowerShell<small>masquerading · T1036.003</small></span>':'<b>≠</b><span>No IOC match<small>'+(c?'not an all-clear':'different file')+'</small></span>',1)
+ // the two files wait in the list by name; the one on the bench is marked; each takes its result when its comparison ends
+ put($('.hn-res'),'opacity',out3(seg(K.judge+420,K.judge+800)).toFixed(2))
+ swap($('.hn-lt-q'),E>=K.same?'powershell.exe':'searching…')
+ const kA=E>=K.look+400?'out':E>=K.rule?'miss':'wait',kB=flagged?'threat':E>=K.ruleB?'miss':'wait'
+ put(resRows[0],'data-kind',kA);resRows[0]._kind=kA;put(resRows[1],'data-kind',kB);resRows[1]._kind=kB
+ resRows.forEach(li=>swap(li.querySelector('.hn-tag'),li._kind==='wait'?'Waiting':li._kind==='miss'?'Checking':li.dataset.c==='1'?'Threat':'Not flagged'))
+ swap(resRows[0].querySelector('.hn-res-v'),'<b aria-hidden="true">=</b>IT’s own updater',1)
+ swap(resRows[1].querySelector('.hn-res-v'),'<b aria-hidden="true">=</b>PowerShell',1)
+ resRows.forEach((li,k)=>put(li,'data-now',String(k?E>=K.cmpB[0]-260&&E<K.flag:E>=K.cmpA[0]-260&&E<K.cmpB[0]-260)))
  // the flag travels to the analyst with its evidence, and lands where the verdict will sit
  const f2=seg(K.send[0],K.send[1]),openAt=wide?K.open:K.cut3+300
  if(wide&&f2>0&&f2<1){const [a,b]=geo('pill',()=>[pos(pillEl),pos($('.hn-find .hn-tag'))]),p=io(f2);put(flyPill,'transform','translate('+(a[0]+(b[0]-a[0])*p).toFixed(1)+'px,'+(a[1]-2+(b[1]-a[1])*p-Math.sin(p*Math.PI)*20).toFixed(1)+'px)');put(flyPill,'opacity',Math.min(1,f2*7,(1-f2)*6).toFixed(2))}else put(flyPill,'opacity','0')
- put($('.hn-link'),'data-on',String(E>=K.send[0]&&!decided))
  put(stage,'data-review',E<K.send[0]?'idle':E<(wide?openAt:K.cut3)?'incoming':decided?'done':'review')
  const checked=trail.filter((li,k)=>E>=K.trail+k*K.trailStep+260).length,ready=E>=K.answer[1]+200
- swap($('.hn-rv-s'),E<K.send[0]?'Waiting for flags':E<openAt?'1 flag on its way':decided?'Investigation opened':ready?'Deciding what happens next':E>=K.asks?'Checking the change records':'Reading the evidence · '+checked+' of 3')
+ swap($('.hn-rv-s'),E<K.send[0]?'Waiting for flags':E<openAt?'1 flag on its way':decided?'Investigation opened':ready?'Deciding what happens next':E>=K.asks?'Checking the change records':E>=T?'Awaiting the analyst’s decision':'Reading the evidence · '+checked+' of 3')
  put($('.hn-find'),'opacity',out3(seg(openAt+120,openAt+520)).toFixed(2));put($('.hn-find'),'--rise',(1-out3(seg(openAt+120,openAt+620))).toFixed(3))
  put($('.hn-trail-h'),'opacity',out3(seg(K.trail-420,K.trail-80)).toFixed(2));put($('.hn-trail'),'opacity',out3(seg(K.trail-320,K.trail+20)).toFixed(2))
- trail.forEach((li,k)=>{const t=K.trail+k*K.trailStep;put(li,'opacity',(.38+.62*out3(seg(t-120,t+220))).toFixed(2));put(li,'data-on',String(E>=t+260));put(li,'data-now',String(E>=t-120&&E<t+260))})
- put($('.hn-qa'),'opacity',out3(seg(K.asks-420,K.asks-60)).toFixed(2));put($('.hn-q'),'data-on',String(E>=K.asks));put($('.hn-a'),'data-on',String(E>=K.answer[0]-200))
+ trail.forEach((li,k)=>{const t=K.trail+k*K.trailStep;put(li,'opacity',(.5+.5*out3(seg(t-120,t+220))).toFixed(2));put(li,'data-on',String(E>=t+260));put(li,'data-now',String(E>=t-120&&E<t+260))})
+ put($('.hn-qa'),'opacity',out3(seg(K.trail-220,K.trail+120)).toFixed(2));put($('.hn-q'),'data-on',String(E>=K.asks));put($('.hn-a'),'data-on',String(E>=K.answer[0]-200))
  put($('.hn-ans'),'text',ANSWER.slice(0,Math.round(seg(...K.answer)*ANSWER.length)));put($('.hn-a .hn-caret'),'data-on',String(E>=K.answer[0]-200&&E<K.answer[1]+300))
- swap($('.hn-chip-rv'),decided?'Analyst: investigate':'Review requested')
+ swap($('.hn-chip-rv span'),decided?'Analyst: investigate':'Review requested')
  swap(go.lastChild,decided?'Investigating':'Investigate')
  put(go,'data-kind',decided?'done':E>=K.press?'press':ready?'ready':'off');put(pass,'data-kind',decided?'gone':ready?'ready':'off')
- put($('.hn-acts'),'opacity',out3(seg(K.answer[1]-150,K.answer[1]+250)).toFixed(2))
+ put($('.hn-acts'),'opacity',out3(seg(K.trail-120,K.trail+220)).toFixed(2))
  // the analyst's pointer: one click, on what happens next
  const show=Math.min(seg(K.cur[0]-140,K.cur[0]+120),1-seg(K.decide+450,K.decide+800));put(cursor,'opacity',show.toFixed(2))
  if(show>0){const [r,A]=geo('cur',()=>[pos($('.hn-review')),pos(go)]),p0=[r[0]+r[2]-18,r[1]+r[3]+8],pa=[A[0]+A[2]*.62,A[1]+A[3]*.55],u=io(seg(K.cur[0],K.cur[1]))
@@ -182,14 +190,6 @@ function paint(){
  const action=E>=T?'Replay':paused?'Play':'Pause'
  put(ctrl.lastChild,'text',action);put(ctrl,'data-action',action)
  put(ctrl.querySelector('path'),'d',action==='Pause'?'M4 3h3v10H4zM9 3h3v10H9z':action==='Play'?'M4.500 2.500v11l9-5.500z':'M13 8a5 5 0 1 1-1.600-3.700M13 2.500v3.200H9.800')
-}
-// a thin lead from the followed slot on the scope to its card. It is measured once per layout and drawn on by a transition
-function wire(side,E){
- const on=side&&E>=CUTS[1]+620&&stage.dataset.scene==='card';put(wireEl,'data-on',String(on));if(!on||wireEl._g===G)return
- wireEl._g=G
- const d=pos($('.hn-dialbox')),h=pos($('.hn-card')),sx=d[0]+(100+92.5*Math.cos(rad(fm)))/200*d[2],sy=d[1]+(100+92.5*Math.sin(rad(fm)))/200*d[3],tx=h[0],ty=Math.min(sy-14,h[1]+26)
- put(wireEl.firstChild,'d','M'+sx.toFixed(1)+' '+sy.toFixed(1)+'L'+(sx+10).toFixed(1)+' '+sy.toFixed(1)+'L'+(tx-12).toFixed(1)+' '+ty.toFixed(1)+'L'+tx.toFixed(1)+' '+ty.toFixed(1))
- put(wireEl.lastChild,'cx',tx.toFixed(1));put(wireEl.lastChild,'cy',ty.toFixed(1))
 }
 function frame(now){
  if(prev)elapsed=Math.min(T,elapsed+Math.min(100,now-prev))

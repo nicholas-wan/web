@@ -1581,9 +1581,11 @@ foreach ($page in $pages) {
     $earlyScript = $lateScript = ''
     if ($tripOrder -contains $slug) { $lateScript = "    <script>$pageTransitionsJs</script>" }
     else { $earlyScript = "    <script>$pageTransitionsJs</script>" }
+    # Work carries the dark band's state from the top study (15 Dec 2026) on <html>, read by work-hunt.css.
+    $htmlAttributes = if ($slug -eq 'work') { ' data-top="band" data-t2 data-r2 data-r3' } else { '' }
     $template = @"
 <!DOCTYPE HTML>
-<html lang="en">
+<html lang="en"$htmlAttributes>
 <head>
     <title>$title</title>
     <meta charset="utf-8" />
