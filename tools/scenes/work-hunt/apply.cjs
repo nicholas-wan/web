@@ -25,7 +25,7 @@ const diamond='<svg viewBox="0 0 20 20" aria-hidden="true"><rect x=".5" y=".5" w
 // the three rings of the scope, with one lit: used beside Learn, Observe and Check
 const ring=k=>'<svg class="hn-ring" viewBox="0 0 20 20" aria-hidden="true">'+[6,11,16].map((r,j)=>'<path d="M'+(2+r)+' 18A'+r+' '+r+' 0 0 0 2 '+(18-r)+'"'+(j===k?' class="on"':'')+'/>').join('')+'</svg>'
 
-/* ---- scope: EDEN's geometry. Three stage tracks (Learn, Observe, Check) cut by the cross, an even rim with one slot per technique ---- */
+/* ---- scope: the product's Hunt Scope geometry. Three stage tracks (Learn, Observe, Check) cut by the cross, an even rim with one slot per technique ---- */
 const rad=d=>d*Math.PI/180,pt=(r,a)=>(100+r*Math.cos(rad(a))).toFixed(2)+' '+(100+r*Math.sin(rad(a))).toFixed(2)
 const arc=(r,a,b)=>'M'+pt(r,a)+'A'+r+' '+r+' 0 0 1 '+pt(r,b)
 const TRACKS=[[36,47],[50,61],[64,75]],RIM=83,GAP=3.5/RIM*180/Math.PI,RIMLEN=rad(30-GAP)*RIM,fm=-75+30*F
