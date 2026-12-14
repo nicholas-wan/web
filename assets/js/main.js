@@ -184,24 +184,33 @@
 			// cross the gap from the tab to the popup, including diagonally.
 			var tab = link.parentElement;
 			var hoverTimer;
+			var manual = false;
 			var wasOpen;
-			tab.addEventListener('pointerenter', function(event) {
-				if (event.pointerType !== 'mouse' || mobileNav.matches) return;
-				clearTimeout(hoverTimer);
+			// A new document or a scrolling tab can enter a stationary pointer.
+			// Start the delay on the first mouse move, once per visit to the tab.
+			tab.addEventListener('pointermove', function(event) {
+				if (event.pointerType !== 'mouse' || mobileNav.matches || manual || hoverTimer) return;
 				var ready = loadShortcuts();
-				hoverTimer = setTimeout(function() {
+				var visit = hoverTimer = setTimeout(function() {
 					ready.then(function(menu) {
-						if (menu && tab.matches(':hover') && !mobileNav.matches) menu.show(button, key, true);
+						if (visit === hoverTimer && menu && tab.matches(':hover') && !mobileNav.matches) menu.show(button, key, true);
 					});
 				}, 180);
 			});
 			tab.addEventListener('pointerleave', function() {
+				manual = false;
 				clearTimeout(hoverTimer);
+				hoverTimer = null;
 				if (pending) pending.then(function(menu) { if (menu) menu.leave(button); });
 			});
+			tab.addEventListener('click', function() {
+				// A deliberate toggle takes precedence until the mouse leaves.
+				manual = tab.matches(':hover');
+				clearTimeout(hoverTimer);
+				hoverTimer = null;
+			}, true);
 			button.onpointerdown = function() { wasOpen = button.getAttribute('aria-expanded') === 'true'; };
 			button.onclick = function(event) {
-				clearTimeout(hoverTimer);
 				loadShortcuts().then(function(menu) {
 					if (!menu || mobileNav.matches) return;
 					if ((event.detail && wasOpen) || button.getAttribute('aria-expanded') === 'true') menu.dismiss();

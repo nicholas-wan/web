@@ -1,5 +1,58 @@
 const {test, expect} = require('@playwright/test');
 
+test('navigation under a stationary mouse leaves shortcuts closed until the mouse moves', async ({page}) => {
+  await page.setViewportSize({width:1366,height:844});
+  await page.goto('/travel');
+  // Frame navigation preserves the cursor over the same tab in the new document.
+  await page.setContent('<iframe style="position:fixed;inset:0;border:0;width:100%;height:100%" src="/personal"></iframe>');
+  const frame = page.frameLocator('iframe');
+  const work = frame.locator('#nav a[href="work"]');
+  await work.click();
+  await expect(frame.locator('#portfolio-title')).toBeVisible();
+  await page.waitForTimeout(450);
+  const popup = frame.locator('.nav-shortcuts:popover-open');
+  await expect(popup).toHaveCount(0);
+  await work.hover({position:{x:10,y:20}});
+  await expect(popup).toBeVisible();
+  await popup.locator('a[href$="#demo-agentic"]').click();
+  await expect(frame.locator('#agentic-demo-card')).toHaveClass(/is-open/);
+  await expect(popup).toHaveCount(0);
+});
+
+test('crossing a tab quickly stays closed and choosing a Work demo from Personal closes the menu', async ({page}) => {
+  await page.goto('/personal');
+  const popup = page.locator('.nav-shortcuts:popover-open');
+  const work = page.locator('#nav a[href="work"]');
+  const box = await work.boundingBox();
+  await page.mouse.move(box.x + 10, box.y + 15);
+  await page.mouse.move(5,500);
+  await page.waitForTimeout(300);
+  await expect(popup).toHaveCount(0);
+  await work.hover();
+  await popup.getByRole('link',{name:/Plan a threat hunt/}).click();
+  await expect(page).toHaveURL(/\/work#demo-agentic$/);
+  await expect(page.locator('#agentic-demo-card')).toHaveClass(/is-open/);
+  await page.waitForTimeout(500);
+  await expect(popup).toHaveCount(0);
+  await expect(page.locator('#navPanel')).toBeHidden();
+});
+
+test('Escape after a chevron click stays closed through small movements on the same tab', async ({page}) => {
+  await page.goto('/personal');
+  const button = page.locator('#nav a[href="work"] + button');
+  const popup = page.locator('.nav-shortcuts:popover-open');
+  await button.click();
+  await expect(popup).toBeVisible();
+  const box = await button.boundingBox();
+  await page.mouse.move(box.x + box.width / 2 + 2, box.y + box.height / 2);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(350);
+  await expect(popup).toHaveCount(0);
+  await page.mouse.move(5,500);
+  await button.hover();
+  await expect(popup).toBeVisible();
+});
+
 test('desktop hover previews a section, follows the pointer into its menu and leaves labels clickable', async ({page}) => {
   await page.goto('/personal');
   const menu = page.locator('.nav-shortcuts:popover-open');
