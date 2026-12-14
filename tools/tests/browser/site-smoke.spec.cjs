@@ -510,7 +510,7 @@ test('pages paint from inline styles and the phone menu follows its link at once
   // Only noscript.css stays a link, and scripted browsers never request it.
   expect(stylesheets).toEqual([]);
   expect(await page.locator('head > style[data-href]').evaluateAll(styles => styles.map(style => style.dataset.href.replace(/\?.*/, ''))))
-    .toEqual(['assets/css/icons.css', 'assets/css/main.css', 'assets/css/custom.css', 'assets/css/experience-page.css', 'assets/css/internship-peek.css']);
+    .toEqual(['assets/css/icons.css', 'assets/css/main.css', 'assets/css/custom.css', 'assets/css/experience-page.css', 'assets/css/internship-peek.css', 'assets/css/work-hunt.css']);
   await page.locator('#navPanelToggle').click();
   await expect(page.locator('body')).toHaveClass(/is-navPanel-visible/);
   const projects = page.locator('#navPanel .links a[href="projects"]');
@@ -919,11 +919,11 @@ test('the phone journal picker uses the journal anchor landing', async ({ page }
   await expect(picker).toBeHidden();
 });
 
-test('the lead Work demo fits on a short phone', async ({ page }) => {
+test('the lead Work role and its result fit on a short phone', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 700 });
   await page.goto('/work');
-  const demo = page.getByRole('button', { name: 'View the walkthrough' });
-  await expect(demo).toBeInViewport({ ratio: 0.95 });
+  await expect(page.locator('#agentic-ai h2')).toBeInViewport({ ratio: 0.95 });
+  await expect(page.locator('#agentic-ai .case-study__result')).toBeInViewport({ ratio: 0.95 });
 });
 
 test('phone Home stays where the reader stops in both directions', async ({ page }) => {
@@ -1072,25 +1072,15 @@ test('The phone portrait opens the album and the caption opens its chapter', asy
   await expect(page.locator('#trip-section-3')).toBeInViewport();
 });
 
-test('Selected work opens with the whole mobile header and one walkthrough target', async ({ page }) => {
+test('Selected work opens with the whole mobile header and the lead role', async ({ page }) => {
   for (const width of [320, 360, 375, 390, 768]) {
     await page.setViewportSize({ width, height: 740 });
     await page.goto('/work#selected-work');
     await expect(page.locator('#header .site-name')).toBeInViewport({ ratio: .99 });
-    const trigger = page.locator('#agentic-ai .internship-demo-peek__chip');
-    await expect(trigger).toBeInViewport({ ratio: 1 });
-    if (width <= 736) {
-      // The outer glow deliberately extends beyond the button. Check the
-      // actual artwork, text and disclosure arrow inside it.
-      const size = await trigger.evaluate(el => ({
-        preview: el.querySelector('.internship-demo-peek__mini svg').getBoundingClientRect().width,
-        afterText: el.getBoundingClientRect().right - el.querySelector('.ag-label-phone').getBoundingClientRect().right,
-        arrow: parseFloat(getComputedStyle(el, '::before').width)
-      }));
-      expect(size.preview).toBeGreaterThan(60);
-      expect(size.afterText).toBeGreaterThan(28);
-      expect(size.arrow).toBe(12);
-    }
+    await expect(page.locator('#agentic-ai h2')).toBeInViewport({ ratio: 1 });
+    // The walkthrough is always open in the card: no button stands in for it.
+    await expect(page.locator('#agentic-ai .internship-demo-peek__chip')).toHaveCount(0);
+    await expect(page.locator('#agentic-ai .hunt .hn-stage')).toBeVisible();
   }
 });
 

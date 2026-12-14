@@ -198,7 +198,13 @@ export function land() {
 		if (key !== 'squashbot') demo.closest('.app-card').querySelector('.pj-try')?.click();
 		return;
 	}
-	if (!['agentic','league','shopee'].includes(key)) return;
+	// The threat hunt walkthrough is always open in its card and plays once it is on screen:
+	// show all of it when it fits, else its title, control and console.
+	if (key === 'agentic') {
+		const hunt = document.querySelector('#agentic-ai .hunt');
+		return hunt?.scrollIntoView({block: hunt.offsetHeight < innerHeight - 80 ? 'center' : 'start', behavior:'instant'});
+	}
+	if (!['league','shopee'].includes(key)) return;
 	const section = document.querySelector('[data-company="' + key + '"]');
 	const chip = section?.querySelector('.internship-demo-peek__chip');
 	if (chip?.getAttribute('aria-expanded') === 'false') chip.click();

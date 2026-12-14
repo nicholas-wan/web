@@ -532,7 +532,7 @@ foreach ($copiedAsset in @('assets/css/icons.css', 'assets/css/main.css', 'asset
         'assets/js/personal-timeline.js', 'assets/icons/phosphor.svg', 'assets/js/scramble-reveal.js',
         'assets/js/travel-discovery.js', 'assets/js/photo-search.js',
         'assets/js/anomaly-peek.js', 'assets/js/travel-shortcuts.js', 'assets/js/travel-rail.js', 'assets/js/travel-effects.js', 'assets/js/travel-chronology.js',
-        'assets/css/internship-peek.css', 'assets/js/internship-peek.js',
+        'assets/css/internship-peek.css', 'assets/js/internship-peek.js', 'assets/css/work-hunt.css', 'assets/js/work-hunt.js',
         'assets/css/projects.css', 'assets/js/projects.js', 'images/projects/picker-scenes.svg')) {
     Assert-DistMatchesSource $copiedAsset
 }
@@ -646,6 +646,9 @@ Assert-FileSizeBudget 'assets\css\travel-search.css' 19
 # 24 -> 48 (5 Nov 2026): the Work layouts and internship entries moved here
 # from shared custom.css, which every page loads (about 17 KB).
 Assert-FileSizeBudget 'assets\css\experience-page.css' 48
+# The Work walkthrough (14 Dec 2026): three container layouts of one console, each scene fitted to a fixed panel.
+Assert-FileSizeBudget 'assets\css\work-hunt.css' 54
+Assert-FileSizeBudget 'assets\js\work-hunt.js' 18
 Assert-FileSizeBudget 'assets\css\personal-page.css' 32
 # 63 -> 74 (9 Nov 2026): the dark showcase, Nag-bot's Day theme, Finance's dark theme,
 # Nag-bot's board and stickers, and the More features rows.
@@ -1384,24 +1387,27 @@ if ($homeHtml -notmatch 'id="about-me"') { throw "Homepage About section anchor 
 if ($homeHtml -notmatch '<canvas id="nokey"') { throw "Homepage background animation canvas is missing." }
 # Cyber Detection Analytics has three selectable charts in one slot on Work.
 if ([regex]::Matches($experience, 'data-peek="(site|series|graph)"').Count -ne 3 -or [regex]::Matches($experience, 'data-peek-card="(site|series|graph)"').Count -ne 3 -or $experience -notmatch [regex]::Escape((Get-DistAssetRef 'assets/js/anomaly-peek.js'))) { throw "The Work page must carry the three anomaly-peek chips, their three chart cards and anomaly-peek.js." }
-# The Agentic AI glance chart (docs/contracts/work.md "Agentic AI glance chart"; 31 Oct 2026, one moment of the hunt in place of the
-# agent console): "Hunt from a report" is the same chip-and-card peek as the internships, opening a responsive
-# layout, written by tools/scenes/agentic-glance (apply.cjs). Since 17 Nov 2026 it docks (data-dock): on a screen with a
-# mouse a click opens it in the card's flow, so its call to action says "Click" and shares the chip's row, and the card
-# carries a close button.
+# The Work walkthrough (docs/contracts/work.md "Work walkthrough"; 14 Dec 2026, in place of the "Hunt from a report" glance chart):
+# one fictional threat hunt in four steps, always open in the card's flow. Its markup is static, written between the work-hunt
+# markers by tools/scenes/work-hunt/apply.cjs; assets/js/work-hunt.js animates it and assets/css/work-hunt.css styles it.
 $agenticCard = [regex]::Match($experience, '(?s)<article class="case-study case-study--work" id="agentic-ai">(.*?)</article>').Groups[1].Value
-$agenticPeek = [regex]::Match($agenticCard, '(?s)<div class="internship-demo-peek" data-company="agentic"[^>]*>.*').Value
-if (-not $agenticPeek -or $agenticPeek -notmatch '^<div class="internship-demo-peek" data-company="agentic" data-dock=""><div class="ag-row"><button type="button" class="internship-demo-peek__chip"[^>]*>.*?<span class="ag-label-wide">Hunt from a report</span><span class="ag-label-phone">View the walkthrough</span></button><p class="internship-demo-hint"><strong><span class="anomaly-peek__hint-hover">Click the chart</span><span class="anomaly-peek__hint-touch">Tap the chart</span></strong> to see it in action</p></div>' -or $agenticPeek -notmatch 'id="agentic-demo-card"[^>]*><button type="button" class="ag-close" aria-label="Close the chart">' -or $agenticPeek -notmatch 'id="agentic-demo-card"' -or [regex]::Matches($agenticPeek, '<div class="ag-step"').Count -ne 3 -or $agenticPeek -match 'data-script=|hunt-panel|hsk-') { throw "The #agentic-ai card must carry the 'Hunt from a report' glance chart: one chip with its 'Click the chart' hint in one row, a docked card with a close button, and three responsive steps grouped under 'An illustrative hunt.', with no console, script or story panel." }
+$workHunt = [regex]::Match($agenticCard, '(?s)<!-- work-hunt:start --><section class="hunt" aria-label="Fictional threat hunt: [^"]+">(.*)</section><!-- work-hunt:end -->').Groups[1].Value
+if (-not $workHunt -or $agenticCard -match 'internship-demo-peek|ag-row|agentic-demo-card|data-dock' -or [regex]::Matches($workHunt, '<div class="hn-scene ').Count -ne 3 -or [regex]::Matches($workHunt, '<li data-i="\d+"><i class="hn-box">').Count -ne 12 -or [regex]::Matches($workHunt, '<div class="hn-chev" data-t="\d">').Count -ne 5 -or [regex]::Matches($workHunt, '<li data-state="(?:now|next)"><button type="button" aria-label="Play step \d: ').Count -ne 4 -or $workHunt -notmatch '<button type="button" class="hn-ctrl">' -or $experience -notmatch [regex]::Escape((Get-DistAssetRef 'assets/js/work-hunt.js'))) { throw "The #agentic-ai card must carry the threat hunt walkthrough between the work-hunt markers: three panel scenes, 12 techniques, five tactics, four step buttons and one playback control, with work-hunt.js on the page and no chip, dock or card left from the retired chart." }
 if ($experience -match 'hs-story|data-hs-script|hunt-story\.js|agentic-peek\.js' -or (Test-Path -LiteralPath (Join-Path $dist 'assets\js\hunt-story.js')) -or (Test-Path -LiteralPath (Join-Path $dist 'assets\js\agentic-peek.js'))) { throw "A retired Agentic AI script (hunt-story.js or agentic-peek.js) is still on the Work page or in dist." }
-foreach ($peekLine in @('A threat hunt in three steps', 'Could it be set to run later?', 'Read the report', 'Orchestrator agent', 'Running now', 'Check the schedule', 'No matches', 'Scheduled tasks', '1 rare task', 'task-clock flagged', 'class="transfer"', 'class="brackets"', 'Needs review', 'Rare on this PC', 'Hand off for review', 'Hypothesis agent', 'Detection agent', 'Report agent', 'It could be a routine update.', 'aria-label="An illustrative hunt.')) {
-    if (-not $agenticPeek.Contains($peekLine)) { throw "The agentic chart is missing its line: $peekLine" }
+foreach ($huntLine in @('Fictional example', 'not real data', 'Follow one file through a threat hunt', 'Threat intelligence report', '12 ATT&amp;CK techniques, 12 sub-hunts', '<code>T1053.005</code><b>Scheduled Task</b>', '<b>Learn</b>', '<b>Observe</b>', '<b>Check</b>', 'No task-creation events in the log window.', 'Not flagged', 'Initial Access', 'Execution', 'Persistence', 'Discovery', 'Collection', 'Analyst review', 'AI verdict', 'Why the AI flagged it', 'Is this an approved change?', 'No action', 'One report, 12 sub-hunts', 'Query, miss, query again', 'The AI flags a threat', 'An analyst decides next')) {
+    if (-not $workHunt.Contains($huntLine)) { throw "The Work walkthrough is missing its line: $huntLine" }
 }
+# The AI assigns the verdict and the analyst decides what happens next (owner, 14 Dec 2026): no control overturns or confirms it.
+$workHuntJs = Get-Content -LiteralPath (Join-Path $dist 'assets\js\work-hunt.js') -Raw -Encoding UTF8
+$workHuntCss = Get-Content -LiteralPath (Join-Path $dist 'assets\css\work-hunt.css') -Raw -Encoding UTF8
+if (($workHunt + $workHuntJs) -match '(?i)\bconfirm|\bdismiss|\boverride') { throw "The Work walkthrough must not offer to confirm, dismiss or override the AI's verdict." }
+if ($workHuntJs -notmatch 'prefers-reduced-motion' -or $workHuntJs -notmatch 'IntersectionObserver' -or $workHuntJs -notmatch 'visibilitychange' -or $workHuntCss -notmatch 'container:hunt/inline-size' -or $workHuntCss -notmatch '@media\(prefers-reduced-motion:reduce\)') { throw "The Work walkthrough must pause off screen and in a hidden tab, respect reduced motion, and lay out by its own width." }
 # Generic and unquestionable (accuracy and disclosure reviews, Oct 2026): no SIEM vendor syntax, no real
-# malware, no retired wording (a root-level path alone is not suspicious), and no days-to-hours claim inside
-# the peek (the Outcome row stays the only one).
+# malware, no retired wording (a root-level path alone is not suspicious), and no timing claim inside
+# the walkthrough (the Outcome row stays the only one).
 # Keep the product anonymous (owner, 31 Oct 2026: "dont put the exact product name").
 if ($experience -match '(?i)prime[- ]?th|\beden\b') { throw "The Work page names the product." }
-if ($experience -match 'index=wineventlog|SysUpdate|Splunk|only known Run keys|known activity|root-level' -or $agenticPeek -match '(?i)days to hours|hours instead of days|\bdays\b|SPL crafter|Post-query|Evidence found|\d+ hits|\btokens?\b') { throw "The Work page carries a forbidden agentic string (SIEM syntax, real malware, retired wording or a days-to-hours claim in the peek)." }
+if ($experience -match 'index=wineventlog|SysUpdate|Splunk|only known Run keys|known activity|root-level' -or ($workHunt + $workHuntJs) -match '(?i)days to hours|hours instead of days|\bdays\b|\bhours\b|SPL crafter|Post-query|Evidence found|\d+ hits|\btokens?\b|Splunk') { throw "The Work page carries a forbidden agentic string (SIEM syntax, real malware, retired wording or a timing claim in the walkthrough)." }
 # The plot stays in the flow on every device. Phishing leads, with one selected control.
 if ($experiencePageCss -notmatch '(?s)#cloud-analytics \.anomaly-peek__chip,[^{]+\.anomaly-play\s*\{[^}]*min-height:\s*44px' -or $experiencePageCss -notmatch '\.anomaly-card__plot\s*\{[^}]*height:\s*130px' -or $experience -notmatch 'aria-pressed="true" aria-controls="anomaly-card-site"' -or $experience -notmatch 'class="anomaly-play"') { throw "The detection examples need 44px controls, a reserved 130px plot, an initial selection and a pause button." }
 if ($canvasJs -notmatch 'function stepSignal' -or $canvasJs -notmatch "clip\('evenodd'\)") { throw "The homepage canvas must keep its calm signals, clipped out of the hero text." }
@@ -1417,7 +1423,7 @@ if ($experience -match 'raw operational context') { throw "Retired operational n
 if ([regex]::Matches($experience, 'from days to hours').Count -ne 1 -or $experience -match 'work-clock|Cybersecurity AI Senior Engineer') { throw "Keep the planning improvement in one sentence alongside the current job title." }
 if ($experience -match 'case-study__eyebrow' -or $experience -notmatch '<h2>Cyber Detection Analytics</h2>' -or $experience -notmatch 'phishing domains impersonating MINDEF websites\.' -or $experience -notmatch 'AWS and Microsoft 365' -or $experience -notmatch '<li>Behavioural baselining</li>') { throw "Keep both detection use cases and the method tags." }
 if ($experience -notmatch 'Analysts use these detections in daily operations') { throw "Keep the operational outcome in the second case study." }
-if ($experiencePageCss -notmatch '(?s)#agentic-ai \.case-study__company\s*\{[^}]*grid-column:\s*1 / -1') { throw "Give the employer a separate row above the story." }
+if ($experiencePageCss -notmatch '(?s)#agentic-ai \.case-study__company\s*\{[^}]*grid-column:\s*1 / -1') { throw "Give the employer its own row (its own column on desktop) apart from the story." }
 if ($mainJs -notmatch "is-scrolled-away" -or $mainJs -notmatch 'p !== wrapper && p !== body' -or $customCss -notmatch '(?s):is\(#wrapper, body\) > #navPanelToggle\.is-scrolled-away\s*\{[^}]*opacity:\s*0[^}]*pointer-events:\s*none' -or $customCss -notmatch '(?s)@media screen and \(max-width: 980px\) and \(prefers-reduced-motion: reduce\)\s*\{\s*:is\(#wrapper, body\) > #navPanelToggle\s*\{[^}]*transition:\s*none') { throw "The floating menu pill must scroll away on downward scroll (wrapper or, on home, body level only; reduced-motion instant), so it cannot sit over card text at reading position." }
 foreach ($distPage in Get-ChildItem -LiteralPath $dist -Filter '*.html') {
     if ((Get-Content -LiteralPath $distPage.FullName -Raw -Encoding UTF8) -match 'target="_blank"(?![^>]*rel=)') { throw "$($distPage.Name) opens a tab without rel=noopener noreferrer." }
@@ -1437,7 +1443,7 @@ foreach ($workCardId in @('agentic-ai', 'cloud-analytics')) {
     $workCard = [regex]::Match($experience, '(?s)<article class="case-study case-study--work" id="' + $workCardId + '">(.*?)</article>').Groups[1].Value
     if ([regex]::Matches($workCard, '<p class="case-study__result">').Count -ne 1) { throw "$workCardId must carry a single readable result." }
 }
-if ($experiencePageCss -notmatch '(?s)@media screen and \(max-width: 980px\).*?\.case-study--work > \.case-study__result\s*\{[^}]*grid-row:\s*3' -or $experiencePageCss -notmatch '(?s)#agentic-ai > \.internship-demo-peek,[^{]+#cloud-analytics \.anomaly-peek\s*\{[^}]*grid-row:\s*4') { throw "On mobile, present the result and demo before the supporting detail." }
+if ($experiencePageCss -notmatch '(?s)@media screen and \(max-width: 980px\).*?\.case-study--work > \.case-study__result\s*\{[^}]*grid-row:\s*3' -or $experiencePageCss -notmatch '(?s)#cloud-analytics \.anomaly-peek\s*\{[^}]*grid-row:\s*4' -or $experiencePageCss -notmatch '(?s)#agentic-ai \.case-study__writeup\s*\{[^}]*grid-row:\s*4' -or $workHuntCss -notmatch '@media\(max-width:980px\)\{#agentic-ai \.hunt\{grid-row:6') { throw "On mobile, present the result before the supporting detail, the detection demo before its account, and the agency's walkthrough after its account and capabilities." }
 if ($experience -notmatch 'images/company/dsta-mark-white\.svg' -or $experience -notmatch 'images/company/the-league\.png' -or $experience -notmatch 'images/company/shopee\.svg' -or $experience -notmatch 'images/company/nuhs\.png') { throw "Portfolio company logos are missing." }
 if ($experience -match 'case-study__icon') { throw "Standalone work-card icons should not consume a separate row." }
 if ($customCss -notmatch '(?s)\.company-logo--shopee\s*\{[^}]*background:\s*transparent' -or $customCss -notmatch '(?s)\.company-logo--nuhs\s*\{[^}]*background:\s*transparent') { throw "Shopee and NUHS logos must not sit on white tiles." }
@@ -1518,7 +1524,7 @@ foreach ($pagerPage in $primaryPagers.Keys) {
 if ($customCss -notmatch '(?s)\.site-pager\s*\{[^}]*grid-template-columns:\s*repeat\(2' -or $customCss -notmatch '(?s)\.travel-pagination\s*\{[^}]*display:\s*flex[^}]*justify-content:\s*space-between' -or $customCss -notmatch '(?s)#main > \.travel-pagination\s*\{[^}]*border-top:\s*0' -or $customCss -match '(?s)\.site-pager\s*\{[^}]*border-top:\s*1px' -or $customCss -notmatch '(?s)\.travel-pagination a\s*\{[^}]*max-width:\s*25rem[^}]*border:\s*0[^}]*background:\s*transparent[^}]*box-shadow:\s*none') { throw "Shared page and journal navigation must use the unboxed About-page treatment." }
 if ($customCss -notmatch '(?s)@media screen and \(max-width: 600px\).*?\.travel-pagination a\s*\{[^}]*border:\s*0[^}]*background:\s*transparent[^}]*box-shadow:\s*none') { throw "Mobile journal pagination must use the same unboxed link treatment as the rest of the site." }
 if ($customCss -notmatch '(?s)@media screen and \(max-width: 600px\).*?#main > \.travel-archive-heading\s*\{[^}]*gap:\s*0\.1rem') { throw 'The compact travel archive heading is missing.' }
-if ($customCss -match 'Signal Console redesign|\.page-index #intro' -or $customCss -notmatch '(?s)\.page-experience \.case-study--work\s*\{[^}]*grid-template-columns: var\(--story-start\).*?\.page-experience #agentic-ai\s*\{[^}]*#071315') { throw 'Work styles must be correctly scoped.' }
+if ($customCss -match 'Signal Console redesign|\.page-index #intro' -or $customCss -notmatch '(?s)\.page-experience \.case-study--work\s*\{[^}]*grid-template-columns: var\(--story-start\).*?\.page-experience #agentic-ai\s*\{[^}]*background:\s*#fff') { throw 'Work styles must be correctly scoped.' }
 # Oct 2026: Work page small text keeps the 12px phone floor like its neighbours.
 foreach ($workFloorRule in @('\.case-study__company-label\s*\{[^}]*font-size:\s*max\(var\(--text-floor\), 0\.8rem\)', '\.case-study__company-role\s*\{[^}]*font-size:\s*max\(var\(--text-floor\), 0\.84rem\)', '\.case-study__company-meta\s*\{[^}]*font-size:\s*max\(var\(--text-floor\), 0\.78rem\)', '\.case-study__tags li\s*\{[^}]*font-size:\s*max\(var\(--text-floor\), 0\.76rem\)', '\.earlier-work__grid a\s*\{[^}]*font-size:\s*max\(var\(--text-floor\), 0\.78rem\)')) {
     if ($experiencePageCss -notmatch "(?s)$workFloorRule") { throw "Work page company, tag and project-link text must keep the 12px phone floor: $workFloorRule" }

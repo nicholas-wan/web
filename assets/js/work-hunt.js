@@ -1,0 +1,223 @@
+/* The Work page's threat hunt walkthrough (docs/contracts/work.md, "Work walkthrough"; ported 14 Dec 2026 from the
+   round 8 prototype). One fictional hunt in four steps: a threat report becomes 12 sub-hunts on the Hunt Scope, one is
+   followed through Learn, Observe and Check, the AI flags a threat, and an analyst decides what happens next.
+   The markup is static, written into work.html by tools/scenes/work-hunt/apply.cjs; this script only animates it.
+   Everything is drawn from `elapsed` in one paint(), so a step can be replayed from its start and a time jump never
+   shows a half-moved frame. One area leads at a time (data-lead on the stage) and events follow one another.
+   It plays once while on screen, pauses off screen and in a hidden tab, and holds the final frame until Replay.
+   Reduced motion shows the final frame. */
+(()=>{
+const movie=document.querySelector('#agentic-ai .hunt')
+if(!movie)return
+// the followed sub-hunt's slot on the scope, and the number of slots
+const F=4,N=12
+/* one table of times (ms) */
+const K={hl:[250,900],arm:900,fly:[1050,1800],out:1950,outStep:100,dot:680,plan:3950,run:5000,runStep:40,pick:6100,
+ cut1:6800,learn:[7350,8000],observe:[9000,9650],check:10500,q1:[10850,11500],r1:12050,q2:[13750,14400],rows:14800,rowStep:320,match:15800,
+ cut2:16700,judge:16800,cmpA:[17700,18120],rule:18300,cmpB:[18750,20010],same:20200,flag:20650,hit:21200,chain:21850,ask:22550,
+ cut3:23300,send:[23300,24150],open:23950,trail:24750,trailStep:520,asks:26450,answer:[26900,27700],cur:[28000,28650],press:28950,decide:29100,outcome:29750,end:31000}
+const T=K.end,CUTS=[0,K.cut1,K.cut2,K.cut3,T],MATCH=K.match
+const PERM=[3,7,0,9,1,10,5,2,11,6,4,8]
+// vendor-neutral query text: [text, class]. k = keyword, s = string
+const Q1=[['FROM ','k'],['task_events ',''],['WHERE ','k'],['cmd ',''],['LIKE ','k'],["'%updater.exe%'",'s']],Q2=[['FROM ','k'],['tasks','c'],[' WHERE ','k'],['cmd ',''],['LIKE ','k'],["'%updater.exe%'",'s']]
+// the scope's rim, as drawn by the generator
+const rad=d=>d*Math.PI/180,RIM=83,GAP=3.5/RIM*180/Math.PI,RIMLEN=rad(30-GAP)*RIM,fm=-75+30*F
+const $=s=>movie.querySelector(s),$$=s=>[...movie.querySelectorAll(s)]
+const stage=$('.hn-stage'),ctrl=$('.hn-ctrl'),dial=$('.hn-dial'),slots=$$('.hn-slot'),clips=$$('clipPath circle'),marks=$$('.hn-paper [data-k]').sort((a,b)=>a.dataset.k-b.dataset.k)
+const rows=$$('.hn-plan li'),boxes=$$('.hn-chain .hn-box').sort((a,b)=>a.dataset.i-b.dataset.i),chevs=$$('.hn-chev'),tasks=$$('.hn-tasks li'),capEls=$$('.hn-caps li')
+const lock=$$('.hn-lock li'),dots=[...$('.hn-dots').children],shock=$('.hn-shock'),say=$('.hn-say')
+const refBars=[...$('.hn-ev-ref .hn-hex').children].slice(0,12),evs=$$('.hn-ev[data-c]'),evBars=evs.map(c=>[...c.querySelector('.hn-hex').children].slice(0,12))
+const flyFile=$('.hn-fly-file'),flyPill=$('.hn-fly-pill'),cursor=$('.hn-cursor'),go=$('.hn-go'),pass=$('.hn-pass'),trail=$$('.hn-trail li'),wireEl=$('.hn-wire'),runEl=$('.hn-run')
+const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+const cl=v=>Math.max(0,Math.min(1,v)),out3=x=>1-Math.pow(1-x,3),io=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2,ioq=x=>x<.5?2*x*x:1-Math.pow(-2*x+2,2)/2
+const tOut=i=>K.out+i*K.outStep,tLand=i=>tOut(i)+K.dot,tRun=i=>K.run+i*K.runStep,dist=i=>Math.min((i-F+N)%N,(F-i+N)%N),tSet=i=>K.hit+dist(i)*60,tBox=i=>K.chain+i*30
+const ANSWER='No change ticket. Not IT.'
+const put=(el,k,v)=>{if(el['_'+k]!==v){el['_'+k]=v;k==='text'?el.textContent=v:k==='html'?el.innerHTML=v:k[0]==='-'?el.style.setProperty(k,v):k==='opacity'||k==='transform'?el.style[k]=v:el.setAttribute(k,v)}}
+const where=el=>{const a=el.getBoundingClientRect(),b=stage.getBoundingClientRect();return [a.left-b.left,a.top-b.top,a.width,a.height]}
+const typed=(parts,p)=>{let left=Math.round(p*parts.reduce((n,x)=>n+x[0].length,0));return parts.map(([part,c])=>{const t=part.slice(0,Math.max(0,left));left-=part.length;return c?'<b class="'+c+'">'+t+'</b>':t}).join('')}
+let elapsed=reduced.matches?T:0,paused=reduced.matches,visible=false,prev=0,req=0
+
+// layout flags and measured positions are read once per layout, never per frame
+let L=null,G={}
+const layoutNow=()=>{const css=getComputedStyle(stage);L={wide:css.getPropertyValue('--wide').trim()==='1',side:css.getPropertyValue('--side').trim()==='1'};G={}}
+const geo=(k,f)=>G[k]||(G[k]=f())
+// position inside the stage from offsets, so a scene that is still sliding in measures where it will rest
+const pos=el=>{let x=0,y=0,e=el;while(e&&e!==stage){x+=e.offsetLeft;y+=e.offsetTop;e=e.offsetParent}return [x,y,el.offsetWidth,el.offsetHeight]}
+// a label never cuts: the old words fade out, the new ones fade in
+const EASE='cubic-bezier(.2,0,0,1)',snapping=()=>stage.classList.contains('hn-snap')
+const hard=(el,v)=>{if(el._v===v)return;el._v=v;clearTimeout(el._w);el._w=0;if(el._o){el._o.cancel();el._o=0}el.textContent=v}
+function swap(el,v,html){
+ if(el._v===v)return
+ const soft=el._v&&v&&!snapping()&&!reduced.matches&&el.animate
+ el._v=v
+ const set=()=>{el._w=0;if(html)el.innerHTML=el._v;else el.textContent=el._v}
+ if(!soft){clearTimeout(el._w);if(el._o){el._o.cancel();el._o=0}set();return}
+ if(el._w)return
+ el._o=el.animate([{opacity:1},{opacity:0}],{duration:130,easing:'cubic-bezier(.4,0,1,1)',fill:'forwards'})
+ el._w=setTimeout(()=>{set();if(el._o){el._o.cancel();el._o=0}el.animate([{opacity:0},{opacity:1}],{duration:300,easing:EASE})},130)
+}
+// the techniques under each tactic, read from the markup
+const MINE=chevs.map(c=>[...c.querySelectorAll('.hn-box')].map(b=>+b.dataset.i))
+const typedEl=$('.hn-typed'),noneEl=$('.hn-none'),tasksEl=$('.hn-tasks'),pillEl=$('.hn-pill'),countEl=$('.hn-count'),agentEl=$('.hn-run b'),readA=$('.hn-read strong'),readB=$('.hn-read span')
+
+function paint(){
+ if(!L)layoutNow()
+ const E=elapsed,seg=(a,b)=>cl((E-a)/(b-a)),n=E>=CUTS[3]?3:E>=CUTS[2]?2:E>=CUTS[1]?1:0,wide=L.wide,side=L.side
+ const empty=E>=K.r1&&E<K.q2[0],second=E>=K.q2[0],matched=E>=MATCH,judging=E>=K.judge,flagged=E>=K.flag,hit=E>=K.hit,chained=E>=K.chain,decided=E>=K.decide
+ put(movie,'data-frame',String(n));put(movie,'data-done',String(E>=T))
+ put(stage,'data-scene',E<K.plan?'report':E<CUTS[1]?'plan':n===3&&!wide?'review':'card')
+ put(stage,'data-body',judging?'evidence':E>=K.check?'search':E>=K.observe[0]-250?'observe':'learn')
+ put(stage,'data-tone',flagged?'threat':matched?'match':empty?'empty':'run');put(stage,'data-hit',String(hit));put(stage,'data-chip',String(E>=K.chain+350))
+ // one lead at a time: the areas not named here recede, so the eye is sent to one place
+ put(stage,'data-lead',E>=K.outcome?'pane scope chain human':n===3?(wide?'human':'pane human'):chained?'pane scope chain':hit?'pane scope':E>=CUTS[1]?'pane':E>=K.out-250?'pane scope':'pane')
+ put(stage,'data-run',E<K.fly[1]?'idle':E<K.run?'plan':E<K.ask?'run':E<K.send[1]?'report':'done')
+ swap(agentEl,E<K.fly[1]?'Waiting for a report':E<K.run?'Supervisor agent':E<CUTS[1]?'12 sub-hunts running':E<K.check?'Hypothesis agent':E<K.ask?'Detection agent':E<K.send[1]?'Report agent':'Hunt complete')
+ // report: the sentence is marked first and the file goes into the hunt. Only then is each passage marked, and each sends a dot to its slot on the scope
+ put(marks[F],'--p',out3(seg(K.hl[0],K.hl[1])))
+ for(let i=0;i<N;i++)if(i!==F)put(marks[i],'--p',out3(seg(tOut(i)-300,tOut(i)+60)))
+ put($('.hn-file-src'),'data-armed',String(E>=K.arm))
+ const f1=seg(K.fly[0],K.fly[1]);put($('.hn-slot-in'),'data-on',String(E>=K.fly[1]-80))
+ if(f1>0&&f1<1){const [a,b]=geo('file',()=>[where($('.hn-file-src')),where($('.hn-file-in'))]),p=io(f1);put(flyFile,'transform','translate('+(a[0]+(b[0]-a[0])*p).toFixed(1)+'px,'+(a[1]+(b[1]-a[1])*p-Math.sin(p*Math.PI)*14).toFixed(1)+'px)');put(flyFile,'opacity',Math.min(1,f1*7,(1-f1)*7).toFixed(2))}else put(flyFile,'opacity','0')
+ if(E>K.out&&E<tLand(N-1)){
+  const g=geo('dots',()=>{const d=where(dial);return marks.map((m,i)=>{const a=where(m),mid=rad(-75+30*i);return [a[0]+a[2]/2,a[1]+a[3]/2,d[0]+(100+RIM*Math.cos(mid))/200*d[2],d[1]+(100+RIM*Math.sin(mid))/200*d[3]]})})
+  for(let i=0;i<N;i++){
+   const p=seg(tOut(i),tLand(i)),d=dots[i]
+   if(p>0&&p<1){const [sx,sy,tx,ty]=g[i],q=ioq(p),lift=Math.min(24,Math.hypot(tx-sx,ty-sy)*.08)
+    put(d,'transform','translate('+(sx+(tx-sx)*q).toFixed(1)+'px,'+(sy+(ty-sy)*q-Math.sin(q*Math.PI)*lift).toFixed(1)+'px) scale('+(1-.45*cl((p-.75)/.25)).toFixed(2)+')');put(d,'opacity',Math.min(1,p*5,(1-p)*5).toFixed(2))}
+   else put(d,'opacity','0')
+  }
+ }else for(const d of dots)put(d,'opacity','0')
+ // scope, plan rows and chain boxes share one state per technique
+ let planned=0
+ for(let i=0;i<N;i++){
+  const s=slots[i],rim=s.children[2],wedge=s.children[3],focus=i===F
+  const landed=E>=tLand(i)-90,run=E>=tRun(i),set=E>=tSet(i),boxed=E>=tBox(i)
+  if(E>=tLand(i))planned++
+  const kind=!landed?'none':!run?'queued':!set?'running':focus?'threat':'clear'
+  put(s,'data-kind',kind);put(rows[i],'data-kind',kind==='none'?'queued':kind)
+  put(boxes[i],'data-kind',!landed?'none':!run?'queued':!boxed?'running':focus?'threat':'clear')
+  put(s,'data-pop',String(landed&&E<tLand(i)+420))
+  if(focus)put(rim,'stroke-width',(7+4*Math.sin(Math.PI*seg(K.hit,K.hit+900))).toFixed(2))
+  put(rim,'stroke-dashoffset',(RIMLEN*(1-out3(seg(tRun(i),tRun(i)+520)))).toFixed(2))
+  // rings fill outward: Learn, Observe, Check. The followed sub-hunt keeps time with its card and stalls when its first query misses.
+  // The other eleven fill slowly and evenly in the background until the verdict.
+  const v=1+PERM[i]*.06,a=focus?seg(tRun(i),K.learn[1]):seg(tRun(i),tRun(i)+3000*v),b=focus?seg(K.learn[1],K.observe[1]):seg(tRun(i)+3000*v,tRun(i)+7400*v)
+  const c=focus?.38*seg(K.check,K.r1)+.62*seg(K.q2[0],MATCH):seg(tRun(i)+7400*v,K.flag-300)
+  const st=a<1?0:b<1?1:2
+  put(clips[i],'r',(a<1?36+11*ioq(a):b<1?50+11*ioq(b):64+11*(focus?c:ioq(c))).toFixed(2))
+  ;[...wedge.children].forEach((band,k)=>put(band,'data-now',String(focus&&k===st)))
+  put(wedge,'opacity',(run?1-seg(tSet(i),tSet(i)+380):0).toFixed(2))
+  put(rows[i],'opacity',out3(seg(K.plan+260+i*40,K.plan+620+i*40)).toFixed(2))
+  put(rows[i].lastChild,'data-st',String(!run?0:st+1))
+ }
+ put(stage,'data-focus',String(E>=K.pick));put(rows[F],'data-pick',String(E>=K.pick))
+ put(shock,'r',(4+70*out3(seg(K.hit,K.hit+1100))).toFixed(1));put(shock,'opacity',(hit?.7*(1-seg(K.hit,K.hit+1100)):0).toFixed(2))
+ // the read-out under the scope says where the hunt is, and leaves the detail to the card
+ const read=E<K.out?['No hunt yet','Waiting for a report']:E<K.run?[planned+' of 12 techniques','Reading the report']:E<K.pick?['12 sub-hunts running','One per technique']:!hit?['12 sub-hunts running','Following T1053.005']:['1 threat flagged',decided?'Under investigation':E>=K.ask?'Review requested':'11 found no evidence']
+ ;(E>=K.out+60&&E<K.run?hard:swap)(readA,read[0]);swap(readB,read[1]);put(readB,'data-ask',String(E>=K.ask))
+ chevs.forEach((c,k)=>{
+  const go=E>=tRun(MINE[k][0])
+  put(c,'data-kind',chained?(k===2?'threat':'clear'):go?'running':'idle')
+  swap(c.querySelector('small'),!go?'':chained?(k===2?'1 threat':'No evidence'):'Checking')
+ })
+ // the followed sub-hunt: Learn, Observe, then Check
+ wire(side,E)
+ const stageNow=E<K.learn[0]-250?-1:E<K.observe[0]-250?0:E<K.check?1:2
+ lock.forEach((li,k)=>{
+  put(li,'data-state',k===2&&flagged?'threat':k<stageNow?'done':k===stageNow?'now':'wait')
+  if(k<2)put(li.querySelector('p span'),'--p',out3(seg(...(k?K.observe:K.learn))).toFixed(3))
+ })
+ swap(say,E<K.check+300?'':flagged?'<b>IOC hash match.</b> Unsigned, user-writable path.':judging?'Comparing SHA-256 hashes with the IOC.':matched?'<b>2 tasks launch it.</b> A name isn’t proof.':second?'Trying another source: registered tasks.':E>=K.r1+450?'<b>0 rows</b> isn’t an all-clear. Predates the logs?':'Querying task-creation events.',1)
+ swap(pillEl,flagged?'Threat':'Running')
+ put(typedEl,'html',second?typed(Q2,seg(K.q2[0]+150,K.q2[1])):typed(Q1,seg(K.q1[0],K.q1[1])))
+ // the first query dims when it misses and fades before the second is typed
+ put(typedEl,'opacity',(second?1:(1-.4*seg(K.r1,K.r1+350))*(1-seg(K.q2[0]-240,K.q2[0]-20))).toFixed(2))
+ put($('.hn-caret'),'data-on',String((E>=K.q1[0]-200&&E<K.q1[1]+300)||(E>=K.q2[0]&&E<K.q2[1]+300)))
+ put($('.hn-ask'),'data-kind',empty?'empty':second?'retry':'first')
+ put($('.hn-valid'),'data-on',String((E>=K.q1[1]+200&&E<K.q2[0]-240)||E>=K.q2[1]+200))
+ hard(countEl,E>=K.rows?'2 rows':E>=K.r1?'0 rows':'');put(countEl,'data-on',String((empty&&E<K.q2[0]-240)||E>=K.rows))
+ put(noneEl,'opacity',(E>=K.r1?out3(seg(K.r1+100,K.r1+480))*(1-seg(K.q2[0]-240,K.q2[0]-20)):0).toFixed(2));put(tasksEl,'opacity',E>=K.q2[0]+150?'1':'0')
+ tasks.forEach((li,k)=>{
+  const t0=K.rows+k*K.rowStep
+  put(li,'--c',out3(seg(t0,t0+320)).toFixed(2))
+  put(li,'data-kind',E<t0?'wait':E<K.match?'scan':k?'match':'hit')
+ })
+ // the agent compares one file at a time with the report's indicator: the first differs at once, the second matches all the way along
+ const stepB=(K.cmpB[1]-K.cmpB[0])/12
+ put($('.hn-ev-ref'),'opacity',out3(seg(K.judge+300,K.judge+680)).toFixed(2))
+ evs.forEach((c,k)=>{
+  const t0=k?K.cmpB[0]:K.cmpA[0],kind=E<t0?'wait':E<(k?K.same:K.rule)?'scan':k?(flagged?'threat':'same'):'out'
+  put(c,'opacity',out3(seg(K.judge+440+k*150,K.judge+820+k*150)).toFixed(2))
+  put(c,'data-kind',kind)
+  swap(c.querySelector('em span'),kind==='wait'?'Waiting':kind==='scan'?'Comparing':k?'IOC match':'No IOC match')
+  evBars[k].forEach((bar,j)=>{
+   const on=k?E>=t0+j*stepB:E>=(j?K.cmpA[1]:t0)
+   put(bar,'data-on',String(on));put(bar,'data-diff',String(on&&!k));put(bar,'data-now',String(k?on&&E<t0+(j+1)*stepB:!j&&on&&E<K.cmpA[1]))})
+ })
+ refBars.forEach((bar,j)=>put(bar,'data-now',String((!j&&E>=K.cmpA[0]&&E<K.cmpA[1])||(E>=K.cmpB[0]+j*stepB&&E<K.cmpB[0]+(j+1)*stepB))))
+ put(stage,'data-flash',String(flagged&&E<K.flag+900))
+ // the flag travels to the analyst with its evidence, and lands where the verdict will sit
+ const f2=seg(K.send[0],K.send[1]),openAt=wide?K.open:K.cut3+300
+ if(wide&&f2>0&&f2<1){const [a,b]=geo('pill',()=>[pos(pillEl),pos($('.hn-find .hn-tag'))]),p=io(f2);put(flyPill,'transform','translate('+(a[0]+(b[0]-a[0])*p).toFixed(1)+'px,'+(a[1]-2+(b[1]-a[1])*p-Math.sin(p*Math.PI)*20).toFixed(1)+'px)');put(flyPill,'opacity',Math.min(1,f2*7,(1-f2)*6).toFixed(2))}else put(flyPill,'opacity','0')
+ put($('.hn-link'),'data-on',String(E>=K.send[0]&&!decided))
+ put(stage,'data-review',E<K.send[0]?'idle':E<(wide?openAt:K.cut3)?'incoming':decided?'done':'review')
+ const checked=trail.filter((li,k)=>E>=K.trail+k*K.trailStep+260).length,ready=E>=K.answer[1]+200
+ swap($('.hn-rv-s'),E<K.send[0]?'Waiting for flags':E<openAt?'1 flag on its way':decided?'Investigation opened':ready?'Deciding what happens next':E>=K.asks?'Checking the change records':'Reading the evidence · '+checked+' of 3')
+ put($('.hn-find'),'opacity',out3(seg(openAt+120,openAt+520)).toFixed(2));put($('.hn-find'),'--rise',(1-out3(seg(openAt+120,openAt+620))).toFixed(3))
+ put($('.hn-trail-h'),'opacity',out3(seg(K.trail-420,K.trail-80)).toFixed(2));put($('.hn-trail'),'opacity',out3(seg(K.trail-320,K.trail+20)).toFixed(2))
+ trail.forEach((li,k)=>{const t=K.trail+k*K.trailStep;put(li,'opacity',(.38+.62*out3(seg(t-120,t+220))).toFixed(2));put(li,'data-on',String(E>=t+260));put(li,'data-now',String(E>=t-120&&E<t+260))})
+ put($('.hn-qa'),'opacity',out3(seg(K.asks-420,K.asks-60)).toFixed(2));put($('.hn-q'),'data-on',String(E>=K.asks));put($('.hn-a'),'data-on',String(E>=K.answer[0]-200))
+ put($('.hn-ans'),'text',ANSWER.slice(0,Math.round(seg(...K.answer)*ANSWER.length)));put($('.hn-a .hn-caret'),'data-on',String(E>=K.answer[0]-200&&E<K.answer[1]+300))
+ swap($('.hn-chip-rv'),decided?'Analyst: investigate':'Review requested')
+ swap(go.lastChild,decided?'Investigating':'Investigate')
+ put(go,'data-kind',decided?'done':E>=K.press?'press':ready?'ready':'off');put(pass,'data-kind',decided?'gone':ready?'ready':'off')
+ put($('.hn-acts'),'opacity',out3(seg(K.answer[1]-150,K.answer[1]+250)).toFixed(2))
+ // the analyst's pointer: one click, on what happens next
+ const show=Math.min(seg(K.cur[0]-140,K.cur[0]+120),1-seg(K.decide+450,K.decide+800));put(cursor,'opacity',show.toFixed(2))
+ if(show>0){const [r,A]=geo('cur',()=>[pos($('.hn-review')),pos(go)]),p0=[r[0]+r[2]-18,r[1]+r[3]+8],pa=[A[0]+A[2]*.62,A[1]+A[3]*.55],u=io(seg(K.cur[0],K.cur[1]))
+  put(cursor,'transform','translate('+(p0[0]+(pa[0]-p0[0])*u-3).toFixed(1)+'px,'+(p0[1]+(pa[1]-p0[1])*u-2).toFixed(1)+'px) scale('+(E>=K.press&&E<K.decide?.88:1)+')')}
+ put($('.hn-sub'),'data-on',String(E>=K.outcome))
+ // captions and control
+ capEls.forEach((li,k)=>{put(li,'data-state',E>=T?'done':k===n?'now':k<n?'past':'next');put(li.querySelector('.hn-bar-p i'),'--p',cl((E-CUTS[k])/(CUTS[k+1]-CUTS[k])).toFixed(3))})
+ const action=E>=T?'Replay':paused?'Play':'Pause'
+ put(ctrl.lastChild,'text',action);put(ctrl,'data-action',action)
+ put(ctrl.querySelector('path'),'d',action==='Pause'?'M4 3h3v10H4zM9 3h3v10H9z':action==='Play'?'M4.500 2.500v11l9-5.500z':'M13 8a5 5 0 1 1-1.600-3.700M13 2.500v3.200H9.800')
+}
+// a thin lead from the followed slot on the scope to its card. It is measured once per layout and drawn on by a transition
+function wire(side,E){
+ const on=side&&E>=CUTS[1]+620&&stage.dataset.scene==='card';put(wireEl,'data-on',String(on));if(!on||wireEl._g===G)return
+ wireEl._g=G
+ const d=pos($('.hn-dialbox')),h=pos($('.hn-card')),sx=d[0]+(100+92.5*Math.cos(rad(fm)))/200*d[2],sy=d[1]+(100+92.5*Math.sin(rad(fm)))/200*d[3],tx=h[0],ty=Math.min(sy-14,h[1]+26)
+ put(wireEl.firstChild,'d','M'+sx.toFixed(1)+' '+sy.toFixed(1)+'L'+(sx+10).toFixed(1)+' '+sy.toFixed(1)+'L'+(tx-12).toFixed(1)+' '+ty.toFixed(1)+'L'+tx.toFixed(1)+' '+ty.toFixed(1))
+ put(wireEl.lastChild,'cx',tx.toFixed(1));put(wireEl.lastChild,'cy',ty.toFixed(1))
+}
+function frame(now){
+ if(prev)elapsed=Math.min(T,elapsed+Math.min(100,now-prev))
+ prev=now;paint()
+ if(elapsed<T)req=requestAnimationFrame(frame)
+}
+function run(){
+ cancelAnimationFrame(req);prev=0;paint()
+ if(!paused&&visible&&!document.hidden&&elapsed<T)req=requestAnimationFrame(frame)
+}
+// a step button or Replay brings the scene back below the sticky navigation when it is not fully on screen (contract, 14 Dec 2026);
+// pausing, resuming and playing on leave the scroll position alone
+const frameStage=()=>{const b=stage.getBoundingClientRect(),inset=parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop)||0,room=innerHeight-inset
+ if(b.top>=inset&&b.bottom<=innerHeight)return
+ // the whole walkthrough when it fits, so the control stays with the scene; otherwise the console
+ const el=movie.offsetHeight<=room?movie:stage
+ el.scrollIntoView({block:el.offsetHeight<=room?'center':'start',behavior:reduced.matches?'auto':'smooth'})}
+// no transitions when time jumps, so a replay never shows the ending first
+const snap=()=>{G={};stage.classList.add('hn-snap');requestAnimationFrame(()=>requestAnimationFrame(()=>stage.classList.remove('hn-snap')))}
+ctrl.onclick=()=>{if(elapsed>=T){snap();elapsed=0;paused=false;frameStage()}else paused=!paused;run()}
+capEls.forEach((li,k)=>li.querySelector('button').onclick=()=>{snap();elapsed=reduced.matches?T:CUTS[k];paused=reduced.matches;run();frameStage()})
+// it plays while most of it is on screen. On a screen shorter than the walkthrough, most of the screen is enough
+new IntersectionObserver(([e])=>{const on=e.intersectionRect.height>=.6*Math.min(e.boundingClientRect.height,innerHeight);if(on!==visible){visible=on;run()}},{threshold:Array.from({length:21},(_,i)=>i/20)}).observe(movie)
+document.addEventListener('visibilitychange',run)
+addEventListener('resize',()=>requestAnimationFrame(()=>{layoutNow();paint()}))
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{G={};paint()})
+// the browser tests hold the walkthrough on a chosen moment (milliseconds from the start)
+movie.addEventListener('hunt-seek',e=>{cancelAnimationFrame(req);snap();elapsed=Math.max(0,Math.min(T,e.detail));paused=true;paint()})
+if(reduced.matches)stage.classList.add('hn-snap')
+run()
+})()

@@ -15,7 +15,7 @@ test('navigation under a stationary mouse leaves shortcuts closed until the mous
   await work.hover({position:{x:10,y:20}});
   await expect(popup).toBeVisible();
   await popup.locator('a[href$="#demo-agentic"]').click();
-  await expect(frame.locator('#agentic-demo-card')).toHaveClass(/is-open/);
+  await expect(frame.locator('#agentic-ai .hn-stage')).toBeInViewport({ratio:.9});
   await expect(popup).toHaveCount(0);
 });
 
@@ -31,7 +31,7 @@ test('crossing a tab quickly stays closed and choosing a Work demo from Personal
   await work.hover();
   await popup.getByRole('link',{name:/Plan a threat hunt/}).click();
   await expect(page).toHaveURL(/\/work#demo-agentic$/);
-  await expect(page.locator('#agentic-demo-card')).toHaveClass(/is-open/);
+  await expect(page.locator('#agentic-ai .hn-stage')).toBeInViewport({ratio:.9});
   await page.waitForTimeout(500);
   await expect(popup).toHaveCount(0);
   await expect(page.locator('#navPanel')).toBeHidden();

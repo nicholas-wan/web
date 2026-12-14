@@ -68,3 +68,7 @@
 .journal-chronology .chronology-trip{top:62px}
 .journal-chronology .chronology-line{top:70px}
 .journal-chronology .chronology-trip:not(.lane-1) .chronology-name{top:-50px}
+
+/* Work walkthrough: its opening frame is static markup, so without JavaScript it stays a picture of the
+   hunt. The playback control would do nothing, so it goes. */
+#agentic-ai .hunt .hn-ctrl{display:none}

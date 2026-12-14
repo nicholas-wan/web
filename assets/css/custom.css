@@ -7767,40 +7767,63 @@ body.lightbox-open {
   padding: clamp(1.8rem, 3vw, 2.75rem);
   box-shadow: none;
 }
+/* The agency's case study is an open white column under a rule, not a boxed card (14 Dec 2026,
+   with the threat hunt walkthrough; docs/contracts/work.md, "Work layout"). */
 .page-experience #agentic-ai {
-  padding-block: clamp(1.35rem, 1.75vw, 2rem);
-  background: radial-gradient(ellipse at 15% 0, #103332 0, transparent 62%), #071315;
-  color: #f4f2ea;
-  border-color: #183f40;
+  padding: 1.5rem 0 16px;
+  border: none;
+  border-top: 1px solid #baccca;
+  border-radius: 0;
+  box-shadow: none;
+  background: #fff;
+  color: #1d3038;
 }
 .page-experience .case-study--work > * { min-width: 0; }
 .page-experience #agentic-ai .work-identity { display: contents; }
 .page-experience #agentic-ai .case-study__company {
   grid-column: 1 / -1;
   grid-row: 1;
-  margin: 0 0 1.15rem;
-  padding-bottom: 1rem;
-  border-bottom: 1px solid #afdcd82e;
+  margin: 0 0 1.1rem;
+  padding: 0;
+  border: 0;
 }
+/* The white mark, tinted to the card's ink. */
+.page-experience #agentic-ai .company-logo { filter: brightness(0) saturate(100%) invert(19%) sepia(12%) saturate(1278%) hue-rotate(146deg); }
 .page-experience #agentic-ai header { grid-area: 2 / 1; }
+/* Desktop: the agency, dates and role start sit in a narrow left column beside the story. */
 @media screen and (min-width: 981px) {
-  .page-experience #agentic-ai .case-study__company > span {
-    display: flex;
-    flex: 1;
-    gap: 1rem;
-    justify-content: space-between;
-    align-items: center;
+  .page-experience #agentic-ai {
+    grid-template-columns: minmax(185px, 23%) 1fr;
+    gap: 0 clamp(25px, 4.2vw, 68px);
   }
-  .page-experience #agentic-ai .case-study__company-meta { margin: 0; text-align: right; }
-  .page-experience #agentic-ai .case-study__company-label { font-size: .88rem; }
-  .page-experience #agentic-ai :is(header,.case-study__result) { padding-right: 1.8rem; }
-  .page-experience #agentic-ai .case-study__tags { grid-area: 4 / 1; }
+  .page-experience #agentic-ai .case-study__company {
+    grid-area: 1 / 1 / 4 / 2;
+    display: block;
+    align-self: start;
+    margin-bottom: 1.35rem;
+    padding-bottom: 1.05rem;
+  }
+  .page-experience #agentic-ai .case-study__company > span { display: block; margin-top: 1rem; }
+  .page-experience #agentic-ai .case-study__company-label { display: block; max-width: 25ch; font-size: .88rem; line-height: 1.45; }
+  .page-experience #agentic-ai .case-study__company-meta { display: block; margin: .55rem 0 0; text-align: left; line-height: 1.6; }
+  .page-experience #agentic-ai .role-divider { display: none; }
+  .page-experience #agentic-ai .role-start { display: block; }
+  .page-experience #agentic-ai header { grid-area: 1 / 2; }
+  .page-experience #agentic-ai .case-study__result { grid-area: 2 / 2; }
+  .page-experience #agentic-ai .case-study__writeup { grid-area: 3 / 2; }
+  .page-experience #agentic-ai .case-study__tags { grid-area: 4 / 2; }
 }
-.page-experience #agentic-ai .case-study__company-label { color: #e7f4f1; text-wrap: balance; }
-.page-experience #agentic-ai .case-study__company-meta { color: #aac4c2; }
+.page-experience #agentic-ai .case-study__company-label { color: #1d3038; text-wrap: balance; }
+.page-experience #agentic-ai .case-study__company-meta { color: #4e666b; }
 @media (max-width: 530px) {
   .page-experience #agentic-ai .role-divider { display: none; }
   .page-experience #agentic-ai .role-start { display: block; }
+  .page-experience #agentic-ai .case-study__company > span { max-width: calc(100vw - 207px); min-width: 0; }
+  .page-experience #agentic-ai .case-study__company-label { display: block; }
+}
+@media (max-width: 374px) {
+  .page-experience #agentic-ai .case-study__company img { max-width: 51px; }
+  .page-experience #agentic-ai .case-study__company > span { max-width: calc(100vw - 186px); }
 }
 .page-experience .case-study__company-meta,
 .page-experience .case-study__company-role {
@@ -7821,7 +7844,10 @@ body.lightbox-open {
   font-size: clamp(1.4rem, 2vw, 1.85rem);
   line-height: 1.27;
 }
-.page-experience #agentic-ai h2 { color: #fff; }
+.page-experience #agentic-ai h2 { color: #1d3038; font-size: clamp(23px, 2.45vw, 36px); line-height: 1.22; letter-spacing: -.03em; }
+@media screen and (min-width: 981px) {
+  .page-experience #agentic-ai h2 { font-size: clamp(24px, 2.1vw, 33px); }
+}
 .page-experience .case-study--work > .case-study__result {
   grid-column: 1;
   grid-row: 3;
@@ -7831,8 +7857,11 @@ body.lightbox-open {
   text-align: left;
   text-wrap: pretty;
 }
-.page-experience #agentic-ai .case-study__result { color: #eef7f6; }
-.page-experience #agentic-ai .case-study__result span { color: #93efdb; white-space: nowrap; }
+.page-experience #agentic-ai .case-study__result { margin: .65rem 0 .95rem; font: 700 clamp(16px, 1.32vw, 21px)/1.36 var(--font-display); color: #1d3038; }
+.page-experience #agentic-ai .case-study__result span { color: #056962; white-space: nowrap; }
+@media (max-width: 380px) {
+  .page-experience #agentic-ai .case-study__result span { display: block; }
+}
 .page-experience #agentic-ai .case-study__writeup-body + p { margin-top: .55em; }
 .page-experience .case-study .case-study__lede,
 .page-experience .case-study__writeup-body {
@@ -7842,7 +7871,7 @@ body.lightbox-open {
   text-wrap: pretty;
   text-align: left;
 }
-.page-experience #agentic-ai .case-study__writeup-body { color: #d0dfdd; line-height: 1.52; }
+.page-experience #agentic-ai .case-study__writeup-body { color: #35464d; line-height: 1.58; }
 .page-experience .case-study--work .case-study__tags {
   margin: 1.1rem 0 0;
   align-self: start;
@@ -7853,10 +7882,10 @@ body.lightbox-open {
   border: none;
   font-size: max(var(--text-floor), .76rem);
 }
-.page-experience #agentic-ai .case-study__tags { gap: .35rem .5rem; margin-top: 1rem; }
+.page-experience #agentic-ai .case-study__tags { gap: .35rem .5rem; margin-top: .9rem; }
 .page-experience #agentic-ai .case-study__tags li {
   padding: 0;
-  color: #9bd6d0;
+  color: #456460;
   background: none;
   font-size: max(var(--text-floor), .78rem);
 }
@@ -7876,17 +7905,6 @@ body.lightbox-open {
     grid-column: 2;
     grid-row: 2 / 5;
     align-self: start;
-  }
-  /* Keep the employer above the entire case study, even with the walkthrough closed. */
-  html .page-experience #agentic-ai > .internship-demo-peek { display: contents; }
-  .page-experience #agentic-ai .ag-row {
-    grid-column: 1 / -1;
-    grid-row: 5;
-    margin-top: 1.2rem;
-  }
-  .page-experience #agentic-ai .internship-demo-card {
-    grid-column: 1 / -1;
-    grid-row: 6;
   }
 }
 .page-experience #cloud-analytics {
@@ -7967,12 +7985,16 @@ body.lightbox-open {
     font-size: 1.08rem;
     margin: 1rem 0 0;
   }
-  html .page-experience #agentic-ai > .internship-demo-peek,
   html .page-experience #cloud-analytics .anomaly-peek {
     grid-row: 4;
-    margin-top: 1.05rem;
+    margin-top: .55rem;
   }
-  html .page-experience #cloud-analytics .anomaly-peek { margin-top: .55rem; }
+  /* The agency's study on one column: role, result, the account, capabilities, then the walkthrough (work-hunt.css). */
+  .page-experience #agentic-ai { padding-top: 1.15rem; }
+  .page-experience #agentic-ai .case-study__result { margin-bottom: 0; text-wrap: balance; }
+  .page-experience #agentic-ai .case-study__writeup { grid-row: 4; margin-top: .85rem; }
+  .page-experience #agentic-ai .case-study__writeup-body { line-height: 1.55; }
+  .page-experience #agentic-ai .case-study__tags { grid-row: 5; }
   .page-experience .case-study--work > :is(.case-study__writeup, .case-study__lede) {
     grid-row: 5;
     margin-top: 1.25rem;
