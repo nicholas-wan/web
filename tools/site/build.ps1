@@ -1004,6 +1004,7 @@ if ($pageTransitionsJs -match '</script') { throw 'Unsafe inline page transition
 # Publish only runtime assets used by the generated Pages site; each ships
 # without its whole-line comments (Remove-JsCommentLines, common.ps1).
 $runtimeJs = @('game.js', 'listing-effects.js', 'journal-progress.js', 'gallery.js', 'travel-nav.js', 'travel-map.js', 'travel-discovery.js', 'personal-timeline.js', 'scramble-reveal.js', 'photo-search.js', 'anomaly-peek.js', 'internship-peek.js', 'travel-shortcuts.js', 'travel-rail.js', 'travel-effects.js', 'travel-chronology.js', 'projects.js', 'projects-packing.js', 'projects-finance.js', 'projects-laptop.js', 'projects-companions.js', 'place-card.js')
+$runtimeJs += 'nav-shortcuts.js'
 $runtimeJsText = @{}
 foreach ($file in $runtimeJs) {
     $runtimeJsText[$file] = Remove-JsCommentLines (Read-SourceText (Join-Path $root "assets\js\$file"))
@@ -1013,6 +1014,7 @@ $assetVersions['assets/css/custom.css'] = Get-ContentVersion $sharedCustomCss
 foreach ($bundle in $routeCssBundles.Keys) {
     $assetVersions["assets/css/$bundle"] = Get-ContentVersion $routeCssBundles[$bundle]
 }
+$sharedMainJs = $sharedMainJs.Replace('SHORTCUT_VERSION', $assetVersions['assets/js/nav-shortcuts.js'])
 $assetVersions['assets/js/main.js'] = Get-ContentVersion $sharedMainJs
 $assetVersions['assets/js/canvas-background.js'] = Get-ContentVersion $canvasJs
 # The published text of every stylesheet, by its site path, for the inline

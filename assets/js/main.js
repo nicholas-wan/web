@@ -161,6 +161,64 @@
 	var navContent = Array.prototype.slice.call(nav.children);
 	var panelDelay = 280;
 
+	// The same five links stay usable while the optional shortcut module loads.
+	var current = nav.querySelector('.links .active .nav-icon');
+	var section = current && current.dataset.icon;
+	var shortcuts = document.createElement('div');
+	shortcuts.className = 'nav-shortcuts';
+	var pending;
+	function loadShortcuts() {
+		if (!pending) pending = import('./nav-shortcuts.js?v=SHORTCUT_VERSION')
+			.catch(function(error) { pending = null; console.warn('Navigation shortcuts unavailable', error); });
+		return pending;
+	}
+	if ('showPopover' in HTMLElement.prototype) {
+		nav.querySelectorAll('.links a').forEach(function(link) {
+			var key = link.querySelector('.nav-icon').dataset.icon;
+			if (key === 'index') return;
+			var button = document.createElement('button');
+			button.className = 'nav-expand';
+			button.setAttribute('aria-label', link.textContent.trim() + ' shortcuts');
+			button.setAttribute('aria-expanded', 'false');
+			// A quick crossing should not open a menu. Leave enough time to
+			// cross the gap from the tab to the popup, including diagonally.
+			var tab = link.parentElement;
+			var hoverTimer;
+			var wasOpen;
+			tab.addEventListener('pointerenter', function(event) {
+				if (event.pointerType !== 'mouse' || mobileNav.matches) return;
+				clearTimeout(hoverTimer);
+				var ready = loadShortcuts();
+				hoverTimer = setTimeout(function() {
+					ready.then(function(menu) {
+						if (menu && tab.matches(':hover') && !mobileNav.matches) menu.show(button, key, true);
+					});
+				}, 180);
+			});
+			tab.addEventListener('pointerleave', function() {
+				clearTimeout(hoverTimer);
+				if (pending) pending.then(function(menu) { if (menu) menu.leave(button); });
+			});
+			button.onpointerdown = function() { wasOpen = button.getAttribute('aria-expanded') === 'true'; };
+			button.onclick = function(event) {
+				clearTimeout(hoverTimer);
+				loadShortcuts().then(function(menu) {
+					if (!menu || mobileNav.matches) return;
+					if ((event.detail && wasOpen) || button.getAttribute('aria-expanded') === 'true') menu.dismiss();
+					else menu.show(button, key, false);
+				});
+			};
+			link.after(button);
+		});
+	}
+	function followShortcut() {
+		if (location.hash.indexOf('#demo-') !== 0) return;
+		loadShortcuts().then(function(menu) { if (menu) menu.land(); });
+	}
+	window.addEventListener('hashchange', followShortcut);
+	if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', followShortcut);
+	else followShortcut();
+
 	// Safari and Firefox do not act on the Speculation Rules in the page foot
 	// (14 Dec 2026). When the phone menu opens, fetch its other sections, as
 	// the eager rule does for Chromium. Each page carries its styles, so the one
@@ -181,6 +239,11 @@
 	}
 
 	function setPanelOpen(open) {
+		if (open) {
+			loadShortcuts().then(function(menu) {
+				if (menu && body.classList.contains('is-navPanel-visible')) menu.fill(shortcuts, section && section !== 'index' ? section : 'work');
+			});
+		}
 		document.documentElement.classList.toggle('has-nav-gutter', open && window.innerWidth > document.documentElement.clientWidth);
 		body.classList.toggle('is-navPanel-visible', open);
 		if (open) Array.prototype.forEach.call(navPanel.querySelectorAll('.links a:not([aria-current])'), warm);
@@ -207,6 +270,16 @@
 	navPanel.addEventListener('click', function(event) {
 		var link = event.target.closest('a');
 		if (!link) return;
+		var icon = link.querySelector('.nav-icon');
+		if (icon && icon.dataset.icon !== 'index' && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+			event.preventDefault();
+			loadShortcuts().then(function(menu) {
+				if (!body.classList.contains('is-navPanel-visible')) return;
+				if (menu) menu.fill(shortcuts, icon.dataset.icon);
+				else location.assign(link.href);
+			});
+			return;
+		}
 		var href = link.getAttribute('href');
 		if (!href || href === '#' || href === '#navPanel') {
 			event.preventDefault();
@@ -230,6 +303,7 @@
 	var touchStartX = null;
 	var touchStartY = null;
 	navPanel.addEventListener('touchstart', function(event) {
+		if (event.target.closest('.nav-entries')) { touchStartY = null; return; }
 		if (!event.touches.length) return;
 		touchStartX = event.touches[0].pageX;
 		touchStartY = event.touches[0].pageY;
@@ -309,6 +383,14 @@
 		navContent.forEach(function(node) {
 			destination.appendChild(node);
 		});
+		if (mobile) navPanelInner.querySelector('.links').after(shortcuts);
+		else {
+			shortcuts.remove();
+			nav.querySelectorAll('.links a[aria-expanded]').forEach(function(a) {
+				a.removeAttribute('aria-expanded');
+				a.removeAttribute('role');
+			});
+		}
 		Array.prototype.forEach.call(destination.querySelectorAll('.icons, .icon'), function(icon) {
 			icon.classList.toggle('alt', mobile);
 		});

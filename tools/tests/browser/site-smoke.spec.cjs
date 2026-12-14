@@ -42,7 +42,7 @@ test('phone navigation traps and restores keyboard focus with normal motion', as
 // Menu revamp (8 Nov 2026): every tab carries a hidden icon beside its label,
 // the current tab says so with aria-current, and the phone sheet lays the five
 // pages out as a balanced grid of tiles at least 44px tall.
-test('menu tabs show page icons, mark the current page, and tile the phone sheet', async ({ page }) => {
+test('menu tabs show page icons, mark the current page and share one equal phone row', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/projects');
   await expect(page.locator('#nav .links a')).toHaveText(['About', 'Work', 'Projects', 'Personal', 'Travel']);
@@ -59,9 +59,12 @@ test('menu tabs show page icons, mark the current page, and tile the phone sheet
   const tiles = page.getByRole('dialog', { name: 'Site navigation' }).locator('.links a');
   await expect(tiles).toHaveCount(5);
   const boxes = await tiles.evaluateAll(items => items.map(a => a.getBoundingClientRect().toJSON()));
-  expect(new Set(boxes.map(box => Math.round(box.top))).size).toBe(2);
-  expect(Math.abs(boxes[3].left - boxes[0].left)).toBeLessThan(1);
-  expect(Math.abs(boxes[4].right - boxes[2].right)).toBeLessThan(1);
+  expect(new Set(boxes.map(box => Math.round(box.top))).size).toBe(1);
+  for (const [i, box] of boxes.entries()) {
+    expect(Math.abs(box.width - boxes[0].width)).toBeLessThan(1);
+    if (i) expect(box.left).toBeGreaterThanOrEqual(boxes[i - 1].right);
+  }
+  await expect(page.locator('#navPanel .nav-cards a')).toHaveCount(4);
   for (const box of boxes) expect(box.height).toBeGreaterThanOrEqual(44);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 });
@@ -507,17 +510,21 @@ test('pages paint from inline styles and the phone menu follows its link at once
     .toEqual(['assets/css/icons.css', 'assets/css/main.css', 'assets/css/custom.css', 'assets/css/experience-page.css', 'assets/css/internship-peek.css']);
   await page.locator('#navPanelToggle').click();
   await expect(page.locator('body')).toHaveClass(/is-navPanel-visible/);
+  const projects = page.locator('#navPanel .links a[href="projects"]');
+  await projects.click();
+  await expect(page.locator('#navPanel .nav-topic a[href$="/projects"]')).toBeVisible();
   // The sheet used to cancel the click and navigate 290ms later.
   const followed = await page.evaluate(() => new Promise(resolve => {
     document.addEventListener('click', event => {
       resolve({ left: !event.defaultPrevented, closed: !document.body.classList.contains('is-navPanel-visible') });
       event.preventDefault();
     }, { once: true });
-    document.querySelector('#navPanel .links a[href="projects"]').click();
+    document.querySelector('#navPanel .nav-topic a').click();
   }));
   expect(followed).toEqual({ left: true, closed: true });
   await page.locator('#navPanelToggle').click();
-  await page.locator('#navPanel .links').getByRole('link', { name: 'Projects', exact: true }).click();
+  await projects.click();
+  await page.locator('#navPanel .nav-topic a[href$="/projects"]').click();
   await expect(page).toHaveURL(/\/projects$/);
   await expect(page.locator('body')).not.toHaveClass(/is-navPanel-visible/);
 });
