@@ -2,6 +2,8 @@
 
 ## Journal details · 15 December 2026
 
+- Raise the isolated cover while Chapters is open. Its last links must stay above the gallery, filters and arrows on phones.
+
 - Japan’s “See Mount Fuji” opens the pagoda photograph in the existing viewer. A cover may specify an indexed photo ID in data-scene-photo. Keep its chapter as the link when the viewer or photo is unavailable. Choosing the link again after closing must reopen the photograph. Keep the cover date and location at least 12px on phones.
 
 - All journal covers share Chengdu and Zhangjiajie's full-width photograph, title, dates and link to the featured scene. The journal-cover block ships in travel-journal.css. On phones, the existing later-sections button scrolls the chapter strip.

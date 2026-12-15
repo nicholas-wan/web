@@ -10919,6 +10919,7 @@ body .authored-scene.is-active .czf ellipse{animation:none!important;opacity:.82
   position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,1fr);
   grid-template-rows:minmax(clamp(340px,29vw,475px),auto) auto;margin:0;padding:0
 }
+.travel-journal__hero:has(.chapter-picker[open]) { z-index:2 }
 #main .travel-journal__hero-image {
   position:relative;left:calc(50% - 50vw);grid-area:1/1;width:100vw;z-index:-1;
   background:#062329;overflow:hidden

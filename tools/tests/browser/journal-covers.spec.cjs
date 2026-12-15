@@ -87,6 +87,25 @@ for (const width of [320, 360, 390, 841, 1366]) {
   });
 }
 
+test.describe('Phone chapter picker', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test('the last chapter stays tappable over photos and gallery controls', async ({ page }) => {
+    for (const slug of ['travel_2019_siliconvalley', 'travel_2024_australia', 'travel_2024_germany']) {
+      await page.goto('/' + slug);
+      await page.evaluate(() => document.fonts.ready);
+      const picker = page.locator('.chapter-picker');
+      await picker.locator('summary').tap();
+      const last = picker.locator('a').last();
+      const target = await last.getAttribute('href');
+      await picker.locator('ul').evaluate(list => { list.scrollTop = list.scrollHeight; });
+      await last.tap();
+      await expect(picker).not.toHaveAttribute('open', '');
+      await expect(page.locator(target)).toBeInViewport();
+    }
+  });
+});
+
 test('Japan retains the Tokyo chapter link without the photo viewer', async ({ page }) => {
   await page.route('**/gallery.js*', route => route.abort());
   await page.goto('/travel_2025_japan');
