@@ -2,7 +2,8 @@ const {test,expect}=require('@playwright/test');
 
 // The Work page's threat hunt walkthrough (docs/contracts/work.md, "Work walkthrough").
 // work-hunt.js listens for a hunt-seek event (milliseconds from the start) so a test can hold any moment.
-const LENGTH=31000;
+// Three steps (Plan, Hunt, Flag; 15 Dec 2026): the run ends on the flag and its evidence in the analyst's pane.
+const LENGTH=26240;
 const hunt=page=>page.locator('#agentic-ai .hunt');
 const seek=(page,ms)=>hunt(page).evaluate((el,ms)=>el.dispatchEvent(new CustomEvent('hunt-seek',{detail:ms})),ms);
 const open=async(page,width,height,motion='no-preference')=>{
@@ -30,18 +31,18 @@ test('the walkthrough plays on screen, pauses, replays a chosen step, ends on Re
  await control.click();
  await expect(control).toHaveText('Pause');
  // A step button replays from that step's start.
- await steps.nth(2).locator('button').click();
- await expect(steps.nth(2)).toHaveAttribute('data-state','now');
- await expect(steps.nth(1)).toHaveAttribute('data-state','past');
- await expect(steps.nth(3)).toHaveAttribute('data-state','next');
+ await steps.nth(1).locator('button').click();
+ await expect(steps.nth(1)).toHaveAttribute('data-state','now');
+ await expect(steps.nth(0)).toHaveAttribute('data-state','past');
+ await expect(steps.nth(2)).toHaveAttribute('data-state','next');
  await expect(control).toHaveText('Pause');
- // The end holds the final frame with every area lit, and the AI's verdict unchanged.
+ // The end holds the final frame on the analyst's pane, with the AI's verdict and a review requested.
  await seek(page,LENGTH);
  await expect(control).toHaveText('Replay');
- await expect(stage).toHaveAttribute('data-lead','pane scope chain human');
- await expect(hunt(page).locator('.hn-caps li[data-state="done"]')).toHaveCount(4);
+ await expect(stage).toHaveAttribute('data-lead','human');
+ await expect(hunt(page).locator('.hn-caps li[data-state="done"]')).toHaveCount(3);
  await expect(hunt(page).locator('.hn-find .hn-tag')).toContainText('Threat');
- await expect(hunt(page).locator('.hn-chip-rv')).toHaveText('Analyst: investigate');
+ await expect(hunt(page).locator('.hn-chip-rv')).toHaveText('Review requested');
  await control.click();
  await expect(control).toHaveText('Pause');
  await expect(steps.first()).toHaveAttribute('data-state','now');
@@ -90,11 +91,11 @@ test('reduced motion opens the walkthrough on its final frame and keeps it there
  await open(page,1366,900,'reduce');
  const control=hunt(page).locator('.hn-ctrl');
  await expect(control).toHaveText('Replay');
- await expect(hunt(page).locator('.hn-caps li[data-state="done"]')).toHaveCount(4);
- await expect(hunt(page).locator('.hn-stage')).toHaveAttribute('data-lead','pane scope chain human');
+ await expect(hunt(page).locator('.hn-caps li[data-state="done"]')).toHaveCount(3);
+ await expect(hunt(page).locator('.hn-stage')).toHaveAttribute('data-lead','human');
  await hunt(page).locator('.hn-caps li button').nth(1).click();
  await expect(control).toHaveText('Replay');
- await expect(hunt(page).locator('.hn-caps li[data-state="done"]')).toHaveCount(4);
+ await expect(hunt(page).locator('.hn-caps li[data-state="done"]')).toHaveCount(3);
 });
 
 test('a step button brings the scene back on screen on a phone; pausing leaves the page where it is',async({browser})=>{
@@ -123,7 +124,7 @@ test('without scripts the walkthrough shows its opening frame and no dead contro
  await page.goto('/work');
  await expect(hunt(page).locator('.hn-stage')).toBeVisible();
  await expect(hunt(page).locator('.hn-paper')).toBeVisible();
- await expect(hunt(page).locator('.hn-caps li')).toHaveCount(4);
+ await expect(hunt(page).locator('.hn-caps li')).toHaveCount(3);
  await expect(hunt(page).locator('.hn-ctrl')).toBeHidden();
  await context.close();
 });

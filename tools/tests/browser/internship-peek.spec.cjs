@@ -413,7 +413,7 @@ test('Work separates DSTA headers, groups internship dates with employers and or
    const rect=sel=>c.querySelector(sel).getBoundingClientRect();
    const heading=rect('.case-study__company, .case-study__company-context');
    return {id:c.id,internship:c.classList.contains('case-study--internship'),
-    company:heading.bottom, right:heading.right, left:rect('h2').left,
+    company:heading.bottom, right:heading.right, left:rect('h2').left, companyLeft:heading.left, titleRight:rect('h2').right,
     title:rect('h2').top, story:rect('.case-study__writeup, .case-study__lede').top};
   }));
   for(const c of cards){
@@ -422,13 +422,16 @@ test('Work separates DSTA headers, groups internship dates with employers and or
     expect(c.title,c.id+' compact row at '+width).toBeLessThan(c.company);
     continue;
    }
-   // On desktop the agency, its dates and the role start are a left column beside the whole story.
+   // On desktop the story is a left column and the agency and its dates sit on the right, level with the title
+   // (the dark band, 15 Dec 2026; before it the agency was a left column).
    if(c.id==='agentic-ai' && width>980){
-    expect(c.left,c.id+' story beside employer at '+width).toBeGreaterThan(c.right);
+    expect(c.companyLeft,c.id+' employer right of the story at '+width).toBeGreaterThan(c.titleRight);
     expect(c.title,c.id+' story level with employer at '+width).toBeLessThan(c.company);
     continue;
    }
-   expect(c.title,c.id+' title at '+width).toBeGreaterThan(c.company);
+   // On the dark band the agency's role and result lead, then the employer and the story (15 Dec 2026).
+   if(c.id==='agentic-ai') expect(c.title,c.id+' role before employer at '+width).toBeLessThan(c.company);
+   else expect(c.title,c.id+' title at '+width).toBeGreaterThan(c.company);
    expect(c.story,c.id+' story at '+width).toBeGreaterThan(c.company);
   }
  }

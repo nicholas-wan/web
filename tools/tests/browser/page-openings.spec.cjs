@@ -1,9 +1,10 @@
 const { test, expect } = require('@playwright/test');
 
+// Work left this set on 15 Dec 2026: on its dark band the page name is one label line, "Experience / Selected work"
+// (docs/contracts/work.md, "Dark band"). Personal, which shared Work's placement, is the reference now.
 const openings = [
-  ['/work', '.portfolio-headline h1'],
-  ['/projects', '.portfolio-headline h1'],
   ['/personal', '.personal-timeline__intro h1'],
+  ['/projects', '.portfolio-headline h1'],
   ['/travel', '.travel-atlas__header h1']
 ];
 
