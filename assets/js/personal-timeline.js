@@ -74,15 +74,150 @@
     image.addEventListener('error', resume);
   });
 
+  // Each sketch draws itself once as the reader reaches it, pencil first and
+  // wash after. An inline copy of the SVG is drawn in the image's box and
+  // stays, so nothing shifts at the end. The image is the fallback for reduced
+  // motion, a failed request, or a sketch the reader has already passed.
+  var DRAW_MS = 1400;
+  var PENCIL_END = 0.74;
+  var WASH_START = 0.34;
+  var probe = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  var NUMBER = '([-+]?(?:\\d*\\.\\d+|\\d+\\.?)(?:e[-+]?\\d+)?)';
+  var RELATIVE_MOVE = new RegExp('^m\\s*' + NUMBER + '[\\s,]*' + NUMBER + '[\\s,]*([\\s\\S]*)$', 'i');
+
+  // One path often holds many pen strokes. Split it at each move so they can
+  // follow one another; a relative move needs the last pen position.
+  function penStrokes(d) {
+    var last = null;
+    return d.trim().split(/(?=[Mm])/).map(function (part) {
+      if (part[0] === 'm' && last) {
+        var move = RELATIVE_MOVE.exec(part);
+        probe.setAttribute('d', last);
+        var end = probe.getPointAtLength(probe.getTotalLength());
+        part = 'M' + (end.x + Number(move[1])) + ' ' + (end.y + Number(move[2])) +
+          (/^[-+.\d]/.test(move[3]) ? 'l' : '') + move[3];
+      }
+      last = part;
+      return part;
+    });
+  }
+
+  function isDark(colour) {
+    var hex = /^#([0-9a-f]{6})$/i.exec(colour);
+    if (!hex) return true;
+    var n = parseInt(hex[1], 16);
+    return (n >> 16) * 0.3 + (n >> 8 & 255) * 0.59 + (n & 255) * 0.11 < 105;
+  }
+
+  // Long contours take longer, short marks flick in and neighbours overlap.
+  function scheduleMarks(marks, from, to) {
+    var total = marks.reduce(function (sum, mark) { return sum + mark.weight; }, 0);
+    var before = 0;
+    marks.forEach(function (mark) {
+      mark.time = Math.min((to - from) * 0.4, 0.05 + mark.weight * 0.011);
+      mark.start = from + (to - from - mark.time) * (before / total);
+      before += mark.weight;
+    });
+  }
+
+  function layOutSketch(art, text) {
+    var svg = document.importNode(new DOMParser().parseFromString(text, 'image/svg+xml').documentElement, true);
+    svg.setAttribute('class', 'memory-art__drawing');
+    art.appendChild(svg);
+    var scaleOf = function (shape) {
+      var m = shape.getScreenCTM();
+      return m ? Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)) : 1;
+    };
+    var pageScale = scaleOf(svg);
+    var pencil = [];
+    var wash = [];
+    svg.querySelectorAll('path, circle').forEach(function (shape) {
+      var stroke = shape.getAttribute('stroke');
+      if (!stroke || shape.tagName !== 'path') {
+        wash.push({ node: shape, opacity: Number(shape.getAttribute('opacity') || 1), weight: 9 });
+        return;
+      }
+      // Opacity moves to a group, so split strokes still blend as one path.
+      var scale = scaleOf(shape) / pageScale;
+      var group = document.createElementNS(svg.namespaceURI, 'g');
+      ['opacity', 'transform'].forEach(function (name) {
+        if (shape.hasAttribute(name)) group.setAttribute(name, shape.getAttribute(name));
+        shape.removeAttribute(name);
+      });
+      var marks = Number(shape.getAttribute('stroke-width') || 1) * scale <= 2.6 && isDark(stroke) ? pencil : wash;
+      penStrokes(shape.getAttribute('d')).forEach(function (d) {
+        var line = shape.cloneNode(false);
+        line.setAttribute('d', d);
+        group.appendChild(line);
+        var length = line.getTotalLength();
+        marks.push({ node: line, length: length, weight: 2 + Math.sqrt(length * scale) });
+      });
+      shape.replaceWith(group);
+    });
+    scheduleMarks(pencil, 0, PENCIL_END);
+    scheduleMarks(wash, WASH_START, 1);
+    var all = pencil.concat(wash);
+    all.forEach(function (mark) { mark.node.style.display = 'none'; });
+    return all;
+  }
+
+  function paintMark(mark, t) {
+    var p = Math.min(1, (t - mark.start) / mark.time);
+    if (p <= 0) return true;
+    var style = mark.node.style;
+    style.display = '';
+    if (mark.opacity) {
+      style.opacity = mark.opacity * p;
+    } else {
+      // The extra gap keeps a round cap from showing ahead of the pen.
+      style.strokeDasharray = p < 1 ? mark.length + ' ' + (mark.length + 60) : '';
+      style.strokeDashoffset = p < 1 ? mark.length * (1 - p) * (1 - p * 0.35) : '';
+    }
+    return p < 1;
+  }
+
+  function showSketchImage(art) {
+    art.classList.remove('to-draw', 'awaiting-art');
+    var drawing = art.querySelector('.memory-art__drawing');
+    if (drawing) drawing.remove();
+  }
+
+  function prepareSketch(art) {
+    if (!art.sketch) {
+      art.sketch = fetch(art.querySelector('img').getAttribute('src')).then(function (response) {
+        if (!response.ok) throw new Error('Sketch ' + response.status);
+        return response.text();
+      }).then(function (text) {
+        return art.classList.contains('to-draw') ? layOutSketch(art, text) : [];
+      });
+      art.sketch.catch(function () { showSketchImage(art); });
+    }
+    return art.sketch;
+  }
+
+  function drawSketch(art) {
+    prepareSketch(art).then(function (marks) {
+      var begun = null;
+      requestAnimationFrame(function step(now) {
+        if (begun === null) begun = now;
+        var t = (now - begun) / DRAW_MS;
+        marks = marks.filter(function (mark) { return paintMark(mark, t); });
+        if (marks.length) requestAnimationFrame(step);
+      });
+    }, function () {});
+  }
+
   // Limit native lazy loading, which can reach several screens ahead.
   // main.js already handles narrow-screen photo covers. The eager cats
-  // photograph and sketch never enter either observer.
+  // photograph never enters either observer.
   if ('IntersectionObserver' in window) {
+    var sketches = reducedMotion.matches ? [] : Array.from(timeline.querySelectorAll('.memory-art'));
     var artObserver = new IntersectionObserver(function (entries) {
       entries.forEach(function (entry) {
         if (!entry.isIntersecting) return;
-        entry.target.classList.remove('awaiting-art');
         artObserver.unobserve(entry.target);
+        if (entry.target.classList.contains('to-draw')) prepareSketch(entry.target);
+        else entry.target.classList.remove('awaiting-art');
       });
     }, { rootMargin: '560px 0px' });
     var deferred = '.memory-art img[loading="lazy"]';
@@ -90,6 +225,25 @@
     timeline.querySelectorAll(deferred).forEach(function (img) {
       img.parentElement.classList.add('awaiting-art');
       artObserver.observe(img.parentElement);
+    });
+
+    var drawObserver = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        var passed = !entry.isIntersecting && entry.boundingClientRect.bottom < 0;
+        if (!passed && entry.intersectionRatio < 0.95) return;
+        drawObserver.unobserve(entry.target);
+        if (passed) showSketchImage(entry.target);
+        else drawSketch(entry.target);
+      });
+    }, { threshold: [0, 0.95] });
+    sketches.forEach(function (art) {
+      art.classList.add('to-draw');
+      drawObserver.observe(art);
+    });
+    reducedMotion.addEventListener('change', function () {
+      if (!reducedMotion.matches) return;
+      drawObserver.disconnect();
+      sketches.forEach(showSketchImage);
     });
   }
 

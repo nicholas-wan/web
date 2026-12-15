@@ -38,13 +38,13 @@ Edit under `images/` (or `images-webp/`), delete its `-480`/`-800`/`-1200` sibli
 Decided 16–17 Oct 2026; do not propose otherwise. Details are under [Behaviour contracts](#behaviour-contracts).
 
 - Hero: desktop buttons stay 3rem icon circles that reveal their label on hover (phones keep the pills); copy is approved text; the canvas keeps its calm signals. Two buttons since 10 Nov 2026 (owner: "next to the view selected work maybe can also add a projects icon"): selected work, then Projects.
-- Motion is calm and earns its place; decorative effects (magnetic buttons, spotlight grids) are declined, and there are no decorative entrance reveals; the staged hero entrance is the one approved exception.
+- Motion is calm and earns its place; decorative effects (magnetic buttons, spotlight grids) are declined, and there are no decorative entrance reveals; the staged hero entrance and, since 16 Dec 2026, the Personal sketches drawing themselves are the two approved exceptions.
 - Pages crossfade in 220ms with no black load wait; desktop tab-page titles glide into place.
 - Work keeps the contact line off the page. The full detection charts play one at a time inline, with no "simulated" note. Phishing domains leads the three charts. Its fake keeps the padlock (most phishing sites use HTTPS).
 - Skills and Education were archived on 12 Dec 2026. The source and design notes are in [docs/archive/skills](docs/archive/skills/). The build keeps old Skills bookmarks working through a static redirect to Projects.
 - No Work section-shortcut row (declined 18 Oct 2026).
 - No homepage sections drawn as constellations (option "F", the owner's own idea; dropped 17 Nov 2026, owner: "doesnt look that professional"): the hunt lens and sonar already give the hero its own idea.
-- Personal: the Notebook timeline (16 Dec 2026) keeps cards still and photos at full colour. A teal marker and changing paper colour follow the reader. Galleries have no photo controls. See [Personal](docs/contracts/personal.md).
+- Personal: the Notebook timeline (16 Dec 2026) keeps cards still and photos at full colour. A teal marker and changing paper colour follow the reader, and each sketch draws itself once on arrival. Galleries have no photo controls. See [Personal](docs/contracts/personal.md).
 - No skip link, no change to the homepage cards' focus ring; return-to-top stays on phones (except Work, Travel, journals, Personal and Projects, where it is hidden), and steps aside once the footer is on screen so it never sits on the contact row (14 Nov 2026; at every width since the footer band of 17 Nov 2026, whose desktop icons sit at the right, where the button is).
 - Every gallery or card image ships `-480`/`-800` siblings with a `sizes` matching its slot.
 - Phone text never drops below 12px; section headings on a page share one style.

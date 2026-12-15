@@ -8736,6 +8736,13 @@ body.page-personal #footer, body.page-personal #footer::before {
 }
 .personal-timeline-event--left .memory-art { left: auto; right: calc(50% + 4.75rem); }
 .memory-art img { display: block; width: 100%; height: 100%; }
+/* personal-timeline.js draws a copy in this box. Hide the opening image
+   before that script runs so it never shows finished first. */
+.memory-art.to-draw > img { opacity: 0; }
+.memory-art__drawing { position: absolute; inset: 0; width: 100%; height: 100%; }
+@media (prefers-reduced-motion: no-preference) {
+  .preparing-photos .memory-art > img { opacity: 0; }
+}
 .preparing-photos .memory-art img[loading="lazy"],
 .preparing-photos .personal-event-card__image > img:first-child[loading="lazy"],
 .personal-timeline .awaiting-art > img:first-child { display: none; }
@@ -8757,7 +8764,8 @@ body.page-personal #footer, body.page-personal #footer::before {
 @media (min-width: 737px) {
   #main .site-pager__link > span { font-size: max(12px, .7rem); }
   .personal-event-card__body .memory-art {
-    position: static;
+    position: relative;
+    inset: auto;
     width: min(100%, 11.4rem);
     height: auto;
     aspect-ratio: 29 / 14;

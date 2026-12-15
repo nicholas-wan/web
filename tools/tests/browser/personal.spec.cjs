@@ -126,3 +126,58 @@ test('Personal reserves the sketches, defers distant art and honours reduced mot
   await page.emulateMedia({reducedMotion: 'reduce'});
   await expect(page.locator('.paper-light')).toBeHidden();
 });
+
+test('Personal sketches draw once on arrival and stay', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'no-preference' });
+  const page = await context.newPage();
+  const requested = [];
+  page.on('request', request => {
+    if (request.url().includes('/personal/sketches/')) requested.push(request.url());
+  });
+  await page.goto(BASE + '/personal');
+  const arts = page.locator('.memory-art');
+  // A mark is unfinished while it is hidden or still carries its dash.
+  const unfinished = art => art.evaluate(el => {
+    const marks = [...el.querySelectorAll('.memory-art__drawing :is(path, circle)')];
+    return marks.length ? marks.filter(m => m.style.display === 'none' || m.style.strokeDasharray).length : -1;
+  });
+  await expect.poll(() => unfinished(arts.first())).toBe(0);
+  await expect(arts.first().locator('img')).toHaveCSS('opacity', '0');
+  expect(requested.some(url => url.endsWith('/diving.svg'))).toBe(false);
+  // The 2024 sketch sits whole at the foot of this screen, so it draws without
+  // a scroll; an empty space beside the year would look broken.
+  await expect(arts.nth(1)).toBeInViewport({ ratio: 1 });
+  await expect.poll(() => unfinished(arts.nth(1))).toBe(0);
+
+  await arts.last().scrollIntoViewIfNeeded();
+  await expect.poll(() => unfinished(arts.last())).toBe(0);
+  const box = await arts.last().evaluate(el => [el, el.querySelector('svg')].map(n => {
+    const r = n.getBoundingClientRect();
+    return [r.x, r.y, r.width, r.height].map(Math.round);
+  }));
+  expect(box[1]).toEqual(box[0]);
+
+  // Going back up leaves the finished cats alone.
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(arts.first()).toBeInViewport();
+  expect(await unfinished(arts.first())).toBe(0);
+
+  // Turning on reduced motion brings back the plain images.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(page.locator('.memory-art__drawing')).toHaveCount(0);
+  await expect(arts.first().locator('img')).toHaveCSS('opacity', '1');
+  await context.close();
+});
+
+test('a Personal sketch that cannot be drawn shows its image', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'no-preference' });
+  const page = await context.newPage();
+  await page.route('**/sketches/latte-mocha.svg', route =>
+    route.request().resourceType() === 'fetch' ? route.abort() : route.continue());
+  await page.goto(BASE + '/personal');
+  const art = page.locator('.memory-art').first();
+  await expect(art).not.toHaveClass(/to-draw/);
+  await expect(art.locator('img')).toHaveCSS('opacity', '1');
+  await expect.poll(() => art.locator('img').evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+  await context.close();
+});
