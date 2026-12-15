@@ -2,6 +2,9 @@
 
 ## Travel opening · 15 December 2026
 
+- The ten illustrated phone rows give 37.5% of each row to the 3:2 animation at up to 736px. Keep the original framing, shared artwork, playback and focus ring. Leave at least 12px between artwork and copy. Let names and notes wrap naturally so even the longest captions remain complete at 320px.
+- On phones the lead cover and first journal row say Chengdu. Name Zhangjiajie in both captions and keep the full trip name in accessible links, on desktop, in the journal and in the map details.
+
 - 15 Dec 2026. On Travel, show a tiny inline WebP behind each featured photo at first paint. Keep the same crop and let the eager photo cover it directly, without a fade. When replacing features, update the href selectors and previews in the travel-navigation bundle of custom.css (48px lead, 28px sides, WebP quality 46, no metadata). Preload the existing menu script only at compact widths. Keep native postcard loading so an immediate Browse photos tap finds the pictures ready.
 - The three featured photos are visible immediately. Load all three eagerly and preload only the lead photo with its exact responsive sources and sizes. Use the existing 800px and 480px versions on 3× phones up to 480px wide, and 1200px and 800px on 2× laptops. The side cards use 41.66vw at 1× so an 805px card on a 1920px screen takes the 800px image. Keep the full originals available for wider displays and journal covers.
 

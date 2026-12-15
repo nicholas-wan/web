@@ -22,6 +22,9 @@ for(const [width,height] of [[1024,768],[1440,900],[1920,1080],[390,844]])test(`
 });
 for(const width of [320,390,1366])test(`travel deferred photos and no tour controls at ${width}`,async({page})=>{
  await page.setViewportSize({width,height:844});await page.goto('/travel');
+ const feature = page.locator('.trip-feature').first();
+ await expect(feature.locator('h2')).toHaveText(width <= 736 ? 'Chengdu' : 'Chengdu & Zhangjiajie', {useInnerText:true});
+ await expect(feature.locator('p')).toContainText('Zhangjiajie');
  const hidden=page.locator('.travel-grid > .travel-card img');
  expect(await hidden.evaluateAll(es=>es.every(e=>!e.getAttribute('src')))).toBe(true);
  // Tour controls were removed (20 Oct 2026); the tour stops for hover, focus, hidden tabs and reduced motion.
@@ -36,10 +39,28 @@ for(const width of [320,390,1366])test(`travel deferred photos and no tour contr
  if (width <= 736) {
    const row = page.locator('.mobile-journal-row').first();
    const read = row.locator('.mobile-journal-read');
-   await expect(read).toHaveAccessibleName(/Read journal.*Chengdu/);
+   await expect(read).toHaveAccessibleName(/Read journal.*Chengdu.*Zhangjiajie/);
+   await expect(row.locator('h2')).toHaveText('Chengdu', {useInnerText:true});
+   await expect(row.locator('.mobile-journal-card > p')).toContainText('Zhangjiajie');
    expect((await read.boundingBox()).height).toBeGreaterThanOrEqual(44);
-   const scene = await row.locator('.authored-scene').boundingBox();
-   expect(Math.abs(scene.width - (await row.boundingBox()).width * .32)).toBeLessThan(1);
+   await page.evaluate(() => document.fonts.ready);
+   const rows = await page.locator('.mobile-journal-row').evaluateAll(items => items.map(item => {
+     const scene = item.querySelector('.authored-scene').getBoundingClientRect();
+     const note = item.querySelector('.mobile-journal-card > p');
+     const title = item.querySelector('h2');
+     return {
+       name: title.textContent, width: item.getBoundingClientRect().width,
+       art: scene.width, height: scene.height, gap: title.getBoundingClientRect().left - scene.right,
+       clipped: note.scrollHeight > note.clientHeight + 1 || title.scrollWidth > title.clientWidth + 1
+     };
+   }));
+   expect(rows).toHaveLength(10);
+   for (const r of rows) {
+     expect(Math.abs(r.art - r.width * .375), r.name).toBeLessThan(1);
+     expect(Math.abs(r.art - r.height * 1.5), r.name).toBeLessThan(1);
+     expect(r.gap, r.name).toBeGreaterThanOrEqual(11);
+     expect(r.clipped, r.name).toBe(false);
+   }
  }
 });
 test('a phone journal row needs no photo: a failed cover photo leaves its scene, name and link intact',async({page})=>{

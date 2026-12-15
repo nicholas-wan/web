@@ -10201,11 +10201,11 @@ html.travel-timeline{--timeline-icon-width:152px;--timeline-icon-height:101px;--
 .mobile-journal-list{display:none}
 @media(max-width:736px){
  .travel-timeline #main>.journal-chronology,.travel-timeline #main>.compact-journals{display:none!important}
- .travel-timeline #main>.mobile-journal-list{display:flex;flex-direction:column;padding:16px var(--opening-gutter)!important;border:0}
+ .travel-timeline #main>.mobile-journal-list{display:flex;flex-direction:column;padding:12px var(--opening-gutter) 16px!important;border:0}
  .mobile-journal-list[hidden]{display:none!important}
  .mobile-journal-card{position:relative;min-width:0;margin:0;padding:0;border:0;box-shadow:none;background:transparent;opacity:1;transform:none}
- .mobile-journal-card header{margin:0;padding:0}.mobile-journal-card h2{font:700 18px/1.25 var(--font-body);text-transform:none;letter-spacing:0;margin:6px 0}
- .mobile-journal-card .date{font-size:11px;line-height:1.4;color:#65776e}.mobile-journal-card>p{font:12px/1.4 var(--font-body);margin:6px 0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+ .mobile-journal-card header{margin:0;padding:0}
+ .mobile-journal-card .date{font-size:12px;line-height:1.4;color:#65776e}
  .mobile-journal-card .image{display:block;margin:0}.mobile-journal-card img{width:100%;height:100%;object-fit:cover;display:block}
 
  .mobile-journal-row .chronology-trip{pointer-events:auto}.mobile-journal-row .chronology-name{pointer-events:auto}.mobile-journal-row .chronology-trip:before{display:none}
@@ -10233,9 +10233,8 @@ html.travel-timeline{--timeline-icon-width:152px;--timeline-icon-height:101px;--
   .travel-timeline.travel-phone-rail .mobile-journal-row .mobile-journal-card{display:block!important;position:relative;min-width:0;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;transform:none!important;opacity:1!important;text-align:left}
   .travel-timeline.travel-phone-rail .mobile-journal-card header{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:10px 0 3px!important;padding:0!important;border:0;background:transparent;text-align:left}
   .travel-timeline.travel-phone-rail .mobile-journal-card header .date{order:2;display:block;margin:0!important;white-space:nowrap;font-size:12.5px!important;line-height:1.35;letter-spacing:0;text-transform:none;color:#5e6f65}
-  .travel-timeline.travel-phone-rail .mobile-journal-card h2{order:1;margin:0!important;padding:0;font-family:var(--font-body);font-size:18px!important;font-weight:700!important;line-height:1.25!important;letter-spacing:0!important;text-transform:none!important;color:#243e36;overflow-wrap:anywhere}
+  .travel-timeline.travel-phone-rail .mobile-journal-card h2{order:1;padding:0;text-transform:none;overflow-wrap:anywhere}
   .travel-timeline.travel-phone-rail .mobile-journal-card h2 a{display:block;padding:0 0 5px;border:0!important;color:inherit;text-decoration:none}
-  .travel-timeline.travel-phone-rail .mobile-journal-card>p{display:-webkit-box!important;-webkit-box-orient:vertical;overflow:hidden;margin:0!important;font-size:13px!important;text-align:left;color:#69776e}
   .travel-timeline.travel-phone-rail .mobile-journal-card .actions{display:none!important}
   /* The whole card opens the journal: the scene is its own link, and the Read journal line stretches over the text. */
   .travel-timeline.travel-phone-rail .mobile-journal-read{display:block;align-self:flex-start;margin-top:4px;font:400 12.5px/1.3 var(--font-body);color:#4f6a5f;text-decoration:none;border:0!important}
@@ -10245,22 +10244,14 @@ html.travel-timeline{--timeline-icon-width:152px;--timeline-icon-height:101px;--
   .travel-timeline.travel-phone-rail .mobile-journal-row a:focus-visible{outline:2px solid #347d6c!important;outline-offset:4px;border-radius:3px}
   .travel-timeline.travel-phone-rail .mobile-journal-row .chronology-trip:focus-visible .chronology-name{outline:none!important}
 }
-@media (max-width:360px){
-  .travel-timeline.travel-phone-rail .mobile-journal-row{padding-bottom:24px}
-  .travel-timeline.travel-phone-rail .mobile-journal-card h2{font-size:17px!important}
-  .travel-timeline.travel-phone-rail .mobile-journal-card>p{-webkit-line-clamp:2}
-}
 @media (prefers-reduced-motion:reduce){
   .travel-timeline.travel-phone-rail .mobile-journal-row .authored-scene,
   .travel-timeline.travel-phone-rail .mobile-journal-row .authored-scene *{animation:none!important;transition:none!important}
 }
-/* The phone rows: the scene as each trip's cover (20 Nov 2026), then the name, month and a two-line excerpt. */
+/* Phone archive. The whole scene and the text beside it open the same journal. */
 @media(max-width:736px){
  .travel-timeline.travel-phone-rail .mobile-journal-list{margin:8px 0 20px}
- .travel-timeline.travel-phone-rail .mobile-journal-row{padding-bottom:24px}
  .travel-timeline.travel-phone-rail .mobile-journal-row .chronology-trip{min-height:0;padding:0!important}
- .travel-timeline.travel-phone-rail .mobile-journal-card>p{-webkit-line-clamp:2;line-height:1.45!important}
- .travel-timeline .mobile-journal-card>p{text-wrap:balance}
 }
 
 /* Approved static search invitation: compact desktop, full mobile column. */
@@ -10874,6 +10865,7 @@ body .authored-scene.is-active .czf ellipse{animation:none!important;opacity:.82
   .trip-feature__meta,#main .trip-feature h1 { font-size:12px; gap:9px; letter-spacing:.065em; flex-wrap:wrap }
   .trip-feature h1::after { width:24px }
   #main .trip-feature h2 { font-size:clamp(18px,5.2vw,25px) }
+  #main .trip-title-detail { display:none }
   .trip-feature__read { padding:0 16px; font-size:14px }
   .trip-feature:nth-child(3) { --crop:43% 55% }
   #main .travel-atlas__header { margin:0 1.15rem; padding:14px 0 4px; gap:2px; flex-direction:column }
@@ -10891,17 +10883,17 @@ body .authored-scene.is-active .czf ellipse{animation:none!important;opacity:.82
   #main .travel-archive-heading .journal-years-label { display:none }
   #main .journal-years { padding:0 6px }
   #main .mobile-journal-row {
-    display:grid; position:relative; grid-template-columns:32% minmax(0,1fr); gap:14px; align-items:center;
-    border-bottom:1px solid #d5ded9; padding:14px 0; margin:0;
+    display:grid; position:relative; grid-template-columns:37.5% minmax(0,1fr); gap:clamp(12px,3.5vw,14px); align-items:center;
+    border-bottom:1px solid #d5ded9; padding:12px 0; margin:0;
   }
   #main .mobile-journal-list { row-gap:0 }
   #main .mobile-journal-row .chronology-trip { container-type:inline-size }
   #main .mobile-journal-row .authored-scene { border-radius:4px }
   #main .mobile-journal-card { padding:0; margin:0; min-height:44px }
   #main .mobile-journal-card header { display:flex; flex-direction:column; align-items:flex-start; gap:4px; margin:0!important; padding:0 }
-  #main .mobile-journal-card h2 { font:700 clamp(15px,4.2vw,21px)/1.25 var(--font-body); letter-spacing:-.03em; color:#103437; margin:0 }
+  #main .mobile-journal-card h2 { font:700 clamp(17px,4.6vw,18px)/1.25 var(--font-body); letter-spacing:-.02em; color:#103437; margin:0 }
   #main .mobile-journal-card .date { order:-1!important; font:800 12px/1.2 var(--font-display); letter-spacing:.08em; color:#16746c; text-transform:uppercase; margin:0 }
-  #main .mobile-journal-card p { font:400 13px/1.45 var(--font-body); margin:4px 0 0; text-align:left }
+  #main .mobile-journal-card > p { font:400 13px/1.45 var(--font-body); color:#4c625b; margin:3px 0 0; text-align:left; text-wrap:balance }
   #main .mobile-journal-read { position:absolute; inset:0; overflow:hidden; text-indent:-9999px; padding:0; margin:0; height:100%; width:auto }
   #main #photo-explore { padding:32px 1.15rem; margin-top:24px!important }
   #photo-explore .photo-explore__cards { gap:10px }
