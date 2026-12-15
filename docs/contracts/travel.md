@@ -1,12 +1,19 @@
 # Travel page contracts
 
+## Travel opening · 15 December 2026
+
+- The three most recent journals open from linked photographs. Use the lead title and two smaller titles as the links, with no diagonal arrows. Keep links usable before scripts arrive and disable zoom for reduced motion.
+- When a new journal arrives, update the three featured links and the archive range in travel.html. The year picker reads the newest entry for each year from the journal dates.
+- All journals, Browse photos and Explore map share one row with search on wider screens. On phones they sit below it. The example searches appear on focus and stay clear of the retry button.
+- The illustrated archive follows the photographs. Keep two rows of five from 1024px. On phones the scene and text sit side by side and either opens the journal. The scene nearest the middle of the screen has the focus ring. Keep the photo grid switch, the flight path between illustrations, and the reduced-motion view.
+- The opening above supersedes older shortcuts, first-screen placement and full-width phone artwork rules below.
+
 - 13 Dec 2026. On phones the empty search field gives the hint the full available width. Reserve space for the 3rem clear button once the visitor enters text.
 
 ## Approved motion review · 12 December 2026
 
 - Cap procedural paints at about 30 per second even during the phone entrance burst. Stop sampling held clocks. The rail signals rewinds and resumes so the wake follows subsequent crossings even when the previous CSS animation already finished. Share one noise table across both water scenes and their enlarged views.
 
-- Keep the animated stack and moving route beside the labels in the two 70px phone shortcuts. Both labels and counts remain visible.
 - Two independent rounds favoured the Sydney ferry’s low churn, Perth’s entry and exit rings, Tianmen’s differing cloud banks, Guangzhou’s slow capsules and broken river reflection, Liberty’s harbour glints, and Golden Gate’s blue foreground and interrupted pier reflection. Keep the original bridge fog. Fuji uses quieter disturbed water and an offscreen turn of the loop.
 - Keep the earlier Paris sweep, Seoul flakes and Cologne rain. For Cologne retain the steady lamp reflection and small ground impacts.
 - The scene file stays in the existing deferred fetch. The optional travel-effects.js module binds to the existing CSS animation clocks after the artwork arrives. It must follow the shared mobile/desktop SVG and the viewer’s renamed IDs, stop rendering offscreen and honour reduced motion.

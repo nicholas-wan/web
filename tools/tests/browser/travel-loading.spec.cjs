@@ -32,9 +32,15 @@ for(const width of [320,390,1366])test(`travel deferred photos and no tour contr
  await page.locator('.journal-show-all').click();const photo=page.locator('.journal-cover').first();
  await photo.scrollIntoViewIfNeeded();await expect.poll(()=>photo.evaluate(e=>e.naturalWidth)).toBeGreaterThan(0);}
  expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
- // The text under each cover is one link to the journal, at least 44px tall, with a readable Read journal line.
- if(width<=736){const card=page.locator('.mobile-journal-card').first(),read=card.locator('.mobile-journal-read');await expect(read).toBeVisible();expect(await card.evaluate(e=>e.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);expect(await read.evaluate(e=>parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(12);
-  const scene=page.locator('.mobile-journal-row .authored-scene').first(),list=page.locator('.mobile-journal-list');expect(Math.round(await scene.evaluate(e=>e.getBoundingClientRect().width))).toBe(Math.round(await list.evaluate(e=>{const s=getComputedStyle(e);return e.getBoundingClientRect().width-parseFloat(s.paddingLeft)-parseFloat(s.paddingRight);})));}
+ // The entire caption beside each phone illustration is a named journal link.
+ if (width <= 736) {
+   const row = page.locator('.mobile-journal-row').first();
+   const read = row.locator('.mobile-journal-read');
+   await expect(read).toHaveAccessibleName(/Read journal.*Chengdu/);
+   expect((await read.boundingBox()).height).toBeGreaterThanOrEqual(44);
+   const scene = await row.locator('.authored-scene').boundingBox();
+   expect(Math.abs(scene.width - (await row.boundingBox()).width * .32)).toBeLessThan(1);
+ }
 });
 test('a phone journal row needs no photo: a failed cover photo leaves its scene, name and link intact',async({page})=>{
  await page.setViewportSize({width:390,height:844});await page.route('**/seoul-winter-banner*',r=>r.abort());await page.goto('/travel');const row=page.locator('.mobile-journal-row').filter({hasText:'Seoul'});await row.scrollIntoViewIfNeeded();await expect(row.locator('img')).toHaveCount(0);await expect(row.getByRole('link',{name:'Read journal'})).toBeVisible();await expect(row.locator('.mobile-journal-card h2')).toHaveText(/Seoul/);
@@ -186,6 +192,7 @@ test('wider screens fetch the scene artwork once',async({page})=>{
 
 test('a phone search example opens matching photos and returns on clear',async({page})=>{
  await page.setViewportSize({width:390,height:844});await page.goto('/travel');
+ await page.getByRole('searchbox').focus();
  const example=page.locator('#photo-search-example a').first();
  await example.click();
  await expect(page.locator('#photo-search-input')).toHaveValue('red pandas');

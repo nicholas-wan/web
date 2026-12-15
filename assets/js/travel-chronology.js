@@ -395,9 +395,30 @@
     toggle.setAttribute('aria-pressed', String(open));
     toggle.textContent = open ? 'Show illustrations' : 'Show photo grid';
   });
-  archive.querySelector('h2').textContent = 'Travel journals';
   archive.querySelector('p').replaceWith(toggle);
-  archive.querySelector('span').remove();
+
+  const years = document.createElement('select');
+  years.className = 'journal-years';
+  years.setAttribute('aria-label', 'Jump to a journal year');
+  years.add(new Option('Jump to year', ''));
+  const trips = [...timeline.querySelectorAll('.chronology-trip')];
+  const seen = new Set();
+  trips.forEach((trip, i) => {
+    const year = trip.dataset.start.slice(0, 4);
+    if (seen.has(year)) return;
+    seen.add(year);
+    years.add(new Option(year, String(i)));
+  });
+  years.addEventListener('change', () => {
+    if (!years.value) return;
+    const i = Number(years.value);
+    const target = trips[i].offsetWidth ? trips[i] : document.querySelectorAll('.mobile-journal-row .chronology-trip')[i];
+    years.value = '';
+    if (!target) return;
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+  });
+  archive.querySelector('.journal-years-label').after(years);
 })();
 
 (()=>{
@@ -414,7 +435,7 @@
   // month, note and a Read journal link. No photo here (a drawing beside a photo confused readers); photos stay in the journal.
   const card=original.cloneNode(true);card.className='mobile-journal-card';card.removeAttribute('style');card.removeAttribute('data-reveal');card.querySelectorAll('noscript').forEach(n=>n.remove());card.querySelector('.actions')?.remove();card.querySelector('header p')?.remove();
   card.querySelector('a.travel-card__image,a.image')?.remove();const date=card.querySelector('header .date');if(date)date.textContent=trip.querySelector('.chronology-date').textContent;
-  const read=document.createElement('a');read.className='mobile-journal-read';read.href=trip.getAttribute('href');read.textContent='Read journal →';card.append(read);
+  const read=document.createElement('a');read.className='mobile-journal-read';read.href=trip.getAttribute('href');read.textContent='Read journal: '+card.querySelector('h2').textContent;card.append(read);
   row.append(icon,card);list.append(row);return {row,icon,art,home,index:i,visible:false};
  }).filter(Boolean);grid.before(list);
  const media=matchMedia('(max-width:736px)'),reduced=matchMedia('(prefers-reduced-motion:reduce)');let frame;
@@ -461,6 +482,8 @@
  const box=viewer.children[1],[name,date,link]=viewer.children[2].children,phone=matchMedia('(max-width:736px)');
  let scene=null,hide,loop;
  const place=s=>{clearTimeout(hide);scene=s;const trip=s.closest('.chronology-trip');if(trip.nextSibling!==loupe)trip.after(loupe);
+  // The photo grid hides the loupe even when the pointer is over a trip.
+  if (!loupe.offsetParent) { loupe.classList.remove('is-shown'); return; }
   const r=s.getBoundingClientRect(),p=loupe.offsetParent.getBoundingClientRect();
   loupe.style.left=(r.right-p.left-28)+'px';loupe.style.top=(r.top-p.top+6)+'px';
   loupe.setAttribute('aria-label','Look closer at '+trip.querySelector('.chronology-label').textContent);loupe.classList.add('is-shown');};

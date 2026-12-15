@@ -54,9 +54,11 @@ test('Personal follows Projects and leads to Travel', async ({ page }) => {
 
 test('Personal shows the continuous timeline and linked galleries on the opening screen', async ({ page }) => {
   await page.goto('/personal');
-  const covers = page.locator('.personal-memory a');
+  const covers = page.locator('.personal-memory a.personal-event-card');
   await expect(covers).toHaveCount(3);
-  await expect(page.locator('#personal-year-2025 + div a')).toHaveAttribute('href', /instagram/);
+  const nag = page.getByRole('link', {name: /Meet them in Nag-bot/});
+  await expect(nag).toHaveAttribute('href', 'projects#demo-nag-bot');
+  await expect(page.locator('#personal-year-2025 + div a.personal-event-card')).toHaveAttribute('href', /instagram/);
   await expect(page.locator('#personal-year-2024 + div a[href="house"]')).toHaveAttribute('href', 'house');
   await expect(covers.nth(0)).toHaveAttribute('href', 'https://www.instagram.com/twoshotsofcuteness/');
   await expect(covers.nth(1)).toHaveAttribute('href', 'house');
@@ -75,6 +77,9 @@ test('Personal shows the continuous timeline and linked galleries on the opening
     await expect(page.locator('#personal-year-2025')).toBeInViewport();
     const line = await page.locator('.personal-timeline__line').boundingBox();
     expect(line.y).toBeLessThan(frames[0].top);
+    await nag.click({trial:true});
+    const instagram = await covers.first().locator('.personal-event-card__instagram').boundingBox();
+    expect((await nag.boundingBox()).y).toBeGreaterThan(instagram.y + instagram.height);
     await expect(covers.first().locator('.personal-event-card__image')).toBeInViewport({ ratio: 1 });
     await expect(page.locator('.personal-marker').first()).toBeInViewport();
     expect(frames[2].top).toBeGreaterThan(frames[1].bottom);

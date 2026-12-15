@@ -45,6 +45,11 @@
     if (ready) form.dispatchEvent(new Event('retry-search'));
     else { status.textContent = 'Loading photos…'; loadSearch(); }
   });
+  // Keep the focus-only examples open through the click. WebKit blurs the
+  // input on mouse down without moving focus to the link under the pointer.
+  form.addEventListener('mousedown', function (e) {
+    if (e.button === 0 && e.target.closest('.photo-search__example a')) e.preventDefault();
+  });
   document.addEventListener('click', function (e) {
     var b = e.target.closest('[data-explore-action]');
     if (!b || b.disabled || b.getAttribute('aria-disabled') === 'true' || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;

@@ -1,6 +1,6 @@
 /* Phone travel rail: which destination scenes play, and how (9 Nov 2026; lab/travel-motion-r2 has the
    comparison, measurements and reviews). travel-chronology.js builds the rows and hands each update here.
-   - Every scene at least half on screen plays; the one nearest 40% down is the focus (ring, loupe).
+   - Every scene at least half on screen plays; the one nearest the viewport centre gets the focus ring.
    - While scrolling, pause current scenes and leave incoming artwork static.
      Only construct animation clocks once the viewport has settled.
    - A scene opens just before its own main moment, on its first pass only; repeats run from 0, since each
@@ -57,7 +57,7 @@
   if(!media.matches||reduced.matches||document.hidden||list.hidden){[...playing.keys()].forEach(stop);pick(null);return;}
   if(scrolling)return;
   let nearest=null,distance=Infinity;const shown=[];
-  entries.forEach(e=>{const box=e.art.getBoundingClientRect(),visible=Math.min(innerHeight,box.bottom)-Math.max(0,box.top);if(!box.height||visible<box.height/2)return;shown.push(e);const d=Math.abs((box.top+box.bottom)/2-innerHeight*.4)-(e===focus?28:0);if(d<distance){nearest=e;distance=d;}});
+  entries.forEach(e=>{const box=e.art.getBoundingClientRect(),visible=Math.min(innerHeight,box.bottom)-Math.max(0,box.top);if(!box.height||visible<box.height/2)return;shown.push(e);const d=Math.abs((box.top+box.bottom)/2-innerHeight*.5)-(e===focus?28:0);if(d<distance){nearest=e;distance=d;}});
   [...playing.keys()].forEach(e=>{if(!shown.includes(e))stop(e);});
   let k=0;
   shown.forEach(e=>{

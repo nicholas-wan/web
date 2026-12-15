@@ -1,42 +1,10 @@
-/* Previews; navigate at once, never moving clipped ancestors or loading the atlas. */
+/* The map and archive shortcuts also work while search results are open. */
 (function () {
   'use strict';
   var nav = document.querySelector('.travel-portals');
   if (!nav) return;
   var reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  var onScreen = false;
-  var seen = new WeakSet();
-  // Touch: both previews replay together while visible.
-  var touch = matchMedia('(hover: none)');
-  var timer = 0;
-  function syncPause() { nav.classList.toggle('is-paused', document.hidden || !onScreen); loop(); }
-  function loop() {
-    clearTimeout(timer);
-    if (!touch.matches || reduced.matches || document.hidden || !onScreen) return;
-    nav.querySelectorAll('a').forEach(play);
-    timer = setTimeout(loop, 3200);
-  }
-  function play(link) {
-    if (reduced.matches || document.hidden || !onScreen) return;
-    link.classList.remove('is-playing');
-    void link.offsetWidth;
-    link.classList.add('is-playing');
-  }
-  var observer = new IntersectionObserver(function (entries) {
-    onScreen = entries[0].isIntersecting;
-    syncPause();
-    if (onScreen && !touch.matches) nav.querySelectorAll('a').forEach(function (link) {
-      if (!seen.has(link)) { seen.add(link); play(link); }
-    });
-  }, { threshold: .5 });
-  observer.observe(nav);
-  document.addEventListener('visibilitychange', syncPause);
-  reduced.addEventListener('change', function () {
-    if (reduced.matches) nav.querySelectorAll('.is-playing').forEach(function (link) { link.classList.remove('is-playing'); });
-  });
-  nav.querySelectorAll('a').forEach(function (link) {
-    link.addEventListener('pointerenter', function () { play(link); });
-    link.addEventListener('focus', function () { play(link); });
+  nav.querySelectorAll('[data-portal]').forEach(function (link) {
     link.addEventListener('click', function (event) {
       if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
       var mapLink = link.dataset.portal === 'map';

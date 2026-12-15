@@ -1,5 +1,11 @@
 # Travel journal contracts
 
+## Journal details · 15 December 2026
+
+- Chengdu and Zhangjiajie opens with a panorama and a link to Day 5. Its phone day strip uses the existing later-sections button. Load journal-cover.css only on this journal.
+- On the Japan page, mark a verified place on its existing content-text element with data-place-tag and add the matching key to place-tag.js. Keep the original caption intact for the grid and search index. Maps includes the local area. Copy name copies only the Japanese name and offers manual selection if clipboard access fails.
+- Load place-tag.css only on Japan. Fetch the module on the first tagged photo and leave all other captions unchanged.
+
 Every travel journal page: openings, banners, galleries, captions, routes, the strip and scrolling. Adding a journal: see Travel journals in the README and all of journals/_template.html.
 
 - 13 Dec 2026. On phones, Perth and Germany prefer AVIF with the same density cap as the banner image. Japan prefers the AVIF version of its full-density crop. Keep the WebP fallback, reserve the same geometry, and preload only the first supported target format offered in the head. See the README for encoding settings.

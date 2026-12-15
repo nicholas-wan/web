@@ -154,6 +154,61 @@ test('the phone opening reaches the first trip title and links directly to photo
   await expect(browse).toBeVisible();
 
   await page.setViewportSize({ width: 1440, height: 900 });
-  await expect(browse).toBeHidden();
+  await expect(browse).toBeVisible();
+  await page.getByRole('searchbox').focus();
   await expect(page.locator('#photo-search-example')).toBeVisible();
+});
+
+for (const width of [390, 1366]) {
+  test('year picker jumps to the matching visible journal at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/travel');
+    await page.locator('.journal-years').selectOption({ label: '2019' });
+    const journal = page.locator('.chronology-trip[data-start^="2019"]:visible').first();
+    await expect(journal).toBeInViewport();
+    await expect(journal).toBeFocused();
+  });
+}
+
+test('the Chengdu cover reaches the featured mountain on Day 5', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/travel_2026_chengdu_zhangjiajie');
+  await page.locator('.story-scene').click();
+  await expect(page.locator('#trip-section-5')).toBeInViewport();
+});
+
+const tower = '/travel_2025_japan#photo=2025_japan/day6_osaka_kyoto/kyoto1';
+
+test('a tagged caption opens Maps and copies only the Japanese name', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', {
+    value: { writeText: async text => { window.copied = text; } }
+  }));
+  await page.goto(tower);
+  const maps = page.locator('.place-pin');
+  await expect(maps).toBeVisible();
+  const url = new URL(await maps.getAttribute('href'));
+  expect(url.origin).toBe('https://www.google.com');
+  expect(url.searchParams.get('query')).toContain('ニデック京都タワー 京都市');
+  const copy = page.getByRole('button', { name: /Copy Japanese name/ });
+  await copy.click();
+  expect(await page.evaluate(() => window.copied)).toBe('ニデック京都タワー');
+  await expect(page.locator('.lightbox__context')).toHaveText('Japanese name copied');
+  await copy.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('.lightbox__close')).toBeFocused();
+  await expect(page.locator('.place-pair [lang=ja]')).toHaveText('アルアホテル京都');
+  await expect(page.locator('.lightbox__context')).not.toHaveText('Japanese name copied');
+});
+
+test('a denied clipboard still lets the visitor select the place name', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }));
+  await page.goto(tower);
+  const dialog = page.waitForEvent('dialog');
+  const click = page.locator('.name-copy').click();
+  const prompt = await dialog;
+  expect(prompt.defaultValue()).toBe('ニデック京都タワー');
+  await prompt.dismiss();
+  await click;
+  await expect(page.locator('.name-copy')).toHaveText('Copy name');
 });

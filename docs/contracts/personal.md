@@ -8,6 +8,7 @@ The Personal timeline and its House and Pre-wedding pages.
 
 Part of the site's behaviour contracts: recorded UX decisions that are intentional constraints. Read the README's [Owner preferences](../../README.md#owner-preferences) and [Dead ends](../../README.md#dead-ends-and-hidden-dependencies) first, and [site-wide.md](site-wide.md) for anything shared. Moved word for word from the README on 26 Nov 2026.
 
+- 15 Dec 2026. Keep the Nag-bot demo link directly below the Instagram link, with separate tap targets. It opens the working sample in Projects. The five-photo gallery retains its existing behaviour.
 - Latte and Mocha links to `@twoshotsofcuteness` (Instagram icon); never restore popover, mockup or embed.
 - Orientation and Naval Diving Unit are self-contained galleries, not popups or pages; linked-gallery hover, default cursor. Orientation rotates two real photos, NDU three; never duplicate frames. `experience_ndu` stays unpublished.
 - Personal card, pre-wedding and house images need authored `sizes` and `-480`/`-800` siblings:

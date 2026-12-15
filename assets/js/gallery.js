@@ -414,6 +414,7 @@
     var revealed = collapsed && captionOpen;
     overlay.classList.toggle('is-caption-collapsed', collapsed);
     caption.classList.toggle('is-revealed', revealed);
+    caption.inert = collapsed && !revealed;
     var hideInfo = !collapsed || !caption.textContent.trim();
     if (hideInfo) handOffFocusBeforeHiding(infoButton);
     infoButton.hidden = hideInfo;
@@ -677,6 +678,7 @@
     }
     parts = parts.filter(function (part, index) { return part && parts.indexOf(part) === index; });
     if (!parts.length) parts.push(accessibleName);
+    handOffFocusBeforeHiding(caption);
     caption.textContent = parts.join(' · ');
     var heading = mediaSections[current];
     if (heading) {
@@ -692,6 +694,13 @@
       var group = placeOf[current];
       if (group) context.textContent = ' ' + (group.own.indexOf(source) + 1) + ' of ' + group.own.length + (placeKey(parts[0]) === placeKey(group.name) ? '' : ' at ' + group.name) + ' · ' + dayLabel;
       caption.appendChild(context);
+    }
+    if (context && textEl && textEl.dataset.placeTag) {
+      var journal = source.closest('[data-place-tags]');
+      if (journal) import(new URL(journal.dataset.placeTags, document.baseURI).href).then(function (tags) {
+        // A swipe may have replaced this caption while the module loaded.
+        if (context.parentNode === caption && overlay.classList.contains('is-visible')) tags.render(context, textEl.dataset.placeTag, parts[0]);
+      }, function () { /* Keep the readable caption offline. */ });
     }
     renderPlace(placeOf[current], source);
     syncMediaTools();
@@ -1500,7 +1509,7 @@
     if (event.key === 'ArrowLeft') show(current - 1);
     if (event.key === 'ArrowRight') show(current + 1);
     if (event.key === 'Tab') {
-      var focusable = overlay.querySelectorAll('button:not([hidden]):not(:disabled), video:not([hidden])');
+      var focusable = overlay.querySelectorAll('button:not([hidden]):not(:disabled), a[href], video:not([hidden])');
       var first = focusable[0];
       var last = focusable[focusable.length - 1];
       if (!overlay.contains(document.activeElement)) {

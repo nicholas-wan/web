@@ -9,28 +9,51 @@
 <body>
 <div id="main">
 
-						<!-- Post -->
-						<section class="travel-atlas" aria-labelledby="travel-atlas-title">
-							<header class="travel-atlas__header">
-								<div>
-									<span class="travel-atlas__eyebrow">Travel</span>
-									<h1 id="travel-atlas-title">Wander through the journals.</h1>
-									<p>Places, meals, and little moments from the road.</p>
-								</div>
-								<!-- TRAVEL_SHORTCUTS -->
+        <!-- Recent journals. Keep all three destinations reachable without scripting. -->
+        <section class="travel-features" aria-labelledby="travel-atlas-title">
+          <a class="trip-feature" href="travel_2026_chengdu_zhangjiajie" aria-label="Read Chengdu and Zhangjiajie, October 2026, 7 days">
+            <img src="images/travel/2026_chengdu_zhangjiajie/tianzi-panorama-banner.webp" sizes="(max-width: 736px) 100vw, 58vw" alt="Sandstone pillars and forested ridges from Tianzi Mountain" fetchpriority="high" />
+            <div class="trip-feature__copy">
+              <div class="trip-feature__meta">
+                <h1 id="travel-atlas-title">Travel journals</h1>
+                <span>Oct 2026 &middot; 7 days</span>
+              </div>
+              <h2>Chengdu <em>&amp;</em><br />Zhangjiajie</h2>
+              <p>Pandas in Dujiangyan, peaks in Zhangjiajie.</p>
+              <span class="trip-feature__read">Read journal</span>
+            </div>
+          </a>
+          <a class="trip-feature" href="travel_2026_guangzhou" aria-label="Read Guangzhou, May 2026, 6 days">
+            <img src="images/travel/2026_guangzhou/canton-tower-sunset-banner.webp" sizes="(max-width: 736px) 50vw, 42vw" alt="Sunset over Guangzhou between the Canton Tower Bubble Tram cabins" />
+            <div class="trip-feature__copy">
+              <span class="trip-feature__meta">May 2026 &middot; 6 days</span>
+              <h2>Guangzhou</h2>
+            </div>
+          </a>
+          <a class="trip-feature" href="travel_2025_japan" aria-label="Read Japan, October to November 2025, 17 days">
+            <img src="images/travel/2025_japan/japan_banner_japan.jpg" sizes="(max-width: 736px) 50vw, 42vw" alt="Mount Fuji and Chureito Pagoda above autumn foliage" />
+            <div class="trip-feature__copy">
+              <span class="trip-feature__meta">Oct&ndash;Nov 2025 &middot; 17 days</span>
+              <h2>Japan</h2>
+            </div>
+          </a>
+        </section>
+
+        <section class="travel-atlas" aria-label="Find journals and photos">
+          <header class="travel-atlas__header">
+            <!-- TRAVEL_SHORTCUTS -->
 								<!-- Photo search. The build swaps data-search-script (and data-search-index) for
 								     versioned URLs; travel-discovery.js injects
 								     photo-search.js on demand, which adds the tag chips and the results section. -->
 								<form class="photo-search" id="photo-search" role="search" data-search-script="assets/js/photo-search.js" data-search-index="assets/data/photo-index.json" autocomplete="off">
 									<label class="sr-only" for="photo-search-input">Search travel photos</label>
 									<div class="photo-search__field">
-										<input class="photo-search__input" id="photo-search-input" type="search" name="q" placeholder="Search places, food, moments…" aria-describedby="photo-search-hint photo-search-example" aria-controls="photo-results" enterkeyhint="search" spellcheck="false" />
+										<input class="photo-search__input" id="photo-search-input" type="search" name="q" placeholder="Search photos by place or subject" aria-describedby="photo-search-hint photo-search-example" aria-controls="photo-results" enterkeyhint="search" spellcheck="false" />
 										<kbd class="photo-search__key" aria-hidden="true">/</kbd>
 										<button type="button" class="photo-search__clear" aria-label="Clear search" data-clear hidden>&times;</button>
 									</div>
 									<div class="photo-search__meta">
 										<p class="photo-search__example" id="photo-search-example">Try <a href="?q=red+pandas" data-explore-action="tag" data-tag="red pandas">red pandas</a><a href="?q=Kyoto" data-explore-action="tag" data-tag="Kyoto">Kyoto</a><a href="?q=coffee" data-explore-action="tag" data-tag="coffee">coffee</a></p>
-										<a class="photo-search__browse" href="#photo-explore-title">Browse photos <span aria-hidden="true">&nbsp;&#8595;</span></a>
 									</div>
 									<p class="sr-only" id="photo-search-hint">Search every journal photo by place, subject, or caption.</p>
 									<div class="photo-search__suggest"></div>
@@ -46,7 +69,7 @@
 								<button type="button" class="button photo-results__more" hidden></button>
 							</section>
 
-							<div class="photo-explore__map-heading"><h2>Explore by destination</h2><p>Choose a place to see the route, photos and journal entries.</p></div>
+							<div class="photo-explore__map-heading"><h2>Explore the map</h2><p>Pick a destination to see the route, photos and journal entries.</p></div>
 							<div class="travel-atlas__layout" id="travel-map" data-map-script="assets/js/travel-map.js">
 								<div class="travel-map">
 								<div class="travel-map__viewport" role="region" tabindex="0" aria-label="Interactive travel map. Scroll to zoom and drag to move around the map.">
@@ -176,8 +199,8 @@
 
 						<div class="travel-archive-heading">
 							<div>
-								<span>Journal archive</span>
-								<h2 id="travel-archive-title">All travel journals</h2>
+								<h2 id="travel-archive-title">All journals</h2>
+								<span class="journal-years-label">10 trips &nbsp;/&nbsp; 2017 &ndash; 2026</span>
 							</div>
 							<p>Newest first</p>
 						</div>
@@ -309,7 +332,7 @@
 
 						<section class="photo-explore" id="photo-explore" aria-labelledby="photo-explore-title">
 							<div class="photo-explore__heading"><h2 id="photo-explore-title">Browse photos</h2><button type="button" class="photo-explore__button" data-explore-action="shuffle" hidden>Another mix <span aria-hidden="true">&#8635;</span></button></div>
-							<p class="photo-explore__hint" hidden>Choose a topic to find matching photos.</p>
+							<p class="photo-explore__hint" hidden>Follow a theme across the trips.</p>
 							<div class="photo-explore__cards"><noscript><!-- PHOTO_EXPLORE_FALLBACK --></noscript></div>
 							<template id="photo-explore-seeds"><!-- PHOTO_EXPLORE_SEEDS --></template>
                                 <!-- TRAVEL_SEED_BOOTSTRAP -->

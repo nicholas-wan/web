@@ -8583,6 +8583,44 @@ body.lightbox-open {
    hover or keyboard focus (Orientation and NDU take focus through tabindex),
    and the card nearest the reading focus plays on touch. Reduced motion holds
    every gallery on its first photo through the personal reduced-motion rule. */
+/* Two sibling links let the photo keep opening Instagram. */
+.personal-memory--cats .personal-cats-demo {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  width: min(100%, 18rem);
+  padding-top: .9rem;
+  margin-top: .95rem;
+  border-top: 1px solid #cddedb;
+  border-bottom: 0;
+  text-align: left;
+  color: var(--color-ink-900);
+  font: 700 1rem/1.4 var(--font-display);
+}
+.personal-cats-demo img { flex: none; }
+.personal-cats-demo strong { display: block; color: #006961; font-size: .95em; }
+.personal-cats-demo:is(:hover,:focus-visible) strong { text-decoration: underline; text-underline-offset: 3px; }
+@media screen and (min-width: 737px) {
+  .personal-memory--cats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: clamp(5rem, 8vw, 7rem);
+  }
+  .personal-memory--cats .personal-event-card--cats {
+    grid-area: 1 / 1 / 3 / -1;
+    grid-template-columns: subgrid;
+    grid-template-rows: subgrid;
+    gap: inherit;
+  }
+  .personal-event-card--cats .personal-event-card__image { grid-area: 1 / 1 / 3 / 2; }
+  .personal-event-card--cats .personal-event-card__body { grid-area: 1 / 2; align-self: end; }
+  .personal-memory--cats .personal-cats-demo { grid-area: 2 / 2; align-self: start; }
+}
+@media screen and (max-width: 736px) {
+  .personal-memory--cats .personal-cats-demo { width: 100%; }
+}
+
 /* Route bundle: personal-base:end */
 body.page-event #nav {
   margin-top: 0 !important;
@@ -10207,38 +10245,6 @@ html .page-projects :is(a, button):focus-visible { outline-color:#5fe0d2; }
 
 
 /* Route bundle: travel-navigation:start */
-/* Approved shortcut tiles. Artwork previews the two existing destinations. */
-.travel-portals{display:grid;grid-template-columns:1fr 1fr;gap:14px;grid-column:1/-1;justify-self:start;width:100%;max-width:480px;margin:1rem 0 .35rem;text-align:left}
-.travel-portals .travel-portal{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0;padding:8px 16px 14px;background:#f1f6f3;border:1px solid #dce7e0;border-radius:7px;color:#215e59;font-family:var(--font-display);line-height:1.25;font-style:normal;text-decoration:none;transition:background 220ms}
-.travel-portals .travel-portal:hover{background:#e8f1eb}
-.travel-portals .travel-portal:focus-visible{outline:2px solid var(--color-brand-700);outline-offset:3px}
-.portal-label{font-size:max(var(--text-floor),1rem);font-weight:700;white-space:nowrap}
-.portal-label small{display:block;margin-top:5px;font-size:max(var(--text-floor),.7rem);font-weight:400;color:#6c7775;letter-spacing:.02em}
-.portal-art{display:block;position:relative;align-self:center;width:148px;height:88px;flex:0 0 88px}
-.portal-route svg{display:block;width:100%;height:100%;overflow:visible;fill:#327b70}
-.portal-route path{fill:none;stroke-width:1.2;stroke:#aac9c0}
-.portal-route .route-arrive{fill:none;stroke:#c38a3c;stroke-width:.8;opacity:0;transform-box:fill-box;transform-origin:center}
-.portal-route .route-guide{stroke-dasharray:2 4}
-.portal-route .route-ink{stroke:#327b70;stroke-width:1.7;stroke-dasharray:1;stroke-dashoffset:0}
-.portal-route .route-traveller{fill:#c38a3c;stroke:#fff;stroke-width:.6}
-.portal-arrow{position:absolute;right:14px;bottom:25px;font-size:16px;color:#52867d}
-.portal-stack img{position:absolute;left:42px;top:15px;width:65px;height:49px;object-fit:cover;border:2px solid #fff;border-radius:2px;box-shadow:0 1px 5px #173b3326;transform-origin:50% 90%}
-.portal-stack img:nth-child(1){transform:translate(-9px,-1px) rotate(-12deg)}
-.portal-stack img:nth-child(2){transform:translate(7px,-2px) rotate(10deg)}
-.portal-stack img:nth-child(3){transform:translate(0,4px)}
-.travel-portal.is-playing .route-ink{animation:portal-draw 1.8s ease-in-out both}
-.travel-portal.is-playing .route-traveller{offset-path:path('M38.44 13.82Q52 -1 65.68 17.01');cx:0;cy:0;animation:portal-travel 1.8s ease-in-out both}
-.travel-portal.is-playing .route-arrive{animation:portal-ping 2.4s ease-out both}
-@keyframes portal-ping{0%,72%{opacity:0;transform:scale(1)}76%{opacity:.9;transform:scale(1)}100%{opacity:0;transform:scale(3.2)}}
-.travel-portal.is-playing .portal-stack img:nth-child(1){animation:portal-left 1.6s ease-in-out both}
-.travel-portal.is-playing .portal-stack img:nth-child(2){animation:portal-right 1.6s ease-in-out both}
-.travel-portal.is-playing .portal-stack img:nth-child(3){animation:portal-front 1.6s ease-in-out both}
-.travel-portals.is-paused *{animation-play-state:paused!important}
-@keyframes portal-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
-@keyframes portal-travel{from{offset-distance:0%}to{offset-distance:100%}}
-@keyframes portal-left{0%,100%{transform:translate(-9px,-1px) rotate(-12deg)}45%,65%{transform:translate(-17px,-4px) rotate(-19deg)}}
-@keyframes portal-right{0%,100%{transform:translate(7px,-2px) rotate(10deg)}45%,65%{transform:translate(17px,-4px) rotate(18deg)}}
-@keyframes portal-front{0%,100%{transform:translate(0,4px)}45%,65%{transform:translate(0,6px)}}
 .travel-atlas__layout,#travel-archive-title{scroll-margin-top:2rem}
 /* Desktop's sticky bar is 3.5rem (56px at 1440, 75px at 1920); 2rem left the heading under it. */
 @media(min-width:981px){
@@ -10246,22 +10252,8 @@ html .page-projects :is(a, button):focus-visible { outline-color:#5fe0d2; }
   #travel-archive-title{scroll-margin-top:calc(3.5rem + 1rem)}
 }
 #travel-archive-title:focus-visible{outline:2px solid #137673;outline-offset:4px;border-radius:2px}
-/* The opening shortcut owns the animated invitation; the lower phone teaser rests. */
 .travel-map-teaser.is-previewing,.travel-map-teaser.is-previewing *{animation:none!important}
 .travel-map-teaser .travel-map-teaser__route-line,.travel-map-teaser .travel-map-teaser__pin{opacity:1}.travel-map-teaser{box-shadow:none!important}
-@media(min-width:737px){.travel-atlas__header{align-items:flex-start}.travel-portals{margin-top:0;margin-bottom:0}}
-@media(max-width:736px){
- .travel-portals{gap:10px;margin:.75rem 0 .25rem}
- .travel-portals .travel-portal{padding:5px 11px 12px}
- .portal-art{width:118px;height:80px;flex-basis:80px}
- .portal-stack img{width:52px;height:40px;left:33px;top:15px}
- .portal-arrow{right:10px;font-size:13px}
- .travel-portal.is-playing .portal-stack img:nth-child(1){animation-name:portal-left-phone}
- .travel-portal.is-playing .portal-stack img:nth-child(2){animation-name:portal-right-phone}
-}
-@keyframes portal-left-phone{0%,100%{transform:translate(-4px,-1px) rotate(-12deg)}45%,65%{transform:translate(-7px,-4px) rotate(-17deg)}}
-@keyframes portal-right-phone{0%,100%{transform:translate(4px,-2px) rotate(10deg)}45%,65%{transform:translate(7px,-4px) rotate(16deg)}}
-@media(prefers-reduced-motion:reduce){.travel-portals *{animation:none!important;transition:none!important}.portal-route .route-traveller{offset-path:none!important;cx:65.68;cy:17.01}}
 
 /* Travel archive and chronology, approved 18 October 2026. */
 .travel-grid .travel-card > p { display: none; }
@@ -10427,51 +10419,14 @@ html.travel-timeline{--timeline-icon-width:152px;--timeline-icon-height:101px;--
  .travel-timeline .chronology-detail{display:none}
 }
 /* Keep discovery useful, but let the journal timeline lead the page. */
-.travel-timeline .travel-atlas__header{row-gap:16px!important;margin-bottom:18px!important}
-.travel-timeline .travel-portals{gap:10px}
-.travel-timeline .travel-portals .travel-portal{padding:6px 12px 10px}
-.travel-timeline .portal-label{font-size:13px}
-.travel-timeline .portal-label small{font-size:max(var(--text-floor),11px);margin-top:3px}
-.travel-timeline #main>.travel-atlas:first-child{padding-bottom:18px!important}
-.travel-timeline #main>.travel-archive-heading{padding-top:20px!important;padding-bottom:18px!important}
 @media(min-width:737px){
  .travel-timeline #main>.journal-chronology{position:relative;padding-top:12px!important}
  .travel-timeline .chronology-intro{position:absolute;right:24px;top:12px;margin:0}
  .travel-timeline .chronology-intro>span{font-size:12px}
 }
-@media(max-width:736px){
- .travel-timeline .travel-portals{max-width:none}
-}
 .travel-timeline #main>.travel-archive-heading{margin-top:8px!important;min-height:0}
 .travel-timeline #main>.travel-archive-heading h2{margin:0!important}
 .travel-timeline #main>.travel-archive-heading span{margin-bottom:5px}
-/* Preserve recognisable photos and the original shortcut artwork proportions. */
-.travel-timeline .travel-portals{max-width:480px}
-.travel-timeline .portal-art{width:148px;height:88px;flex-basis:88px}
-.travel-timeline .portal-stack img{left:42px;top:15px}
-@media(max-width:736px){
- .travel-timeline .portal-art{width:120px;height:72px;flex-basis:72px}
- .travel-timeline .portal-stack img{left:29px;top:9px}
-}
-/* Restore the reviewed photo crop; compact the surrounding UI instead. */
-.travel-timeline .photo-explore{margin-top:8px!important;margin-bottom:8px!important}
-@media(min-width:981px){
- .travel-timeline .travel-atlas__header{display:grid;grid-template-columns:minmax(280px,.85fr) minmax(0,1.15fr);column-gap:24px;row-gap:18px!important;align-items:start}
- .travel-timeline .travel-atlas__header>div{grid-column:1/-1}
- .travel-timeline .travel-atlas__header>.photo-search{grid-column:1;grid-row:2;min-width:0;width:100%;align-self:start}
- .travel-timeline .travel-atlas__header>.travel-portals{grid-column:2;grid-row:2;max-width:none;width:100%;margin:0}
- .travel-timeline .travel-portals .travel-portal{flex-direction:row;align-items:center;gap:10px;padding:8px 14px;min-height:94px}
- .travel-timeline .portal-art{width:120px;height:76px;flex:0 0 120px}
- .travel-timeline .portal-stack img{left:29px;top:10px}
- .travel-timeline .portal-label{font-size:14px}
- .travel-timeline .portal-label small{font-size:max(var(--text-floor),11px)}
- .travel-timeline .portal-arrow{right:10px;bottom:12px}
-}
-@media(min-width:981px) and (max-width:1200px){
- .travel-timeline .portal-art{width:80px;flex-basis:80px}
- .travel-timeline .portal-stack img{left:9px}
- .travel-timeline .travel-portals .travel-portal{gap:6px;padding:8px}
-}
 /* Align the atlas with the photo grid. */
 @media(min-width:737px){
  .travel-timeline .travel-atlas--map .travel-atlas__layout{max-width:75rem}
@@ -10524,7 +10479,7 @@ html.travel-timeline{--timeline-icon-width:152px;--timeline-icon-height:101px;--
   /* The whole card opens the journal: the scene is its own link, and the Read journal line stretches over the text. */
   .travel-timeline.travel-phone-rail .mobile-journal-read{display:block;align-self:flex-start;margin-top:4px;font:400 12.5px/1.3 var(--font-body);color:#4f6a5f;text-decoration:none;border:0!important}
   .travel-timeline.travel-phone-rail .mobile-journal-read::after{content:"";position:absolute;inset:0}
-  /* A full-width scene needs no loupe: it is already large, and a tap opens the journal. */
+  /* On phones the illustration and the adjacent text both open the journal. */
   .travel-timeline.travel-phone-rail .mobile-journal-row .scene-loupe{visibility:hidden!important;pointer-events:none!important}
   .travel-timeline.travel-phone-rail .mobile-journal-row a:focus-visible{outline:2px solid #347d6c!important;outline-offset:4px;border-radius:3px}
   .travel-timeline.travel-phone-rail .mobile-journal-row .chronology-trip:focus-visible .chronology-name{outline:none!important}
@@ -10706,11 +10661,8 @@ img[data-journal-src]{opacity:0}
    was 1.4x "Browse photos" and "Explore by destination", its "Show all" was black 900 beside the
    teal 700 "Another mix" (the theme's `button { color: ... !important }` beat its teal; fixed on
    its rule above), and the shortcut counts were 4.2:1. */
-#main > .travel-archive-heading #travel-archive-title{font-size:1.1rem;letter-spacing:.075em}
-.travel-portal small{color:var(--color-ink-600)}
 /* Phones: the archive heading sat under ~59px of air; bring it to the ~30px its sibling headings
    get. .travel-timeline sits on <html>, so the class is doubled for weight rather than nested. */
-@media screen and (max-width:600px){.travel-timeline.travel-timeline #main > .travel-archive-heading{margin-top:0!important;padding-top:.25rem!important}}
 /* USA & Canada: Statue of Liberty: lab/travel-mobile/liberty-a (generator gen.cjs), 21 Nov 2026. */
 /* additions on top of the live CSS (scene 4, Liberty) */
 .travel-timeline .journal-chronology .authored-scene[data-scene="4"]::before{background:linear-gradient(#3f5274,#5c6b89 40%,#8b8ca2 68%,#b9a49e 84%,#6a7280 85%,#46525e)}
@@ -10787,23 +10739,19 @@ img[data-journal-src]{opacity:0}
 .authored-scene.is-active [class^=pz]{animation:var(--n,pz) var(--scene-duration) ease-in-out calc(var(--i,0)*30ms)both}.pz-b{--r:-4deg;transform-origin:3.4px .4px}.pzn{--n:ps}.pz0{--n:pz;--r:-43deg;--i:1;transform-origin:-4.3px -1.2px}.pz1{--r:-19deg;--i:2;transform-origin:-5px -2.6px}.pz2{--r:-6deg;--i:3;transform-origin:-5.2px -3.3px}.pz3{--r:-18deg;--i:4;transform-origin:-5.4px -4px}.pz4{--r:-6deg;--i:5;transform-origin:-5.45px -4.75px}.pz5{--r:-20deg;--i:6;transform-origin:-5.5px -5.5px}.pz6{--r:-24deg;--i:7;transform-origin:-5.4px -7px}.pz7{--r:-25deg;--i:8;transform-origin:-5.3px -8.4px}.pz8{--r:60deg;--i:9;transform-origin:-5.2px -9.6px}@keyframes pz{44%,88%{transform:none}64%,69%{transform:rotate(var(--r))}}@keyframes ps{44%,88%{transform:none}64%,69%{transform:translate(.8px,0)}}.pzf{--n:pf}@keyframes pf{44%,92%{opacity:.42}54%,84%{opacity:0}}
 @keyframes pt3-lift{33%{transform:none}46%,62%{transform:rotate(11deg)}82%{transform:none}}
 /* Travel UX review (21 Nov 2026, lab/travel-ux): one section rhythm, matched captions and tiles. */
-.travel-timeline .travel-portals .travel-portal{border-radius:var(--radius-compact)}
 .travel-timeline .photo-explore__hint,.travel-timeline .photo-explore__map-heading p{margin:0 0 16px;font-size:max(var(--text-floor),.85rem);line-height:1.5;color:#53656c}
 .travel-timeline .photo-explore__heading{margin-bottom:0}.travel-timeline .photo-explore__map-heading h2{margin:0 0 10px}
-@media(max-width:520px){.travel-portal[data-portal="map"] .portal-arrow{rotate:-90deg}}
-@media(min-width:981px){.travel-timeline .travel-atlas__header>.photo-search{align-self:center}}
 /* The first phone journal sits closer to the shortcuts, bringing its name onto the opening screen. */
 html #main>.photo-explore{margin:16px 0 0!important;padding:0 var(--opening-gutter);border:0;background:#fff}
 .travel-timeline.travel-timeline #main>.travel-archive-heading{margin-top:0!important;border-bottom:0!important}
 .travel-timeline .travel-atlas--map .photo-explore__map-heading{margin-top:46px;padding-top:0;border-top:0}
-@media(min-width:737px){html #main>.photo-explore{margin-top:63px!important}.travel-timeline.travel-timeline #main>.travel-archive-heading{padding-top:11px!important;padding-bottom:6px!important}.travel-timeline .travel-atlas--map .photo-explore__map-heading{margin-top:32px}}
+@media(min-width:737px){html #main>.photo-explore{margin-top:63px!important}.travel-timeline .travel-atlas--map .photo-explore__map-heading{margin-top:32px}}
 
 /* Reserve the photo grid switch before the chronology script runs. */
 @media(min-width:737px){
 .travel-timeline #main>.travel-archive-heading:not(:has(.journal-show-all))>div>span,.travel-timeline #main>.travel-archive-heading:not(:has(.journal-show-all))>p{display:none}
 .travel-timeline #main>.travel-archive-heading:not(:has(.journal-show-all))::after{content:"\a0";height:48px;font:700 max(var(--text-floor),.85rem)/44px var(--font-display)}
 }
-@media(max-width:736px){.travel-timeline .travel-atlas__header{display:flex;flex-direction:column;align-items:stretch}.travel-timeline .travel-atlas__header>*{min-width:0;max-width:100%}.travel-timeline .travel-atlas__header>.photo-search{order:1}.travel-timeline .travel-atlas__header>.travel-portals{order:2;margin:1rem 0 0}}
 /* Travel scenes round 2 (21 Nov 2026, lab/travel-anim2, blind-reviewed): Liberty holds one blue hour with drifting cloud and harbour chop;
    Chengdu clouds pass through the gate; Seoul snow in three layers; Perth's swan dips to feed. */
 /* Travel scenes round 3 (21 Nov 2026, lab/travel-anim2, blind-reviewed): Heaven's Gate breathes cloud down the stair;
@@ -10894,21 +10842,6 @@ body .authored-scene.is-active .czf ellipse{animation:none!important;opacity:.82
 .authored-scene canvas.water-layer{position:absolute;top:0;left:0;pointer-events:none}
 .scene-viewer .authored-scene{position:relative}
 .authored-scene:not(.is-active) :is(.touch,.lift,.sunlet,.tapRain){opacity:0}
-@media(max-width:736px){
-.travel-timeline .travel-atlas__header .travel-portals .travel-portal{flex-direction:row;align-items:center;height:70px;min-height:0;padding:6px 7px;gap:7px}
-.travel-timeline .travel-atlas__header .travel-portals .portal-art{width:60px;flex:0 0 60px;height:48px}
-.travel-timeline .travel-atlas__header .portal-stack img{width:36px;height:28px;left:12px;top:8px;border-width:1.5px}
-.travel-timeline .travel-atlas__header .portal-label{font-size:14px;line-height:1.14}
-.travel-timeline .travel-atlas__header .portal-arrow{right:8px;bottom:15px;font-size:13px}
-.travel-timeline .travel-atlas__header .travel-portals{gap:10px}
-}
-@media(max-width:380px){
-.travel-timeline .travel-atlas__header .travel-portals .travel-portal{padding:5px;gap:4px}
-.travel-timeline .travel-atlas__header .travel-portals .portal-art{width:51px;flex-basis:51px}
-.travel-timeline .travel-atlas__header .portal-stack img{left:10px;width:31px;height:25px;top:9px}
-.travel-timeline .travel-atlas__header .portal-label{font-size:13px}
-.travel-timeline .travel-atlas__header .portal-arrow{right:6px}}
-@media(max-width:345px){.travel-timeline .travel-atlas__header .portal-arrow{display:none}.travel-timeline .travel-atlas__header .portal-label{font-size:12px}}
 
 /* Illustrated journal index. Phone rows already have a longer caption. */
 .chronology-note { display: none; }
@@ -11006,41 +10939,8 @@ body .authored-scene.is-active .czf ellipse{animation:none!important;opacity:.82
   .journal-chronology.is-touring:not(.is-paused) .in-gallery-view:not(.is-active) .mm-star:nth-child(3n) { animation: mm-twinkle var(--d) ease-in-out var(--del) infinite; }
 }
 @media (min-width: 981px) {
-  .travel-timeline .travel-atlas__header {
-    grid-template-columns: minmax(0,1fr) minmax(300px,min(38%,425px));
-    row-gap: .5rem !important;
-  }
-  .travel-timeline .travel-atlas__header > div { grid-column: 1; }
-  .travel-timeline .travel-atlas__header > .photo-search { grid-area: 1 / 2 / 3; max-width: none; }
-  .travel-timeline .travel-atlas__header > .travel-portals {
-    grid-column: 1;
-    display: flex;
-    gap: 1.5rem;
-  }
-  .travel-timeline .travel-portals .travel-portal {
-    padding: 0;
-    min-height: 0;
-    border: none;
-    box-shadow: none;
-    background: none;
-    flex: none;
-    gap: .45rem;
-    color: var(--color-brand-700);
-  }
-  .travel-timeline .travel-portals .portal-art { display: none; }
-  .travel-timeline .travel-portals .portal-label small {
-    display: inline;
-    margin-left: .4rem;
-    font-size: .85rem;
-    font-weight: 500;
-  }
-  .travel-timeline .travel-portals .portal-label small::before { content: "· "; }
-  .travel-timeline .travel-portals .portal-arrow { position: static; }
-  .travel-timeline .travel-portals .travel-portal:hover .portal-label { text-decoration: underline; text-underline-offset: 4px; }
   .travel-timeline #main { max-width: min(79rem,1408px); }
 
-  .travel-timeline #main > .travel-atlas:first-child { padding-top: 2rem !important; padding-bottom: 0 !important; }
-  .travel-timeline .travel-atlas__header > div:first-child { margin-bottom: .15rem !important; }
   .travel-timeline #main > .photo-explore { margin-top: 3rem !important; }
 }
 @media (min-width:737px) and (max-width:1023px) {
@@ -11059,7 +10959,6 @@ body .authored-scene.is-active .czf ellipse{animation:none!important;opacity:.82
 /* Desktop flights take the space above the destination row. */
 .journal-flight { display: none; }
 @media (min-width:1024px) and (prefers-reduced-motion:no-preference) {
-  .travel-timeline.travel-timeline #main > .travel-archive-heading { padding-top: 5px !important; }
   .travel-timeline .journal-chronology .chronology-track {
     gap: 40px clamp(24px,2.5vw,36px);
   }
@@ -11080,7 +10979,253 @@ body .authored-scene.is-active .czf ellipse{animation:none!important;opacity:.82
     overflow: visible;
   }
 }
+/* Recent journals. The whole image is a link, including the title. */
+#main > .travel-features {
+  display:grid; grid-template-columns:58fr 42fr; grid-template-rows:repeat(2,minmax(0,1fr)); gap:3px;
+  width:100vw; height:clamp(355px,29vw,475px); margin:0 0 0 calc(50% - 50vw); padding:0; border:0; background:#fffefa;
+}
+#main .trip-feature {
+  display:flex; align-items:flex-end; position:relative; isolation:isolate; overflow:hidden;
+  min-width:0; margin:0; padding:0; border:0; background:#133e48; color:white; text-decoration:none;
+}
+.trip-feature:first-child { grid-row:span 2 }
+.trip-feature img,.trip-feature::after { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; z-index:-2 }
+.trip-feature img { transition:transform .65s cubic-bezier(.2,.66,.22,1) }
+.trip-feature::after { content:""; z-index:-1; background:linear-gradient(0deg,#031823d9,transparent 75%),linear-gradient(65deg,#041d257a,transparent 65%) }
+.trip-feature:first-child::after { background:linear-gradient(90deg,#011d23ca,#061e235c 63%,#061e2305),linear-gradient(0deg,#001723a6,transparent 70%) }
+.trip-feature:first-child img { object-position:57% 52% }
+.trip-feature:nth-child(2) img { object-position:50% 47% }
+.trip-feature__copy { padding:24px 32px; text-align:left }
+.trip-feature:first-child .trip-feature__copy { padding:24px 28px clamp(24px,2.3vw,42px) max(32px,calc((100vw - 1200px)/2)) }
+.trip-feature__meta,#main .trip-feature h1 {
+  display:flex; align-items:center; gap:13px; margin:0; color:white; font:800 13px/1.2 var(--font-display);
+  letter-spacing:.13em; text-transform:uppercase; text-shadow:0 1px 8px #0318219c;
+}
+.trip-feature h1::after { content:""; width:40px; height:1px; background:#b7e9df }
+#main .trip-feature h2 {
+  margin:5px 0 0; padding:0; text-align:left; font:700 clamp(28px,2.8vw,50px)/1.23 var(--font-body);
+  letter-spacing:-.04em; text-transform:none; color:white; text-shadow:0 2px 9px #04171b63;
+}
+#main .trip-feature:first-child h2 { font-size:clamp(48px,4.8vw,82px); margin:19px 0 14px; line-height:1.06; letter-spacing:-.05em }
+.trip-feature h2 em { font:italic 400 .94em Georgia,serif; color:#b8efdf }
+#main .trip-feature p { margin:0 0 22px; text-align:left; color:white; font:400 16px/1.4 var(--font-body); text-shadow:0 1px 7px #021b23 }
+.trip-feature__read { display:inline-flex; align-items:center; min-height:44px; padding:0 20px; border-radius:44px; font:800 16px/1 var(--font-display); background:#fffefa; color:#102f32 }
+.trip-feature:is(:hover,:focus-visible) .trip-feature__read { background:#b6f4e4; color:#062b2a }
+.trip-feature:is(:hover,:focus-visible) img { transform:scale(1.035) }
+.trip-feature:not(:first-child):is(:hover,:focus-visible) h2 { text-decoration:underline 1.5px; text-underline-offset:5px }
+.trip-feature:focus-visible { outline:3px solid #9ef4df; outline-offset:-6px }
+
+@media (min-width:1024px) {
+  /* The vertical flight path reads the column gap in CSS pixels. */
+  #main .chronology-track { grid-template-columns:repeat(5,minmax(0,1fr)); gap:30px clamp(24px,2vw,36px) }
+}
+
+/* Travel shortcuts and search share the same row. */
+#main > .travel-atlas:not(.travel-atlas--map) { position:relative; z-index:4; padding:0!important; overflow:visible }
+#main .travel-atlas__header { display:flex; flex-flow:row nowrap; justify-content:space-between; align-items:center; gap:20px; border-bottom:1px solid #c8d6d1; padding:16px 0; margin:0 32px }
+.travel-portals { display:flex; flex:none; align-items:center; justify-content:space-between; gap:clamp(24px,3.5vw,68px) }
+#main .travel-portals > a {
+  position:relative; display:inline-flex; flex:none; align-items:center; gap:9px; height:46px; border:0;
+  padding:0; margin:0; letter-spacing:-.01em; text-decoration:none; font:800 17px/1.1 var(--font-display); color:#103437; white-space:nowrap;
+}
+#main .travel-portals > a:hover { color:#16746c }
+.travel-portals svg { width:22px; height:22px; color:#16746c; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linejoin:round }
+#main .travel-portals .photo-search__browse::after,
+#main:has(#photo-explore[hidden]) .photo-search__browse { display:none }
+#main .travel-atlas__header .photo-search { display:block; margin:0; padding:0; flex:0 1 420px; min-width:0; max-width:none }
+#main .photo-search__input { border-radius:40px; box-shadow:none; background-color:#f4f6f3 }
+#main .photo-search__meta { display:none }
+#main .photo-search:focus-within:has(input:placeholder-shown):has([hidden]#photo-search-retry) .photo-search__meta {
+  display:block; position:absolute; z-index:8; background:white; border:1px solid #dfebe4;
+  border-radius:12px; box-shadow:0 6px 15px #07413816; margin-top:5px; padding:8px 12px;
+}
+#main .photo-search__example { margin:0 }
+
+/* Illustrated archive and entry points into the photo collection. */
+#main :is(#travel-archive-title,#photo-explore-title,.photo-explore__map-heading h2) {
+  font:700 clamp(26px,2.5vw,40px)/1.2 var(--font-body); color:#103437; margin:0; text-transform:none;
+  letter-spacing:-.04em; scroll-margin-top:max(84px,4.5rem);
+}
+#main > .travel-archive-heading { padding:30px 0 16px!important; margin:0 32px!important; align-items:center; border:0 }
+#main .travel-archive-heading > div { display:flex; gap:18px; align-items:center }
+#main .travel-archive-heading .journal-years-label { margin:0; font:700 14px/1.3 var(--font-display); color:#456563 }
+#main .journal-years {
+  appearance:auto; width:auto; margin:0; padding:0 8px 0 10px; min-height:44px; height:44px; border:1px solid #bdceca;
+  border-radius:8px; font:700 14px/1.3 var(--font-display); color:#105c59; background:#fffefa; cursor:pointer;
+}
+#main .journal-chronology .chronology-name { padding-right:0 }
+#main .journal-chronology .chronology-name::after { display:none }
+#main #photo-explore {
+  position:relative; background:#0f3031; isolation:isolate; border:0; padding:52px 32px; margin:40px auto 0!important;
+}
+#photo-explore::before { content:""; position:absolute; inset:0 calc(50% - 50vw); background:inherit; z-index:-1 }
+#main #photo-explore-title { color:#fffefa }
+#photo-explore .photo-explore__hint { color:#d6e2dd; max-width:32ch; font:400 16px/1.55 var(--font-body); margin:0 }
+#photo-explore .photo-explore__button { color:#d2fff4!important; background:transparent; border:1px solid #97b5af; min-height:44px }
+#photo-explore .photo-explore__button:hover { background:#215457; color:white!important }
+#photo-explore .photo-explore__cards { gap:14px }
+#photo-explore .photo-explore__card { border-radius:5px }
+#photo-explore .photo-explore__card img { width:100%; height:100%!important; aspect-ratio:auto; object-fit:cover }
+#photo-explore .photo-explore__caption span { white-space:normal; color:white }
+#photo-explore .photo-explore__caption strong { font:700 20px/1.22 var(--font-body); letter-spacing:-.025em; color:white }
+#main .photo-explore__map-heading { margin:0 0 22px; padding:0 }
+#main .photo-explore__map-heading p { margin-top:8px }
+@media (min-width:981px) {
+
+  #main .journal-chronology .chronology-trip { border:0; padding:0 }
+  #main .journal-chronology .chronology-name { display:flex; align-items:flex-start; flex-direction:column; gap:4px }
+  #main .journal-chronology .chronology-date { align-self:start; margin-top:6px; font-size:12px }
+  #main .journal-chronology .chronology-label { font-size:clamp(16px,1.37vw,21px) }
+  #main .journal-chronology .chronology-note { font-size:14px; line-height:1.45 }
+  #photo-explore:not([hidden]) { display:grid; grid-template-columns:24% minmax(0,1fr); grid-template-rows:1fr auto 1fr; column-gap:3%; row-gap:13px }
+  #photo-explore .photo-explore__cards { grid-column:2; grid-row:1/4; align-self:center; margin:0 }
+  #photo-explore .photo-explore__heading { display:contents }
+  #photo-explore-title { align-self:end }
+  #photo-explore .photo-explore__button { grid-row:3; align-self:start; justify-self:start }
+  #photo-explore .photo-explore__card { aspect-ratio:4/5; height:auto }
+}
+@media (max-width:980px) {
+  .trip-feature:first-child .trip-feature__copy { padding:22px 22px 25px 30px }
+  #main .trip-feature p { font-size:14px }
+  .trip-feature__copy { padding:18px 22px }
+  .travel-portals { gap:18px }
+  #main .travel-portals > a { font-size:15px; gap:6px }
+  .travel-portals svg { width:18px }
+  #photo-explore .photo-explore__hint { max-width:none; margin:8px 0 18px }
+}
+@media (max-width:736px) {
+  #main > .travel-features { height:auto; grid-template-columns:1fr 1fr; grid-template-rows:auto 124px; gap:2px }
+  .trip-feature:first-child { grid-area:1/1/2/-1; min-height:292px }
+  .trip-feature:first-child .trip-feature__copy { padding:48px 1.15rem 20px }
+  .trip-feature:first-child::after { background:linear-gradient(0deg,#011c23eb,#051c22a8 45%,#01141900),linear-gradient(60deg,#09202ab5,transparent 80%) }
+  #main .trip-feature:first-child h2 { font-size:clamp(38px,10.5vw,53px); margin:12px 0 9px }
+  #main .trip-feature p { margin-bottom:14px; font-size:13.5px; text-wrap:balance }
+  .trip-feature__copy { padding:12px }
+  .trip-feature__meta,#main .trip-feature h1 { font-size:11.5px; gap:9px; letter-spacing:.065em; flex-wrap:wrap }
+  .trip-feature h1::after { width:24px }
+  #main .trip-feature h2 { font-size:clamp(18px,5.2vw,25px) }
+  .trip-feature__read { padding:0 16px; font-size:14px }
+  .trip-feature:nth-child(3) img { object-position:43% 55% }
+  #main .travel-atlas__header { margin:0 1.15rem; padding:14px 0 4px; gap:2px; flex-direction:column }
+  #main .travel-atlas__header .photo-search { flex:auto; width:100%; order:-1 }
+  #main .photo-search:focus-within:has(input:placeholder-shown):has([hidden]#photo-search-retry) .photo-search__meta {
+    position:relative; inset:auto; margin:8px auto 0; border:0; background:none; box-shadow:none; padding:0 2px 4px; width:100%;
+  }
+  #main .photo-search__example { display:flex; gap:5px; align-items:center; justify-content:center }
+  #main .photo-search__example a { min-height:34px; display:inline-flex; align-items:center }
+  #main .photo-search__example a::after { inset:0 }
+  .travel-portals { width:100%; gap:0 }
+  #main .travel-portals > a { font-size:clamp(13px,3.7vw,16px); gap:5px }
+  #main > .travel-archive-heading { margin:0 1.15rem!important; padding:14px 0 12px!important }
+  #main .travel-archive-heading > div { justify-content:space-between; flex:1; gap:8px }
+  #main .travel-archive-heading .journal-years-label { display:none }
+  #main .journal-years { padding:0 6px }
+  #main .mobile-journal-row {
+    display:grid; position:relative; grid-template-columns:32% minmax(0,1fr); gap:14px; align-items:center;
+    border-bottom:1px solid #d5ded9; padding:14px 0; margin:0;
+  }
+  #main .mobile-journal-list { row-gap:0 }
+  #main .mobile-journal-row .chronology-trip { container-type:inline-size }
+  #main .mobile-journal-row .authored-scene { border-radius:4px }
+  #main .mobile-journal-card { padding:0; margin:0; min-height:44px }
+  #main .mobile-journal-card header { display:flex; flex-direction:column; align-items:flex-start; gap:4px; margin:0!important; padding:0 }
+  #main .mobile-journal-card h2 { font:700 clamp(15px,4.2vw,21px)/1.25 var(--font-body); letter-spacing:-.03em; color:#103437; margin:0 }
+  #main .mobile-journal-card .date { order:-1!important; font:800 11px/1.2 var(--font-display); letter-spacing:.08em; color:#16746c; text-transform:uppercase; margin:0 }
+  #main .mobile-journal-card p { font:400 13px/1.45 var(--font-body); margin:4px 0 0; text-align:left }
+  #main .mobile-journal-read { position:absolute; inset:0; overflow:hidden; text-indent:-9999px; padding:0; margin:0; height:100%; width:auto }
+  #main #photo-explore { padding:32px 1.15rem; margin-top:24px!important }
+  #photo-explore .photo-explore__cards { gap:10px }
+  #photo-explore .photo-explore__card { aspect-ratio:auto }
+  #photo-explore .photo-explore__cards { row-gap:20px }
+  #photo-explore .photo-explore__card img { aspect-ratio:1.37; height:auto!important }
+  #photo-explore .photo-explore__caption span { color:#c2d7ce!important }
+  #photo-explore .photo-explore__caption strong { font-size:16px }
+  #photo-explore .photo-explore__hint { font-size:14px }
+}
+@media (max-width:365px),(min-width:737px) and (max-width:841px) {
+  .travel-portals svg { display:none }
+  .trip-feature__copy { padding:9px }
+  .trip-feature__meta { letter-spacing:.02em; gap:6px }
+}
+@media (min-width:737px) and (max-width:980px) {
+  #main .photo-search__input { font-size:14px }
+}
+@media (prefers-reduced-motion:reduce) {
+  .trip-feature img { transition:none; transform:none!important }
+}
 /* Route bundle: travel-navigation:end */
+
+/* Route bundle: journal-cover:start */
+#main article.travel-journal__content { padding-top:0 }
+#main header.travel-journal__hero { position:relative; isolation:isolate; display:grid; align-items:center; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(clamp(340px,29vw,475px),auto) auto; gap:0; border:0; padding:0; margin:0; max-width:none }
+#main header.travel-journal__hero>.travel-journal__hero-image { position:relative; left:calc(50% - 50vw); grid-area:1/1; align-self:stretch; height:auto; min-width:0; width:100vw; max-width:none; max-height:none; min-height:0; z-index:-1; border-radius:0; box-shadow:none; padding:0; margin:0; background:#0c2c33; overflow:hidden }
+#main .travel-journal__hero-image img.journal-banner { position:absolute; inset:0; display:block; height:100%; max-height:none; width:100%; border-radius:0; margin:0; object-fit:cover; object-position:56% 51% }
+#main .travel-journal__hero-image:after { content:''; position:absolute; inset:0; background:linear-gradient(90deg,#02171de6 0%,#061b23ad 31%,#061b2308 72%),linear-gradient(0deg,#02161ca6,transparent 54%) }
+#main .travel-journal__hero .journal-intro { grid-area:1/1; display:grid; grid-template-columns:auto 1fr; gap:0; align-items:center; align-self:end; text-align:left; justify-items:start; margin:0; padding:42px 0 46px }
+#main .journal-intro :is(.journal-intro__eyebrow,.date) { grid-row:1; display:inline-flex; align-items:center; gap:14px; color:#fff; font:800 13px/1.4 var(--font-display); letter-spacing:.13em; text-transform:uppercase; margin:0; padding:0 }
+#main .journal-intro .date { color:#bceee2; grid-column:2; margin-left:10px }
+#main .journal-intro .date:before { content:''; height:1px; width:24px; background:#bceee2 }
+#main .journal-intro .travel-journal__title { grid-area:2/1/3/-1; color:white; text-align:left; font:700 clamp(60px,5.8vw,90px)/1.03 var(--font-body); letter-spacing:-.052em; text-transform:none; margin:21px 0 16px; padding:0 }
+#main .journal-intro .travel-journal__title em { font:italic 400 .92em Georgia; color:#aff1e4 }
+#main .journal-intro .travel-journal__lede { grid-area:3/1/4/-1; color:#f4f8f5; text-align:left; font:400 18px/1.55 var(--font-body); letter-spacing:0; margin:0; padding:0 }
+#main .story-scene { grid-area:1/1; align-self:end; justify-self:end; display:inline-flex; align-items:center; gap:8px; min-height:44px; margin:0 0 32px; padding:4px 14px; border:1px solid #ffffff5c; border-radius:30px; font:700 14px/1.25 var(--font-display); color:white; text-decoration:none; background:#061d25b0; backdrop-filter:blur(6px) }
+#main .story-scene:hover { background:#064c48 }
+#main .story-scene svg { color:#9ce2d1 }
+#main .story-scene span:last-child { font:18px Arial }
+#main .travel-journal__quick-nav { grid-row:2; margin:0; width:100%; border-top:none; background:white; position:relative }
+#main .travel-journal__stats { margin:0; text-align:left; color:#38565a }
+#main .travel-journal__day>h2 { font:700 clamp(24px,2.35vw,38px)/1.4 var(--font-body); letter-spacing:-.035em; text-transform:none; text-align:left; color:#103437 }
+@media (max-width:840px) {
+  #main header.travel-journal__hero { grid-template-rows:minmax(352px,auto) auto }
+  #main .travel-journal__hero-image:after { background:linear-gradient(0deg,#02171ef7,#031c24c9 38%,#03202a50 73%,transparent),linear-gradient(55deg,#021c2266,transparent 80%) }
+  #main .travel-journal__hero .journal-intro { padding:90px 0 71px; text-shadow:0 2px 10px #011b24d4 }
+  #main .journal-intro :is(.journal-intro__eyebrow,.date) { font-size:11px; letter-spacing:.055em; gap:6px }
+  #main .journal-intro .travel-journal__title { font-size:clamp(40px,12vw,64px); margin:14px 0 10px }
+  #main .journal-intro .travel-journal__lede { font-size:14.5px }
+  #main .story-scene { justify-self:start; margin:0 0 12px; padding:0; background:none; backdrop-filter:none; border:0; color:#c2ede5; font-size:14px }
+  #main .travel-journal__quick-nav { min-height:54px }
+  #main .travel-journal__day>h2 { font-size:clamp(20px,5.25vw,28px) }
+}
+
+#main .travel-journal__stats b { color:#093f3e }
+@media (max-width:736px) {
+  .travel-section-nav .travel-strip-arrow:last-child:not([hidden]):not(:disabled) {
+    display:grid; place-items:center; position:absolute; right:0; top:50%; z-index:1;
+    transform:translateY(-50%); width:44px; height:44px; padding:0; margin:0;
+    color:white!important; background:linear-gradient(90deg,transparent,#192126 40%); border:0; border-radius:0;
+  }
+}
+/* Route bundle: journal-cover:end */
+
+/* Route bundle: place-tag:start */
+.lightbox:not(.is-caption-collapsed) .lightbox__caption:has(.place-pair) {
+  background:transparent; padding:0; margin-top:8px; max-width:100%; min-width:min(330px,94vw); border-radius:0;
+}
+.lightbox .place-pair { display:flex; align-items:center; justify-content:center }
+.lightbox .place-names { text-align:left; padding-right:15px; max-width:calc(100% - 140px) }
+.lightbox .place-names strong,.lightbox .place-names span {
+  display:block; color:white; font:700 17px/1.22 var(--font-display); letter-spacing:0;
+}
+.lightbox .place-names span { margin-top:2px; font:400 13.5px/1.45 "Yu Gothic",sans-serif; color:#dce3e3 }
+.lightbox .lightbox__caption .place-pair :is(button.name-copy,a.place-pin) {
+  display:flex; opacity:1; position:relative; flex:none; flex-direction:column; min-width:53px!important; min-height:46px!important; height:auto!important;
+  width:auto!important; padding:0 6px!important; margin:0; justify-content:center; align-items:center; gap:4px;
+  font:700 12.5px/1.1 var(--font-display)!important; letter-spacing:0; text-transform:none; color:#def8f4!important;
+  pointer-events:auto; background:none!important; border:0!important; border-radius:8px!important; box-shadow:none; cursor:pointer; text-decoration:none;
+}
+.lightbox .place-pair svg { color:#90e7d0; width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.8 }
+.lightbox .place-pin::before { position:absolute; left:0; top:7px; height:32px; width:1px; background:#ffffff36; content:"" }
+.lightbox .lightbox__caption .place-pair :is(button.name-copy,a.place-pin):hover { background:#ffffff17!important }
+.lightbox .place-pair :is(a,button):focus-visible { outline:2px solid #8ce5cb; outline-offset:2px }
+.lightbox .place-pair + .lightbox__context { display:block; margin:4px auto 0; text-align:center; font:500 14px/1.3 var(--font-display); color:#a8b6bd; letter-spacing:.01em }
+.lightbox .place-pair + .lightbox__context.success { color:#9de9d6 }
+@media (max-width:359px) {
+  .lightbox .place-names { max-width:calc(100% - 120px); padding-right:7px }
+  .lightbox .place-names strong { font-size:15px }
+  .lightbox .place-names span { font-size:12px }
+  .lightbox .lightbox__caption .place-pair :is(button.name-copy,a.place-pin) { font-size:12px; padding:0 4px !important}
+}
+/* Route bundle: place-tag:end */
 
 /* Route bundle: journal-polish:start */
 /* Journal polish (7 Nov 2026). Last in travel-journal.css so it follows the journal rules it

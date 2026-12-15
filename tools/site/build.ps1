@@ -930,6 +930,8 @@ $cssSegments = @(
     [pscustomobject]@{ Bundle = 'personal-page.css'; Name = 'personal-base' },
     [pscustomobject]@{ Bundle = 'travel-journal.css'; Name = 'journal-japan' },
     [pscustomobject]@{ Bundle = 'travel-journal.css'; Name = 'journal-polish' },
+    [pscustomobject]@{ Bundle = 'journal-cover.css'; Name = 'journal-cover' },
+    [pscustomobject]@{ Bundle = 'place-tag.css'; Name = 'place-tag' },
     [pscustomobject]@{ Bundle = 'personal-page.css'; Name = 'personal-responsive' },
     [pscustomobject]@{ Bundle = 'travel-search.css'; Name = 'travel-search' },
     # Masonry tiles, the lightbox and the event pages' context bar: only the
@@ -1003,7 +1005,7 @@ $pageTransitionsJs = Remove-JsCommentLines (Read-SourceText (Join-Path $root 'as
 if ($pageTransitionsJs -match '</script') { throw 'Unsafe inline page transition script.' }
 # Publish only runtime assets used by the generated Pages site; each ships
 # without its whole-line comments (Remove-JsCommentLines, common.ps1).
-$runtimeJs = @('game.js', 'listing-effects.js', 'journal-progress.js', 'gallery.js', 'travel-nav.js', 'travel-map.js', 'travel-discovery.js', 'personal-timeline.js', 'scramble-reveal.js', 'photo-search.js', 'anomaly-peek.js', 'internship-peek.js', 'work-hunt.js', 'travel-shortcuts.js', 'travel-rail.js', 'travel-effects.js', 'travel-chronology.js', 'projects.js', 'projects-packing.js', 'projects-finance.js', 'projects-laptop.js', 'projects-companions.js', 'place-card.js')
+$runtimeJs = @('game.js', 'listing-effects.js', 'journal-progress.js', 'gallery.js', 'travel-nav.js', 'travel-map.js', 'travel-discovery.js', 'personal-timeline.js', 'scramble-reveal.js', 'photo-search.js', 'anomaly-peek.js', 'internship-peek.js', 'work-hunt.js', 'travel-shortcuts.js', 'travel-rail.js', 'travel-effects.js', 'travel-chronology.js', 'projects.js', 'projects-packing.js', 'projects-finance.js', 'projects-laptop.js', 'projects-companions.js', 'place-card.js', 'place-tag.js')
 $runtimeJs += 'nav-shortcuts.js'
 $runtimeJsText = @{}
 foreach ($file in $runtimeJs) {
@@ -1444,6 +1446,7 @@ foreach ($page in $pages) {
     # The place card loads on demand from this versioned URL (gallery.js), outside the 80 KB ceiling,
     # written on every journal's hero article, with or without a class (Japan, Australia).
     if ($tripOrder -contains $slug) { $main = ([regex]'<article\b[^>]*').Replace($main, "`$0 data-place-card=`"$(Get-AssetRef 'assets/js/place-card.js')`"", 1) }
+    if ($slug -eq 'travel_2025_japan') { $main = ([regex]'<article\b[^>]*').Replace($main, "`$0 data-place-tags=`"$(Get-AssetRef 'assets/js/place-tag.js')`"", 1) }
     $main = Add-TripStats $main $slug
     $main = Add-RouteSummaries $main $slug
     if ($slug -eq 'travel') {
@@ -1534,6 +1537,8 @@ foreach ($page in $pages) {
     # gallery.css first: its rules came before every journal rule in custom.css.
     if ($galleryPages -contains $slug) { $routeStylesheets += "    <link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/gallery.css')`" />" }
     if ($tripOrder -contains $slug) { $routeStylesheets += "    <link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/travel-journal.css')`" />" }
+    if ($slug -eq 'travel_2026_chengdu_zhangjiajie') { $routeStylesheets += "    <link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/journal-cover.css')`" />" }
+    if ($slug -eq 'travel_2025_japan') { $routeStylesheets += "    <link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/place-tag.css')`" />" }
     if ($slug -eq 'work') { $routeStylesheets += "    <link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/experience-page.css')`" /><link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/internship-peek.css')`" /><link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/work-hunt.css')`" />" }
     # Projects speaks the Work page's case-study cards, so it takes Work's bundle and adds its own.
     if ($slug -eq 'projects') { $routeStylesheets += "    <link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/projects.css')`" />" }

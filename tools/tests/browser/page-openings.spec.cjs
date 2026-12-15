@@ -4,23 +4,18 @@ const { test, expect } = require('@playwright/test');
 // (docs/contracts/work.md, "Dark band"). Personal, which shared Work's placement, is the reference now.
 const openings = [
   ['/personal', '.personal-timeline__intro h1'],
-  ['/projects', '.portfolio-headline h1'],
-  ['/travel', '.travel-atlas__header h1']
+  ['/projects', '.portfolio-headline h1']
 ];
 
 for (const width of [320, 375, 1366]) {
   test(`page openings share title placement and typography at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     const titles = [];
-    let galleryLeft;
     for (const [route, selector] of openings) {
       await page.goto(route);
       await page.evaluate(() => document.fonts.ready);
       const title = page.locator(selector);
       await expect(title).toBeVisible();
-      if (route === '/travel' && width > 980) {
-        galleryLeft = (await page.locator('.journal-chronology .chronology-trip').first().boundingBox()).x;
-      }
       titles.push(await title.evaluate(el => {
         const box = el.getBoundingClientRect();
         const style = getComputedStyle(el);
@@ -31,9 +26,7 @@ for (const width of [320, 375, 1366]) {
       }));
     }
     for (let i = 1; i < titles.length; i++) {
-      // Desktop Travel shares the wider journal grid's left edge.
-      const desktopTravel = openings[i][0] === '/travel' && width > 980;
-      const left = desktopTravel ? galleryLeft : titles[0].x;
+      const left = titles[0].x;
       expect(Math.abs(titles[i].x - left), openings[i][0] + ' title left edge').toBeLessThanOrEqual(1);
       // Projects fits the title beside its switcher and keeps the phone on screen.
       if (openings[i][0] === '/projects' && width > 980) {
@@ -42,13 +35,28 @@ for (const width of [320, 375, 1366]) {
         expect(titles[i].y).toBeGreaterThan(56);
         continue;
       }
-      const lift = desktopTravel ? 12 : 0;
-      expect(Math.abs(titles[i].y + lift - titles[0].y), openings[i][0] + ' title top edge').toBeLessThanOrEqual(1);
+      expect(Math.abs(titles[i].y - titles[0].y), openings[i][0] + ' title top edge').toBeLessThanOrEqual(1);
       // Projects is the one dark page (owner, 9 Nov 2026), so only its title colour differs.
       const [want, got] = openings[i][0] === '/projects'
         ? [{ ...titles[0].typography, color: 'rgb(236, 237, 240)' }, titles[i].typography] : [titles[0].typography, titles[i].typography];
       expect(got, openings[i][0] + ' title style').toEqual(want);
     }
+  });
+
+  test(`three featured journals have visible links and photos at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/travel');
+    await page.evaluate(() => document.fonts.ready);
+    await expect(page.getByRole('heading', { level: 1, name: 'Travel journals' })).toBeVisible();
+    const links = page.locator('.travel-features a.trip-feature');
+    await expect(links).toHaveCount(3);
+    for (const link of await links.all()) {
+      await expect(link).toBeInViewport({ ratio: .99 });
+      await expect(link).toHaveAttribute('href', /^travel_20/);
+      await expect.poll(() => link.locator('img').evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+      expect(await link.evaluate(a => a.scrollHeight - a.clientHeight)).toBeLessThanOrEqual(1);
+    }
+    await expect(page.locator('.journal-years')).toBeVisible();
   });
 }
 

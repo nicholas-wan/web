@@ -4,7 +4,12 @@ for (const width of [768, 1366]) {
   test(`map shortcut scrolls the document without trapping the Travel opening at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/travel');
-    await page.locator('.travel-portal[data-portal="map"]').click();
+    await page.evaluate(() => document.fonts.ready);
+    const mapLink = page.locator('.travel-portal[data-portal="map"]');
+    const search = await page.getByRole('searchbox').boundingBox();
+    const map = await mapLink.boundingBox();
+    expect(map.x + map.width).toBeLessThan(search.x);
+    await mapLink.click();
     await expect(page.locator('.travel-atlas__layout')).toBeFocused();
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
     expect(await page.locator('.travel-atlas').first().evaluate(el => el.scrollTop)).toBe(0);
@@ -128,10 +133,12 @@ for (const width of [737, 768, 844, 981, 1024, 1280, 1366, 1920]) {
   });
 }
 
-test('the laptop opening fits all ten journals and their short captions', async ({ page }) => {
+test('the laptop archive fits all ten journals and their short captions after a jump', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('/travel');
   await page.evaluate(() => document.fonts.ready);
+  await page.locator('[data-portal="journals"]').click();
+  await expect(page.locator('#travel-archive-title')).toBeInViewport();
   const notes = page.locator('.journal-chronology .chronology-note');
   await expect(notes).toHaveCount(10);
   await expect(notes.last()).toBeInViewport({ ratio: 1 });
@@ -224,6 +231,7 @@ test.describe('destination scene interactions', () => {
     await page.goto('/travel');
     await page.mouse.move(0, 0);
     const scenes = page.locator('.journal-chronology .authored-scene');
+    await page.locator('.journal-chronology').scrollIntoViewIfNeeded();
     await expect(scenes.first()).toHaveClass(/is-active/);
     await expect(scenes.nth(5)).toHaveClass(/in-gallery-view/);
     await scenes.first().evaluate(el => scrollBy({ top: el.getBoundingClientRect().bottom, behavior: 'instant' }));
@@ -272,6 +280,7 @@ test.describe('destination scene interactions', () => {
     await page.setViewportSize({ width: 1366, height: 850 });
     await page.goto('/travel');
     const gallery = page.locator('.journal-chronology');
+    await gallery.scrollIntoViewIfNeeded();
     await holdFlightForMeasurements(gallery);
     const trips = gallery.locator('.chronology-trip');
     const plane = gallery.locator('.journal-plane');
@@ -409,12 +418,12 @@ test.describe('destination scene interactions', () => {
     await expect(viewer.locator('svg .da-cologne-lower').first()).toBeAttached();
   });
 
-  test('phones show each scene full width with no loupe; the scene on the reading line glows', async ({ page }) => {
+  test('phones show each scene beside its caption with no loupe; the scene on the reading line glows', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/travel');
     const row = page.locator('.mobile-journal-row').filter({ has: page.locator('a[href="travel_2023_perth"]') });
     await row.scrollIntoViewIfNeeded();
-    // Since 20 Nov 2026 the scene is the trip's cover: already large, so the loupe stays hidden on phones.
+    // Both halves of a phone row open the journal with one tap.
     await expect(page.locator('.mobile-journal-row .authored-scene.is-focus')).toHaveCount(1, { timeout: 8000 });
     await expect(page.locator('.mobile-journal-row .scene-loupe')).toBeHidden();
     await expect(page.locator('.mobile-journal-row .chronology-note:visible')).toHaveCount(0);

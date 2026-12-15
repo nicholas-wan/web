@@ -255,6 +255,8 @@ $routeCssOwners = @{
     'travel-map-page.css' = @('travel.html')
     'travel-search.css' = @('travel.html')
     'travel-journal.css' = $journalPageNames
+    'journal-cover.css' = @('travel_2026_chengdu_zhangjiajie.html')
+    'place-tag.css' = @('travel_2025_japan.html')
     'experience-page.css' = @('work.html')
     'projects.css' = @('projects.html')
     'personal-page.css' = @('personal.html')
@@ -634,6 +636,9 @@ if ($chronologySource -notmatch 'pending=\(self\.scenes\|\|fetch\(source\.datase
 # 45 -> 46 (27 Nov 2026, owner-approved from lab/visual-ideas): every journal's editorial opening (Japan's rules widened to all ten) and the desktop lead photo per day.
 # 46 -> 47 (12 Dec 2026): the phone chapter picker beside the trip stats.
 Assert-FileSizeBudget 'assets\css\travel-journal.css' 47
+Assert-FileSizeBudget 'assets\css\journal-cover.css' 6
+Assert-FileSizeBudget 'assets\css\place-tag.css' 4
+Assert-FileSizeBudget 'assets\js\place-tag.js' 4
 # Photo search styles live in their own route bundle because travel-map-page.css
 # sits within a few hundred bytes of its cap (Oct 2026).
 # 10 -> 11: partial-match reason line, Oct 2026.
@@ -1011,7 +1016,7 @@ if ($customCss -notmatch '(?s)\[data-reveal\]\s*\{[^}]*var\(--motion-reveal\)' -
 if ($customCss -notmatch '(?s)@media \(prefers-reduced-motion: reduce\)\s*\{[^}]*\.travel-grid \.travel-card[^}]*transition:\s*none' -or $customCss -notmatch '(?s)@media \(prefers-reduced-motion: reduce\)\s*\{[^}]*\.travel-section-nav[^}]*transition:\s*none') { throw 'Shared card and journal navigation motion must provide reduced-motion fallbacks.' }
 if ($journalProgressJs -notmatch "bar\.className = 'read-progress'" -or $journalProgressJs -notmatch 'requestAnimationFrame\(update\)' -or $journalProgressJs -notmatch "addEventListener\('resize'") { throw 'Journal progress must remain frame-throttled and respond to layout changes.' }
 if ([regex]::Matches($travel, 'class="travel-card"').Count -ne 10) { throw "Travel page must contain ten travel cards." }
-if ($travel -notmatch 'class="travel-atlas"' -or $travel -notmatch 'Explore by destination' -or $travel -notmatch 'Choose a place to see the route, photos and journal entries') { throw "Travel destination atlas or visitor-facing introduction is missing." }
+if ($travel -notmatch 'class="travel-atlas"' -or $travel -notmatch 'Explore the map' -or $travel -notmatch 'Pick a destination to see the route, photos and journal entries') { throw "Travel destination atlas or visitor-facing introduction is missing." }
 if ([regex]::Matches($travel, 'class="travel-map__marker travel-map__marker--').Count -ne 12) { throw "Travel atlas must contain twelve regional map pins." }
 if ([regex]::Matches($travel, 'class="travel-map__marker-label"').Count -ne 12) { throw "Travel atlas must contain twelve thumbnail popovers." }
 if ([regex]::Matches($travel, 'class="travel-map__journal-link"[^>]*><img [^>]*\bsizes="\(min-width: 1681px\) 91px, \(min-width: 1281px\) 68px, 62px"[^>]*\bsrcset="[^"]*-480\.(?:jpg|webp) 480w').Count -ne 12 -or $customCss -notmatch '(?s)\.travel-map__marker-label img\s*\{[^}]*display:\s*none' -or $customCss -notmatch '\.travel-map:hover \.travel-map__marker-label img,\s*\.travel-map:focus-within \.travel-map__marker-label img\s*\{[^}]*display:\s*block') { throw "Atlas popover thumbnails must stay unrendered (so undownloaded) until the map is hovered or focused, and request -480 files for their real 62-91px slot." }
@@ -1040,8 +1045,8 @@ foreach ($cityLink in [regex]::Matches($travel, 'href="(travel_[^"#]+)#(trip-sec
 }
 if ($travel -match 'travel-atlas__destinations|travel-atlas__journal|travel-atlas__thumb') { throw "Travel atlas must not duplicate the journal archive with a destination list." }
 if ($travel -match 'Photography &amp; stories|Trips, stories, and photography from 2019 to today') { throw "Travel page must not repeat a separate introductory banner above the destination atlas." }
-if ($travel -notmatch '<div class="travel-archive-heading">' -or $travel -notmatch 'All travel journals') { throw "Compact travel journal archive heading is missing or uses inherited header styling." }
-if ($travel -notmatch '<a class="photo-search__browse" href="#photo-explore-title">Browse photos' -or $travel -notmatch '<h2 id="photo-explore-title">Browse photos</h2>') { throw "The Travel photo search must link directly to the Browse photos heading." }
+if ($travel -notmatch '<div class="travel-archive-heading">' -or $travel -notmatch '<h2 id="travel-archive-title">All journals</h2>') { throw "Compact travel journal archive heading is missing or uses inherited header styling." }
+if ($travel -notmatch '<a class="photo-search__browse" href="#photo-explore-title">' -or $travel -notmatch '<h2 id="photo-explore-title">Browse photos</h2>') { throw "The Travel photo search must link directly to the Browse photos heading." }
 foreach ($archiveImage in @('2026_chengdu_zhangjiajie/day2/red-panda-family.webp', '2025_japan/day14_hakone/hakone1.jpg', '2024_australia/melbourne_12apostles/apostles3.jpg', '2024_germany/dusseldorf/dusseldorf4.jpg', '2023_usa_canada/day9/falls2.jpg', '2023_perth/day1/bathers_bay_02.jpg', '2022_europe/day7/switzerland10.jpeg')) {
     if ($travel -notmatch [regex]::Escape("images/travel/$archiveImage")) { throw "Travel archive is missing in-journal thumbnail: $archiveImage" }
 }
@@ -1508,7 +1513,7 @@ $notFoundHtml = Read-PageMarkup '404.html'
 if ($notFoundHtml -notmatch '<h1>404 <span aria-hidden="true">&middot;</span> Page not found</h1>' -or $sharedCustomCss -notmatch '(?s)#main > \.notfound header\.major > h1\s*\{[^}]*font-size:\s*var\(--eyebrow-size\)[^}]*text-transform:\s*uppercase' -or $sharedCustomCss -notmatch '(?s)#main > \.notfound header\.major p\s*\{[^}]*font-style:\s*normal[^}]*line-height:\s*1\.65' -or $sharedCustomCss -notmatch '(?s)\.notfound \.homepage-link\s*\{[^}]*background-image:\s*none[^}]*box-shadow:\s*none') { throw "404 must use the tab-page opening (eyebrow, serif title, upright lede) and plain homepage cards." }
 if ($sharedCustomCss -notmatch '(?s)\.page-event #main > article > header\.major:has\(h2\) \.date\s*\{[^}]*margin-bottom:\s*1\.5rem' -or $sharedCustomCss -notmatch '(?s)\.page-event #main > article > header\.major h2\s*\{[^}]*font-family:\s*"Raleway"[^}]*font-weight:\s*400[^}]*text-transform:\s*none' -or $sharedCustomCss -notmatch '(?s)\.page-event #main > article > header\.major h2 \+ p\s*\{[^}]*font-style:\s*normal') { throw "House must open like the journals (Raleway title-case title, upright credit) without moving Pre-wedding's wordmark." }
 if ($travelJournalCss -notmatch '(?s)@media screen and \(max-width: 600px\)\s*\{\s*\.page-travel-journal #main > \.guangzhou-day\s*\{[^}]*padding-left:\s*1\.1rem[^}]*padding-right:\s*1\.1rem[^}]*border-top:\s*0' -or $travelJournalCss -notmatch '(?s)\.page-travel-journal \.travel-route__more\s*\{[^}]*border:\s*1px solid[^}]*border-radius:\s*999px[^}]*color:\s*var\(--color-brand-700\) !important[^}]*text-transform:\s*none' -or $travelJournalCss -notmatch '(?s)\.page-travel-journal \.travel-route__more::after\s*\{[^}]*inset:\s*-0\.3rem 0' -or $travelJournalCss -notmatch '(?s)\.journal-crumb\s*\{[^}]*font:\s*600 max\(var\(--text-floor\), 0\.875rem\)/1\.2 var\(--font-display\)' -or $travelJournalCss -notmatch '(?s)@media screen and \(min-width: 737px\)\s*\{\s*\.travel-jump-groups\s*\{[^}]*mask-image') { throw "Journals must share the 16px phone gutter, inset day divider, teal route chip (3rem phone hit area), breadcrumb type and desktop strip fade." }
-if ($travelNavigationCss -notmatch '#main > \.travel-archive-heading #travel-archive-title\{font-size:1\.1rem' -or $travelNavigationCss -notmatch '\.travel-timeline \.travel-archive-heading \.journal-show-all\{[^}]*font-weight:700;color:var\(--color-brand-700\)!important' -or $travelNavigationCss -notmatch '\.travel-portal small\{color:var\(--color-ink-600\)\}') { throw "Travel section headings, Show all and shortcut counts must share one style." }
+if ([regex]::Matches($travel, 'class="trip-feature"').Count -ne 3 -or $travel -notmatch 'class="journal-years-label"' -or $travelNavigationCss -notmatch '\.journal-years\b') { throw "Travel must feature three recent trips and provide a styled archive year picker." }
 if (Test-Path -LiteralPath (Join-Path $dist 'cats.html')) { throw "Cats must remain a direct timeline link, not a separate generated page." }
 if ($customCss -notmatch '(?s)\.personal-event-card__body\s*\{[^}]*justify-content:\s*center' -or $customCss -notmatch '(?s)\.personal-event-card__instagram\s*\{[^}]*display:\s*inline-flex[^}]*gap:\s*0\.42rem' -or $customCss -notmatch '(?s)@media screen and \(max-width: 736px\).*?body\.page-personal #return-to-top\s*\{[^}]*display:\s*none\s*!important.*?\.personal-timeline__beginning\s*\{[^}]*left:\s*0.*?\.personal-event-card__meta,\s*\.personal-event-card__open\s*\{[^}]*font-size:\s*0\.9rem' -or $customCss -match 'personal-event-card__instagram-preview|cats-instagram-phone-screen|cats-instagram__embed' -or $customCss -match 'body\.page-event \.site-pager(?:__link)?\s*\{') { throw "Personal Instagram link, readable mobile cards, unclipped endpoints, or shared event pager treatment is missing." }
 if ($customCss -match 'personal-event-card__image--brawl' -or $customCss -match 'personal-event-card__image--contain' -or $customCss -match '\[data-category="(?:service|community|build|memory)"\]') { throw "The personal timeline must not revive the Brawl Stars tile, contained thumbnails or unused category colours." }
