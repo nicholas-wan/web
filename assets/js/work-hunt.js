@@ -14,17 +14,21 @@ if(!movie)return
 // the followed sub-hunt's slot on the scope, and the number of slots
 const F=4,N=12
 /* one table of times (ms) */
-const K={hl:[250,900],arm:900,fly:[1050,1800],out:1950,outStep:150,dot:80,plan:4000,run:5000,runStep:40,pick:6100,
- cut1:6800,learn:[7350,8000],observe:[9000,9650],check:10500,q1:[10850,11500],r1:12050,q2:[13750,14400],rows:14800,rowStep:320,match:15800,
- cut2:16700,judge:16800,cmpA:[17400,17760],rule:17900,cmpB:[18050,18410],ruleB:18550,look:19750,cmpC:[19950,20550],same:20650,flag:21150,hit:21550,chain:22000,ask:22700,
- cut3:23300,send:[23300,24150],open:23950,trail:24750,trailStep:520,asks:26450,answer:[26900,27700],cur:[28000,28650],press:28950,decide:29100,outcome:29750,end:31000}
+// r14 (15 Dec 2026): holds added so each narration line reads at about 3 words a second; see lab/audit-1215
+const K={hl:[250,900],arm:900,fly:[1050,1800],out:1950,outStep:100,dot:80,plan:3500,run:4500,runStep:40,pick:5300,
+ cut1:6300,learn:[6850,7500],observe:[8900,9550],check:10800,q1:[11550,12200],r1:12750,q2:[16650,17300],rows:18200,rowStep:320,match:19200,
+ cut2:21600,judge:21700,cmpA:[22300,22660],rule:23800,cmpB:[25050,25410],ruleB:25550,look:28800,cmpC:[29000,29600],same:29700,flag:30200,hit:30600,chain:31050,ask:34150,
+ cut3:34750,send:[34750,35600],open:35400,trail:36200,trailStep:720,asks:37900,answer:[38350,39150],cur:[39450,40100],press:40400,decide:40550,outcome:41200,end:42450}
 const T=K.trail+2*K.trailStep+450,CUTS=[0,K.cut1,K.cut2,T],MATCH=K.match,LEAD=K.chain+650
 // first 12 characters of each SHA-256: the report's indicator, then the two files. Neither file is the report's; the second is
 // Windows PowerShell's own hash, under another name.
 const IOC='9f2c4e81a7d3',PS='b3e8d1f6c4a0',HASHES=['41d07b3c9e02',PS]
 const PERM=[3,7,0,9,1,10,5,2,11,6,4,8]
 // vendor-neutral query text: [text, class]. k = keyword, s = string
-const Q1=[['FROM ','k'],['task_events ',''],['WHERE ','k'],['cmd ',''],['LIKE ','k'],["'%updater.exe%'",'s']],Q2=[['FROM ','k'],['tasks','c'],[' WHERE ','k'],['cmd ',''],['LIKE ','k'],["'%updater.exe%'",'s']]
+// r13 (15 Dec 2026; the owner found task_events -> tasks "not very significant", a rename rather than a second question):
+// the miss asks whether a task was made to run the file, the retry which tasks ran it. Run events name the task and its action, and a
+// task that still runs is logged each time while its creation may have aged out (process starts show only the Scheduler as parent).
+const Q1=[['FROM ','k'],['task_created ',''],['WHERE ','k'],['cmd ',''],['LIKE ','k'],["'%updater.exe%'",'s']],Q2=[['FROM ','k'],['task_runs','c'],[' WHERE ','k'],['action ',''],['LIKE ','k'],["'%updater.exe%'",'s']]
 // the scope's rim, as drawn by the generator
 const rad=d=>d*Math.PI/180,RIM=80,GAP=3.5/RIM*180/Math.PI,RIMLEN=rad(30-GAP)*RIM
 const $=s=>movie.querySelector(s),$$=s=>[...movie.querySelectorAll(s)]
@@ -78,7 +82,7 @@ function paint(){
  // one lead at a time: the areas not named here recede, so the eye is sent to one place
  put(stage,'data-lead',E>=K.outcome?'pane scope chain human':E>=K.cut3?(wide?'human':'pane human'):chained?'pane scope chain':hit?'pane scope':E>=CUTS[1]?'pane':E>=K.arm?'pane scope':'pane')
  put(stage,'data-run',E<K.fly[1]?'idle':E<K.run?'plan':E<K.ask?'run':E<K.send[1]?'report':'done')
- swap(agentEl,E<K.fly[1]?'Waiting for a report':E<K.run?'Supervisor agent':E<CUTS[1]?'12 sub-hunts running':E<K.check?'Hypothesis agent':E<K.ask?'Detection agent':E<K.send[1]?'Report agent':'Hunt complete')
+ swap(agentEl,E<K.fly[1]?'Report received':E<K.run?'Supervisor agent':E<CUTS[1]?'12 sub-hunts running':E<K.check?'Hypothesis agent':E<K.ask?'Detection agent':E<K.send[1]?'Report agent':'Hunt complete')
  // report: the sentence is marked first and the file goes into the hunt. Only then is each passage marked and tagged with its technique, and its slot on the scope lights
  put(marks[F],'--p',out3(seg(K.hl[0],K.hl[1])))
  for(let i=0;i<N;i++)if(i!==F)put(marks[i],'--p',out3(seg(tOut(i)-240,tOut(i))).toFixed(3))
@@ -116,7 +120,7 @@ function paint(){
  }
  put(stage,'data-focus',String(E>=K.pick));put(rows[F],'data-pick',String(E>=K.pick))
  // the read-out under the scope says where the hunt is, and leaves the detail to the card
- const read=!planned?['No hunt yet','Waiting for a report']:E<K.plan?[planned+' of 12 techniques','Reading the report']:E<K.run?['12 sub-hunts queued','One per technique']:E<K.pick?['12 sub-hunts running','One per technique']:!hit?['12 sub-hunts running','Following T1053.005']:['1 threat flagged',decided?'Under investigation':E>=K.ask?'Review requested':E>=tBox(N-1)+250?'11 found no evidence':'Following T1053.005']
+ const read=!planned?['No hunt yet','Report received']:E<K.plan?[planned+' of 12 techniques','Reading the report']:E<K.run?['12 sub-hunts queued','One per technique']:E<K.pick?['12 sub-hunts running','One per technique']:!hit?['12 sub-hunts running','Following T1053.005']:['1 threat flagged',decided?'Under investigation':E>=K.ask?'Review requested':E>=Math.max(tBox(N-1)+250,LEAD+150)?'10 no evidence · 1 lead':'Following T1053.005']
  ;(planned&&E<K.plan?hard:swap)(readA,read[0]);swap(readB,read[1]);put(readB,'data-ask',String(E>=K.ask))
  chevs.forEach((c,k)=>{
   const go=E>=tRun(MINE[k][0])
@@ -133,7 +137,7 @@ function paint(){
   put(li,'data-state',k===2&&flagged?'threat':k<stageNow?'done':k===stageNow?'now':'wait')
   if(k<2)put(li.querySelector('p span'),'--p',out3(seg(...(k?K.observe:K.learn))).toFixed(3))
  })
- swap(say,E<K.check+300?'':flagged?'<b>An admin tool in disguise:</b> PowerShell, renamed.':E>=K.look?'Reading its process event.':E>=K.ruleB+750?'<b>Same file</b>, named powershell.exe elsewhere.':E>=K.rule?'<b>1 of 2,400 hosts</b> runs a different updater.exe.':judging?'<b>Report’s hash: 0 hosts.</b> Counting every updater.exe.':matched?'<b>2 tasks launch it.</b> A name isn’t proof.':second?'Trying another source: registered tasks.':E>=K.r1+450?'<b>0 rows</b> isn’t an all-clear. Predates the logs?':'Querying task-creation events.',1)
+ swap(say,E<K.check+300?'':flagged?'<b>An admin tool in disguise:</b> PowerShell, renamed.':E>=K.look?'Reading its process event.':E>=K.ruleB+750?'<b>Same file</b>, named powershell.exe elsewhere.':E>=K.rule?'<b>1 of 2,400 hosts</b> runs a different updater.exe.':judging?'<b>Report’s hash: 0 hosts.</b> Counting every updater.exe.':matched?'<b>2 tasks launch it.</b> A name isn’t proof.':second?'Old tasks still run. Searching task runs.':E>=K.r1+1050?'<b>0 rows</b> isn’t an all-clear: logs roll over.':'Was a task made to run it?',1)
  swap(pillEl,flagged?'Threat':'Running')
  put(typedEl,'html',second?typed(Q2,seg(K.q2[0]+150,K.q2[1])):typed(Q1,seg(K.q1[0],K.q1[1])))
  // the first query dims when it misses and fades before the second is typed
@@ -141,7 +145,7 @@ function paint(){
  put($('.hn-caret'),'data-on',String((E>=K.q1[0]-200&&E<K.q1[1]+300)||(E>=K.q2[0]&&E<K.q2[1]+300)))
  put($('.hn-ask'),'data-kind',empty?'empty':second?'retry':'first')
  put($('.hn-valid'),'data-on',String((E>=K.q1[1]+200&&E<K.q2[0]-240)||E>=K.q2[1]+200))
- hard(countEl,E>=K.rows?'2 rows':E>=K.r1?'0 rows':'');put(countEl,'data-on',String((empty&&E<K.q2[0]-240)||E>=K.rows))
+ hard(countEl,E>=K.rows?'2 tasks':E>=K.r1?'0 rows':'');put(countEl,'data-on',String((empty&&E<K.q2[0]-240)||E>=K.rows))
  put(noneEl,'opacity',(E>=K.r1?out3(seg(K.r1+100,K.r1+480))*(1-seg(K.q2[0]-240,K.q2[0]-20)):0).toFixed(2));put(tasksEl,'opacity',E>=K.q2[0]+150?'1':'0')
  tasks.forEach((li,k)=>{
   const t0=K.rows+k*K.rowStep

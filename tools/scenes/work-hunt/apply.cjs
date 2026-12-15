@@ -8,10 +8,11 @@
 const fs = require('fs'); const path = require('path');
 const F=4,N=12
 /* one table of times (ms) */
-const K={hl:[250,900],arm:900,fly:[1050,1800],out:1950,outStep:150,dot:80,plan:4000,run:5000,runStep:40,pick:6100,
- cut1:6800,learn:[7350,8000],observe:[9000,9650],check:10500,q1:[10850,11500],r1:12050,q2:[13750,14400],rows:14800,rowStep:320,match:15800,
- cut2:16700,judge:16800,cmpA:[17400,17760],rule:17900,cmpB:[18050,18410],ruleB:18550,look:19750,cmpC:[19950,20550],same:20650,flag:21150,hit:21550,chain:22000,ask:22700,
- cut3:23300,send:[23300,24150],open:23950,trail:24750,trailStep:520,asks:26450,answer:[26900,27700],cur:[28000,28650],press:28950,decide:29100,outcome:29750,end:31000}
+// r14 (15 Dec 2026): holds added so each narration line reads at about 3 words a second; see lab/audit-1215
+const K={hl:[250,900],arm:900,fly:[1050,1800],out:1950,outStep:100,dot:80,plan:3500,run:4500,runStep:40,pick:5300,
+ cut1:6300,learn:[6850,7500],observe:[8900,9550],check:10800,q1:[11550,12200],r1:12750,q2:[16650,17300],rows:18200,rowStep:320,match:19200,
+ cut2:21600,judge:21700,cmpA:[22300,22660],rule:23800,cmpB:[25050,25410],ruleB:25550,look:28800,cmpC:[29000,29600],same:29700,flag:30200,hit:30600,chain:31050,ask:34150,
+ cut3:34750,send:[34750,35600],open:35400,trail:36200,trailStep:720,asks:37900,answer:[38350,39150],cur:[39450,40100],press:40400,decide:40550,outcome:41200,end:42450}
 const T=K.trail+2*K.trailStep+450,CUTS=[0,K.cut1,K.cut2,T],MATCH=K.match,LEAD=K.chain+650
 // exact ATT&CK technique IDs and names, in tactic order (owner, 14 Dec 2026: do not dumb it down)
 const TECH=[['T1566','Phishing',0],['T1078','Valid Accounts',0],['T1059','Command and Scripting Interpreter',1],['T1204','User Execution',1],['T1053.005','Scheduled Task',2],['T1547','Boot or Logon Autostart Execution',2],['T1543','Create or Modify System Process',2],['T1082','System Information Discovery',3],['T1057','Process Discovery',3],['T1087','Account Discovery',3],['T1113','Screen Capture',4],['T1115','Clipboard Data',4]]
@@ -24,7 +25,10 @@ const PERM=[3,7,0,9,1,10,5,2,11,6,4,8]
 // task, path, how often it runs
 const TASKS=[['App Updater','C:\\IT\\Tools\\','weekly'],['Daily Update','C:\\Users\\Public\\','every 10 min']]
 // vendor-neutral query text: [text, class]. k = keyword, s = string
-const Q1=[['FROM ','k'],['task_events ',''],['WHERE ','k'],['cmd ',''],['LIKE ','k'],["'%updater.exe%'",'s']],Q2=[['FROM ','k'],['tasks','c'],[' WHERE ','k'],['cmd ',''],['LIKE ','k'],["'%updater.exe%'",'s']]
+// r13 (15 Dec 2026; the owner found task_events -> tasks "not very significant", a rename rather than a second question):
+// the miss asks whether a task was made to run the file, the retry which tasks ran it. Run events name the task and its action, and a
+// task that still runs is logged each time while its creation may have aged out (process starts show only the Scheduler as parent).
+const Q1=[['FROM ','k'],['task_created ',''],['WHERE ','k'],['cmd ',''],['LIKE ','k'],["'%updater.exe%'",'s']],Q2=[['FROM ','k'],['task_runs','c'],[' WHERE ','k'],['action ',''],['LIKE ','k'],["'%updater.exe%'",'s']]
 const hex=(h,cls='')=>'<code class="hn-hex '+cls+'">'+[...h].map(c=>'<i>'+c+'</i>').join('')+'<i>…</i></code>'
 const tick='<svg class="hn-yes" viewBox="0 0 14 14" aria-hidden="true"><path d="M2.500 7.400 5.600 10.400 11.500 3.900"/></svg>'
 const fileIcon='<svg viewBox="0 0 12 14" aria-hidden="true"><path d="M1.500 1h5.600L10.500 4.400V13h-9z" fill="none" stroke="currentColor" stroke-width="1.300" stroke-linejoin="round"/><path d="M7 1v3.600h3.500" fill="none" stroke="currentColor" stroke-width="1.300" stroke-linejoin="round"/></svg>'
@@ -50,11 +54,11 @@ svg+='</svg>'
 
 const caps=[
  ['Plan','One report, 12 sub-hunts','The AI maps a threat report to 12 MITRE ATT&CK techniques, one sub-hunt each.','I led the context engineering that lets our on-premises AI read these reports.'],
- ['Hunt','Query, miss, query again','Each sub-hunt writes its own query. Zero rows isn’t an all-clear, so it tries another source.','I tested hunts like this with mock attacks (red-teaming).'],
+ ['Hunt','Query, miss, query again','Each sub-hunt writes its own query. Zero rows isn’t an all-clear, so it checks what still runs.','I tested hunts like this with mock attacks (red-teaming).'],
  ['Flag','The AI flags a threat','A name isn’t proof, so the AI counts where each file runs, then reads what it really is.','I set the product direction: show evidence, route uncertain findings to a person.'],
  ['Review','An analyst decides next','The verdict arrives with its evidence. The analyst adds what the AI couldn’t see, then decides.','I designed this guardrail: a person makes the final call.']]
 // what each step found, as a record readable without watching (band5, 15 Dec 2026, after Dropzone's hunt record)
-const FOUND=['<span class="hn-found" data-s="Plan"><i>1 report</i><b aria-hidden="true">→</b><i>12 sub-hunts</i></span>','<span class="hn-found" data-s="Hunt"><i>0 rows</i><b aria-hidden="true">→</b><i>2 scheduled tasks</i></span>','<span class="hn-found" data-s="Flag"><i>1 of 2,400 hosts</i><b aria-hidden="true">·</b><i class="hn-fd-t">PowerShell, renamed</i></span>']
+const FOUND=['<span class="hn-found" data-s="Plan"><i>1 report</i><b aria-hidden="true">→</b><i>12 sub-hunts</i></span>','<span class="hn-found" data-s="Hunt"><i>0 created</i><b aria-hidden="true">→</b><i>2 still running</i></span>','<span class="hn-found" data-s="Flag"><i>1 of 2,400 hosts</i><b aria-hidden="true">·</b><i class="hn-fd-t">PowerShell, renamed</i></span>']
 const TRAIL=[['Report','attackers schedule <code>updater.exe</code>'],['Query','2 scheduled tasks launch it'],['Evidence','<span class="hn-segs"><i>1 of 2,400 hosts</i><i>PowerShell, renamed</i></span>']]
 let inner=
 '<header class="hn-top"><div><span class="hn-eyebrow">Fictional example<i> · <span>simplified view, </span>not real data</i></span><strong>Follow one file through a threat hunt</strong><span class="hn-sub"><span>A threat hunt searches for attackers who may already be inside a network.</span><span>The AI flagged the threat. A person decided what to do next.</span></span></div><button type="button" class="hn-ctrl"><svg viewBox="0 0 16 16" aria-hidden="true"><path/></svg><span>Pause</span></button></header>'+
@@ -82,11 +86,11 @@ let inner=
      '<li><span class="hn-step"><i class="hn-n" aria-hidden="true">3</i><b>Check</b></span><p class="hn-say" data-l="Check"></p></li>'+
     '</ol>'+
     '<div class="hn-body">'+
-     '<div class="hn-view hn-learn"><div class="hn-src"><span class="hn-cap">'+I.quote+'From the report</span><p>“…the attackers <b>schedule this file to run later</b>”</p></div><div class="hn-learn-f">'+file('hn-file-learn')+'<code>runs every 10 min</code><small>'+I.book+'Technique runbook loaded: Scheduled Task</small></div></div>'+
+     '<div class="hn-view hn-learn"><div class="hn-src"><span class="hn-cap">'+I.quote+'From the report</span><p>“…the attackers <b>schedule this file to run later</b>”</p></div><div class="hn-learn-f">'+file('hn-file-learn')+'<code>runs on a schedule</code><small>'+I.book+'Technique runbook loaded: Scheduled Task</small></div></div>'+
      '<div class="hn-view hn-observe"><div class="hn-tile"><span class="hn-cap">'+I.ok+'Baseline</span><b>IT’s own updater</b><small>runs weekly</small><code>C:\\IT\\Tools\\</code></div><div class="hn-tile hn-tile-sus"><span class="hn-cap">'+I.warn+'Suspect</span><b>Same name, but…</b><small>a different file, or a rare one</small><code>any other path</code></div></div>'+
      '<div class="hn-view hn-search">'+
       '<div class="hn-ask"><div class="hn-ask-h"><span class="hn-cap">'+I.code+'Query</span><span class="hn-valid">'+tick+'validated<i> · read-only</i></span><em class="hn-count"></em></div><div class="hn-code"><i class="hn-gut" aria-hidden="true">1</i><span class="hn-typed"></span><i class="hn-caret"></i></div></div>'+
-      '<div class="hn-results"><p class="hn-none"><span>No task-creation events in the log window.</span></p><div class="hn-tasks"><div class="hn-th" aria-hidden="true"><span>Task</span><span>Path</span><span>Runs</span></div><ol>'+TASKS.map(([a,b,c])=>'<li><b>'+a+'</b><code>'+b+'</code><span>'+c+'</span></li>').join('')+'</ol></div></div>'+
+      '<div class="hn-results"><p class="hn-none"><span>No task-creation events in the log window.</span></p><div class="hn-tasks"><div class="hn-th" aria-hidden="true"><span>Task</span><span>Path</span><span>How often</span></div><ol>'+TASKS.map(([a,b,c])=>'<li><b>'+a+'</b><code>'+b+'</code><span>'+c+'</span></li>').join('')+'</ol></div></div>'+
      '</div><div class="hn-view hn-evid"><div class="hn-bench">'+
       '<div class="hn-cmp hn-stk" data-kind="wait" data-p="0" aria-hidden="true">'+
        '<span class="hn-sk-rows">'+[['41d07b3c…','updater.exe','b3e8d1f6…','powershell.exe'],['b3e8d1f6…','updater.exe']].map(([h,n,h2,n2],k)=>'<span class="hn-sk-r" data-r="'+k+'"><code class="hn-sk-x"><span>'+h+'</span>'+(h2?'<span>'+h2+'</span>':'')+'</code><b class="hn-sk-n"><span>'+n+'</span>'+(n2?'<span>'+n2+'</span>':'')+'</b><span class="hn-sk-bar"><i></i></span><em class="hn-sk-c"></em></span>').join('')+'</span>'+

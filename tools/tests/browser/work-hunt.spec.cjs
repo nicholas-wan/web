@@ -3,7 +3,7 @@ const {test,expect}=require('@playwright/test');
 // The Work page's threat hunt walkthrough (docs/contracts/work.md, "Work walkthrough").
 // work-hunt.js listens for a hunt-seek event (milliseconds from the start) so a test can hold any moment.
 // Three steps (Plan, Hunt, Flag; 15 Dec 2026): the run ends on the flag and its evidence in the analyst's pane.
-const LENGTH=26240;
+const LENGTH=38090;
 const hunt=page=>page.locator('#agentic-ai .hunt');
 const seek=(page,ms)=>hunt(page).evaluate((el,ms)=>el.dispatchEvent(new CustomEvent('hunt-seek',{detail:ms})),ms);
 const open=async(page,width,height,motion='no-preference')=>{
