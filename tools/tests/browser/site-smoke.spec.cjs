@@ -332,7 +332,7 @@ for (const [slug, stem, width, scale, tier] of [
   ['2025_japan', 'japan_banner_japan', 390, 3, 'phone-1200.avif'],
   ['2025_japan', 'japan_banner_japan', 390, 2, 'phone-800.avif'],
   ['2025_japan', 'japan_banner_japan', 430, 3, 'phone-1600.avif'],
-  ['2025_japan', 'japan_banner_japan', 1366, 1, '1200.webp'],
+  ['2025_japan', 'japan_banner_japan', 1366, 1, '.jpg'],
   ['2023_perth', 'porpoise_bay_02', 390, 3, 'phone-800.avif'],
   ['2024_germany', 'kleve1', 390, 3, 'phone-800.avif'],
   ['2024_germany', 'kleve1', 737, 1, '800.webp'],
@@ -358,7 +358,7 @@ for (const [slug, stem, width, scale, tier] of [
     }, sample.toString('base64'));
     if (browserName === 'chromium') expect(supportsAvif).toBe(true);
     const fallback = tier.replace('.avif', '.webp').replace('phone-', slug === '2025_japan' ? 'phone-' : '');
-    const expected = stem + '-' + (supportsAvif ? tier : fallback);
+    const expected = tier === '.jpg' ? stem + tier : stem + '-' + (supportsAvif ? tier : fallback);
     expect(await banner.evaluate(image => image.currentSrc.split('/').pop())).toBe(expected);
     expect(banners).toEqual([expected]);
     await context.close();

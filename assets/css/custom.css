@@ -3107,118 +3107,19 @@ body.is-map-fullscreen .travel-atlas__layout {
 }
 
 /* Route bundle: journal-guangzhou:start */
-/* Guangzhou journal */
-.page-travel-journal header.major > .date {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  margin-bottom: 1.5rem;
-  white-space: nowrap;
-}
-
-.page-travel-journal header.major > .date::before,
-.page-travel-journal header.major > .date::after {
-  position: static;
-  flex: 1 1 0;
-  width: auto;
-}
-
-@media screen and (max-width: 480px) {
-  .page-travel-journal header.major > .date {
-    gap: 0.5rem;
-    font-size: max(var(--text-floor), 0.8rem);
-  }
-}
-
-.travel-journal__hero,
-.guangzhou-journal__hero {
-  margin-bottom: 3rem !important;
-  text-align: center;
-}
-
-/* Journals open closer to the section tabs than the theme's 4rem (Oct 2026);
-   phones keep main.css's own 2rem. Every journal's article since 27 Nov 2026: Japan and
-   Australia, without the class, opened 24px lower than the rest once all openings matched. */
-.travel-journal > article {
-  padding-top: 2.5rem;
-}
-
-.travel-journal__title,
-.guangzhou-journal__location {
-  margin: 0.85rem 0 0.35rem;
-  color: var(--color-ink-900);
-  font-family: "Raleway", sans-serif;
-  font-size: clamp(2.25rem, 6vw, 3.5rem);
-  font-weight: 400;
-  letter-spacing: -0.025em;
-  line-height: 1.1;
-  text-transform: none;
-}
-
-.page-travel-journal header.major .travel-journal__title {
-  font-style: normal;
-}
-
-.travel-journal__lede,
-.guangzhou-journal__lede {
-  max-width: 42rem;
-  margin: 0 auto 1.5rem;
-  color: var(--color-ink-500);
-  /* Not the theme's 2.4x hero leading: a wrapped lede read as two
-     paragraphs and left a two-word orphan line (Oct 2026). */
-  line-height: 1.65;
-  text-align: center;
-  text-wrap: balance;
-  /* Upright like Japan's (24 Oct 2026): the theme's italic header <p> was the only use of the
-     46 KB Merriweather 300 italic file on eight journals. */
-  font-style: normal;
-  /* A standfirst a step above the body (21 Nov 2026): at the body size it had no presence. */
-  font-size: 1.25rem;
-}
-
-@media screen and (max-width: 736px) {
-  .travel-journal__lede,
-  .guangzhou-journal__lede { font-size: 1.125rem; }
-}
-
-.travel-journal__hero-image,
-.guangzhou-journal__hero-image {
-  position: relative;
-  max-height: 22rem;
-  border-radius: var(--radius-card);
-  overflow: hidden;
-  box-shadow: var(--shadow-card);
-}
-
-.travel-journal__hero-image img,
-.guangzhou-journal__hero-image img {
-  display: block;
-  width: 100%;
-  height: clamp(16rem, 28vw, 22rem);
-  margin: 0;
-  object-fit: cover;
-  object-position: var(--hero-focus-x, 50%) var(--hero-focus-y, 58%);
-}
-
 /* The trip at a glance (18 Nov 2026; Add-TripStats in build.ps1): bold sans numbers, muted serif
    words, between hairlines the banner's width, under the banner. Its lower hairline stands in for
    the first day's divider, so the two never stack. The list starts one gap left of the line, and
    each stat's dot sits in its own gap, so the line clips the dot of a stat that starts a row. */
 header.major .travel-journal__stats {
-  margin: 1.25rem 0 0;
-  padding: 0.55rem 0;
-  overflow: hidden;
-  border-top: 1px solid var(--color-border-soft);
-  border-bottom: 1px solid var(--color-border-soft);
-  color: var(--color-ink-500);
-  font-size: 0.85rem;
-  font-style: normal;
-  line-height: 1.6;
+  margin:0; padding:.55rem 0; overflow:hidden;
+  border-block:1px solid var(--color-border-soft);
+  color:#38565a; font-size:.85rem; font-style:normal; line-height:1.6;
 }
 
 .travel-journal__quick-nav{display:contents}
 @media(max-width:736px){
- .travel-journal__quick-nav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:1.25rem;border-block:1px solid var(--color-border-soft)}
+ .travel-journal__quick-nav{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:54px;border-bottom:1px solid var(--color-border-soft)}
  header.major .travel-journal__quick-nav>.travel-journal__stats{min-width:0;margin:0;border:0}
  .travel-journal__quick-nav .travel-journal__stats-list{justify-content:flex-start}
  .chapter-picker{flex:none}
@@ -3248,13 +3149,6 @@ header.major .travel-journal__stats {
   margin-left: -1.5em;
 }
 
-/* Phones may wrap it, and only rows that start at the clipped edge lose their leading dot. */
-@media screen and (max-width: 600px) {
-  .travel-journal__stats-list {
-    justify-content: flex-start;
-  }
-}
-
 .travel-journal__stat {
   position: relative;
   padding-left: 1.5em;
@@ -3269,7 +3163,7 @@ header.major .travel-journal__stats {
 }
 
 .travel-journal__stat b {
-  color: var(--color-ink-900);
+  color: #093f3e;
   font-family: var(--font-display);
   font-size: 1.12em;
   font-weight: 700;
@@ -3299,16 +3193,7 @@ header.major .travel-journal__stats {
   text-transform: uppercase;
 }
 
-.guangzhou-day h2 {
-  margin: 0 0 0.8rem;
-  color: var(--color-ink-900);
-  font-size: clamp(1.55rem, 3vw, 1.8rem);
-  text-align: left;
-  text-wrap: balance;
-}
-
-/* docs/contracts/journals.md: day headings on phones (K5). */
-@media screen and (max-width: 480px) { .guangzhou-day h2 { letter-spacing: 0.03em; } }
+.guangzhou-day h2 { margin: 0 0 0.8rem; text-wrap: balance; }
 
 .guangzhou-day__route {
   overflow-anchor: none;
@@ -3442,10 +3327,6 @@ header.major .travel-journal__stats {
 /* Australia has no lede, and its days use the template's sections but carry no date (none
    supplied; 17 Nov 2026). Its header keeps the reference journals' gap under the banner:
    48px on desktop, about 30px on phones (Japan 29, Germany 31). */
-.australia-journal header.major {
-  margin-bottom: 1rem;
-}
-
 .guangzhou-day .masonry {
   margin-top: 1.25rem;
 }
@@ -3657,57 +3538,9 @@ header.major .travel-journal__stats {
 }
 
 @media screen and (max-width: 600px) {
-  .australia-journal header.major {
-    margin-bottom: 1.9rem;
-  }
-
-  .australia-journal .travel-journal__hero-image {
-    max-height: none;
-  }
-
-  .australia-journal .travel-journal__hero-image img {
-    height: auto;
-    aspect-ratio: auto;
-    object-fit: contain;
-    object-position: center;
-  }
-
-  .travel-journal__hero-image--contain-mobile {
-    max-height: none;
-  }
-
-  .page-travel-journal .travel-journal__hero-image--contain-mobile img {
-    height: auto;
-    aspect-ratio: auto;
-    object-fit: contain;
-    object-position: center;
-  }
-
-  /* Phone first screen (Oct 2026): less air above and inside the hero so the
-     banner starts within the first ~280px; desktop spacing is untouched. */
   #main.guangzhou-journal > article {
-    padding-top: 1rem;
     padding-right: 1.1rem;
     padding-left: 1.1rem;
-  }
-
-  .page-travel-journal header.major > .date {
-    margin-bottom: 1rem;
-  }
-
-  .guangzhou-journal__hero {
-    margin-bottom: 2rem !important;
-  }
-
-  .travel-journal__lede,
-  .guangzhou-journal__lede {
-    max-width: none;
-    margin-bottom: 1rem;
-    line-height: 1.7;
-  }
-
-  .guangzhou-journal__hero-image img {
-    height: 15.5rem;
   }
 
   .guangzhou-day {
@@ -8775,90 +8608,6 @@ body.page-home #intro {
 }
 /* Route bundle: home-entrance:end */
 
-.page-travel-journal .travel-journal__hero-image,
-.page-travel-journal .guangzhou-journal__hero-image,
-.page-travel-journal .image.main.journal-banner {
-  background: linear-gradient(135deg, #dce7e6, #edf2f1);
-}
-
-/* Route bundle: journal-japan:start */
-/* Every journal's editorial opening (Japan's, since 26 Nov 2026, owner-approved from
-   lab/visual-ideas): eyebrow, title, dates, standfirst on one left edge. Japan alone keeps
-   its lower banner crop. */
-.page-travel-journal .journal-intro {
-  margin-bottom: 1.75rem;
-  text-align: left;
-}
-
-@media (min-width:981px) {
-  .page-travel-journal .journal-intro { margin-bottom:1.25rem; }
-  .page-travel-journal .journal-intro .travel-journal__lede { max-width:52rem; }
-}
-
-.page-travel-journal .journal-intro__eyebrow {
-  margin: 0 0 0.65rem;
-  text-align: left;
-  color: var(--color-brand-700);
-  font: 700 var(--eyebrow-size)/1.2 var(--font-display);
-  letter-spacing: var(--eyebrow-tracking);
-  text-transform: uppercase;
-}
-
-.page-travel-journal .journal-intro > .travel-journal__title {
-  margin: 0 0 1rem;
-  font: 400 clamp(3.5rem, 7vw, 6.5rem)/0.9 "Raleway", sans-serif;
-  text-align: left;
-  text-transform: none;
-}
-
-.page-travel-journal .journal-intro > .date {
-  display: block;
-  margin: 0 0 0.85rem;
-  font: 700 max(var(--text-floor), 0.78rem)/1.4 var(--font-display);
-  text-transform: uppercase;
-}
-
-.page-travel-journal .journal-intro .guangzhou-journal__lede {
-  margin: 0;
-  text-align: left;
-}
-
-.japan-journal .guangzhou-journal__hero-image img.journal-banner {
-  height: clamp(16rem, 28vw, 22rem);
-  object-fit: cover;
-  object-position: 50% 52%;
-}
-
-@media screen and (max-width: 600px) {
-  /* Phone first screen (Oct 2026): a tighter editorial intro brings the
-     banner above ~280px. verify.ps1 pins the 10rem summit-framed crop. */
-  .page-travel-journal .journal-intro {
-    margin-bottom: 0.75rem;
-  }
-
-  .page-travel-journal .journal-intro__eyebrow {
-    margin-bottom: 0.4rem;
-  }
-
-  /* Line height 1, not 0.9, on phones: "Chengdu & Zhangjiajie" takes two lines here, and at 0.9
-     its descenders nearly met the next line and the dates (27 Nov 2026 review). */
-  .page-travel-journal .journal-intro > .travel-journal__title {
-    margin-bottom: 0.5rem;
-    font-size: 3rem;
-    line-height: 1;
-  }
-
-  .page-travel-journal .journal-intro > .date {
-    margin-bottom: 0.5rem;
-  }
-
-  .japan-journal .guangzhou-journal__hero-image img.journal-banner {
-    height: 10rem;
-  }
-
-}
-
-/* Route bundle: journal-japan:end */
 /* Route bundle: home-dock:start */
 body.page-home #nav {
   margin-top: 0;
@@ -11157,42 +10906,94 @@ body .authored-scene.is-active .czf ellipse{animation:none!important;opacity:.82
 
 /* Route bundle: journal-cover:start */
 #main article.travel-journal__content { padding-top:0 }
-#main header.travel-journal__hero { position:relative; isolation:isolate; display:grid; align-items:center; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(clamp(340px,29vw,475px),auto) auto; gap:0; border:0; padding:0; margin:0; max-width:none }
-#main header.travel-journal__hero>.travel-journal__hero-image { position:relative; left:calc(50% - 50vw); grid-area:1/1; align-self:stretch; height:auto; min-width:0; width:100vw; max-width:none; max-height:none; min-height:0; z-index:-1; border-radius:0; box-shadow:none; padding:0; margin:0; background:#0c2c33; overflow:hidden }
-#main .travel-journal__hero-image img.journal-banner { position:absolute; inset:0; display:block; height:100%; max-height:none; width:100%; border-radius:0; margin:0; object-fit:cover; object-position:56% 51% }
-#main .travel-journal__hero-image:after { content:''; position:absolute; inset:0; background:linear-gradient(90deg,#02171de6 0%,#061b23ad 31%,#061b2308 72%),linear-gradient(0deg,#02161ca6,transparent 54%) }
-#main .travel-journal__hero .journal-intro { grid-area:1/1; display:grid; grid-template-columns:auto 1fr; gap:0; align-items:center; align-self:end; text-align:left; justify-items:start; margin:0; padding:42px 0 46px }
-#main .journal-intro :is(.journal-intro__eyebrow,.date) { grid-row:1; display:inline-flex; align-items:center; gap:14px; color:#fff; font:800 13px/1.4 var(--font-display); letter-spacing:.13em; text-transform:uppercase; margin:0; padding:0 }
-#main .journal-intro .date { color:#bceee2; grid-column:2; margin-left:10px }
-#main .journal-intro .date:before { content:''; height:1px; width:24px; background:#bceee2 }
-#main .journal-intro .travel-journal__title { grid-area:2/1/3/-1; color:white; text-align:left; font:700 clamp(60px,5.8vw,90px)/1.03 var(--font-body); letter-spacing:-.052em; text-transform:none; margin:21px 0 16px; padding:0 }
-#main .journal-intro .travel-journal__title em { font:italic 400 .92em Georgia; color:#aff1e4 }
-#main .journal-intro .travel-journal__lede { grid-area:3/1/4/-1; color:#f4f8f5; text-align:left; font:400 18px/1.55 var(--font-body); letter-spacing:0; margin:0; padding:0 }
-#main .story-scene { grid-area:1/1; align-self:end; justify-self:end; display:inline-flex; align-items:center; gap:8px; min-height:44px; margin:0 0 32px; padding:4px 14px; border:1px solid #ffffff5c; border-radius:30px; font:700 14px/1.25 var(--font-display); color:white; text-decoration:none; background:#061d25b0; backdrop-filter:blur(6px) }
-#main .story-scene:hover { background:#064c48 }
-#main .story-scene svg { color:#9ce2d1 }
-#main .story-scene span:last-child { font:18px Arial }
-#main .travel-journal__quick-nav { grid-row:2; margin:0; width:100%; border-top:none; background:white; position:relative }
-#main .travel-journal__stats { margin:0; text-align:left; color:#38565a }
-#main .travel-journal__day>h2 { font:700 clamp(24px,2.35vw,38px)/1.4 var(--font-body); letter-spacing:-.035em; text-transform:none; text-align:left; color:#103437 }
-@media (max-width:840px) {
-  #main header.travel-journal__hero { grid-template-rows:minmax(352px,auto) auto }
-  #main .travel-journal__hero-image:after { background:linear-gradient(0deg,#02171ef7,#031c24c9 38%,#03202a50 73%,transparent),linear-gradient(55deg,#021c2266,transparent 80%) }
-  #main .travel-journal__hero .journal-intro { padding:90px 0 71px; text-shadow:0 2px 10px #011b24d4 }
-  #main .journal-intro :is(.journal-intro__eyebrow,.date) { font-size:11px; letter-spacing:.055em; gap:6px }
-  #main .journal-intro .travel-journal__title { font-size:clamp(40px,12vw,64px); margin:14px 0 10px }
-  #main .journal-intro .travel-journal__lede { font-size:14.5px }
-  #main .story-scene { justify-self:start; margin:0 0 12px; padding:0; background:none; backdrop-filter:none; border:0; color:#c2ede5; font-size:14px }
-  #main .travel-journal__quick-nav { min-height:54px }
-  #main .travel-journal__day>h2 { font-size:clamp(20px,5.25vw,28px) }
+#main header.travel-journal__hero {
+  position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,1fr);
+  grid-template-rows:minmax(clamp(340px,29vw,475px),auto) auto;margin:0;padding:0
 }
+#main .travel-journal__hero-image {
+  position:relative;left:calc(50% - 50vw);grid-area:1/1;width:100vw;z-index:-1;
+  background:#062329;overflow:hidden
+}
+#main .travel-journal__hero-image img.journal-banner {
+  position:absolute;inset:0;height:100%;width:100%;object-fit:cover;
+  object-position:var(--hero-focus-x,50%) var(--hero-focus-y,50%)
+}
+#main .travel-journal__hero-image:after {
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(var(--shade,90deg),#02171de6,#061b23bf var(--edge,36%),#061b2308 var(--fade,70%)),linear-gradient(0deg,#02161ca6,transparent 54%)
+}
+#main .travel-journal__hero .journal-intro {
+  grid-area:1/1;display:grid;grid-template-columns:auto minmax(0,1fr);
+  align-items:center;align-self:end;text-align:left;justify-items:start;padding:42px 0 46px
+}
+#main .journal-intro :is(.journal-intro__eyebrow,.date) {
+  grid-row:1;display:inline-flex;align-items:center;gap:14px;color:white;
+  font:700 13px/1.4 var(--font-display);letter-spacing:.12em;text-transform:uppercase;margin:0
+}
+#main .journal-intro .date { grid-column:2;margin-left:6px;text-wrap:balance }
+#main .journal-intro .date:before { content:'';height:1px;width:20px;flex:none;background:#aff1e4 }
+#main .journal-intro .travel-journal__title {
+  grid-area:2/1/3/-1;color:white;text-align:left;font:700 clamp(60px,5.8vw,90px)/1.03 var(--font-body);
+  letter-spacing:-.052em;text-transform:none;margin:21px 0 16px
+}
+#main .journal-intro em { font:italic 400 .92em Georgia;color:#aff1e4 }
+#main .journal-intro .travel-journal__lede {
+  grid-area:3/1/4/-1;max-width:min(56ch,calc(100% - 290px));text-wrap:balance;color:white;
+  text-align:left;font:400 18px/1.55 var(--font-body);letter-spacing:0;margin:0
+}
+#main .story-scene {
+  grid-area:1/1;align-self:end;justify-self:end;display:inline-flex;align-items:center;gap:8px;
+  min-height:44px;margin-bottom:32px;padding:4px 14px;border:1px solid #ffffff5c;border-radius:30px;
+  font:700 14px/1.25 var(--font-display);color:white!important;text-decoration:none;background:#061d25cf;backdrop-filter:blur(6px)
+}
+#main .story-scene:hover { background:#064c48 }
+#main .story-scene:focus-visible { outline:2px solid white;outline-offset:3px }
+#main .story-scene svg { color:#aff1e4 }
+.intro-short { display:none }
 
-#main .travel-journal__stats b { color:#093f3e }
+#main .guangzhou-day>h2 { font:700 clamp(24px,2.35vw,38px)/1.4 var(--font-body);letter-spacing:-.035em;text-transform:none;text-align:left;color:#103437 }
+@media (min-width:841px) {
+  /* Keep the sunset clear above the low title on the Twelve Apostles cover. */
+  #main.australia-journal .travel-journal__hero-image:after {
+    background:linear-gradient(0deg,#02171ded,#02171dc7 45%,transparent 71%)
+  }
+  /* Keep people clear of the headline. Place copy opposite a left-edge subject. */
+  #main .cover-portrait img.journal-banner { left:auto;width:72% }
+  #main .cover-portrait .journal-intro { width:36vw }
+  #main .cover-portrait .travel-journal__hero-image:after { background:linear-gradient(90deg,#062329 28%,#061b23cc 46%,transparent 55%) }
+  .cover-left { --shade:-90deg }
+  .cover-left,.cover-bright { --edge:47% }
+  #main .cover-left .journal-intro { margin-left:47% }
+  #main :is(.cover-left,.cover-portrait) .travel-journal__lede { max-width:100% }
+  #main .cover-left .story-scene { justify-self:start }
+}
+@media (min-width:841px) and (max-width:1200px) {
+  #main .journal-intro :is(.journal-intro__eyebrow,.date) { letter-spacing:.055em }
+  .travel-journal__hero { --edge:45%;--fade:81% }
+}
+@media (max-width:840px) {
+  /* Fit the full scene above the text, with a small overlap at the fade to avoid a fractional-pixel seam. */
+  #main header.travel-journal__hero { --scene:clamp(195px,61vw,345px);grid-template-rows:minmax(310px,auto) auto }
+  #main .travel-journal__hero-image img.journal-banner { height:var(--scene);object-position:var(--hero-focus-x,50%) var(--hero-phone-y,var(--hero-focus-y,50%)) }
+  #main .travel-journal__hero-image:after { height:calc(var(--scene) + 2px);background:linear-gradient(0deg,#062329 3px,#062329ed 14%,#06232936 40%,transparent 55%) }
+  #main .travel-journal__hero .journal-intro { padding:clamp(152px,46vw,262px) 0 62px }
+  #main .cover-left .journal-intro { padding-top:clamp(171px,50vw,272px) }
+  #main .has-trip-stats+.guangzhou-day { padding-top:1.1rem }
+  #main .story-scene span { text-decoration:underline #aff1e488;text-underline-offset:4px }
+  #main .journal-intro :is(.journal-intro__eyebrow,.date) { font-size:clamp(11px,3.33vw,12px);letter-spacing:0;gap:6px }
+  #main .journal-intro .date:before { width:11px }
+  #main .journal-intro .travel-journal__title { font-size:min(12vw,60px);margin:11px 0 9px }
+  #main .journal-intro .travel-journal__lede { max-width:100%;font-size:15px }
+  #main .story-scene { justify-self:start;margin-bottom:10px;padding:0;background:none;backdrop-filter:none;border:0;font-size:15px }
+  #main .guangzhou-day>h2 { font-size:clamp(20px,5.25vw,28px) }
+}
 @media (max-width:736px) {
+  .intro-full { display:none }
+  .intro-short { display:inline }
   .travel-section-nav .travel-strip-arrow:last-child:not([hidden]):not(:disabled) {
-    display:grid; place-items:center; position:absolute; right:0; top:50%; z-index:1;
-    transform:translateY(-50%); width:44px; height:44px; padding:0; margin:0;
-    color:white!important; background:linear-gradient(90deg,transparent,#192126 40%); border:0; border-radius:0;
+    display:grid;place-items:center;position:absolute;right:0;top:50%;z-index:4;
+    transform:translateY(-50%);width:56px;height:44px;padding:0 0 0 14px;margin:0;
+    color:white!important;background:linear-gradient(90deg,transparent,#192126 35%);border:0;border-radius:0
   }
 }
 /* Route bundle: journal-cover:end */

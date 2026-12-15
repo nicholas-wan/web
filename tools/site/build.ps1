@@ -246,20 +246,8 @@ function Add-ImagePerformanceAttributes([string]$Markup, [string]$ImageRoot, [ha
                 if ($sources.Count -gt 1) {
                     $attributes.Add('srcset="{0}"' -f ($sources -join ', '))
                     if ($tag -notmatch '\bsizes=') {
-                        # The earlier phone cap used the -800 tier for galleries. A
-                        # truthful 100vw slot makes a DPR-3 phone (~390 CSS px ->
-                        # 1170 device px) select the full 1600 px source for every
-                        # gallery photo, so a journal ships ~33 MB on a 3x phone. A
-                        # 250 px phone slot keeps 800w's effective density (800/250 =
-                        # 3.2) above DPR 3, so phones cap at -800 (~12 MB, -64%) and
-                        # accept a mild upscale on gallery thumbnails. The banner is
-                        # the LCP hero and its dense scenes soften visibly at that
-                        # upscale, so its slot stays truthful: 100vw on phones, and on
-                        # desktop the measured width (vw - 176px up to 1024px, then
-                        # 848-1024px up to 1680px, then 1365px once the 16pt root
-                        # widens the column). The old flat 1152px understated 1920px
-                        # screens, which then took -1200 for a 1365px banner. Its
-                        # <head> preload mirrors this img attribute for attribute.
+                        # Every journal now spans the viewport. Match the desktop preload
+                        # and image to the new cover, preserving the phone bandwidth cap.
                         # Nov 2026 (owner decision): DPR-3 phones (2.5dppx and up)
                         # say 266px, so they take -800 at about 2.2x instead of
                         # -1200 (Seoul and Guangzhou, with no -1200, take -800 instead
@@ -286,7 +274,7 @@ function Add-ImagePerformanceAttributes([string]$Markup, [string]$ImageRoot, [ha
                         # 480w previews for the ~264 CSS px horizontal tiles, via a
                         # 160px density-capped slot at DPR <= 3. The lightbox selects
                         # its own fitted source; zoom still uses the original.
-                        $sizes = if ($isJournalBanner) { '(max-width: 736px) and (min-resolution: 2.5dppx) 266px, (max-width: 736px) 100vw, (max-width: 1024px) calc(100vw - 176px), (max-width: 1680px) 1024px, 1366px' } elseif ($JournalGallery -and $tag -match '\bdata-lead\b') { Get-LeadJournalTileSizes $dimensions } elseif ($JournalGallery) { $journalTileSizes } else { '(max-width: 736px) 250px, 800px' }
+                        $sizes = if ($isJournalBanner) { '(max-width: 736px) and (min-resolution: 2.5dppx) 266px, 100vw' } elseif ($JournalGallery -and $tag -match '\bdata-lead\b') { Get-LeadJournalTileSizes $dimensions } elseif ($JournalGallery) { $journalTileSizes } else { '(max-width: 736px) 250px, 800px' }
                         $attributes.Add('sizes="{0}"' -f $sizes)
                     }
                 }
@@ -792,7 +780,7 @@ function Add-TripStats([string]$Markup, [string]$Slug) {
             if ($seen.Add($name)) { $stops++ }
         }
     }
-    # Tiles are bricks; Australia's banner is one too, so hero images are left out.
+    # Count gallery bricks only.
     $photos = [regex]::Matches($Markup, 'class="(?![^"]*hero-image)(?:[^"]*\s)?brick(?=[\s"])').Count
     $stats = New-Object 'System.Collections.Generic.List[string]'
     foreach ($part in @(@($days, 'day'), @($months, 'month'), @($stops, 'stop'), @($photos, 'photo'))) {
@@ -815,13 +803,13 @@ function Add-TripStats([string]$Markup, [string]$Slug) {
         $picker = New-SectionPicker 'chapter-picker' 'Chapters' ($chapters -join '')
         $line = '<div class="travel-journal__quick-nav">' + $line + $picker + '</div>'
     }
-    # The banner ends every journal's hero, so the line goes just before the hero's </header>
-    # (Australia's banner nests a div: its first </div> was inside the banner).
+    # Keep the destination and its label in the journal. Add the shared decorative pin and arrow once.
+    $Markup = $Markup -replace '(<a class="story-scene" href="#trip-section-\d+">)([^<]+)</a>', '$1<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg> <span>$2</span> <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M8 2v12m-5-5 5 5 5-5"/></svg></a>'
+    # Place the stats below the photo and its scene link.
     $banner = [regex]::Match($Markup, '(?s)<div class="[^"]*\b(?:travel|guangzhou)-journal__hero-image\b[^"]*">.*?</header>')
     if (-not $banner.Success) { throw "Add-TripStats found no hero banner on $Slug." }
     $Markup = $Markup.Insert($banner.Index + $banner.Length - '</header>'.Length, $line)
-    # has-trip-stats lets the line's lower hairline take the place of the first day's divider. It
-    # goes on the hero's article, which on Japan and Australia has no class of its own.
+    # Let the stats hairline serve as the first chapter divider.
     $evaluator = [System.Text.RegularExpressions.MatchEvaluator] { param($m) '<article class="' + ($m.Groups[1].Value + ' has-trip-stats').Trim() + '"' }
     return ([regex]'<article\b(?: class="([^"]*)")?').Replace($Markup, $evaluator, 1)
 }
@@ -928,9 +916,8 @@ $cssSegments = @(
     [pscustomobject]@{ Bundle = 'experience-page.css'; Name = 'experience-internships' },
     [pscustomobject]@{ Bundle = 'travel-journal.css'; Name = 'journal-nav' },
     [pscustomobject]@{ Bundle = 'personal-page.css'; Name = 'personal-base' },
-    [pscustomobject]@{ Bundle = 'travel-journal.css'; Name = 'journal-japan' },
     [pscustomobject]@{ Bundle = 'travel-journal.css'; Name = 'journal-polish' },
-    [pscustomobject]@{ Bundle = 'journal-cover.css'; Name = 'journal-cover' },
+    [pscustomobject]@{ Bundle = 'travel-journal.css'; Name = 'journal-cover' },
     [pscustomobject]@{ Bundle = 'place-tag.css'; Name = 'place-tag' },
     [pscustomobject]@{ Bundle = 'personal-page.css'; Name = 'personal-responsive' },
     [pscustomobject]@{ Bundle = 'travel-search.css'; Name = 'travel-search' },
@@ -1537,7 +1524,6 @@ foreach ($page in $pages) {
     # gallery.css first: its rules came before every journal rule in custom.css.
     if ($galleryPages -contains $slug) { $routeStylesheets += "    <link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/gallery.css')`" />" }
     if ($tripOrder -contains $slug) { $routeStylesheets += "    <link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/travel-journal.css')`" />" }
-    if ($slug -eq 'travel_2026_chengdu_zhangjiajie') { $routeStylesheets += "    <link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/journal-cover.css')`" />" }
     if ($slug -eq 'travel_2025_japan') { $routeStylesheets += "    <link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/place-tag.css')`" />" }
     if ($slug -eq 'work') { $routeStylesheets += "    <link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/experience-page.css')`" /><link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/internship-peek.css')`" /><link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/work-hunt.css')`" />" }
     # Projects speaks the Work page's case-study cards, so it takes Work's bundle and adds its own.

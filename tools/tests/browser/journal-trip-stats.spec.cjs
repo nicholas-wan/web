@@ -30,11 +30,8 @@ test('Chengdu shows the trip at a glance under its banner, and so does every oth
     const box = selector => document.querySelector(selector).getBoundingClientRect();
     return { banner: box('.journal-banner'), stats: box('.travel-journal__stats'), date: box('.guangzhou-day__date') };
   });
-  // The banner keeps its place near the top on phones; the line follows it, one row at 390px.
-  // 250, not 220, since every journal opens like Japan (27 Nov 2026): the eyebrow sits above, and
-  // "Chengdu & Zhangjiajie" takes two lines of the large title at line height 1 (banner at 245px,
-  // was 193px; Japan's own opening puts its banner at 229px).
-  expect(geometry.banner.top).toBeLessThan(250);
+  // The photograph begins directly below the phone strip, followed by one row of stats.
+  expect(geometry.banner.top).toBeLessThan(100);
   expect(geometry.stats.top).toBeGreaterThan(geometry.banner.bottom);
   expect(geometry.stats.height).toBeLessThan(48);
   expect(geometry.date.top).toBeGreaterThan(geometry.stats.bottom);
@@ -47,7 +44,7 @@ test('Chengdu shows the trip at a glance under its banner, and so does every oth
       const rect = selector => document.querySelector(selector).getBoundingClientRect();
       return { banner: rect('.journal-banner'), stats: rect('.travel-journal__stats') };
     });
-    // The line follows the banner, so the banner keeps whatever place it had.
+    // The fade can extend below the photograph to accommodate a longer introduction.
     expect(box.stats.top, slug).toBeGreaterThan(box.banner.bottom - 1);
     expect(box.stats.height, slug).toBeLessThan(48);
   }
