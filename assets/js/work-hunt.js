@@ -1,6 +1,8 @@
 /* The Work page's threat hunt walkthrough (docs/contracts/work.md, "Work walkthrough"; ported 15 Dec 2026 from the
-   round 11 prototype). One fictional hunt in three steps: a threat report becomes 12 sub-hunts on the Hunt Scope, one is
+   round 12 prototype). One fictional hunt in three steps: a threat report becomes 12 sub-hunts on the Hunt Scope, one is
    followed through Learn, Observe and Check, and the AI flags a threat, leaving its evidence for an analyst to decide.
+   The Flag step searches process logs: it counts each updater.exe by file across 2,400 hosts, pivots on the rare one,
+   and reads its process event (name on disk against built-in name, and its command line).
    The markup is static, written into work.html by tools/scenes/work-hunt/apply.cjs; this script only animates it.
    Everything is drawn from `elapsed` in one paint(), so a step can be replayed from its start and a time jump never
    shows a half-moved frame. One area leads at a time (data-lead on the stage) and events follow one another.
@@ -29,7 +31,7 @@ const $=s=>movie.querySelector(s),$$=s=>[...movie.querySelectorAll(s)]
 const stage=$('.hn-stage'),ctrl=$('.hn-ctrl'),dial=$('.hn-dial'),slots=$$('.hn-slot'),clips=$$('clipPath circle'),marks=$$('.hn-paper [data-k]').sort((a,b)=>a.dataset.k-b.dataset.k)
 const rows=$$('.hn-plan li'),boxes=$$('.hn-chain .hn-box').sort((a,b)=>a.dataset.i-b.dataset.i),chevs=$$('.hn-chev'),tasks=$$('.hn-tasks li'),capEls=$$('.hn-caps li')
 const lock=$$('.hn-lock li'),say=$('.hn-say')
-const cmpEl=$('.hn-cmp'),zip=$$('.hn-zip i'),refCh=$$('.hn-h-ioc').map(h=>[...h.children].slice(0,12)),fileCh=$$('.hn-h-file').map(h=>[...h.children].slice(0,12)),outEl=$('.hn-eq-out span'),resRows=$$('.hn-res li')
+const cmpEl=$('.hn-cmp'),skRows=$$('.hn-sk-r'),skCount=$$('.hn-sk-c'),resRows=$$('.hn-res li')
 const qtag=$('.hn-qtag')
 const flyFile=$('.hn-fly-file'),flyPill=$('.hn-fly-pill'),cursor=$('.hn-cursor'),go=$('.hn-go'),pass=$('.hn-pass'),trail=$$('.hn-trail li')
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
@@ -129,7 +131,7 @@ function paint(){
   put(li,'data-state',k===2&&flagged?'threat':k<stageNow?'done':k===stageNow?'now':'wait')
   if(k<2)put(li.querySelector('p span'),'--p',out3(seg(...(k?K.observe:K.learn))).toFixed(3))
  })
- swap(say,E<K.check+300?'':flagged?'<b>An admin tool in disguise:</b> PowerShell, renamed.':E>=K.look?'Checking against known Windows files.':E>=K.ruleB?'<b>No IOC match.</b> Hashes are easy to change.':judging?'Comparing SHA-256 hashes with the IOC.':matched?'<b>2 tasks launch it.</b> A name isn’t proof.':second?'Trying another source: registered tasks.':E>=K.r1+450?'<b>0 rows</b> isn’t an all-clear. Predates the logs?':'Querying task-creation events.',1)
+ swap(say,E<K.check+300?'':flagged?'<b>An admin tool in disguise:</b> PowerShell, renamed.':E>=K.look?'Reading its process event.':E>=K.ruleB+750?'<b>Same file</b>, named powershell.exe elsewhere.':E>=K.rule?'<b>1 of 2,400 hosts</b> runs a different updater.exe.':judging?'<b>Report’s hash: 0 hosts.</b> Counting every updater.exe.':matched?'<b>2 tasks launch it.</b> A name isn’t proof.':second?'Trying another source: registered tasks.':E>=K.r1+450?'<b>0 rows</b> isn’t an all-clear. Predates the logs?':'Querying task-creation events.',1)
  swap(pillEl,flagged?'Threat':'Running')
  put(typedEl,'html',second?typed(Q2,seg(K.q2[0]+150,K.q2[1])):typed(Q1,seg(K.q1[0],K.q1[1])))
  // the first query dims when it misses and fades before the second is typed
@@ -144,27 +146,28 @@ function paint(){
   put(li,'--c',out3(seg(t0,t0+320)).toFixed(2))
   put(li,'data-kind',E<t0?'wait':E<K.match?'scan':k?'match':'hit')
  })
- // the comparison bench: the report's IOC on top, one file's hash beneath it, character for character. Neither file matches it.
- // Then the AI looks the second file up: the top row becomes a known Windows file, and this time every character agrees.
+ // the stack (round 12): every updater.exe in the process events, grouped by file, counted by host. One file is rare.
+ // Then that file on every host: it runs everywhere as powershell.exe. Then its own process event: two names, a hidden command.
  put(cmpEl,'opacity',out3(seg(K.judge+300,K.judge+680)).toFixed(2))
- const ph=E>=K.cmpC[0]-260?2:E>=K.cmpB[0]-260?1:0,c=ph?1:0,r=E>=K.look?1:0,P=[K.cmpA,K.cmpB,K.cmpC][ph],t0=P[0],D=P[1]-t0,REF=r?PS:IOC,
-  tk=k=>{const x=k/12;return ph===2?t0+D*(.5*x+.5*(x<.5?Math.sqrt(x/2):1-Math.sqrt((1-x)/2))):t0+k*30},
-  kind=E<t0?'wait':E<[K.rule,K.ruleB,K.same][ph]?'scan':ph===2?(flagged?'threat':'same'):'out'
- put(cmpEl,'data-c',String(c));put(cmpEl,'data-r',String(r));put(cmpEl,'data-p',String(ph));put(cmpEl,'data-kind',kind)
- // a mark keeps its shape while it fades out, and takes the new one as it comes back
- zip.forEach((z,k)=>{const on=E>=tk(k+1);put(z,'data-on',String(on));if(on)put(z,'data-m',HASHES[c][k]===REF[k]?'y':'n')})
- refCh.forEach((arr,ri)=>arr.forEach((ch,k)=>put(ch,'data-now',String(ri===r&&E>=tk(k)&&E<tk(k+1)))))
- fileCh.forEach((arr,ci)=>arr.forEach((ch,k)=>{put(ch,'data-now',String(ci===c&&E>=tk(k)&&E<tk(k+1)));put(ch,'data-on',String(ci===c&&E>=tk(k+1)))}))
- swap(outEl,kind==='wait'||kind==='scan'?(ph===2?'Looking up':'Comparing'):ph===2?'<b>=</b><span>PowerShell<small>masquerading · T1036.003</small></span>':'<b>≠</b><span>No IOC match<small>'+(c?'not an all-clear':'different file')+'</small></span>',1)
- // the two files wait in the list by name; the one on the bench is marked; each takes its result when its comparison ends
+ // the rare file holds for a second before the pivot (fix12b): pivot over [ruleB+350, ruleB+750], its line at ruleB+750
+ const PV=[K.ruleB+350,K.ruleB+750],ph=E>=K.look?2:E>=PV[0]?1:0,kind=flagged?'threat':E>=K.same?'same':ph===2?'scan':E>=(ph?PV[1]:K.rule)?'out':E>=K.cmpA[0]?'scan':'wait'
+ put(cmpEl,'data-p',String(ph));put(cmpEl,'data-kind',kind)
+ const grow=out3(seg(K.cmpA[0],K.cmpA[1])),pivot=io(seg(PV[0],PV[1])),fmt=n=>Math.round(n).toLocaleString('en-US')
+ // row 0: IT's build on 2,398 hosts, then (the pivot) the rare file under its usual name on all 2,400
+ put(skRows[0],'--w',(ph?.999:.999*grow).toFixed(4));put(skRows[0],'data-pv',String(ph>0));put(skRows[0],'data-now',String(E>=PV[0]&&E<K.look))
+ put(skRows[1],'--w','0.004');put(skRows[1],'data-on',String(E>=K.cmpA[0]));put(skRows[1],'data-rare',String(E>=K.rule))
+ put(skRows[1],'data-odd',String(E>=PV[1]))
+ put(skCount[0],'text',E<K.cmpA[0]?'':ph?fmt(2399+pivot):fmt(2399*grow))
+ put(skCount[1],'text',E<K.cmpA[0]+200?'':'1')
+ put($('.hn-sk-id'),'data-on',String(E>=K.cmpC[0]));put($('.hn-sk-cmd'),'data-on',String(E>=K.same))
+ // the two tasks wait in the list by name; each takes its result when the stack and the process event settle it
  put($('.hn-res'),'opacity',out3(seg(K.judge+420,K.judge+800)).toFixed(2))
- swap($('.hn-lt-q'),E>=K.same?'powershell.exe':'searching…')
- const kA=E>=K.look+400?'out':E>=K.rule?'miss':'wait',kB=flagged?'threat':E>=K.ruleB?'miss':'wait'
+ const kA=E>=K.rule+400?'out':E>=K.cmpA[0]?'miss':'wait',kB=flagged?'threat':E>=K.rule?'miss':'wait'
  put(resRows[0],'data-kind',kA);resRows[0]._kind=kA;put(resRows[1],'data-kind',kB);resRows[1]._kind=kB
  resRows.forEach(li=>swap(li.querySelector('.hn-tag'),li._kind==='wait'?'Waiting':li._kind==='miss'?'Checking':li.dataset.c==='1'?'Threat':'Not flagged'))
- swap(resRows[0].querySelector('.hn-res-v'),'<b aria-hidden="true">=</b>IT’s own updater',1)
- swap(resRows[1].querySelector('.hn-res-v'),'<b aria-hidden="true">=</b>PowerShell',1)
- resRows.forEach((li,k)=>put(li,'data-now',String(k?E>=K.cmpB[0]-260&&E<K.flag:E>=K.cmpA[0]-260&&E<K.cmpB[0]-260)))
+ swap(resRows[0].querySelector('.hn-res-v'),'<b aria-hidden="true">2,399</b>hosts',1)
+ swap(resRows[1].querySelector('.hn-res-v'),'<b aria-hidden="true">1</b>host',1)
+ resRows.forEach((li,k)=>put(li,'data-now',String(k?E>=K.rule&&E<K.flag:E>=K.cmpA[0]&&E<K.rule)))
  // the flag travels to the analyst with its evidence, and lands where the verdict will sit
  const f2=seg(K.send[0],K.send[1]),openAt=wide?K.open:K.cut3+300
  if(wide&&f2>0&&f2<1){const [a,b]=geo('pill',()=>[pos(pillEl),pos($('.hn-find .hn-tag'))]),p=io(f2);put(flyPill,'transform','translate('+(a[0]+(b[0]-a[0])*p).toFixed(1)+'px,'+(a[1]-2+(b[1]-a[1])*p-Math.sin(p*Math.PI)*20).toFixed(1)+'px)');put(flyPill,'opacity',Math.min(1,f2*7,(1-f2)*6).toFixed(2))}else put(flyPill,'opacity','0')

@@ -429,7 +429,7 @@ test('Work separates DSTA headers, groups internship dates with employers and or
     expect(c.title,c.id+' story level with employer at '+width).toBeLessThan(c.company);
     continue;
    }
-   // On the dark band the agency's role and result lead, then the employer and the story (15 Dec 2026).
+   // On the dark band the agency's role (the headline since round 12) leads, then the employer, the result and the story (15 Dec 2026).
    if(c.id==='agentic-ai') expect(c.title,c.id+' role before employer at '+width).toBeLessThan(c.company);
    else expect(c.title,c.id+' title at '+width).toBeGreaterThan(c.company);
    expect(c.story,c.id+' story at '+width).toBeGreaterThan(c.company);
@@ -442,8 +442,8 @@ test('Work separates DSTA headers, groups internship dates with employers and or
   expect(afterResult,id+' charts after the result').toBeGreaterThan(0);
   expect(beforeText,id+' charts before the text').toBeGreaterThan(0);
  }
- // The agency's card reads result, account, capabilities, then the walkthrough.
- const order=await page.locator('#agentic-ai').evaluate(c=>['.case-study__result','.case-study__writeup','.case-study__tags','.hunt'].map(s=>{const b=c.querySelector(s).getBoundingClientRect();return [b.top,b.bottom]}));
+ // The agency's card reads result, account, the walkthrough, then capabilities (round 12, 15 Dec 2026: the demo before the tags).
+ const order=await page.locator('#agentic-ai').evaluate(c=>['.case-study__result','.case-study__writeup','.hunt','.case-study__tags'].map(s=>{const b=c.querySelector(s).getBoundingClientRect();return [b.top,b.bottom]}));
  for(let i=1;i<order.length;i++) expect(order[i][0],'agentic-ai part '+i+' follows the one before').toBeGreaterThanOrEqual(order[i-1][1]);
 });
 

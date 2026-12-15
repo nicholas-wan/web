@@ -649,7 +649,9 @@ Assert-FileSizeBudget 'assets\css\experience-page.css' 48
 # The Work walkthrough (14 Dec 2026): three container layouts of one console, each scene fitted to a fixed panel.
 # 54 -> 88 (15 Dec 2026): round 11 and the dark band of the top study (the navy band, the new header type and layout),
 # carried over rule for rule from the approved preview (lab/port-r11); about 84 KB once stripped.
-Assert-FileSizeBudget 'assets\css\work-hunt.css' 88
+# 88 -> 96 (15 Dec 2026): round 12, the Flag step as a log search and the header with the job title first; the old hash
+# comparison's rules are dropped by the port, about 94 KB once stripped.
+Assert-FileSizeBudget 'assets\css\work-hunt.css' 96
 Assert-FileSizeBudget 'assets\js\work-hunt.js' 18
 Assert-FileSizeBudget 'assets\css\personal-page.css' 32
 # 63 -> 74 (9 Nov 2026): the dark showcase, Nag-bot's Day theme, Finance's dark theme,
@@ -1420,7 +1422,7 @@ foreach ($iconAsset in @('site.webmanifest', 'favicon.ico', 'images\apple-touch-
 if ($homeHtml -match 'href=["'']resume["'']') { throw "Homepage still exposes the Resume page." }
 if ($homeHtml -notmatch 'href=["'']personal["'']') { throw "Homepage Personal card is missing." }
 if ($experience -notmatch 'id="agentic-ai"') { throw "Lead agentic AI case study is missing." }
-if ($experience -notmatch 'class="case-study__writeup"' -or $experience -match 'case-study__writeup-label|case-study__writeup-note|Specifics are limited' -or $experience -notmatch 'turns threat reports into hunt plans' -or $experience -notmatch 'leave the final call to analysts' -or $experience -notmatch 'led context engineering and red&#8209;team testing for our on&#8209;premises LLM\.' -or $experience -notmatch 'Present<span class="role-divider"> &middot; </span><span class="role-start">Agentic&nbsp;AI&nbsp;lead&nbsp;since&nbsp;2025</span>' -or $experience -match 'case-study__expand|case-study__pipeline') { throw "Agentic AI case-study writeup (analyst review and evaluation; no eyebrow label, defence note, or retired expand markup) is missing or stale." }
+if ($experience -notmatch 'class="case-study__writeup"' -or $experience -match 'case-study__writeup-label|case-study__writeup-note|Specifics are limited' -or $experience -notmatch 'I lead the team building it: I set product direction' -or $experience -notmatch 'leave the final call to analysts' -or $experience -notmatch 'led context engineering and red&#8209;team testing for our on&#8209;premises LLM\.' -or $experience -notmatch 'Present<span class="role-divider"> &middot; </span><span class="role-start">Agentic&nbsp;AI&nbsp;lead&nbsp;since&nbsp;2025</span>' -or $experience -match 'case-study__expand|case-study__pipeline') { throw "Agentic AI case-study writeup (analyst review and evaluation; no eyebrow label, defence note, or retired expand markup) is missing or stale." }
 if ($experience -match 'raw operational context') { throw "Retired operational note on the Work page." }
 if ([regex]::Matches($experience, 'from days to hours').Count -ne 1 -or $experience -match 'work-clock|Cybersecurity AI Senior Engineer') { throw "Keep the planning improvement in one sentence alongside the current job title." }
 if ($experience -match 'case-study__eyebrow' -or $experience -notmatch '<h2>Cyber Detection Analytics</h2>' -or $experience -notmatch 'phishing domains impersonating MINDEF websites\.' -or $experience -notmatch 'AWS and Microsoft 365' -or $experience -notmatch '<li>Behavioural baselining</li>') { throw "Keep both detection use cases and the method tags." }

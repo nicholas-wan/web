@@ -4,7 +4,7 @@
 // The timeline and all motion live in assets/js/work-hunt.js, the styles in assets/css/work-hunt.css. The script only
 // animates this markup, so a class or element renamed here must be renamed there too.
 // Everything shown is invented for the example except the MITRE ATT&CK technique IDs, names and tactic names.
-// Ported 15 Dec 2026 from the round 11 prototype (three steps: Plan, Hunt, Flag).
+// Ported 15 Dec 2026 from the round 12 prototype (three steps: Plan, Hunt, Flag; the Flag step is a search of process logs).
 const fs = require('fs'); const path = require('path');
 const F=4,N=12
 /* one table of times (ms) */
@@ -51,9 +51,9 @@ svg+='</svg>'
 const caps=[
  ['Plan','One report, 12 sub-hunts','The AI maps a threat report to 12 MITRE ATT&CK techniques, one sub-hunt each.','I led the context engineering that lets our on-premises AI read these reports.'],
  ['Hunt','Query, miss, query again','Each sub-hunt writes its own query. Zero rows isn’t an all-clear, so it tries another source.','I tested hunts like this with mock attacks (red-teaming).'],
- ['Flag','The AI flags a threat','A name isn’t proof, so the AI checks each file’s hash, then what each file really is.','I set the product direction: show evidence, route uncertain findings to a person.'],
+ ['Flag','The AI flags a threat','A name isn’t proof, so the AI counts where each file runs, then reads what it really is.','I set the product direction: show evidence, route uncertain findings to a person.'],
  ['Review','An analyst decides next','The verdict arrives with its evidence. The analyst adds what the AI couldn’t see, then decides.','I designed this guardrail: a person makes the final call.']]
-const TRAIL=[['Report','attackers schedule <code>updater.exe</code>'],['Query','2 scheduled tasks launch it'],['Evidence','<span class="hn-segs"><i>PowerShell, renamed</i><i>Public path</i></span>']]
+const TRAIL=[['Report','attackers schedule <code>updater.exe</code>'],['Query','2 scheduled tasks launch it'],['Evidence','<span class="hn-segs"><i>1 of 2,400 hosts</i><i>PowerShell, renamed</i></span>']]
 let inner=
 '<header class="hn-top"><div><span class="hn-eyebrow">Fictional example<i> · <span>simplified view, </span>not real data</i></span><strong>Follow one file through a threat hunt</strong><span class="hn-sub"><span>A threat hunt is a search for attackers who may already be inside a network.</span><span>The AI flagged the threat. A person decided what to do next.</span></span></div><button type="button" class="hn-ctrl"><svg viewBox="0 0 16 16" aria-hidden="true"><path/></svg><span>Pause</span></button></header>'+
 '<div class="hn-stage" data-scene="report" data-body="learn" data-review="idle" data-run="idle" data-tone="run" data-lead="pane" data-hit="false" data-stage="-1">'+
@@ -80,19 +80,15 @@ let inner=
      '<li><span class="hn-step"><i class="hn-n" aria-hidden="true">3</i><b>Check</b></span><p class="hn-say" data-l="Check"></p></li>'+
     '</ol>'+
     '<div class="hn-body">'+
-     '<div class="hn-view hn-learn"><div class="hn-src"><span class="hn-cap">'+I.quote+'From the report</span><p>“…the attackers <b>schedule this file to run later</b>”</p></div><div class="hn-learn-f">'+file('hn-file-learn')+'<code>SHA-256 9f2c4e81a7d3…</code><small>'+I.book+'Technique runbook loaded: Scheduled Task</small></div></div>'+
-     '<div class="hn-view hn-observe"><div class="hn-tile"><span class="hn-cap">'+I.ok+'Baseline</span><b>IT’s own updater</b><small>runs weekly</small><code>C:\\IT\\Tools\\</code></div><div class="hn-tile hn-tile-sus"><span class="hn-cap">'+I.warn+'Suspect</span><b>Same name, but…</b><small>the report’s hash, or a disguised file</small><code>any other path</code></div></div>'+
+     '<div class="hn-view hn-learn"><div class="hn-src"><span class="hn-cap">'+I.quote+'From the report</span><p>“…the attackers <b>schedule this file to run later</b>”</p></div><div class="hn-learn-f">'+file('hn-file-learn')+'<code>runs every 10 min</code><small>'+I.book+'Technique runbook loaded: Scheduled Task</small></div></div>'+
+     '<div class="hn-view hn-observe"><div class="hn-tile"><span class="hn-cap">'+I.ok+'Baseline</span><b>IT’s own updater</b><small>runs weekly</small><code>C:\\IT\\Tools\\</code></div><div class="hn-tile hn-tile-sus"><span class="hn-cap">'+I.warn+'Suspect</span><b>Same name, but…</b><small>a different file, or a rare one</small><code>any other path</code></div></div>'+
      '<div class="hn-view hn-search">'+
       '<div class="hn-ask"><div class="hn-ask-h"><span class="hn-cap">'+I.code+'Query</span><span class="hn-valid">'+tick+'validated<i> · read-only</i></span><em class="hn-count"></em></div><div class="hn-code"><i class="hn-gut" aria-hidden="true">1</i><span class="hn-typed"></span><i class="hn-caret"></i></div></div>'+
       '<div class="hn-results"><p class="hn-none"><span>No task-creation events in the log window.</span></p><div class="hn-tasks"><div class="hn-th" aria-hidden="true"><span>Task</span><span>Path</span><span>Runs</span></div><ol>'+TASKS.map(([a,b,c])=>'<li><b>'+a+'</b><code>'+b+'</code><span>'+c+'</span></li>').join('')+'</ol></div></div>'+
      '</div><div class="hn-view hn-evid"><div class="hn-bench">'+
-      '<div class="hn-cmp" data-c="0" data-kind="wait" aria-hidden="true">'+
-       '<span class="hn-eq-lt"><span><b>IOC from the report</b><small>SHA-256</small></span><span><b>Known Windows file</b><small class="hn-lt-q">searching…</small></span></span>'+
-       '<span class="hn-h-refs">'+hex(IOC,'hn-h-ioc')+hex(PS,'hn-h-ioc')+'</span>'+
-       '<span class="hn-zip" aria-hidden="true">'+[...IOC].map(()=>'<i></i>').join('')+'</span>'+
-       '<span class="hn-h-files">'+HASHES.map(h=>hex(h,'hn-h-file')).join('')+'</span>'+
-       '<span class="hn-eq-lb">'+TASKS.map(([a,b,c])=>'<span><b class="hn-eq-f">updater.exe</b><small>'+a+' task</small></span>').join('')+'</span>'+
-       '<span class="hn-eq-out"><span></span></span>'+
+      '<div class="hn-cmp hn-stk" data-kind="wait" data-p="0" aria-hidden="true">'+
+       '<span class="hn-sk-rows">'+[['41d07b3c…','updater.exe','b3e8d1f6…','powershell.exe'],['b3e8d1f6…','updater.exe']].map(([h,n,h2,n2],k)=>'<span class="hn-sk-r" data-r="'+k+'"><code class="hn-sk-x"><span>'+h+'</span>'+(h2?'<span>'+h2+'</span>':'')+'</code><b class="hn-sk-n"><span>'+n+'</span>'+(n2?'<span>'+n2+'</span>':'')+'</b><span class="hn-sk-bar"><i></i></span><em class="hn-sk-c"></em></span>').join('')+'</span>'+
+       '<span class="hn-sk-id"><span><small>Name on disk</small><b>updater.exe</b></span><i>≠</i><span><small>Built-in name</small><b>PowerShell.EXE</b></span><span class="hn-sk-cmd"><small>Hidden, encoded command</small><code>-nop -w hidden -enc JABjAGwA…</code></span></span>'+
       '</div>'+
       '<ol class="hn-res">'+TASKS.map(([a,b,c],k)=>'<li data-c="'+k+'"><span class="hn-ev-n"><b>'+a+'</b><small>'+c+'<i class="hn-res-p"> · '+b+'</i></small></span><span class="hn-res-v"><b aria-hidden="true">≠</b>No IOC match</span><i class="hn-tag">'+(k?'Threat':'Not flagged')+'</i></li>').join('')+'</ol>'+
      '</div></div></div>'+

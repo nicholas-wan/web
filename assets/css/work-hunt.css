@@ -112,7 +112,6 @@
 #agentic-ai .hn-wedge path{stroke:#3b82f65c;transition:stroke .6s}
 #agentic-ai [data-focus=true] .hn-slot:not([data-f]) .hn-wedge path{stroke:#3b82f633}
 #agentic-ai .hn-wedge path[data-now=true]{stroke:var(--blue)}
-#agentic-ai .hn-mark{display:none}
 /* the tracks' names, inner to outer, with the stage the followed sub-hunt is in lit. They were plates on the rings, which hid two sub-hunts' progress */
 #agentic-ai .hn-trk{display:flex;flex-direction:row-reverse;justify-content:center;gap:6px;margin-top:6px;pointer-events:none}
 #agentic-ai .hn-trk i{font:500 12px/16px var(--ui);color:var(--t3);transition:color .4s}
@@ -308,39 +307,12 @@
    is the readable form. Each result then settles into a two-row list. */
 #agentic-ai .hn-bench{display:flex;flex-direction:column;gap:8px;min-height:0}
 #agentic-ai .hn-cmp{flex:none;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"lt lt" "ioc out" "zip out" "file out" "lb lb";column-gap:24px;padding:10px 14px 10px;border:1px solid var(--c2);border-radius:8px;background:var(--c1)}
-#agentic-ai .hn-eq-lt{grid-area:lt;display:flex;align-items:center;gap:7px}
-#agentic-ai .hn-eq-lt b{font:500 12px/16px var(--ui);color:var(--t3)}
-#agentic-ai .hn-eq-lt small{padding:0 5px;border-radius:4px;border:1px solid var(--c3);font:400 12px/14px var(--mono);color:var(--t3)}
 #agentic-ai .hn-cmp .hn-hex{display:flex;font:500 17px/24px var(--mono);letter-spacing:0;white-space:nowrap}
-#agentic-ai .hn-cmp .hn-hex i,#agentic-ai .hn-zip i{display:block;flex:none;width:1.2ch;text-align:center;border-radius:3px}
-#agentic-ai .hn-h-ioc{grid-area:ioc;color:var(--t1)}
+#agentic-ai .hn-cmp .hn-hex i{display:block;flex:none;width:1.2ch;text-align:center;border-radius:3px}
 #agentic-ai .hn-hex i{transition:color .25s,background .25s}
 #agentic-ai .hn-hex i[data-now=true]{color:#fff;background:#3b82f680}
-#agentic-ai .hn-zip{grid-area:zip;display:flex;height:16px;font:500 17px/16px var(--mono)}
-#agentic-ai .hn-zip i{position:relative;height:16px}
-#agentic-ai .hn-zip i:before{content:"";position:absolute;left:50%;top:1px;bottom:1px;width:2px;margin-left:-1px;border-radius:1px;background:var(--blue);opacity:0;transform:scaleY(.2);transition:opacity .15s,transform .22s cubic-bezier(.2,0,0,1),background .4s}
-#agentic-ai .hn-zip i[data-m=n]:before{content:"×";left:0;right:0;width:auto;margin:0;background:none;font:500 14px/14px var(--ui);color:#6b7280}
-#agentic-ai .hn-zip i[data-on=true]:before{opacity:1;transform:none}
-#agentic-ai .hn-h-files{grid-area:file;display:grid}
-#agentic-ai .hn-h-files .hn-hex,#agentic-ai .hn-eq-lb>span{grid-area:1/1;opacity:0;transform:translateY(6px);transition:opacity .25s cubic-bezier(.4,0,1,1) .22s,transform 0s .47s}
 #agentic-ai .hn-cmp[data-c="0"] :is(.hn-h-files .hn-hex,.hn-eq-lb>span):first-child,#agentic-ai .hn-cmp[data-c="1"] :is(.hn-h-files .hn-hex,.hn-eq-lb>span):last-child{opacity:1;transform:none;transition:opacity .3s cubic-bezier(.2,0,0,1),transform .35s cubic-bezier(.2,0,0,1)}
-#agentic-ai .hn-h-file{color:var(--t3)}
-#agentic-ai .hn-cmp:not([data-p="2"]) .hn-h-file i[data-on=true]{color:#9ca3af}
-#agentic-ai .hn-cmp[data-p="2"] .hn-h-file i[data-on=true]{color:#fff}
-#agentic-ai .hn-cmp[data-kind=threat] .hn-hex i,#agentic-ai .hn-cmp[data-kind=threat] .hn-h-file i[data-on=true]{color:#fff}
-#agentic-ai .hn-eq-lb{grid-area:lb;display:grid}
-#agentic-ai .hn-eq-lb>span{display:flex;align-items:baseline;gap:8px;min-width:0;white-space:nowrap}
-#agentic-ai .hn-eq-lb b{font:500 13px/18px var(--ui);color:var(--t1)}
-#agentic-ai .hn-eq-lb b.hn-eq-f{font:500 13px/18px var(--mono)}
-#agentic-ai .hn-eq-lb small{font:400 12px/16px var(--ui);color:var(--t3);overflow:hidden;text-overflow:ellipsis}
-#agentic-ai .hn-eq-out{grid-area:out;align-self:center;min-width:0}
-#agentic-ai .hn-eq-out span{display:inline-flex;align-items:center;gap:8px;font:500 14px/20px var(--ui);color:#bfdbfe;white-space:nowrap}
-#agentic-ai .hn-eq-out b{font:500 24px/20px var(--mono)}
-#agentic-ai .hn-eq-out span span{display:grid}
-#agentic-ai .hn-eq-out small{font:400 12px/16px var(--ui);color:var(--t3)}
-#agentic-ai .hn-cmp[data-kind=out] .hn-eq-out span{color:var(--t1)}
-#agentic-ai .hn-cmp[data-kind=same] .hn-eq-out span{color:#fff;font-weight:600}
-#agentic-ai .hn-cmp[data-kind=threat] .hn-eq-out span{color:#fff;font-weight:600}
+#agentic-ai .hn-cmp[data-kind=threat] .hn-hex i{color:#fff}
 #agentic-ai .hn-tag{height:20px;background:#1e293b;color:#e2e8f0}
 #agentic-ai .hn-tag i{font-weight:500;opacity:.8}
 #agentic-ai .hn-res{flex:none;display:grid;grid-auto-rows:36px;border:1px solid var(--c2);border-radius:8px;background:var(--c1);overflow:hidden}
@@ -411,7 +383,6 @@
 /* round 9b: the empty state is an empty slot where the first finding will land (same top, height and radius as .hn-find), not two lines afloat mid-column */
 #agentic-ai .hunt p.hn-idle{margin-top:10px;padding:28px 10px;border:1px dashed var(--c3);border-radius:8px;text-align:center;font:400 13px/20px var(--ui);color:var(--t3);transition:color .4s,border-color .4s}
 #agentic-ai .hn-stage[data-review=incoming] .hn-idle{color:#fecaca;border-color:#7f1d1d}
-#agentic-ai .hn-sk{display:none}
 /* the finding: the verdict card, with the product's red edge */
 #agentic-ai .hn-find{display:grid;gap:7px;margin-top:10px;padding:9px 12px 10px 14px;border-radius:8px;border:1px solid var(--c2);background:var(--well);box-shadow:inset 3px 0 0 var(--red);transform:translateY(calc(var(--rise,0)*8px))}
 #agentic-ai .hn-find-h{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
@@ -488,8 +459,6 @@
 #agentic-ai .hn-num em{display:none}
 #agentic-ai .hn-caps strong{font:700 16.500px/1.3 var(--label);color:#1b2e36;padding-top:3px}
 #agentic-ai .hn-note{font:500 14.500px/1.46 Raleway,var(--ui);color:#3d5058;text-wrap:pretty}
-#agentic-ai .hn-role{font:500 13.500px/1.4 Figtree,var(--ui);color:var(--teal);margin-top:5px;text-wrap:pretty}
-#agentic-ai .hn-role b{display:block;font:700 12px/1 var(--label);letter-spacing:.12em;text-transform:uppercase;color:#5b6d73;margin-bottom:3px}
 #agentic-ai .hn-caps li[data-state=next] button{opacity:.58}
 #agentic-ai .hn-caps li[data-state=past] button{opacity:.7}
 #agentic-ai .hunt .hn-caps li:is([data-state=next],[data-state=past]) button:hover{opacity:.95}
@@ -541,8 +510,6 @@
  #agentic-ai .hn-caps :is(strong,.hn-note,.hn-role){grid-column:1/-1;padding:0 4px;transition:opacity .3s}
  #agentic-ai .hn-caps strong{grid-row:3;padding-top:12px;font-size:17px}
  #agentic-ai .hn-note{grid-row:4;padding-top:3px!important;font-size:15px}
- #agentic-ai .hn-role{grid-row:5;padding:5px 4px 8px!important;margin:0}
- #agentic-ai .hn-role b{display:inline;margin-right:7px;font-size:12px}
  #agentic-ai .hn-caps li:not([data-state=now]) :is(strong,.hn-note,.hn-role){opacity:0;visibility:hidden}
  #agentic-ai .hn-caps li[data-state=done]:last-child :is(strong,.hn-note,.hn-role){opacity:1;visibility:visible}
 }
@@ -620,9 +587,7 @@
  /* round 10: the bench keeps all 12 characters on phones (round 9 cut them to 8) */
  #agentic-ai .hn-cmp{padding:7px 10px;column-gap:14px}
  #agentic-ai .hn-bench{gap:6px}
- #agentic-ai .hn-cmp .hn-hex,#agentic-ai .hn-zip{font-size:15px}
- #agentic-ai .hn-eq-out span{gap:6px;font-size:13px}
- #agentic-ai .hn-eq-out b{font-size:20px}
+ #agentic-ai .hn-cmp .hn-hex{font-size:15px}
  #agentic-ai .hunt .hn-res li{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;align-content:center;column-gap:10px;row-gap:0;padding:0 10px}
  #agentic-ai .hn-res .hn-ev-n{grid-row:1/3}
  #agentic-ai .hn-res .hn-tag{grid-column:2;grid-row:1}
@@ -666,7 +631,6 @@
  #agentic-ai .hn-boxes,#agentic-ai .hn-chev:first-child .hn-boxes{gap:3px;margin:4px 0 0}
  #agentic-ai .hn-boxes .hn-box{width:12px;height:12px;border-radius:3px}
  #agentic-ai .hn-caps :is(strong,.hn-note,.hn-role){padding-inline:14px}
- #agentic-ai .hn-role{padding:5px 14px 13px!important}
  #agentic-ai .hn-bar-p{margin-top:0}
 }
 @container hunt (max-width:340px){
@@ -687,8 +651,8 @@
  #agentic-ai .hn-card-h,#agentic-ai .hunt .hn-lock,#agentic-ai .hn-body{padding-inline:9px}
  #agentic-ai .hn-lock:before{margin:0 -9px}
  #agentic-ai .hn-cmp{padding:8px 8px;column-gap:10px}
- #agentic-ai .hn-cmp .hn-hex,#agentic-ai .hn-zip{font-size:14px}
- #agentic-ai .hn-cmp .hn-hex i,#agentic-ai .hn-zip i{width:1.1ch}
+ #agentic-ai .hn-cmp .hn-hex{font-size:14px}
+ #agentic-ai .hn-cmp .hn-hex i{width:1.1ch}
  #agentic-ai .hn-res-p{display:none}
  #agentic-ai .hunt .hn-res li{padding:0 8px}
  #agentic-ai .hn-pill{display:none}
@@ -721,17 +685,11 @@
  #agentic-ai .hn-th{letter-spacing:.06em;color:#8491a5}
  /* round 10: the bench's labels sit left of the hashes, one block per string */
  #agentic-ai .hn-cmp{grid-template-columns:128px auto minmax(0,1fr);grid-template-areas:"lt ioc out" ". zip out" "lb file out";align-items:center;padding:9px 14px}
- #agentic-ai .hn-eq-lt{flex-direction:column;align-items:flex-start;gap:2px;margin:0}
- #agentic-ai .hn-eq-lb{margin:0}
- #agentic-ai .hn-eq-lb>span{flex-direction:column;align-items:flex-start;gap:0}
- #agentic-ai .hn-eq-lb small{max-width:100%}
 }
 /* fit pass: a console between 620 and 760 px wide (tablets) has a narrow main area */
 @container hunt (min-width:620px) and (max-width:760px){
  #agentic-ai .hn-cmp{grid-template-columns:112px auto minmax(0,1fr);column-gap:14px;padding:9px 12px}
- #agentic-ai .hn-cmp .hn-hex,#agentic-ai .hn-zip{font-size:15px}
- #agentic-ai .hn-eq-out span{font-size:13px;gap:6px}
- #agentic-ai .hn-eq-out b{font-size:20px}
+ #agentic-ai .hn-cmp .hn-hex{font-size:15px}
  #agentic-ai .hn-res-p{display:none}
 }
 @media(max-width:736px){
@@ -745,13 +703,8 @@
 @media(prefers-reduced-motion:reduce){#agentic-ai .hunt *,#agentic-ai .hunt *:before,#agentic-ai .hunt *:after{transition:none!important;animation:none!important}}
 
 /* Round 11: the bench's top row is a reference that changes, the report's IOC, then a known Windows file. Label and hash crossfade. */
-#agentic-ai .hn-eq-lt{display:grid}
-#agentic-ai .hn-eq-lt>span{grid-area:1/1;display:flex;align-items:center;gap:7px;min-width:0;transition:opacity .3s cubic-bezier(.2,0,0,1)}
-#agentic-ai .hn-h-refs{grid-area:ioc;display:grid}
-#agentic-ai .hn-h-refs .hn-hex{grid-area:1/1;transition:opacity .3s cubic-bezier(.2,0,0,1)}
 #agentic-ai .hn-cmp:not([data-r="1"]) :is(.hn-eq-lt>span,.hn-h-refs .hn-hex):last-child,#agentic-ai .hn-cmp[data-r="1"] :is(.hn-eq-lt>span,.hn-h-refs .hn-hex):first-child{opacity:0}
-#agentic-ai .hn-cmp[data-r="1"] .hn-eq-lt b{color:#bfdbfe}
-@container hunt (min-width:620px){#agentic-ai .hn-eq-lt>span{flex-direction:column;align-items:flex-start;gap:2px}}
+
 
 /* Round 11, panel-2 pass: the second check (known Windows files) is visibly a different check: a blue frame and tint */
 #agentic-ai .hn-cmp{transition:background .35s cubic-bezier(.2,0,0,1),border-color .35s cubic-bezier(.2,0,0,1)}
@@ -759,7 +712,74 @@
 
 /* Round 11, panel-3 pass: a row shows only its pending tag until its verdict; the × marks are readable on navy */
 #agentic-ai .hn-res li[data-kind=miss] .hn-res-v{visibility:hidden}
-#agentic-ai .hn-zip i[data-m=n]:before{color:#9ca3af}
+
+/* Round 12: the stack (fix12a.cjs). Header, two rows (hash, name, a bar of host count, the count), then the process event's two names. */
+#agentic-ai .hn-cmp.hn-stk{display:flex;flex-direction:column;gap:8px;padding:10px 14px 12px}
+#agentic-ai .hn-sk-x span,#agentic-ai .hn-sk-n span{grid-area:1/1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:opacity .3s cubic-bezier(.2,0,0,1)}
+#agentic-ai .hn-sk-rows{display:grid;gap:6px}
+#agentic-ai .hn-sk-r{display:grid;grid-template-columns:7.4em 8.4em minmax(0,1fr) 3.6em;align-items:center;gap:10px;height:26px;padding:0 8px;border-radius:6px;transition:background .4s,box-shadow .4s}
+#agentic-ai .hn-sk-x{display:grid;font:500 13px/18px var(--mono);color:var(--t2)}
+#agentic-ai .hn-sk-n{display:grid;font:500 13px/18px var(--mono);color:var(--t1)}
+#agentic-ai .hn-sk-r[data-pv=true] .hn-sk-x span:first-child,#agentic-ai .hn-sk-r[data-pv=true] .hn-sk-n span:first-child,#agentic-ai .hn-sk-r:not([data-pv=true]) .hn-sk-x span+span,#agentic-ai .hn-sk-r:not([data-pv=true]) .hn-sk-n span+span{opacity:0}
+#agentic-ai .hn-sk-bar{height:8px;border-radius:4px;background:var(--c2);overflow:hidden}
+#agentic-ai .hn-sk-bar i{display:block;height:100%;width:calc(var(--w,0)*100%);min-width:0;border-radius:4px;background:#64748b}
+#agentic-ai .hn-sk-r[data-r="1"][data-on=true] .hn-sk-bar i{min-width:4px;background:var(--blue)}
+#agentic-ai .hn-sk-c{font:600 13px/18px var(--ui);font-style:normal;font-variant-numeric:tabular-nums;color:var(--t1);text-align:right}
+#agentic-ai .hn-sk-r[data-r="1"]:not([data-on=true]){opacity:.35}
+#agentic-ai .hn-sk-r[data-rare=true]{background:#1e3a8a33;box-shadow:inset 2px 0 0 var(--blue)}
+#agentic-ai .hn-sk-r[data-odd=true] .hn-sk-n{color:#fde68a}
+#agentic-ai .hn-stk[data-kind=threat] .hn-sk-r[data-r="1"]{background:#450a0a8c;box-shadow:inset 3px 0 0 var(--red)}
+#agentic-ai .hn-stk[data-kind=threat] .hn-sk-r[data-r="1"] .hn-sk-n{color:#fecaca}
+#agentic-ai .hn-sk-id{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:8px 8px 0;border-top:1px solid var(--c2);opacity:0;transition:opacity .45s cubic-bezier(.2,0,0,1)}
+#agentic-ai .hn-sk-id[data-on=true]{opacity:1}
+#agentic-ai .hn-sk-id>span{display:flex;flex-direction:column}
+#agentic-ai .hn-sk-id small{font:400 12px/14px var(--ui);color:var(--t3);text-transform:uppercase;letter-spacing:.04em}
+#agentic-ai .hn-sk-id b{font:500 14px/20px var(--mono);color:var(--t1)}
+#agentic-ai .hn-sk-id>i{font:600 18px/20px var(--ui);font-style:normal;color:#fca5a5}
+#agentic-ai .hn-sk-cmd{flex:1 1 100%;font:400 12px/16px var(--mono);color:#fca5a5;opacity:0;transition:opacity .45s cubic-bezier(.2,0,0,1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#agentic-ai .hn-sk-cmd[data-on=true]{opacity:1}
+@container hunt (max-width:619px){#agentic-ai .hn-sk-r{grid-template-columns:6.2em minmax(0,1fr) 3.2em;gap:8px}#agentic-ai .hn-sk-x{display:none}}
+/* fix12b: the stack's parts span the bench, so the host-count bar has room */
+#agentic-ai .hn-cmp.hn-stk>*{align-self:stretch;width:100%;box-sizing:border-box}
+#agentic-ai .hn-cmp.hn-stk .hn-sk-r{width:100%}
+/* fix12c: phones. The stack is shorter (tighter rows, one-line header, no hash column) so the task list below still fits the panel */
+@container hunt (max-width:619px){
+ #agentic-ai .hn-cmp.hn-stk{gap:5px;padding:8px 10px 9px}
+ #agentic-ai .hn-sk-rows{gap:3px}
+ #agentic-ai .hn-sk-r{height:22px;grid-template-columns:8.6em minmax(0,1fr) 3.2em;padding:0 6px}
+ #agentic-ai .hn-sk-id{padding:5px 6px 0;gap:2px 10px}
+ #agentic-ai .hn-sk-id>span{flex-direction:row;align-items:baseline;gap:6px}
+ #agentic-ai .hn-sk-id small{text-transform:none;letter-spacing:0}
+}
+/* fix12d: fits the panel. No header (the status line above says it), the two names and the command on one line where they fit */
+#agentic-ai .hn-sk-id>span{flex-direction:row;align-items:baseline;gap:6px}
+#agentic-ai .hn-sk-id small{text-transform:none;letter-spacing:0;font-size:12px}
+#agentic-ai .hn-sk-cmd{flex:1 1 12em;min-width:0}
+@container hunt (max-width:619px){#agentic-ai .hn-sk-cmd{flex-basis:100%}#agentic-ai .hn-sk-r{height:21px}}
+/* fix12e: a little less air in the stack, so the card fits its panel at every width */
+#agentic-ai .hn-cmp.hn-stk{gap:5px;padding-top:8px;padding-bottom:9px}
+#agentic-ai .hn-sk-rows{gap:3px}
+#agentic-ai .hn-sk-r{height:24px}
+#agentic-ai .hn-sk-id{padding-top:6px}
+@container hunt (max-width:619px){#agentic-ai .hn-sk-r{height:21px}#agentic-ai .hn-cmp.hn-stk{gap:4px;padding:7px 10px 8px}#agentic-ai .hn-sk-id{padding-top:4px}}
+/* fix12f: phones show the two names only; the hidden, encoded command stays from 620px up (it would push the task list out) */
+@container hunt (max-width:619px){#agentic-ai .hn-sk-cmd{display:none}}
+/* Round 12b (blind panel, 15 Dec 2026): the pivot row is marked while it turns; the command line is labelled and readable, on phones too
+   (the identity row drops its labels there, so the two lines fit); the bench's frame turns red with the verdict */
+#agentic-ai .hn-sk-r[data-r="0"][data-now=true]{background:#1e3a8a33;box-shadow:inset 2px 0 0 var(--blue)}
+#agentic-ai .hn-sk-r[data-r="0"][data-now=true] .hn-sk-n{color:#fde68a}
+#agentic-ai .hn-sk-cmd{display:flex;align-items:baseline;gap:8px;color:inherit;font:inherit}
+#agentic-ai .hn-sk-cmd small{flex:none}
+#agentic-ai .hn-sk-cmd code{min-width:0;font:500 13px/18px var(--mono);color:#fecaca;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#agentic-ai .hn-stk[data-kind=threat]{border-color:#7f1d1d;transition:border-color .35s}
+@container hunt (max-width:619px){
+ #agentic-ai .hn-sk-cmd{display:flex!important;flex-basis:100%}
+ #agentic-ai .hn-sk-id>span small{display:none}
+ #agentic-ai .hn-sk-id{flex-wrap:wrap;gap:2px 8px}
+ #agentic-ai .hn-sk-id>span{order:0}
+ #agentic-ai .hn-sk-id b{font-size:13px}
+ #agentic-ai .hn-sk-cmd code{font-size:12px}
+}
 
 /* ==== The dark band (15 Dec 2026, owner: "dark band and try to improve the feel even more", then "Port it"). From the top study
    in lab/step-review/bgstudy.css, picked by lab/port-r11/mkband.cjs. */
@@ -780,8 +800,6 @@
 #agentic-ai:is([data-bg^=night],[data-bg^=char],[data-bg^=band],[data-bg^=front]) .hunt .hn-caps button{color:var(--sx-hi)!important}
 #agentic-ai:is([data-bg^=night],[data-bg^=char],[data-bg^=band],[data-bg^=front]) .hn-caps strong{color:var(--sx-hi)}
 #agentic-ai:is([data-bg^=night],[data-bg^=char],[data-bg^=band],[data-bg^=front]) .hn-note{color:var(--sx-mid)}
-#agentic-ai:is([data-bg^=night],[data-bg^=char],[data-bg^=band],[data-bg^=front]) .hn-role{color:var(--sx-accent)}
-#agentic-ai:is([data-bg^=night],[data-bg^=char],[data-bg^=band],[data-bg^=front]) .hn-role b{color:var(--sx-lo)}
 #agentic-ai:is([data-bg^=night],[data-bg^=char],[data-bg^=band],[data-bg^=front]) .hn-bar-p{background:var(--sx-rule)}
 #agentic-ai:is([data-bg^=night],[data-bg^=char],[data-bg^=band],[data-bg^=front]) .hn-bar-p i{background:var(--sx-accent)}
 #agentic-ai:is([data-bg^=night],[data-bg^=char],[data-bg^=band],[data-bg^=front]) .hn-num b{background:var(--sx-dot);color:var(--sx-mid)}
@@ -1106,6 +1124,73 @@ html[data-r3][data-top=band] body.page-experience:not(.page-projects) #main>#sel
 @media (min-width:981px){
 html[data-r3][data-r2] body #agentic-ai .case-study__writeup{margin-top:9px!important}
 html[data-r3][data-r2][data-t2] body #agentic-ai .case-study__result{margin-top:6px!important}
+}
+/* ==== Header, round 5 (band4, 15 Dec 2026). Owner: "i still dont think the view above the hunt animation is very good. i want you to do
+   research and suggest me the best views". Research (Linear and Anthropic customer stories, Datadog and CrowdStrike product pages, Warp's
+   figure labels): the outcome is the headline, the employer and role one quiet line, then the demo at once; no vendor or portfolio puts a
+   CV row (title, result, paragraph, tags, employer column) above a live demo. So: result as a serif headline, role · agency · dates on
+   one line, the walkthrough, then "What I led" in three lines and the capabilities. Phones keep the same order. */
+html[data-r4][data-r3][data-r2][data-t2][data-top=band] body #agentic-ai.case-study{grid-template-columns:minmax(0,1fr) auto!important;grid-template-rows:auto auto auto auto!important}
+html[data-r4][data-r3][data-r2][data-t2][data-top=band] body #agentic-ai .case-study__result{grid-area:1/1/2/-1!important;margin:6px 0 0!important;max-width:none!important;font:700 2rem/1.22 Merriweather,"Merriweather Fallback",Georgia,serif!important;letter-spacing:-.01em!important;color:#f3f4f6!important;text-wrap:balance}
+html[data-r4][data-r3][data-r2][data-t2][data-top=band] body #agentic-ai .case-study__result span{color:#5eead4!important;font:inherit!important}
+html[data-r4][data-r3][data-r2][data-t2][data-top=band] body #agentic-ai .work-identity>header{grid-area:2/1/3/2!important;align-self:center;margin:10px 0 0!important;padding:0!important}
+html[data-r4][data-r3][data-r2][data-t2][data-top=band] body #agentic-ai .work-identity>header h2{font:600 1rem/1.4 "Source Sans Pro","Source Sans Fallback",Arial,sans-serif!important;letter-spacing:0!important;text-transform:none!important;color:#c5ced9!important;margin:0!important}
+html[data-r4][data-r3][data-r2][data-t2][data-top=band] body #agentic-ai .case-study__company{grid-area:2/2/3/3!important;align-self:center;justify-self:end;margin:10px 0 0!important}
+html[data-r4][data-r3][data-r2][data-t2][data-top=band] body #agentic-ai .hunt.hunt{grid-area:3/1/4/-1!important;margin-top:22px!important}
+html[data-r4][data-r3][data-r2][data-t2][data-top=band] body #agentic-ai .case-study__writeup{grid-area:4/1/5/2!important;justify-self:start;max-width:none!important;margin:26px 0 0!important;padding:0!important}
+html[data-r4][data-r3][data-r2][data-t2][data-top=band] body #agentic-ai .case-study__tags{grid-area:4/2/5/3!important;align-self:end;justify-self:end;width:auto;max-width:none;margin:0 0 3px!important}
+html[data-r4] body #agentic-ai ul.led{margin:0;padding:0;list-style:none;display:grid;gap:4px}
+html[data-r4] body #agentic-ai ul.led li{position:relative;margin:0;padding:0 0 0 16px;font:400 .9375rem/1.5 Raleway,"Raleway Fallback",Arial,sans-serif;color:#c5ced9}
+html[data-r4] body #agentic-ai ul.led li:before{content:"";position:absolute;left:0;top:.62em;width:6px;height:6px;border-radius:50%;background:#5eead4;opacity:.7}
+/* the walkthrough's own header loses its definition line: the console's bar already says what it is, and the result above says why */
+@media (max-width:980px){
+html[data-r4][data-r3][data-r2][data-t2][data-top=band] body #agentic-ai.case-study{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:none!important}
+html[data-r4][data-r3][data-r2][data-t2][data-top=band] body #agentic-ai .case-study__result{grid-area:1/1/2/2!important;font-size:1.55rem!important;line-height:1.25!important;margin-top:4px!important}
+html[data-r4][data-r3][data-r2][data-t2][data-top=band] body #agentic-ai .work-identity>header{grid-area:2/1/3/2!important;margin-top:10px!important}
+html[data-r4][data-r3][data-r2][data-t2][data-top=band] body #agentic-ai .case-study__company{grid-area:3/1/4/2!important;justify-self:start;margin:6px 0 0!important}
+html[data-r4][data-r3][data-r2][data-t2][data-top=band] body #agentic-ai .hunt.hunt{grid-area:4/1/5/2!important;margin-top:18px!important}
+html[data-r4][data-r3][data-r2][data-t2][data-top=band] body #agentic-ai .case-study__writeup{grid-area:5/1/6/2!important;margin-top:22px!important}
+html[data-r4][data-r3][data-r2][data-t2][data-top=band] body #agentic-ai .case-study__tags{grid-area:6/1/7/2!important;justify-self:start;margin:12px 0 0!important}
+}
+/* band4 fixes: the definition line takes no room (it left a gap under the title on phones); the "What I led" label in the accent */
+/* ==== Header, round 5b (after the blind panel, 15 Dec 2026: all three missed what he did above the demo, two the definition).
+   The result stays the headline; the role and agency one line; then one two-line account, the demo, and the capabilities after it.
+   The walkthrough keeps its one-line definition. */
+html[data-r4][data-r3][data-r2][data-t2][data-top=band] body #agentic-ai .case-study__writeup{grid-area:3/1/4/-1!important;max-width:50rem!important;margin:12px 0 0!important}
+html[data-r4][data-r3][data-r2][data-t2][data-top=band] body #agentic-ai .case-study__writeup-body{font:400 .9375rem/1.6 Raleway,"Raleway Fallback",Arial,sans-serif!important;color:#c9d1d9!important;margin:0!important;text-wrap:pretty}
+html[data-r4][data-r3][data-r2][data-t2][data-top=band] body #agentic-ai .hunt.hunt{grid-area:4/1/5/-1!important;margin-top:20px!important}
+html[data-r4][data-r3][data-r2][data-t2][data-top=band] body #agentic-ai .case-study__tags{grid-area:5/1/6/-1!important;justify-self:start;align-self:start;margin:16px 0 0!important}
+@media (max-width:980px){
+html[data-r4][data-r3][data-r2][data-t2][data-top=band] body #agentic-ai .case-study__writeup{grid-area:4/1/5/2!important;margin-top:12px!important}
+html[data-r4][data-r3][data-r2][data-t2][data-top=band] body #agentic-ai .hunt.hunt{grid-area:5/1/6/2!important;margin-top:18px!important}
+html[data-r4][data-r3][data-r2][data-t2][data-top=band] body #agentic-ai .case-study__tags{grid-area:6/1/7/2!important;margin-top:14px!important}
+}
+/* round 5b: a little less air above the console on laptops */
+@media (min-width:981px){
+html[data-r4][data-r3][data-r2][data-t2][data-top=band] body #agentic-ai .work-identity>header,html[data-r4][data-r3][data-r2][data-t2][data-top=band] body #agentic-ai .case-study__company{margin-top:6px!important}
+html[data-r4][data-r3][data-r2][data-t2][data-top=band] body #agentic-ai .case-study__writeup{margin-top:10px!important}
+html[data-r4][data-r3][data-r2][data-t2][data-top=band] body #agentic-ai .hunt.hunt{margin-top:14px!important}
+}
+/* ==== Header, round 5c (owner, 15 Dec 2026: "i still want to lead with job title. either that or Agentic AI For threat hunting").
+   The headline names the work (head=project, as the card below leads with "Cyber Detection Analytics") or the job (head=title); the result
+   returns to a large subline. Desktop: headline and (project) the job title on the left, the agency and dates on the right; then the
+   result, the account, the walkthrough, the capabilities. Phones: headline, job title, agency, result, account, walkthrough, capabilities. */
+html[data-head][data-r4][data-r3][data-r2][data-t2][data-top=band] body #agentic-ai.case-study{grid-template-rows:none!important}
+html[data-head][data-r4][data-r3][data-r2][data-t2][data-top=band] body #agentic-ai .work-identity>header{grid-area:1/1/2/2!important;align-self:end;margin:4px 0 0!important}
+html[data-head][data-r4][data-r3][data-r2][data-t2][data-top=band] body #agentic-ai .work-identity>header h2{font:700 2rem/1.22 Merriweather,"Merriweather Fallback",Georgia,serif!important;letter-spacing:-.01em!important;color:#f3f4f6!important;text-wrap:balance}
+html[data-head][data-r4][data-r3][data-r2][data-t2][data-top=band] body #agentic-ai .case-study__company{grid-area:1/2/3/3!important;align-self:end;justify-self:end;margin:0 0 2px!important}
+html[data-head][data-r4][data-r3][data-r2][data-t2][data-top=band] body #agentic-ai .case-study__result{grid-area:3/1/4/-1!important;margin:10px 0 0!important;font:400 1.1875rem/1.45 Raleway,"Raleway Fallback",Arial,sans-serif!important;letter-spacing:0!important;color:#e5e7eb!important}
+html[data-head][data-r4][data-r3][data-r2][data-t2][data-top=band] body #agentic-ai .case-study__writeup{grid-area:4/1/5/-1!important;margin:6px 0 0!important}
+html[data-head][data-r4][data-r3][data-r2][data-t2][data-top=band] body #agentic-ai .hunt.hunt{grid-area:5/1/6/-1!important;margin-top:16px!important}
+html[data-head][data-r4][data-r3][data-r2][data-t2][data-top=band] body #agentic-ai .case-study__tags{grid-area:6/1/7/-1!important}
+@media (max-width:980px){
+html[data-head][data-r4][data-r3][data-r2][data-t2][data-top=band] body #agentic-ai .work-identity>header h2{font-size:1.55rem!important;line-height:1.25!important}
+html[data-head][data-r4][data-r3][data-r2][data-t2][data-top=band] body #agentic-ai .work-identity>header{grid-area:1/1/2/2!important}
+html[data-head][data-r4][data-r3][data-r2][data-t2][data-top=band] body #agentic-ai .case-study__company{grid-area:3/1/4/2!important;justify-self:start;margin:8px 0 0!important}
+html[data-head][data-r4][data-r3][data-r2][data-t2][data-top=band] body #agentic-ai .case-study__result{grid-area:4/1/5/2!important;font-size:1.0625rem!important;margin-top:10px!important}
+html[data-head][data-r4][data-r3][data-r2][data-t2][data-top=band] body #agentic-ai .case-study__writeup{grid-area:5/1/6/2!important;margin-top:6px!important}
+html[data-head][data-r4][data-r3][data-r2][data-t2][data-top=band] body #agentic-ai .hunt.hunt{grid-area:6/1/7/2!important;margin-top:18px!important}
+html[data-head][data-r4][data-r3][data-r2][data-t2][data-top=band] body #agentic-ai .case-study__tags{grid-area:7/1/8/2!important}
 }
 
 /* The approved preview still held the retired chart's chip row above the walkthrough on screens up to 980px: an empty
