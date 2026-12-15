@@ -804,7 +804,7 @@ function Add-TripStats([string]$Markup, [string]$Slug) {
         $line = '<div class="travel-journal__quick-nav">' + $line + $picker + '</div>'
     }
     # Keep the destination and its label in the journal. Add the shared decorative pin and arrow once.
-    $Markup = $Markup -replace '(<a class="story-scene" href="#trip-section-\d+">)([^<]+)</a>', '$1<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg> <span>$2</span> <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M8 2v12m-5-5 5 5 5-5"/></svg></a>'
+    $Markup = $Markup -replace '(<a class="story-scene" href="#trip-section-\d+"(?: data-scene-photo="[^"]+")?>)([^<]+)</a>', '$1<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg> <span>$2</span> <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M8 2v12m-5-5 5 5 5-5"/></svg></a>'
     # Place the stats below the photo and its scene link.
     $banner = [regex]::Match($Markup, '(?s)<div class="[^"]*\b(?:travel|guangzhou)-journal__hero-image\b[^"]*">.*?</header>')
     if (-not $banner.Success) { throw "Add-TripStats found no hero banner on $Slug." }

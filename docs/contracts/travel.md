@@ -2,6 +2,8 @@
 
 ## Travel opening · 15 December 2026
 
+- At 737px and wider, recent searches take the place of the example popover until cleared. On phones both rows stay in flow. Reserve the 8:5 photo cards at 737–980px before scrolling from a search to the map, even while the images are loading. Featured dates and labels stay at least 12px on phones.
+
 - The three most recent journals open from linked photographs. Use the lead title and two smaller titles as the links, with no diagonal arrows. Keep links usable before scripts arrive and disable zoom for reduced motion.
 - When a new journal arrives, update the three featured links and the archive range in travel.html. The year picker reads the newest entry for each year from the journal dates.
 - All journals, Browse photos and Explore map share one row with search on wider screens. On phones they sit below it. The example searches appear on focus and stay clear of the retry button. Keep their space through a phone tap so all three shortcuts respond on the first press. Release the space before measuring the scroll destination.

@@ -1209,8 +1209,15 @@ foreach ($journalName in $journalPageNames) {
     $chapterTargets = @([regex]::Matches($chapters, 'href="#trip-section-\d+"') | ForEach-Object Value)
     $stripTargets = @([regex]::Matches($sectionNav, 'href="#trip-section-\d+"') | ForEach-Object Value)
     $cover = [regex]::Match($journalMarkup, '(?s)<header class="major travel-journal__hero [^"]*">.*?</header>').Value
-    $sceneLinks = [regex]::Matches($cover, '<a class="story-scene" (href="#trip-section-\d+")>')
+    $sceneLinks = [regex]::Matches($cover, '<a class="story-scene" (href="#(?<chapter>trip-section-\d+)")(?: data-scene-photo="(?<photo>[^"]+)")?>')
     if ($sceneLinks.Count -ne 1 -or $cover -notmatch '<a class="story-scene" [^>]*><svg [^>]+aria-hidden="true"' -or $stripTargets -notcontains $sceneLinks[0].Groups[1].Value -or $cover -notmatch 'class="journal-intro__eyebrow">[^<]+<' -or $cover -notmatch 'class="travel-journal__quick-nav"') { throw "$journalName needs a location, one scene link to a listed chapter and the trip summary in its cover." }
+    $scenePhoto = $sceneLinks[0].Groups['photo'].Value
+    if ($scenePhoto) {
+        $sceneTile = $indexedPhotos.Where({ $_.id -ceq $scenePhoto }, 'First')
+        if (!$sceneTile.Count -or "$($sceneTile[0].trip).html" -cne $journalName -or $sceneTile[0].section -cne $sceneLinks[0].Groups['chapter'].Value) {
+            throw "$journalName must feature an indexed photo from its linked chapter: $scenePhoto"
+        }
+    }
     if ($stripTargets.Count -gt 1 -and ($chapterTargets -join ' ') -ne ($stripTargets -join ' ')) { throw "$journalName must list the same chapters in the phone picker and section strip." }
     foreach ($heading in [regex]::Matches($journalMarkup, '<h2 id="(trip-section-\d+)"[^>]*>(.*?)</h2>')) {
         if ($sectionNav -notmatch ('href="#' + $heading.Groups[1].Value + '"')) { throw "$journalName has an unreachable journal section: $($heading.Groups[1].Value)" }

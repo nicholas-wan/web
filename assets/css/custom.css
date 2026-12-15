@@ -10789,6 +10789,11 @@ body .authored-scene.is-active .czf ellipse{animation:none!important;opacity:.82
   border-radius:12px; box-shadow:0 6px 15px #07413816; margin-top:5px; padding:8px 12px;
 }
 #main .photo-search__example { margin:0 }
+/* The wide example popover occupies the same space as recent searches.
+   Phones lay both rows out in the document, so keep both there. */
+@media (min-width:737px) {
+  #main .photo-search:has(.photo-search__chips--recent) .photo-search__meta { display:none!important }
+}
 
 /* Illustrated archive and entry points into the photo collection. */
 #main :is(#travel-archive-title,#photo-explore-title,.photo-explore__map-heading h2) {
@@ -10850,7 +10855,7 @@ body .authored-scene.is-active .czf ellipse{animation:none!important;opacity:.82
   #main .trip-feature:first-child h2 { font-size:clamp(38px,10.5vw,53px); margin:12px 0 9px }
   #main .trip-feature p { margin-bottom:14px; font-size:13.5px; text-wrap:balance }
   .trip-feature__copy { padding:12px }
-  .trip-feature__meta,#main .trip-feature h1 { font-size:11.5px; gap:9px; letter-spacing:.065em; flex-wrap:wrap }
+  .trip-feature__meta,#main .trip-feature h1 { font-size:12px; gap:9px; letter-spacing:.065em; flex-wrap:wrap }
   .trip-feature h1::after { width:24px }
   #main .trip-feature h2 { font-size:clamp(18px,5.2vw,25px) }
   .trip-feature__read { padding:0 16px; font-size:14px }
@@ -10879,7 +10884,7 @@ body .authored-scene.is-active .czf ellipse{animation:none!important;opacity:.82
   #main .mobile-journal-card { padding:0; margin:0; min-height:44px }
   #main .mobile-journal-card header { display:flex; flex-direction:column; align-items:flex-start; gap:4px; margin:0!important; padding:0 }
   #main .mobile-journal-card h2 { font:700 clamp(15px,4.2vw,21px)/1.25 var(--font-body); letter-spacing:-.03em; color:#103437; margin:0 }
-  #main .mobile-journal-card .date { order:-1!important; font:800 11px/1.2 var(--font-display); letter-spacing:.08em; color:#16746c; text-transform:uppercase; margin:0 }
+  #main .mobile-journal-card .date { order:-1!important; font:800 12px/1.2 var(--font-display); letter-spacing:.08em; color:#16746c; text-transform:uppercase; margin:0 }
   #main .mobile-journal-card p { font:400 13px/1.45 var(--font-body); margin:4px 0 0; text-align:left }
   #main .mobile-journal-read { position:absolute; inset:0; overflow:hidden; text-indent:-9999px; padding:0; margin:0; height:100%; width:auto }
   #main #photo-explore { padding:32px 1.15rem; margin-top:24px!important }
@@ -10898,6 +10903,10 @@ body .authored-scene.is-active .czf ellipse{animation:none!important;opacity:.82
 }
 @media (min-width:737px) and (max-width:980px) {
   #main .photo-search__input { font-size:14px }
+  /* Clearing search restores four lazy photos above the map. Reserve both
+     rows before the shortcut measures its destination. */
+  #photo-explore .photo-explore__card { aspect-ratio:8/5; min-height:0 }
+  #photo-explore .photo-explore__card img { position:absolute; inset:0 }
 }
 @media (prefers-reduced-motion:reduce) {
   .trip-feature img { transition:none; transform:none!important }
@@ -10980,7 +10989,7 @@ body .authored-scene.is-active .czf ellipse{animation:none!important;opacity:.82
   #main .cover-left .journal-intro { padding-top:clamp(171px,50vw,272px) }
   #main .has-trip-stats+.guangzhou-day { padding-top:1.1rem }
   #main .story-scene span { text-decoration:underline #aff1e488;text-underline-offset:4px }
-  #main .journal-intro :is(.journal-intro__eyebrow,.date) { font-size:clamp(11px,3.33vw,12px);letter-spacing:0;gap:6px }
+  #main .journal-intro :is(.journal-intro__eyebrow,.date) { font-size:12px;letter-spacing:0;gap:6px }
   #main .journal-intro .date:before { width:11px }
   #main .journal-intro .travel-journal__title { font-size:min(12vw,60px);margin:11px 0 9px }
   #main .journal-intro .travel-journal__lede { max-width:100%;font-size:15px }

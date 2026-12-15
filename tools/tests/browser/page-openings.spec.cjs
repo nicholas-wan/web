@@ -50,6 +50,11 @@ for (const width of [320, 375, 1366]) {
     await expect(page.getByRole('heading', { level: 1, name: 'Travel journals' })).toBeVisible();
     const links = page.locator('.travel-features a.trip-feature');
     await expect(links).toHaveCount(3);
+    if (width <= 736) {
+      const sizes = await page.locator('.trip-feature h1, .trip-feature__meta, .mobile-journal-card .date')
+        .evaluateAll(labels => labels.map(label => parseFloat(getComputedStyle(label).fontSize)));
+      expect(Math.min(...sizes)).toBeGreaterThanOrEqual(12);
+    }
     for (const link of await links.all()) {
       await expect(link).toBeInViewport({ ratio: .99 });
       await expect(link).toHaveAttribute('href', /^travel_20/);

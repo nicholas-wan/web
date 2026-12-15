@@ -1,7 +1,7 @@
 const { test, expect } = require('@playwright/test');
 
-// Each cover points at the chapter containing the scene, including journals
-// organised by place where the chapter number is unrelated to a day number.
+// The chapter remains the fallback when a scene opens its exact photo.
+const fuji = '#photo=2025_japan/day14_hakone/fuji2';
 const scenes = {
   travel_2017_seoul: [3, 'Soyanggang'],
   travel_2019_siliconvalley: [3, 'Monterey'],
@@ -24,7 +24,8 @@ for (const width of [320, 360, 390, 841, 1366]) {
         const cover = page.locator('.travel-journal__hero');
         const link = cover.locator('.story-scene');
         const target = '#trip-section-' + id;
-        await expect(link).toHaveAttribute('href', target);
+        const isJapan = slug === 'travel_2025_japan';
+        await expect(link).toHaveAttribute('href', isJapan ? fuji : target);
         await expect(link).toHaveAccessibleName(/^See /);
         await cover.locator('img.journal-banner').evaluate(async img => {
           await Promise.all([img.decode(), document.fonts.ready]);
@@ -36,7 +37,10 @@ for (const width of [320, 360, 390, 841, 1366]) {
           const photo = bounds('.travel-journal__hero-image');
           const scene = bounds('.story-scene');
           const intro = Array.from(el.querySelectorAll('.journal-intro > *'), node => node.getBoundingClientRect());
+          const smallestLabel = Math.min(...Array.from(el.querySelectorAll('.journal-intro__eyebrow, .date'),
+            node => parseFloat(getComputedStyle(node).fontSize)));
           return {
+            smallestLabel,
             left: photo.left, right: photo.right, lines,
             gap: bounds('.travel-journal__stats').top - photo.bottom,
             inside: [...intro, scene].every(r => r.left >= 0 && r.right <= innerWidth && r.top >= photo.top && r.bottom <= photo.bottom),
@@ -48,7 +52,10 @@ for (const width of [320, 360, 390, 841, 1366]) {
         expect(layout.gap).toBeGreaterThanOrEqual(-1);
         expect(layout.gap).toBeLessThan(36);
         expect(layout.inside).toBe(true);
-        if (width <= 736) expect(layout.lines).toBeLessThanOrEqual(width < 360 ? 2 : 1);
+        if (width <= 736) {
+          expect(layout.smallestLabel).toBeGreaterThanOrEqual(12);
+          expect(layout.lines).toBeLessThanOrEqual(width < 360 ? 2 : 1);
+        }
         if (await cover.locator('.intro-short').count()) {
           await expect(cover.locator('.intro-short')).toBeVisible({ visible: width <= 736 });
           await expect(cover.locator('.intro-full')).toBeVisible({ visible: width > 736 });
@@ -59,6 +66,17 @@ for (const width of [320, 360, 390, 841, 1366]) {
         await link.click();
         const heading = page.locator(target);
         await expect(heading).toContainText(chapter);
+        if (isJapan) {
+          const photo = page.locator('img.lightbox__image');
+          await expect(photo).toBeVisible();
+          await expect(photo).toHaveAttribute('src', /day14_hakone\/fuji2(?:-\d+)?\./);
+          await page.locator('.lightbox__close').click();
+          await expect(page.locator('.lightbox')).toBeHidden();
+          await link.click();
+          await expect(photo).toBeVisible();
+          await expect(photo).toHaveAttribute('src', /day14_hakone\/fuji2(?:-\d+)?\./);
+          return;
+        }
         await expect(heading).toBeInViewport();
         await expect.poll(() => heading.evaluate(h => {
           const nav = document.querySelector('.travel-section-nav');
@@ -68,3 +86,12 @@ for (const width of [320, 360, 390, 841, 1366]) {
     }
   });
 }
+
+test('Japan retains the Tokyo chapter link without the photo viewer', async ({ page }) => {
+  await page.route('**/gallery.js*', route => route.abort());
+  await page.goto('/travel_2025_japan');
+  const link = page.locator('.story-scene');
+  await expect(link).toHaveAttribute('href', '#trip-section-5');
+  await link.click();
+  await expect(page.locator('#trip-section-5')).toBeInViewport();
+});

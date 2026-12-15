@@ -1,5 +1,47 @@
 const { test, expect } = require('@playwright/test');
 
+for (const width of [390, 844, 1366]) {
+  test('recent searches and Clear are usable after clearing the field at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.addInitScript(() => localStorage.setItem('photo-search-recent', JSON.stringify(['Kyoto'])));
+    await page.goto('/travel?q=Kyoto');
+    await expect(page.locator('.photo-hit').first()).toBeVisible();
+    await page.locator('.photo-search__clear').click();
+    const examples = page.locator('.photo-search__example');
+    await expect(examples).toBeVisible({ visible: width <= 736 });
+    await page.locator('.photo-search__chips--recent [data-tag]').click();
+    await expect(page.locator('.photo-hit').first()).toBeVisible();
+    await page.locator('.photo-search__clear').click();
+    await page.locator('[data-forget]').click();
+    await expect(page.locator('.photo-search__chips--recent')).toHaveCount(0);
+    await expect(examples).toBeVisible();
+  });
+}
+
+for (const width of [737, 844, 980]) {
+  test('map jump reserves the photo rows after search at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 390 });
+    await page.goto('/travel?q=Kyoto');
+    await expect(page.locator('.photo-hit').first()).toBeVisible();
+    await page.locator('[data-portal="map"]').click();
+    const heading = page.locator('.photo-explore__map-heading');
+    await expect(heading).toBeInViewport();
+    const cards = page.locator('.photo-explore__card');
+    await expect(cards).toHaveCount(4);
+    await cards.evaluateAll(els => Promise.all(els.map(el => {
+      const img = el.querySelector('img');
+      img.loading = 'eager';
+      return img.decode();
+    })));
+    for (const card of await cards.all()) {
+      const box = await card.boundingBox();
+      expect(box.width / box.height).toBeCloseTo(1.6, 1);
+    }
+    await expect(heading).toBeInViewport();
+    await expect(page.locator('.travel-map__viewport')).toBeInViewport();
+  });
+}
+
 test('subject searches separate contextual photos and reset related results on query changes', async ({ page }) => {
   await page.goto('/travel?q=mount+fuji');
   await expect(page.locator('.photo-hit')).toHaveCount(4);

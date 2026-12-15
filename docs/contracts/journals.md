@@ -2,6 +2,8 @@
 
 ## Journal details · 15 December 2026
 
+- Japan’s “See Mount Fuji” opens the pagoda photograph in the existing viewer. A cover may specify an indexed photo ID in data-scene-photo. Keep its chapter as the link when the viewer or photo is unavailable. Choosing the link again after closing must reopen the photograph. Keep the cover date and location at least 12px on phones.
+
 - All journal covers share Chengdu and Zhangjiajie's full-width photograph, title, dates and link to the featured scene. The journal-cover block ships in travel-journal.css. On phones, the existing later-sections button scrolls the chapter strip.
 - On the Japan page, mark a verified place on its existing content-text element with data-place-tag and add the matching key to place-tag.js. Keep the original caption intact for the grid and search index. Maps includes the local area. Copy name copies only the Japanese name and offers manual selection if clipboard access fails.
 - Load place-tag.css only on Japan. Fetch the module on the first tagged photo and leave all other captions unchanged.
