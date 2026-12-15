@@ -5603,6 +5603,7 @@ body:not(.page-home) #wrapper.fade-in::before {
   }
   #navPanel .links li { margin: 0; padding: 0; border: 0; }
   #navPanel .links li a {
+    touch-action: manipulation;
     display: flex;
     flex-direction: column;
     gap: 5px;
@@ -5730,7 +5731,16 @@ body:not(.page-home) #wrapper.fade-in::before {
   font: 700 15px/1.25 var(--font-display);
   letter-spacing: 0;
 }
-#navPanel .nav-cards { min-height: 158px; }
+/* Keep the page tiles under the finger while the preview loads or changes. */
+#navPanel .nav-shortcuts:not(:empty) { min-height: 228px; }
+#navPanel .nav-cards, #navPanel .nav-shortcuts > button { min-height: 158px; }
+#navPanel .nav-shortcuts > button.nav-photo-jump {
+  padding: 102px 15px 0;
+  background: linear-gradient(transparent 10%, #06171a24 35%, #06171aeb), var(--cover) center / cover;
+  color: white !important;
+}
+#navPanel .nav-photo-jump b { background: white; color: #143a39; }
+#navPanel .nav-photo-jump::after { color: white; }
 #navPanel :is([data-section="work"],[data-section="travel"]) .nav-cards a { min-height: 52px; padding-block: 5px; }
 #navPanel [data-section="personal"] .nav-cards { grid-template-columns: 1fr; }
 .nav-cards { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
@@ -10735,15 +10745,19 @@ body .authored-scene.is-active .czf ellipse{animation:none!important;opacity:.82
 }
 #main .trip-feature {
   display:flex; align-items:flex-end; position:relative; isolation:isolate; overflow:hidden;
-  min-width:0; margin:0; padding:0; border:0; background:#133e48; color:white; text-decoration:none;
+  min-width:0; margin:0; padding:0; border:0; background:#133e48 var(--crop, center) / cover; color:white; text-decoration:none;
 }
-.trip-feature:first-child { grid-row:span 2 }
+/* The three inline WebP previews total 586 bytes. Match each crop to the photo above it. */
+#main .trip-feature[href="travel_2026_chengdu_zhangjiajie"] { background-image:url(data:image/webp;base64,UklGRvIAAABXRUJQVlA4IOYAAACQBgCdASowABgAPt1irFCopSQiqrgIARAbiWMArwwKWMPWOZyikzawgeiulc9vFibE6gcmfrsf/4phETIAAP3jEqss2ib6Zvb9sA7dWmKCOCSXolBZ+BIvag8Y/qa2mC04xc4SKqiyQ8kY4pXNF7CSM5ASQYBukknPhw8/Rm/h5bIAoL71LmGgMlktCC5siZfeFds/jcLG4Tjy0L7mQs73yM5pVXZVUpVsmP8dTErhqBeJNGfuZapI+Io73J4HJS2SQzFnzj2raMl0szAd+KO75Las2cX40RVVzwBVBdFniEhCA/oAAA==) }
+#main .trip-feature[href="travel_2026_guangzhou"] { background-image:url(data:image/webp;base64,UklGRpgAAABXRUJQVlA4IIwAAAAwBACdASocAA4APt1ap0yopSOiMAgBEBuJQBOgBHt+/fpB5+eDUYMo1ugA8qbLO4aUPH9zZdLjvp0wjYTjKgsgG8oY9wuisVw6ss/GrvOnlFdrITMV9kA4MeEnHeAsQlXglEfQK4avySXcMLSCYyHqPXQdLrVYtXm8U9lP4JIivahljsAWuuttf4G4AA==) }
+#main .trip-feature[href="travel_2025_japan"] { background-image:url(data:image/webp;base64,UklGRqgAAABXRUJQVlA4IJwAAAAwBQCdASocABQAPt1ipk6opaMiKA1REBuJYwC+SEXfjdKu8AAlWeS11q5tEXQDUM2qgAD++Wv8LC49RLvpDbAwk+LbOTVbJqeCQY1V6/kqjOXOPpc7sKwW06ZZxHVuTsKCRzEVE+9Kf4GB7rXIpY/56NuNpRcFbeaw7Um7FfsjeSQbG3ZGAi45MfAYOPc5pSuRkLAEVhGjGtf4wAA=) }
+.trip-feature:first-child { grid-row:span 2; --crop:57% 52% }
 .trip-feature img,.trip-feature::after { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; z-index:-2 }
 .trip-feature img { transition:transform .65s cubic-bezier(.2,.66,.22,1) }
 .trip-feature::after { content:""; z-index:-1; background:linear-gradient(0deg,#031823d9,transparent 75%),linear-gradient(65deg,#041d257a,transparent 65%) }
 .trip-feature:first-child::after { background:linear-gradient(90deg,#011d23ca,#061e235c 63%,#061e2305),linear-gradient(0deg,#001723a6,transparent 70%) }
-.trip-feature:first-child img { object-position:57% 52% }
-.trip-feature:nth-child(2) img { object-position:50% 47% }
+.trip-feature img { object-position:var(--crop, center) }
+.trip-feature:nth-child(2) { --crop:50% 47% }
 .trip-feature__copy { padding:24px 32px; text-align:left }
 .trip-feature:first-child .trip-feature__copy { padding:24px 28px clamp(24px,2.3vw,42px) max(32px,calc((100vw - 1200px)/2)) }
 .trip-feature__meta,#main .trip-feature h1 {
@@ -10859,7 +10873,7 @@ body .authored-scene.is-active .czf ellipse{animation:none!important;opacity:.82
   .trip-feature h1::after { width:24px }
   #main .trip-feature h2 { font-size:clamp(18px,5.2vw,25px) }
   .trip-feature__read { padding:0 16px; font-size:14px }
-  .trip-feature:nth-child(3) img { object-position:43% 55% }
+  .trip-feature:nth-child(3) { --crop:43% 55% }
   #main .travel-atlas__header { margin:0 1.15rem; padding:14px 0 4px; gap:2px; flex-direction:column }
   #main .travel-atlas__header .photo-search { flex:auto; width:100%; order:-1 }
   #main .photo-search:focus-within:has(input:placeholder-shown):has([hidden]#photo-search-retry) .photo-search__meta {

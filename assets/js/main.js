@@ -122,7 +122,7 @@
 		if (p !== wrapper && p !== body) return;
 		var limit = Math.min(160, document.documentElement.scrollHeight - innerHeight - 8);
 		navPanelToggle.classList.toggle('is-scrolled-away',
-			readingDown && y > limit && !body.classList.contains('is-navPanel-visible'));
+			readingDown && y > limit && !panelOpen());
 	}
 	function renderChrome() {
 		chromeFrame = null;
@@ -160,6 +160,10 @@
 	var navPanelInner = navPanel.querySelector('nav');
 	var navContent = Array.prototype.slice.call(nav.children);
 	var panelDelay = 280;
+	var previewLink;
+	function panelOpen() {
+		return body.classList.contains('is-navPanel-visible');
+	}
 
 	// The same five links stay usable while the optional shortcut module loads.
 	var current = nav.querySelector('.links .active .nav-icon');
@@ -248,9 +252,12 @@
 	}
 
 	function setPanelOpen(open) {
+		previewLink = null;
 		if (open) {
+			if (!shortcuts.firstChild) shortcuts.textContent = 'Loading shortcuts…';
 			loadShortcuts().then(function(menu) {
-				if (menu && body.classList.contains('is-navPanel-visible')) menu.fill(shortcuts, section && section !== 'index' ? section : 'work');
+				if (!menu) shortcuts.textContent = '';
+				else if (!previewLink && panelOpen()) menu.fill(shortcuts, section && section !== 'index' ? section : 'work');
 			});
 		}
 		document.documentElement.classList.toggle('has-nav-gutter', open && window.innerWidth > document.documentElement.clientWidth);
@@ -259,7 +266,7 @@
 	}
 
 	function closePanel() {
-		if (!body.classList.contains('is-navPanel-visible')) return;
+		if (!panelOpen()) return;
 		setPanelOpen(false);
 		window.setTimeout(function() { navPanel.scrollTop = 0; }, panelDelay);
 	}
@@ -267,7 +274,7 @@
 	navPanelToggle.addEventListener('click', function(event) {
 		event.preventDefault();
 		event.stopPropagation();
-		setPanelOpen(!body.classList.contains('is-navPanel-visible'));
+		setPanelOpen(!panelOpen());
 	});
 	navPanelToggle.addEventListener('keydown', function(event) {
 		if (event.key === ' ' || event.key === 'Spacebar') {
@@ -278,12 +285,15 @@
 
 	navPanel.addEventListener('click', function(event) {
 		var link = event.target.closest('a');
-		if (!link) return;
+		if (!link) { previewLink = null; return; }
+		// Only an explicit first tap counts. A second tap follows the anchor
+		// immediately, even before the optional shortcuts module has arrived.
 		var icon = link.querySelector('.nav-icon');
-		if (icon && icon.dataset.icon !== 'index' && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+		if (icon && link !== previewLink && icon.dataset.icon !== 'index' && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
 			event.preventDefault();
+			previewLink = link;
 			loadShortcuts().then(function(menu) {
-				if (!body.classList.contains('is-navPanel-visible')) return;
+				if (previewLink !== link || !panelOpen()) return;
 				if (menu) menu.fill(shortcuts, icon.dataset.icon);
 				else location.assign(link.href);
 			});
@@ -304,7 +314,7 @@
 
 	// (iOS sends no click for a tap on the dim)
 	document.addEventListener('pointerup', function(event) {
-		if (!body.classList.contains('is-navPanel-visible')) return;
+		if (!panelOpen()) return;
 		if (navPanel.contains(event.target) || navPanelToggle.contains(event.target)) return;
 		closePanel();
 	});
@@ -330,14 +340,14 @@
 
 	var navPanelWasOpen = false;
 	function syncNavPanelState() {
-		var isOpen = body.classList.contains('is-navPanel-visible');
+		var isOpen = panelOpen();
 		navPanelToggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
 		navPanel.setAttribute('aria-hidden', isOpen ? 'false' : 'true');
 		if (isOpen && !navPanelWasOpen) {
 			// The dialog itself: WebKit rang a focused tile, which looked selected.
 			var focusTries = 0;
 			(function focusIntoPanel() {
-				if (!body.classList.contains('is-navPanel-visible')) return;
+				if (!panelOpen()) return;
 				navPanel.focus({ preventScroll: true });
 				if (document.activeElement !== navPanel && ++focusTries < 30)
 					window.setTimeout(focusIntoPanel, 20);
@@ -352,12 +362,12 @@
 	syncNavPanelState();
 
 	window.addEventListener('keydown', function(event) {
-		if (event.key === 'Escape' && body.classList.contains('is-navPanel-visible')) {
+		if (event.key === 'Escape' && panelOpen()) {
 			event.preventDefault();
 			closePanel();
 			return;
 		}
-		if (event.key !== 'Tab' || !body.classList.contains('is-navPanel-visible')) return;
+		if (event.key !== 'Tab' || !panelOpen()) return;
 		var focusable = Array.prototype.filter.call(
 			navPanel.querySelectorAll('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'),
 			function(element) { return element.getClientRects().length > 0; }

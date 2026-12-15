@@ -2,6 +2,7 @@
 
 ## Travel opening · 15 December 2026
 
+- 15 Dec 2026. On Travel, show a tiny inline WebP behind each featured photo at first paint. Keep the same crop and let the eager photo cover it directly, without a fade. When replacing features, update the href selectors and previews in the travel-navigation bundle of custom.css (48px lead, 28px sides, WebP quality 46, no metadata). Preload the existing menu script only at compact widths. Keep native postcard loading so an immediate Browse photos tap finds the pictures ready.
 - The three featured photos are visible immediately. Load all three eagerly and preload only the lead photo with its exact responsive sources and sizes. Use the existing 800px and 480px versions on 3× phones up to 480px wide, and 1200px and 800px on 2× laptops. The side cards use 41.66vw at 1× so an 805px card on a 1920px screen takes the 800px image. Keep the full originals available for wider displays and journal covers.
 
 - At 737px and wider, recent searches take the place of the example popover until cleared. On phones both rows stay in flow. Reserve the 8:5 photo cards at 737–980px before scrolling from a search to the map, even while the images are loading. Featured dates and labels stay at least 12px on phones.

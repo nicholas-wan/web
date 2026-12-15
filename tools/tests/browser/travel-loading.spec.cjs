@@ -230,3 +230,34 @@ test.describe('phone shortcuts below an empty search', () => {
     });
   }
 });
+
+test('Travel paints matching previews while the full banner is still on the way', async ({ page }) => {
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  await page.route(/tianzi-panorama-banner|canton-tower-sunset-banner|japan_banner_japan/, async route => {
+    await gate;
+    await route.continue();
+  });
+  try {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/travel', { waitUntil: 'domcontentloaded' });
+    const features = page.locator('.trip-feature');
+    await expect(features).toHaveCount(3);
+    const ready = await features.evaluateAll(links => Promise.all(links.map(async link => {
+      const full = link.querySelector('img'), style = getComputedStyle(link);
+      const preview = new Image();
+      const source = style.backgroundImage.match(/data:image\/webp;base64,[\w+/=]+/);
+      if (!source || full.complete || style.backgroundPosition !== getComputedStyle(full).objectPosition) return false;
+      preview.src = source[0];
+      await preview.decode();
+      return preview.naturalWidth > 0;
+    })));
+    expect(ready).toEqual([true, true, true]);
+  } finally {
+    release();
+  }
+  await page.locator('.trip-feature img').evaluateAll(images => Promise.all(images.map(i => i.decode())));
+  const preload = page.locator('link[rel=preload][as=script]');
+  await expect(preload).toHaveAttribute('href', await page.locator('script[src*="/main.js"]').getAttribute('src'));
+  await expect(preload).toHaveAttribute('media', '(max-width: 980px)');
+});

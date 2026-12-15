@@ -161,3 +161,66 @@ test('phone shortcuts open demos, albums and chapter lists on demand', async ({b
   }
   await page.close();
 });
+
+test.describe('Compact menu repeat taps', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test('a first tap previews and a second tap at the same spot opens the page', async ({ page }) => {
+    const panel = page.locator('#navPanel');
+    for (const [from, key] of [['index','work'], ['travel_2025_japan','projects'], ['work','personal'], ['house','travel'], ['travel_2026_chengdu_zhangjiajie','work']]) {
+      if (from.includes('chengdu')) await page.setViewportSize({ width: 320, height: 568 });
+      await page.goto('/' + from);
+      await page.locator('#navPanelToggle').tap();
+      await expect(panel.locator('.nav-topic')).toBeVisible();
+      const tile = panel.locator('.links a[href="' + key + '"]');
+      await tile.tap({ trial: true });
+      const box = await tile.boundingBox();
+      const tap = () => page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+      await tap();
+      await expect(tile).toHaveAttribute('aria-expanded', 'true');
+      await expect(page).toHaveURL(new RegExp('/' + from + '$'));
+      expect(Math.abs((await tile.boundingBox()).y - box.y)).toBeLessThan(1);
+      await tap();
+      await expect(page).toHaveURL(new RegExp('/' + key + '$'));
+      await expect(page.locator('body')).not.toHaveClass(/is-navPanel-visible/);
+    }
+  });
+
+  test('switching sections or reopening the menu resets the first tap', async ({ page }) => {
+    await page.goto('/personal');
+    const panel = page.locator('#navPanel');
+    const travel = panel.locator('.links a[href="travel"]');
+    await page.locator('#navPanelToggle').tap();
+    await travel.tap();
+    await panel.locator('.links a[href="work"]').tap();
+    await travel.tap();
+    await expect(travel).toHaveAttribute('aria-expanded', 'true');
+    await panel.locator('.close').tap();
+    await page.locator('#navPanelToggle').tap();
+    await travel.tap();
+    await expect(page).toHaveURL(/\/personal$/);
+    await expect(travel).toHaveAttribute('aria-expanded', 'true');
+    await travel.tap();
+    await expect(page).toHaveURL(/\/travel$/);
+  });
+
+  test('two taps still work before shortcuts arrive', async ({ page }) => {
+    let resume;
+    const gate = new Promise(resolve => { resume = resolve; });
+    await page.route('**/nav-shortcuts.js*', async route => {
+      await gate;
+      await route.continue();
+    }, { times: 1 });
+    try {
+      await page.goto('/work');
+      await page.locator('#navPanelToggle').tap();
+      const tile = page.locator('#navPanel .links a[href="travel"]');
+      await tile.tap();
+      await expect(page).toHaveURL(/\/work$/);
+      await tile.tap();
+      await expect(page).toHaveURL(/\/travel$/);
+    } finally {
+      resume();
+    }
+  });
+});

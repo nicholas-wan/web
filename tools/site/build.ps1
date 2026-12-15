@@ -1555,6 +1555,8 @@ foreach ($page in $pages) {
     if ($bodyFontPreloadPages -contains $slug) { $preloadMarkup += "`n" + '    <link rel="preload" href="assets/fonts/merriweather-300-latin.woff2" as="font" type="font/woff2" crossorigin />' }
     if ($tripOrder -contains $slug) { $preloadMarkup += "`n" + '    <link rel="preload" href="assets/fonts/raleway-400-latin.woff2" as="font" type="font/woff2" crossorigin />' }
     if ($bannerPreload) { $preloadMarkup += "`n" + $bannerPreload }
+    # The compact menu should be ready with the first screen. Reuse the footer script.
+    if ($slug -eq 'travel') { $preloadMarkup += "`n    <link rel=`"preload`" as=`"script`" href=`"$(Get-AssetRef 'assets/js/main.js')`" media=`"(max-width: 980px)`" />" }
     # Apply approved Travel geometry before first paint, not after its runtime downloads.
     $travelLayoutBootstrap = if ($slug -eq 'travel') { "    <script>document.documentElement.classList.add('travel-timeline','travel-phone-rail');</script>" } else { '' }
     # Speculation Rules (15 Nov 2026): Chromium fetches a site page's HTML on hover

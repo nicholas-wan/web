@@ -144,9 +144,19 @@ export function fill(panel, key) {
 	}
 	title.textContent = album ? entries.find(item => item[2] === slug)[0] :
 		document.querySelector('#main h1').textContent.trim();
+	// Keep long destination names within the two-line heading on narrow phones.
+	if (panel !== pop && !album) title.textContent = title.textContent.replace(/ travel journal$/, '');
 	overview();
 	const jump = add(panel, 'button', album ? 'Jump to a photo' : 'Jump to a chapter');
 	add(jump, 'b', String(list.length));
+	// Use the photograph already on screen for the phone's fixed-height preview.
+	if (panel !== pop) {
+		const cover = album ? list[0] : document.querySelector('.journal-banner');
+		if (cover?.complete && cover.naturalWidth) {
+			jump.style.setProperty('--cover', 'url("' + cover.currentSrc + '")');
+			jump.className = 'nav-photo-jump';
+		}
+	}
 	jump.onclick = () => {
 		jump.remove();
 		title.querySelector('a')?.remove();
