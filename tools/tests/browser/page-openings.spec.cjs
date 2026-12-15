@@ -173,3 +173,36 @@ test('Earlier projects expands and closes without a backwards jump on phones', a
   await expect(details.locator('.earlier-project-card').last()).toBeVisible();
   expect(await details.evaluate(el => el.getAnimations({subtree: true}).filter(a => a.transitionProperty).length)).toBe(0);
 });
+
+test.describe('Travel opening photos', () => {
+  for (const [width, density, lead, side] of [
+    [390, 3, 800, 480], [430, 3, 800, 480], [1366, 1, 800, 800], [1440, 2, 1200, 800], [1920, 1, 1200, 800]
+  ]) {
+    test.describe(width + 'px at ' + density + 'x', () => {
+      test.use({ viewport: { width, height: 900 }, deviceScaleFactor: density });
+      test('starts the lead in the head and downloads each visible image only once', async ({ page }) => {
+        const requests = [];
+        page.on('request', req => {
+          if (req.resourceType() === 'image') requests.push(req.url());
+        });
+        await page.goto('/travel');
+        const covers = page.locator('.trip-feature img');
+        await expect(covers).toHaveCount(3);
+        const photos = await covers.evaluateAll(els => Promise.all(els.map(async img => {
+          await img.decode();
+          return [img.currentSrc, img.loading, img.fetchPriority];
+        })));
+        await expect(page.locator('head link[rel=preload][as=image]')).toHaveCount(1);
+        for (const [i, [url, loading, priority]] of photos.entries()) {
+          expect(loading).toBe('eager');
+          expect(priority).toBe(i === 0 ? 'high' : 'auto');
+          expect(url.endsWith('-' + (i ? side : lead) + '.webp')).toBe(true);
+          const stem = url.replace(/-\d+\.webp$/, '');
+          expect(requests.filter(src => src.startsWith(stem))).toEqual([url]);
+        }
+        const via = await page.evaluate(src => performance.getEntriesByName(src)[0].initiatorType, photos[0][0]);
+        expect(via).toBe('link');
+      });
+    });
+  }
+});

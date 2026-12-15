@@ -192,12 +192,16 @@ test('the phone opening reaches the first trip title and links directly to photo
   await page.getByRole('searchbox').fill('Kyoto');
   await expect(page.locator('.photo-hit').first()).toBeVisible();
   await expect(browse).toBeHidden();
+  // A quick clear can beat the delayed history write. Exercise the saved state every time.
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('photo-search-recent') || '[]'))).toContain('Kyoto');
   await page.getByRole('button', { name: 'Clear search' }).click();
   await expect(browse).toBeVisible();
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(browse).toBeVisible();
   await page.getByRole('searchbox').focus();
+  await expect(page.locator('#photo-search-example')).toBeHidden();
+  await page.getByRole('button', { name: 'Clear recent searches' }).click();
   await expect(page.locator('#photo-search-example')).toBeVisible();
 });
 

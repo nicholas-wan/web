@@ -821,7 +821,8 @@ function Convert-MainLandmark([string]$Markup) {
     return $updated.Remove($closingIndex, 6).Insert($closingIndex, '</main>')
 }
 
-$leadPhotoPages = @('personal', 'house', 'prewed')
+# The Travel overview opens on a photo grid too. Preload only its primary image.
+$leadPhotoPages = @('personal', 'house', 'prewed', 'travel')
 function Get-BannerPreloadLink([string]$Markup, [string]$Slug) {
     # The journal banner is the LCP element on every travel journal. The image
     # already carries loading="eager" fetchpriority="high", but the browser

@@ -2,6 +2,8 @@
 
 ## Travel opening · 15 December 2026
 
+- The three featured photos are visible immediately. Load all three eagerly and preload only the lead photo with its exact responsive sources and sizes. Use the existing 800px and 480px versions on 3× phones up to 480px wide, and 1200px and 800px on 2× laptops. The side cards use 41.66vw at 1× so an 805px card on a 1920px screen takes the 800px image. Keep the full originals available for wider displays and journal covers.
+
 - At 737px and wider, recent searches take the place of the example popover until cleared. On phones both rows stay in flow. Reserve the 8:5 photo cards at 737–980px before scrolling from a search to the map, even while the images are loading. Featured dates and labels stay at least 12px on phones.
 
 - The three most recent journals open from linked photographs. Use the lead title and two smaller titles as the links, with no diagonal arrows. Keep links usable before scripts arrive and disable zoom for reduced motion.

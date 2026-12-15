@@ -374,11 +374,11 @@ foreach ($page in $pages) {
             if ($imagePreloads[0].Value -ne $bannerPreloadMirror) { throw "$($page.Name) banner preload must mirror the banner's src, srcset and sizes exactly." }
         }
     } elseif ($scan -match 'assets/js/journal-progress\.js') { throw "$($page.Name) must not load the journal progress bundle." }
-    # Personal, House and Pre-wedding preload their opening photo (14 Dec 2026):
+    # These photo-led pages preload their opening image:
     # with inline styles the body fonts were requested as early as that photo
     # and delayed it on slow phones. The preload mirrors the <img> exactly.
     $pageImagePreloads = [regex]::Matches($scan, '<link\b[^>]*\brel="preload"[^>]*\bas="image"[^>]*>')
-    if (@('personal.html', 'house.html', 'prewed.html') -contains $page.Name) {
+    if (@('personal.html', 'house.html', 'prewed.html', 'travel.html') -contains $page.Name) {
         $leadPhoto = [regex]::Match($scan, '<img\b[^>]*\bfetchpriority="high"[^>]*>')
         $leadMirror = '<link rel="preload" as="image" href="{0}" imagesrcset="{1}" imagesizes="{2}" fetchpriority="high" />' -f [regex]::Match($leadPhoto.Value, '\ssrc="([^"]+)"').Groups[1].Value, [regex]::Match($leadPhoto.Value, '\ssrcset="([^"]+)"').Groups[1].Value, [regex]::Match($leadPhoto.Value, '\ssizes="([^"]+)"').Groups[1].Value
         if (-not $leadPhoto.Success -or $leadPhoto.Value -notmatch '\bloading="eager"' -or $pageImagePreloads.Count -ne 1 -or $pageImagePreloads[0].Value -ne $leadMirror) { throw "$($page.Name) must preload exactly its eager opening photo, mirroring its src, srcset and sizes." }
