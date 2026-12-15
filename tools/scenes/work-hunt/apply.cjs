@@ -12,7 +12,7 @@ const K={hl:[250,900],arm:900,fly:[1050,1800],out:1950,outStep:150,dot:80,plan:4
  cut1:6800,learn:[7350,8000],observe:[9000,9650],check:10500,q1:[10850,11500],r1:12050,q2:[13750,14400],rows:14800,rowStep:320,match:15800,
  cut2:16700,judge:16800,cmpA:[17400,17760],rule:17900,cmpB:[18050,18410],ruleB:18550,look:19750,cmpC:[19950,20550],same:20650,flag:21150,hit:21550,chain:22000,ask:22700,
  cut3:23300,send:[23300,24150],open:23950,trail:24750,trailStep:520,asks:26450,answer:[26900,27700],cur:[28000,28650],press:28950,decide:29100,outcome:29750,end:31000}
-const T=K.trail+2*K.trailStep+450,CUTS=[0,K.cut1,K.cut2,T],MATCH=K.match
+const T=K.trail+2*K.trailStep+450,CUTS=[0,K.cut1,K.cut2,T],MATCH=K.match,LEAD=K.chain+650
 // exact ATT&CK technique IDs and names, in tactic order (owner, 14 Dec 2026: do not dumb it down)
 const TECH=[['T1566','Phishing',0],['T1078','Valid Accounts',0],['T1059','Command and Scripting Interpreter',1],['T1204','User Execution',1],['T1053.005','Scheduled Task',2],['T1547','Boot or Logon Autostart Execution',2],['T1543','Create or Modify System Process',2],['T1082','System Information Discovery',3],['T1057','Process Discovery',3],['T1087','Account Discovery',3],['T1113','Screen Capture',4],['T1115','Clipboard Data',4]]
 // exact ATT&CK tactic names (owner, 14 Dec 2026: keep the exact terms, no plain-word versions)
@@ -53,9 +53,11 @@ const caps=[
  ['Hunt','Query, miss, query again','Each sub-hunt writes its own query. Zero rows isn’t an all-clear, so it tries another source.','I tested hunts like this with mock attacks (red-teaming).'],
  ['Flag','The AI flags a threat','A name isn’t proof, so the AI counts where each file runs, then reads what it really is.','I set the product direction: show evidence, route uncertain findings to a person.'],
  ['Review','An analyst decides next','The verdict arrives with its evidence. The analyst adds what the AI couldn’t see, then decides.','I designed this guardrail: a person makes the final call.']]
+// what each step found, as a record readable without watching (band5, 15 Dec 2026, after Dropzone's hunt record)
+const FOUND=['<span class="hn-found" data-s="Plan"><i>1 report</i><b aria-hidden="true">→</b><i>12 sub-hunts</i></span>','<span class="hn-found" data-s="Hunt"><i>0 rows</i><b aria-hidden="true">→</b><i>2 scheduled tasks</i></span>','<span class="hn-found" data-s="Flag"><i>1 of 2,400 hosts</i><b aria-hidden="true">·</b><i class="hn-fd-t">PowerShell, renamed</i></span>']
 const TRAIL=[['Report','attackers schedule <code>updater.exe</code>'],['Query','2 scheduled tasks launch it'],['Evidence','<span class="hn-segs"><i>1 of 2,400 hosts</i><i>PowerShell, renamed</i></span>']]
 let inner=
-'<header class="hn-top"><div><span class="hn-eyebrow">Fictional example<i> · <span>simplified view, </span>not real data</i></span><strong>Follow one file through a threat hunt</strong><span class="hn-sub"><span>A threat hunt is a search for attackers who may already be inside a network.</span><span>The AI flagged the threat. A person decided what to do next.</span></span></div><button type="button" class="hn-ctrl"><svg viewBox="0 0 16 16" aria-hidden="true"><path/></svg><span>Pause</span></button></header>'+
+'<header class="hn-top"><div><span class="hn-eyebrow">Fictional example<i> · <span>simplified view, </span>not real data</i></span><strong>Follow one file through a threat hunt</strong><span class="hn-sub"><span>A threat hunt searches for attackers who may already be inside a network.</span><span>The AI flagged the threat. A person decided what to do next.</span></span></div><button type="button" class="hn-ctrl"><svg viewBox="0 0 16 16" aria-hidden="true"><path/></svg><span>Pause</span></button></header>'+
 '<div class="hn-stage" data-scene="report" data-body="learn" data-review="idle" data-run="idle" data-tone="run" data-lead="pane" data-hit="false" data-stage="-1">'+
  '<div class="hn-console">'+
   '<div class="hn-bar">'+diamond+'<strong>Threat hunt</strong><code class="hn-id">H-0042</code><span class="hn-fic">Fictional</span><span class="hn-slot-in"><span class="hn-slot-ph">file<i> from the report</i></span>'+file('hn-file-in')+'</span><span class="hn-run"><i></i><b></b></span></div>'+
@@ -94,7 +96,7 @@ let inner=
      '</div></div></div>'+
    '</div></div>'+
   '</div></div>'+
-  '<div class="hn-foot"><div class="hn-chain"><div class="hn-chain-h">Attack chain<span>MITRE ATT&amp;CK tactics · one box per technique</span><em class="hn-key" aria-hidden="true">'+[['running','Running'],['clear','No evidence'],['threat','Threat']].map(([k,t])=>'<span><i class="hn-sw" data-kind="'+k+'"></i>'+t+'</span>').join('')+'</em></div><div class="hn-chevs">'+TACTICS.map((t,k)=>'<div class="hn-chev" data-t="'+k+'"><div class="hn-cv"><b>'+t+'</b><small></small></div><div class="hn-boxes">'+TECH.map((x,i)=>x[2]===k?'<i class="hn-box" data-i="'+i+'"></i>':'').join('')+'</div></div>').join('')+'</div></div></div>'+
+  '<div class="hn-foot"><div class="hn-chain"><div class="hn-chain-h">Attack chain<span>MITRE ATT&amp;CK tactics · one box per technique</span><em class="hn-key" aria-hidden="true">'+[['running','Running'],['clear','No evidence'],['lead','Lead'],['threat','Threat']].map(([k,t])=>'<span><i class="hn-sw" data-kind="'+k+'"></i>'+t+'</span>').join('')+'</em></div><div class="hn-chevs">'+TACTICS.map((t,k)=>'<div class="hn-chev" data-t="'+k+'"><div class="hn-cv"><b>'+t+'</b><small></small></div><div class="hn-boxes">'+TECH.map((x,i)=>x[2]===k?'<i class="hn-box" data-i="'+i+'"></i>':'').join('')+'</div></div>').join('')+'</div></div></div>'+
  '</div>'+
  '<div class="hn-human"><div class="hn-dock"><div class="hn-review">'+
   '<div class="hn-rv-h"><span class="hn-avatar"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="13" r="5.200"/><path d="M6.500 27c1.200-5 5-7.400 9.500-7.400s8.300 2.400 9.500 7.400"/><path d="M8.600 14.500v-2a7.400 7.400 0 0 1 14.800 0v2"/><rect x="6.800" y="12.800" width="3" height="5" rx="1.300"/><rect x="22.200" y="12.800" width="3" height="5" rx="1.300"/><path d="M23.700 17.800c0 2.200-2 3.300-4.600 3.400"/></svg></span><div><strong>Analyst review</strong><span class="hn-rv-s"></span></div></div>'+
@@ -110,7 +112,7 @@ let inner=
  '<svg class="hn-cursor" viewBox="0 0 20 22" aria-hidden="true"><path d="M3 2v15l4.200-3.700 2.700 6 2.600-1.200-2.700-5.900H15.500z"/></svg>'+
  '<span class="hn-fly hn-fly-file">'+file()+'</span><span class="hn-fly hn-fly-pill">Threat</span>'+
  '</div>'+
-'<ol class="hn-caps">'+caps.slice(0,3).map(([short,title,note],i)=>'<li><button type="button" aria-label="Play step '+(i+1)+': '+title+'"><span class="hn-bar-p"><i></i></span><span class="hn-num"><b>'+(i+1)+'</b><em>'+short+'</em></span><strong>'+title+'</strong><span class="hn-note">'+note+'</span></button></li>').join('')+'</ol>'
+'<ol class="hn-caps">'+caps.slice(0,3).map(([short,title,note],i)=>'<li><button type="button" aria-label="Play step '+(i+1)+': '+title+'"><span class="hn-bar-p"><i></i></span><span class="hn-num"><b>'+(i+1)+'</b><em>'+short+'</em></span><strong>'+title+'</strong><span class="hn-note">'+note+'</span>'+FOUND[i]+'</button></li>').join('')+'</ol>'
 
 // each marked passage carries its technique ID, drawn by the stylesheet from data-t
 inner=inner.replace(/<u data-k="(\d+)"/g,(m,k)=>m+' data-t="'+TECH[k][0]+'"')

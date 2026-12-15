@@ -18,7 +18,7 @@ const K={hl:[250,900],arm:900,fly:[1050,1800],out:1950,outStep:150,dot:80,plan:4
  cut1:6800,learn:[7350,8000],observe:[9000,9650],check:10500,q1:[10850,11500],r1:12050,q2:[13750,14400],rows:14800,rowStep:320,match:15800,
  cut2:16700,judge:16800,cmpA:[17400,17760],rule:17900,cmpB:[18050,18410],ruleB:18550,look:19750,cmpC:[19950,20550],same:20650,flag:21150,hit:21550,chain:22000,ask:22700,
  cut3:23300,send:[23300,24150],open:23950,trail:24750,trailStep:520,asks:26450,answer:[26900,27700],cur:[28000,28650],press:28950,decide:29100,outcome:29750,end:31000}
-const T=K.trail+2*K.trailStep+450,CUTS=[0,K.cut1,K.cut2,T],MATCH=K.match
+const T=K.trail+2*K.trailStep+450,CUTS=[0,K.cut1,K.cut2,T],MATCH=K.match,LEAD=K.chain+650
 // first 12 characters of each SHA-256: the report's indicator, then the two files. Neither file is the report's; the second is
 // Windows PowerShell's own hash, under another name.
 const IOC='9f2c4e81a7d3',PS='b3e8d1f6c4a0',HASHES=['41d07b3c9e02',PS]
@@ -98,7 +98,8 @@ function paint(){
   if(E>=tLand(i))planned++
   const kind=!landed?'none':!run?'queued':!set?'running':focus?'threat':'clear'
   put(s,'data-kind',kind);put(rows[i],'data-kind',kind==='none'?'queued':kind)
-  put(boxes[i],'data-kind',!landed||E<K.plan+520+i*12?'none':!run?'queued':!boxed?'running':focus?'threat':'clear')
+  // the flagged file ran a hidden, encoded PowerShell command: T1059 (Execution) becomes a lead for a person (amber), not a second threat
+  put(boxes[i],'data-kind',!landed||E<K.plan+520+i*12?'none':!run?'queued':!boxed?'running':focus?'threat':i===2&&E>=LEAD?'lead':'clear')
   put(s,'data-pop',String(landed&&E<tLand(i)+420))
   if(focus)put(rim,'stroke-width',(5+2*Math.sin(Math.PI*seg(K.hit,K.hit+900))).toFixed(2))
   put(rim,'stroke-dashoffset',(RIMLEN*(1-out3(seg(tRun(i),tRun(i)+520)))).toFixed(2))
@@ -120,8 +121,9 @@ function paint(){
  chevs.forEach((c,k)=>{
   const go=E>=tRun(MINE[k][0])
   const done=E>=Math.max(...MINE[k].map(tBox))
-  put(c,'data-kind',done?(k===2?'threat':'clear'):go?'running':'idle')
-  swap(c.querySelector('small'),!go?'':done?(k===2?'1 threat':'No evidence'):'Checking')
+  const lead=k===1&&E>=LEAD
+  put(c,'data-kind',done?(k===2?'threat':lead?'lead':'clear'):go?'running':'idle')
+  swap(c.querySelector('small'),!go?'':done?(k===2?'1 threat':lead?'1 lead':'No evidence'):'Checking')
  })
  // the followed sub-hunt: Learn, Observe, then Check
  const stageNow=E<K.learn[0]-250?-1:E<K.observe[0]-250?0:E<K.check?1:2

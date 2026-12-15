@@ -651,7 +651,9 @@ Assert-FileSizeBudget 'assets\css\experience-page.css' 48
 # carried over rule for rule from the approved preview (lab/port-r11); about 84 KB once stripped.
 # 88 -> 96 (15 Dec 2026): round 12, the Flag step as a log search and the header with the job title first; the old hash
 # comparison's rules are dropped by the port, about 94 KB once stripped.
-Assert-FileSizeBudget 'assets\css\work-hunt.css' 96
+# 96 -> 100 (15 Dec 2026): the research round (findings under each step, the Execution lead, the project label and the second
+# card's result line), about 98 KB once stripped.
+Assert-FileSizeBudget 'assets\css\work-hunt.css' 100
 Assert-FileSizeBudget 'assets\js\work-hunt.js' 18
 Assert-FileSizeBudget 'assets\css\personal-page.css' 32
 # 63 -> 74 (9 Nov 2026): the dark showcase, Nag-bot's Day theme, Finance's dark theme,

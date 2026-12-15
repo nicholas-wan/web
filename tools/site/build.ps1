@@ -1583,7 +1583,8 @@ foreach ($page in $pages) {
     else { $earlyScript = "    <script>$pageTransitionsJs</script>" }
     # Work carries the dark band's state from the top study (15 Dec 2026) on <html>, read by work-hunt.css.
     # data-r4 and data-head="title" (15 Dec 2026, round 12): the job title as the headline, the result under it.
-    $htmlAttributes = if ($slug -eq 'work') { ' data-top="band" data-t2 data-r2 data-r3 data-r4 data-head="title"' } else { '' }
+    # data-r5 (15 Dec 2026, research round): the project label, findings under each step, the second card's result under its name.
+    $htmlAttributes = if ($slug -eq 'work') { ' data-top="band" data-t2 data-r2 data-r3 data-r4 data-r5 data-head="title"' } else { '' }
     $template = @"
 <!DOCTYPE HTML>
 <html lang="en"$htmlAttributes>
