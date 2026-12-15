@@ -7,29 +7,12 @@
 // Ported 15 Dec 2026 from the round 12 prototype (three steps: Plan, Hunt, Flag; the Flag step is a search of process logs).
 const fs = require('fs'); const path = require('path');
 const F=4,N=12
-/* one table of times (ms) */
-// r14 (15 Dec 2026): holds added so each narration line reads at about 3 words a second; see lab/audit-1215
-const K={hl:[250,900],arm:900,fly:[1050,1800],out:1950,outStep:100,dot:80,plan:3500,run:4500,runStep:40,pick:5300,
- cut1:6300,learn:[6850,7500],observe:[8900,9550],check:10800,q1:[11550,12200],r1:12750,q2:[16650,17300],rows:18200,rowStep:320,match:19200,
- cut2:21600,judge:21700,cmpA:[22300,22660],rule:23800,cmpB:[25050,25410],ruleB:25550,look:28800,cmpC:[29000,29600],same:29700,flag:30200,hit:30600,chain:31050,ask:34150,
- cut3:34750,send:[34750,35600],open:35400,trail:36200,trailStep:720,asks:37900,answer:[38350,39150],cur:[39450,40100],press:40400,decide:40550,outcome:41200,end:42450}
-const T=K.trail+2*K.trailStep+450,CUTS=[0,K.cut1,K.cut2,T],MATCH=K.match,LEAD=K.chain+650
 // exact ATT&CK technique IDs and names, in tactic order (owner, 14 Dec 2026: do not dumb it down)
 const TECH=[['T1566','Phishing',0],['T1078','Valid Accounts',0],['T1059','Command and Scripting Interpreter',1],['T1204','User Execution',1],['T1053.005','Scheduled Task',2],['T1547','Boot or Logon Autostart Execution',2],['T1543','Create or Modify System Process',2],['T1082','System Information Discovery',3],['T1057','Process Discovery',3],['T1087','Account Discovery',3],['T1113','Screen Capture',4],['T1115','Clipboard Data',4]]
 // exact ATT&CK tactic names (owner, 14 Dec 2026: keep the exact terms, no plain-word versions)
 const TACTICS=['Initial Access','Execution','Persistence','Discovery','Collection']
-// first 12 characters of each SHA-256: the report's indicator, then the two files. Neither file is the report's; the second is
-// Windows PowerShell's own hash, under another name.
-const IOC='9f2c4e81a7d3',PS='b3e8d1f6c4a0',HASHES=['41d07b3c9e02',PS]
-const PERM=[3,7,0,9,1,10,5,2,11,6,4,8]
 // task, path, how often it runs
 const TASKS=[['App Updater','C:\\IT\\Tools\\','weekly'],['Daily Update','C:\\Users\\Public\\','every 10 min']]
-// vendor-neutral query text: [text, class]. k = keyword, s = string
-// r13 (15 Dec 2026; the owner found task_events -> tasks "not very significant", a rename rather than a second question):
-// the miss asks whether a task was made to run the file, the retry which tasks ran it. Run events name the task and its action, and a
-// task that still runs is logged each time while its creation may have aged out (process starts show only the Scheduler as parent).
-const Q1=[['FROM ','k'],['task_created ',''],['WHERE ','k'],['cmd ',''],['LIKE ','k'],["'%updater.exe%'",'s']],Q2=[['FROM ','k'],['task_runs','c'],[' WHERE ','k'],['action ',''],['LIKE ','k'],["'%updater.exe%'",'s']]
-const hex=(h,cls='')=>'<code class="hn-hex '+cls+'">'+[...h].map(c=>'<i>'+c+'</i>').join('')+'<i>…</i></code>'
 const tick='<svg class="hn-yes" viewBox="0 0 14 14" aria-hidden="true"><path d="M2.500 7.400 5.600 10.400 11.500 3.900"/></svg>'
 const fileIcon='<svg viewBox="0 0 12 14" aria-hidden="true"><path d="M1.500 1h5.600L10.500 4.400V13h-9z" fill="none" stroke="currentColor" stroke-width="1.300" stroke-linejoin="round"/><path d="M7 1v3.600h3.500" fill="none" stroke="currentColor" stroke-width="1.300" stroke-linejoin="round"/></svg>'
 const file=(extra='')=>'<span class="hn-file '+extra+'">'+fileIcon+'<b>updater.exe</b></span>'
@@ -53,21 +36,21 @@ for(let i=0;i<N;i++){
 svg+='</svg>'
 
 const caps=[
- ['Plan','One report, 12 sub-hunts','The AI maps a threat report to 12 MITRE ATT&CK techniques, one sub-hunt each.','I led the context engineering that lets our on-premises AI read these reports.'],
- ['Hunt','Query, miss, query again','Each sub-hunt writes its own query. Zero rows isn’t an all-clear, so it checks what still runs.','I tested hunts like this with mock attacks (red-teaming).'],
- ['Flag','The AI flags a threat','A name isn’t proof, so the AI counts where each file runs, then reads what it really is.','I set the product direction: show evidence, route uncertain findings to a person.'],
- ['Review','An analyst decides next','The verdict arrives with its evidence. The analyst adds what the AI couldn’t see, then decides.','I designed this guardrail: a person makes the final call.']]
+ ['Plan','One report, 12 sub-hunts','The AI maps a threat report to 12 MITRE ATT&CK techniques, one sub-hunt each.'],
+ ['Hunt','Find the tasks that still run','The creation logs show nothing. A second query finds two tasks that still run the file.'],
+ ['Flag','The AI flags renamed PowerShell','One host runs a different updater.exe. Its built-in name reveals PowerShell.']]
 // what each step found, as a record readable without watching (band5, 15 Dec 2026, after Dropzone's hunt record)
-const FOUND=['<span class="hn-found" data-s="Plan"><i>1 report</i><b aria-hidden="true">→</b><i>12 sub-hunts</i></span>','<span class="hn-found" data-s="Hunt"><i>0 created</i><b aria-hidden="true">→</b><i>2 still running</i></span>','<span class="hn-found" data-s="Flag"><i>1 of 2,400 hosts</i><b aria-hidden="true">·</b><i class="hn-fd-t">PowerShell, renamed</i></span>']
-const TRAIL=[['Report','attackers schedule <code>updater.exe</code>'],['Query','2 scheduled tasks launch it'],['Evidence','<span class="hn-segs"><i>1 of 2,400 hosts</i><i>PowerShell, renamed</i></span>']]
+const FOUND=['<span class="hn-found" data-s="Plan"><i>1 report</i><b aria-hidden="true">→</b><i>12 sub-hunts</i></span>','<span class="hn-found" data-s="Hunt"><i>0 creation events</i><b aria-hidden="true">→</b><i>2 tasks running</i></span>','<span class="hn-found" data-s="Flag"><i>1 of 2,400 hosts</i><b aria-hidden="true">·</b><i class="hn-fd-t">PowerShell, renamed</i></span>']
+const QUESTIONS=['Which file is scheduled?','Which tasks run it?','Which file is out of place?']
+const TRAIL=[['Report','Attackers schedule <code>updater.exe</code>'],['Query','2 scheduled tasks launch it'],['Evidence','<span class="hn-segs"><i>1 of 2,400 hosts</i><i>PowerShell, renamed</i></span>']]
 let inner=
-'<header class="hn-top"><div><span class="hn-eyebrow">Fictional example<i> · <span>simplified view, </span>not real data</i></span><strong>Follow one file through a threat hunt</strong><span class="hn-sub"><span>A threat hunt searches for attackers who may already be inside a network.</span><span>The AI flagged the threat. A person decided what to do next.</span></span></div><button type="button" class="hn-ctrl"><svg viewBox="0 0 16 16" aria-hidden="true"><path/></svg><span>Pause</span></button></header>'+
+'<header class="hn-top"><div><span class="hn-eyebrow">Fictional example<i> · <span>simplified view, </span>not real data</i></span><strong>Follow one file through a threat hunt</strong><span class="hn-sub"><span>A threat hunt searches for attackers who may already be inside a network.</span></span></div><div class="hn-player" hidden><button type="button" class="hn-ctrl"><svg viewBox="0 0 16 16" aria-hidden="true"><path/></svg><span>Pause</span></button><input class="hn-seek" type="range" min="0" step="10" aria-label="Seek through the hunt"><span class="hn-time"></span></div></header>'+
 '<div class="hn-stage" data-scene="report" data-body="learn" data-review="idle" data-run="idle" data-tone="run" data-lead="pane" data-hit="false" data-stage="-1">'+
  '<div class="hn-console">'+
   '<div class="hn-bar">'+diamond+'<strong>Threat hunt</strong><code class="hn-id">H-0042</code><span class="hn-fic">Fictional</span><span class="hn-slot-in"><span class="hn-slot-ph">file<i> from the report</i></span>'+file('hn-file-in')+'</span><span class="hn-run"><i></i><b></b></span></div>'+
   '<div class="hn-rail"><div class="hn-scope"><div class="hn-dialbox">'+svg+'<span class="hn-trk" aria-hidden="true"><i>Check</i><i>Observe</i><i>Learn</i></span></div><div class="hn-read"><strong></strong><span></span></div></div></div>'+
   '<div class="hn-main"><div class="hn-pane">'+
-   '<div class="hn-scene hn-sc-report"><div class="hn-doc"><div class="hn-doc-h">'+I.doc+'<b>Threat intelligence report</b></div><div class="hn-doc-b"><div class="hn-paper"><div class="hn-ph"><i></i><i></i></div>'+
+   '<div class="hn-scene hn-sc-report"><div class="hn-doc"><div class="hn-doc-h">'+I.doc+'<b>Threat intelligence report</b></div><div class="hn-doc-b"><div class="hn-paper"><div class="hn-ph"><strong>Scheduled execution</strong><span>Report excerpt</span></div>'+
     '<div class="hn-ln" aria-hidden="true" style="--w:86%"><u data-k="0" style="--l:6%;--s:30%"></u><u data-k="1" style="--l:52%;--s:34%"></u></div>'+
     '<div class="hn-ln" aria-hidden="true" style="--w:100%"><u data-k="2" style="--l:30%;--s:38%"></u></div>'+
     '<p class="hn-quote">…the attackers <mark data-k="4">schedule this file to run later:</mark><i class="hn-qtag" aria-hidden="true">T1053.005</i> '+file('hn-file-src')+'<code class="hn-ioc">SHA-256 9f2c4e81a7d3…</code></p>'+
@@ -81,9 +64,9 @@ let inner=
    '<div class="hn-scene hn-sc-card"><div class="hn-card">'+
     '<div class="hn-card-h"><code>T1053.005</code><b>Scheduled Task</b><span class="hn-tac">Persistence</span><em class="hn-pill"></em></div>'+
     '<ol class="hn-lock">'+
-     '<li><span class="hn-step"><i class="hn-n" aria-hidden="true">1</i><b>Learn</b></span><p data-l="Learn"><span>Hypothesis: a scheduled task relaunches it.</span></p></li>'+
-     '<li><span class="hn-step"><i class="hn-n" aria-hidden="true">2</i><b>Observe</b></span><p data-l="Observe"><span>Baseline: IT-signed copy. <i>Others suspect.</i></span></p></li>'+
-     '<li><span class="hn-step"><i class="hn-n" aria-hidden="true">3</i><b>Check</b></span><p class="hn-say" data-l="Check"></p></li>'+
+     '<li><span class="hn-step"><i class="hn-n" aria-hidden="true"></i><b>Learn</b></span><p data-l="Learn"><span>Hypothesis: a scheduled task relaunches it.</span></p></li>'+
+     '<li><span class="hn-step"><i class="hn-n" aria-hidden="true"></i><b>Observe</b></span><p data-l="Observe"><span>Baseline: IT-signed copy. <i>Others suspect.</i></span></p></li>'+
+     '<li><span class="hn-step"><i class="hn-n" aria-hidden="true"></i><b>Check</b></span><p class="hn-say" data-l="Check"></p></li>'+
     '</ol>'+
     '<div class="hn-body">'+
      '<div class="hn-view hn-learn"><div class="hn-src"><span class="hn-cap">'+I.quote+'From the report</span><p>“…the attackers <b>schedule this file to run later</b>”</p></div><div class="hn-learn-f">'+file('hn-file-learn')+'<code>runs on a schedule</code><small>'+I.book+'Technique runbook loaded: Scheduled Task</small></div></div>'+
@@ -104,23 +87,20 @@ let inner=
  '</div>'+
  '<div class="hn-human"><div class="hn-dock"><div class="hn-review">'+
   '<div class="hn-rv-h"><span class="hn-avatar"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="13" r="5.200"/><path d="M6.500 27c1.200-5 5-7.400 9.500-7.400s8.300 2.400 9.500 7.400"/><path d="M8.600 14.500v-2a7.400 7.400 0 0 1 14.800 0v2"/><rect x="6.800" y="12.800" width="3" height="5" rx="1.300"/><rect x="22.200" y="12.800" width="3" height="5" rx="1.300"/><path d="M23.700 17.800c0 2.200-2 3.300-4.600 3.400"/></svg></span><div><strong>Analyst review</strong><span class="hn-rv-s"></span></div></div>'+
-  '<div class="hn-fold hn-fold-idle"><div><p class="hn-idle">The AI flags threats.<br>A person decides what happens next.</p></div></div>'+
-  '<div class="hn-fold hn-fold-body"><div>'+
-   '<div class="hn-find"><div class="hn-find-b"><b>Daily Update</b>'+file('hn-file-find')+'</div><div class="hn-find-h"><em class="hn-tag"><i>AI verdict</i>Threat</em><i class="hn-chip hn-chip-rv"><span></span></i></div></div>'+
-   '<div class="hn-trail-h">Why the AI flagged it</div>'+
-   '<ol class="hn-trail">'+TRAIL.map(([a,b])=>'<li><i>'+tick+'</i><span><b>'+a+'</b>'+b+'</span></li>').join('')+'</ol>'+
-   '<dl class="hn-qa"><div class="hn-q"><dt>AI asks</dt><dd>Is this an approved change?</dd></div><div class="hn-a"><dt>Analyst</dt><dd><span class="hn-ans"></span><i class="hn-caret"></i></dd></div></dl>'+
-   '<div class="hn-acts"><button type="button" class="hn-act hn-pass" tabindex="-1">No action</button><button type="button" class="hn-act hn-go" tabindex="-1">'+tick+'<span></span></button></div>'+
-  '</div></div>'+
+  '<div class="hn-record"><div class="hn-verdict"><p class="hn-idle">The AI flags threats.<br>A person decides what happens next.</p>'+
+   '<div class="hn-find"><div class="hn-find-b"><b>Daily Update</b>'+file('hn-file-find')+'</div><div class="hn-find-h"><em class="hn-tag"><i>AI verdict</i>Threat</em><i class="hn-chip hn-chip-rv"><span>Review requested</span></i></div></div></div>'+
+   '<div class="hn-trail-h"><span>Evidence trail</span><span>Why the AI flagged it</span></div>'+
+   '<ol class="hn-trail">'+TRAIL.map(([a,b],k)=>'<li><i>'+tick+'</i><span><b>'+a+'</b><button type="button" class="hn-back" disabled></button><span class="hn-fact"><span>'+QUESTIONS[k]+'</span><span>'+b+'</span></span></span></li>').join('')+'</ol>'+
+   '<div class="hn-acts"><button type="button" class="hn-act hn-pass" disabled>No action</button><button type="button" class="hn-act hn-go" disabled>Investigate</button></div>'+
+  '</div>'+
  '</div></div></div>'+
- '<svg class="hn-cursor" viewBox="0 0 20 22" aria-hidden="true"><path d="M3 2v15l4.200-3.700 2.700 6 2.600-1.200-2.700-5.900H15.500z"/></svg>'+
  '<span class="hn-fly hn-fly-file">'+file()+'</span><span class="hn-fly hn-fly-pill">Threat</span>'+
  '</div>'+
-'<ol class="hn-caps">'+caps.slice(0,3).map(([short,title,note],i)=>'<li><button type="button" aria-label="Play step '+(i+1)+': '+title+'"><span class="hn-bar-p"><i></i></span><span class="hn-num"><b>'+(i+1)+'</b><em>'+short+'</em></span><strong>'+title+'</strong><span class="hn-note">'+note+'</span>'+FOUND[i]+'</button></li>').join('')+'</ol>'
+'<ol class="hn-caps">'+caps.map(([short,title,note],i)=>'<li><button type="button" aria-label="Play step '+(i+1)+': '+title+'"><span class="hn-bar-p"><i></i></span><span class="hn-num"><b>'+(i+1)+'</b><em>'+short+'</em><span class="hn-start"></span></span><strong>'+title+'</strong><span class="hn-note">'+note+'</span>'+FOUND[i]+'</button></li>').join('')+'</ol>'
 
 // each marked passage carries its technique ID, drawn by the stylesheet from data-t
 inner=inner.replace(/<u data-k="(\d+)"/g,(m,k)=>m+' data-t="'+TECH[k][0]+'"')
-const LABEL='Fictional threat hunt: one file followed from a report, to the AI’s flag, to an analyst’s decision';
+const LABEL='Fictional threat hunt: one file followed from a report, to the AI’s flag, to analyst review';
 const START='<!-- work-hunt:start -->',STOP='<!-- work-hunt:end -->';
 const section=START+'<section class="hunt" aria-label="'+LABEL+'">'+inner+'</section>'+STOP;
 if(/[\r\n]/.test(section))throw new Error('the walkthrough markup must stay on one line');

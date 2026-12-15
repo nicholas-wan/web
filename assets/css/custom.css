@@ -9955,6 +9955,239 @@ html .page-projects :is(a, button):focus-visible { outline-color:#5fe0d2; }
   .page-experience .case-study--internship .case-study__company-place::before { content: none; }
   .page-experience .case-study--internship .case-study__company-place { display: block; }
 }
+
+/* Work below the walkthrough. The two columns share a rule and a single chart area. */
+.page-experience #main #cloud-analytics {
+  background: #fff;
+  border-color: #d6e3e2;
+}
+.page-experience #main #cloud-analytics h2 {
+  margin-bottom: 0;
+  letter-spacing: -.028em;
+}
+.page-experience #cloud-analytics .case-study__lede { color: #435861; }
+.page-experience #cloud-analytics .case-study__result strong {
+  border: 0;
+  padding: 0;
+  font-size: max(16px,1.12rem);
+}
+.page-experience #cloud-analytics .anomaly-peek__chip {
+  transition: background-color .22s, color .22s;
+  color: #455c61 !important;
+}
+.page-experience #main #cloud-analytics .anomaly-card__note { color: #304b50; }
+.page-experience #cloud-analytics .anomaly-peek__chip[aria-pressed=true] {
+  background: #daf3ef;
+  color: #005b55 !important;
+}
+.page-experience #cloud-analytics .anomaly-play svg { background: #d9f1ed; }
+@media (min-width:981px) {
+  .page-experience #main #cloud-analytics {
+    grid-template-columns: minmax(0, .98fr) minmax(0, 1.12fr);
+    padding: 0;
+    gap: 0;
+    background: linear-gradient(to right, #fff 46.66%, #f1f9f8 46.66%);
+  }
+  .page-experience #main #cloud-analytics :is(.case-study__company-context, .work-identity > header, .case-study__lede, .case-study__tags, .cd-result) {
+    padding-inline: clamp(1.5rem, 2.7vw, 2.5rem);
+  }
+  .page-experience #cloud-analytics .case-study__company-context { padding-top: 2rem; }
+  .page-experience #cloud-analytics .case-study__tags { padding-bottom: 2rem; }
+  .page-experience #cloud-analytics .detection-examples {
+    padding: 1.25rem clamp(1.3rem, 2.1vw, 2.1rem) 1.5rem;
+    align-self: stretch;
+    border-left: 1px solid #dce9e7;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .page-experience #cloud-analytics .anomaly-peek__chip[aria-pressed=true] {
+    background: #fff;
+    box-shadow: inset 0 -2px #85c2bb, 0 1px 4px #0850480b;
+  }
+}
+@media (max-width:980px) {
+  .page-experience #main #cloud-analytics .case-study__result {
+    margin: .6rem 0 .25rem;
+    padding-top: .25rem;
+    border-top: 1px solid #deeae8;
+  }
+  .page-experience #main #cloud-analytics .anomaly-peek { margin: 0 0 .85rem; }
+  .page-experience #main #cloud-analytics .case-study__lede {
+    margin-top: 0;
+    padding-top: 1.1rem;
+    border-top: 1px solid #deeae8;
+  }
+  .page-experience #main #cloud-analytics .case-study__company-context { margin-bottom: .35rem; }
+}
+
+/* Employer, contribution and interactive example stay together in each row. */
+.page-experience .internship-group { margin-top: 1.55rem; }
+.page-experience .internship-group__label {
+  position: relative;
+  margin: .25rem 0 1.25rem;
+  font-size: clamp(1.45rem, 2.15vw, 1.95rem);
+}
+.page-experience .internship-group__label small {
+  position: absolute;
+  right: 0;
+  bottom: .25rem;
+  font: 700 max(var(--text-floor), .9rem)/1.3 var(--font-display);
+  color: #526a71;
+  letter-spacing: .035em;
+}
+.page-experience #main .internship-group__grid {
+  --edge: clamp(1.25rem, 2.1vw, 2rem);
+  background: #fff;
+  padding: 0;
+  border-color: #d6e3e2;
+}
+.page-experience .internship-group__grid .case-study--internship {
+  padding: 0;
+  column-gap: var(--edge);
+  grid-template-columns: minmax(16rem, 28%) minmax(0,1fr);
+}
+.page-experience .internship-group__grid .case-study__company {
+  grid-template-columns: 4rem minmax(0, 1fr);
+  padding: 1.65rem 1rem 1.65rem var(--edge);
+  align-self: stretch;
+  background: #f2f8f7;
+  border-right: 1px solid #e1ebe9;
+  align-items: center;
+}
+.page-experience .case-study--internship:first-child .case-study__company { border-radius: .7rem 0 0; }
+.page-experience .case-study--internship:last-child .case-study__company { border-radius: 0 0 0 .7rem; }
+.page-experience .case-study--internship .case-study__company-meta { color: #526871; }
+.page-experience .case-study--internship .case-study__company-role { color: #334d58; }
+.page-experience .case-study--internship .internship-entry__body {
+  margin: 0;
+  padding: 1.65rem var(--edge) 1.65rem 0;
+}
+.page-experience .case-study--internship .case-study__lede { max-width: 63ch; color: #40555d; }
+.page-experience .case-study--internship .case-study__lede strong {
+  font: 700 1.06em/1 var(--font-display);
+  color: #00685e;
+}
+.page-experience .case-study--internship h2 { color: #172e37 !important; font-size: 1.14rem; }
+.page-experience #main .case-study--internship .internship-demo-peek__chip {
+  background: #f8fbfb;
+  box-shadow: inset 0 0 0 1px #aac8c6, 0 2px 3px #0a303110;
+  border-color: #cbdedb;
+}
+.page-experience #main .case-study--internship .internship-demo-peek__chip:is(:hover,[aria-expanded=true]) {
+  background: #ebf8f6;
+  border-color: #3a9e94;
+}
+@media (max-width: 736px) {
+  .page-experience .internship-group { margin-top: 1.1rem; }
+  .page-experience #main .internship-group__grid { --edge: 1.05rem; }
+  .page-experience .internship-group__grid .case-study--internship {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: .9rem;
+  }
+  .page-experience .internship-group__grid .case-study--internship .case-study__company {
+    grid-template-columns: 3.85rem minmax(0,1fr);
+    padding: 1.05rem var(--edge) .85rem;
+    border: none;
+    border-radius: 0;
+  }
+  .page-experience .internship-group__grid .case-study--internship:first-child .case-study__company { border-radius: .7rem .7rem 0 0; }
+  .page-experience .case-study--internship .internship-entry__body { padding: 0 var(--edge) 1.25rem; }
+  .page-experience .case-study--internship .case-study__company-meta { margin-top: .38rem; }
+  .page-experience #main .case-study--internship .internship-demo-hint { margin-top: .85rem; }
+}
+
+/* One disclosure for the three older projects. */
+.page-experience #main > .earlier-work {
+  background: #0c1726;
+  border-color: #1c3043;
+  color: white;
+  margin-bottom: 2.25rem;
+  scroll-margin-top: 1.5rem;
+}
+.page-experience .earlier-work summary { gap: 1.2rem; padding: 1.55rem 1.8rem; }
+.page-experience .earlier-work summary strong { color: #f3f8fc; font-size: 1.2rem; }
+.page-experience .earlier-work summary small { color: #b5c7d6; font: 400 max(var(--text-floor),.9rem)/1.4 Raleway, sans-serif; }
+.page-experience .earlier-work summary .icon {
+  display: grid;
+  place-items: center;
+  border: 1px solid #47586b;
+  color: #6be0ce;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  flex: none;
+}
+.page-experience .earlier-work summary:hover .icon { background: #192f43; }
+.project-samples { margin-left: auto; display: flex; gap: clamp(1rem, 2.6vw, 2.8rem); }
+.project-samples > span { display: flex; align-items: center; gap: .7rem; }
+.project-samples b { font: 700 .92rem/1.2 var(--font-display); letter-spacing: 0; color: #e6edf5; }
+.project-samples img { width: 3.9rem; height: 2.25rem; border-radius: 5px; object-fit: contain; background: #070c12; border: 1px solid #ffffff40; }
+.page-experience .earlier-work__grid { gap: 1.2rem; padding: 0 1.8rem 1.8rem; }
+.page-experience .earlier-work__grid article {
+  border: 1px solid #2c4051;
+  background: #142335;
+  box-shadow: none;
+}
+.page-experience .earlier-work__grid article:hover { border-color: #439088; }
+.page-experience .earlier-project-card__image img { object-fit: contain; background: #070c12; }
+.page-experience .earlier-project-card__body { padding: 1.1rem 1.15rem .65rem; }
+.page-experience .earlier-project-card__body > span {
+  font-family: var(--font-display);
+  color: #95acbd;
+}
+.page-experience .earlier-work__grid h3 {
+  font: 700 1.15rem/1.2 var(--font-display);
+  text-transform: none;
+  color: #fff !important;
+  letter-spacing: 0;
+}
+.page-experience .earlier-work__grid p { font-family: Raleway,sans-serif; color: #d1dce3; margin-bottom: .35rem; }
+.page-experience .earlier-project-card__body > a { color: #76e6d8; font-size: max(var(--text-floor),.88rem); }
+.page-experience .earlier-project-card__body > a:hover { color: #fff !important; }
+.page-experience .earlier-work[open] .project-samples { visibility: hidden; }
+@media (max-width: 1080px) {
+  .project-samples b { display: none; }
+  .project-samples { gap: .4rem; }
+}
+@media (max-width: 736px) {
+  .page-experience .earlier-work summary { padding: 1.15rem; gap: .75rem; }
+  .page-experience .earlier-work__grid { grid-template-columns: 1fr; gap: .8rem; padding: 0 1rem 1rem; }
+  .page-experience .earlier-work__grid article { display: grid; grid-template-columns: 34% minmax(0,1fr); align-items: start; }
+  .page-experience .earlier-work__grid .earlier-project-card__image { margin: .95rem 0 0 .9rem; width: calc(100% - .9rem); border-radius: .4rem; }
+  .page-experience .earlier-project-card__body { padding: .85rem .9rem .2rem; }
+  .page-experience .earlier-work__grid p { font-size: max(var(--text-floor),.9rem); margin-bottom: 0; }
+}
+@media (max-width: 500px) {
+  .page-experience .earlier-work summary { display: grid; grid-template-columns: 1fr auto; padding: 1rem; row-gap: 0; }
+  .project-samples { grid-column: 1 / -1; grid-row: 2; margin: .75rem 0 0; gap: .6rem; overflow: clip; align-items: start; }
+  .project-samples > span { flex: 1; min-width: 0; }
+  .project-samples img { width: 100%; height: auto; aspect-ratio: 16 / 9; }
+  .page-experience .earlier-work[open] .project-samples { block-size: 0; margin-top: 0; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  @supports (interpolate-size: allow-keywords) {
+    /* Fold away the thumbnail row on the same curve as the list. Removing
+       its height at once made the panel jump backwards before it grew. */
+    .earlier-work { --fold: 360ms cubic-bezier(.2,0,0,1); }
+    .earlier-work .project-samples {
+      interpolate-size: allow-keywords;
+      transition: block-size var(--fold), margin-top var(--fold);
+    }
+    .earlier-work::details-content {
+      interpolate-size: allow-keywords;
+      block-size: 0;
+      overflow: clip;
+      transition: block-size var(--fold), content-visibility 360ms allow-discrete;
+    }
+    .earlier-work[open]::details-content { block-size: auto; }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-experience .earlier-work summary .icon { transition: none; }
+}
+
 /* Route bundle: experience-internships:end */
 
 @media(max-width:736px) {

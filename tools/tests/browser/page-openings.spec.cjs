@@ -127,3 +127,36 @@ test('section and journal pagers tint only the destination on hover', async ({ p
     }
   }
 });
+
+test('Earlier projects expands and closes without a backwards jump on phones', async ({ page }) => {
+  await page.setViewportSize({width: 390, height: 844});
+  await page.emulateMedia({reducedMotion: 'no-preference'});
+  await page.goto('/work#earlier-projects');
+  await page.evaluate(() => document.fonts.ready);
+  const details = page.locator('details.earlier-work');
+  await expect(details.locator('.project-samples')).toBeVisible();
+  await details.evaluate(el => Promise.all([...el.querySelectorAll('img')].map(img => {
+    img.loading = 'eager';
+    return img.decode();
+  })));
+  for (const opening of [true, false]) {
+    const heights = await details.evaluate(async el => {
+      const samples = [el.offsetHeight];
+      el.querySelector('summary').click();
+      const start = performance.now();
+      do {
+        await new Promise(requestAnimationFrame);
+        samples.push(el.offsetHeight);
+      } while (performance.now() - start < 460);
+      return samples;
+    });
+    const sign = opening ? 1 : -1;
+    expect(sign * (heights.at(-1) - heights[0])).toBeGreaterThan(300);
+    expect(heights.slice(1).every((h, i) => sign * (h - heights[i]) >= -1), heights.join(', ')).toBe(true);
+  }
+  await page.emulateMedia({reducedMotion: 'reduce'});
+  await details.locator('summary').press('Enter');
+  await expect(details.locator('.earlier-project-card')).toHaveCount(3);
+  await expect(details.locator('.earlier-project-card').last()).toBeVisible();
+  expect(await details.evaluate(el => el.getAnimations({subtree: true}).filter(a => a.transitionProperty).length)).toBe(0);
+});

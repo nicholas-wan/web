@@ -35,23 +35,29 @@
     var svg = el('svg', { 'aria-hidden': 'true', focusable: 'false' }, host);
     var clipId = 'peek-clip-' + Math.random().toString(36).slice(2, 8);
     var clipRect = el('rect', {}, el('clipPath', { id: clipId }, el('defs', {}, svg)));
+    var key = el('g', { class: 'peek-key' }, svg);
+    el('rect', { x: 0, y: -8, width: 14, height: 8, rx: 2, class: 'peek-band' }, key);
+    el('text', { x: 20, y: 0 }, key).textContent = 'Expected range';
+    el('circle', { cx: 124, cy: -4, r: 4, fill: '#bb5d0d' }, key);
+    el('text', { x: 134, y: 0 }, key).textContent = 'Outlier';
     var axis = el('line', { class: 'peek-axis' }, svg);
     var slide = el('g', {}, el('g', { 'clip-path': 'url(#' + clipId + ')' }, svg));
     var band = el('path', { class: 'peek-band' }, slide);
     var mid = el('path', { class: 'peek-mid' }, slide);
     var line = el('path', { class: 'peek-line' }, slide);
     var flags = el('g', {}, slide);
-    var W = 0, H = 130, N = 60, dx = 0, pad = { top: 20, right: 6, bottom: 16, left: 6 };
+    var W = 0, H = 130, N = 60, dx = 0, pad = { top: 20, right: 6, bottom: 30, left: 6 };
     var t0 = 0, phase = 0, reveal = 0, STEP = 900;
     function y(v) { return pad.top + (H - pad.top - pad.bottom) * (1 - v / MAX); }
     function x(i) { return pad.left + i * dx; }
     function layout() {
       W = Math.round(host.clientWidth) || 300;
+      key.setAttribute('transform', 'translate('+Math.max(0,(W - 174)/2)+' 126)');
       N = Math.max(30, Math.round(W / 6.5));
       dx = (W - pad.left - pad.right) / (N - 1);
       svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.setAttribute('width', W); svg.setAttribute('height', H);
       clipRect.setAttribute('x', pad.left); clipRect.setAttribute('y', 0);
-      clipRect.setAttribute('width', (W - pad.left - pad.right) * reveal); clipRect.setAttribute('height', H);
+      clipRect.setAttribute('width', (W - pad.left - pad.right) * ease(reveal)); clipRect.setAttribute('height', H);
       axis.setAttribute('x1', pad.left); axis.setAttribute('x2', W - pad.right);
       axis.setAttribute('y1', H - pad.bottom + 0.5); axis.setAttribute('y2', H - pad.bottom + 0.5);
       draw();
@@ -89,8 +95,8 @@
       },
       tick: function (dt) {
         if (reveal < 1) {
-          reveal = Math.min(1, reveal + dt / 820);
-          clipRect.setAttribute('width', (W - pad.left - pad.right) * reveal);
+          reveal = Math.min(1, reveal + dt / 1250);
+          clipRect.setAttribute('width', (W - pad.left - pad.right) * ease(reveal));
           return;
         }
         phase += dt / STEP;
@@ -166,20 +172,23 @@
     }
     function render(withPackets) {
       if (withPackets && gt >= nextPacket) {
-        var e = EDGES[Math.floor(Math.random() * EDGES.length)];
-        live.push({ e: Math.random() < 0.5 ? e : [e[1], e[0]], start: gt });
+        var e = EDGES[(Math.floor(gt / 420) * 5) % EDGES.length];
+        live.push({ e: Math.floor(gt / 420) % 2 ? e : [e[1], e[0]], start: gt });
         nextPacket = gt + 420;
       }
       live = live.filter(function (p) { return gt - p.start < 1100; });
       packets.forEach(function (c, k) {
+        // Keep ordinary traffic quiet while the unusual link travels.
         var p = withPackets && live[k];
+        c.style.opacity = (0.26 + 0.74 * ease(clamp((gt % CYCLE - GROW - TRAVEL) / 600))).toFixed(2);
         if (!p) { c.setAttribute('visibility', 'hidden'); return; }
         var q = lerp(pts[p.e[0]], pts[p.e[1]], ease((gt - p.start) / 1100));
         c.setAttribute('cx', q.x.toFixed(1)); c.setAttribute('cy', q.y.toFixed(1)); c.setAttribute('visibility', 'visible');
       });
       var c = gt % CYCLE, pick = Math.floor(gt / CYCLE) % ODD.length, pair = ODD[pick], bd = bends[pick];
       var a = pts[pair[0]], b = pts[pair[1]];
-      var fade = c > HOLD ? Math.max(0, 1 - (c - HOLD) / FADE) : 1;
+      var fade = c > HOLD ? 1 - ease(clamp((c - HOLD) / FADE)) : 1;
+      edgeEls.forEach(function (edge) { edge.style.opacity = (1 - 0.6 * fade * ease(clamp(c / GROW))).toFixed(2); });
       // Grow along the bow: the first part of the curve, cut at f.
       var f = ease(Math.min(1, c / GROW)), end = bez(a, bd.k, b, f), kf = lerp(a, bd.k, f);
       odd.setAttribute('d', 'M' + a.x.toFixed(1) + ' ' + a.y.toFixed(1) + 'Q' + kf.x.toFixed(1) + ' ' + kf.y.toFixed(1) + ' ' + end.x.toFixed(1) + ' ' + end.y.toFixed(1));
@@ -198,7 +207,7 @@
       nodeEls.forEach(function (n, k) { n.classList.toggle('is-odd', k === pair[1] && c > GROW + TRAVEL && fade > 0); });
       label.setAttribute('x', bd.lab.x.toFixed(1));
       label.setAttribute('y', bd.lab.y.toFixed(1));
-      label.style.opacity = (c > GROW ? fade : 0).toFixed(3);
+      label.style.opacity = (ease(clamp((c - GROW) / 300)) * fade).toFixed(3);
     }
     return {
       layout: layout,
@@ -219,6 +228,8 @@
   function dash(node, f) { node.setAttribute('stroke-dashoffset', (1 - f).toFixed(3)); node.setAttribute('visibility', f > 0 ? 'visible' : 'hidden'); }
   function drawable(node) { node.setAttribute('pathLength', 1); node.setAttribute('stroke-dasharray', '1 1'); return node; }
   function createSite(host) {
+    var caption = host.parentElement.querySelector('.anomaly-card__note');
+    var prompt = caption.textContent;
     var svg = el('svg', { 'aria-hidden': 'true', focusable: 'false' }, host);
 
     var depthId='depth-'+Math.random().toString(36).slice(2,8), defs=el('defs',{},svg);
@@ -346,13 +357,17 @@
     }
     function render() {
       var c = reduce ? DUR : t % LOOP;
-      var split = ease(clamp((c-200)/950));
+      var note = c >= 3450 && c < 9500 ? 'A hyphen replaces a dot. The logo changes, too.' : prompt;
+      if (caption.textContent !== note) caption.textContent = note;
+      var split = ease(clamp((c-250)/1050));
       var clear = reduce ? 1 : 1-ease(clamp((c-9500)/500));
-      // One anchored reference; a copy pulls away once, then comparison is stationary.
-      real.g.setAttribute('transform','translate('+x0+' 0)');
-      real.g.style.opacity='1';
-      fake.g.setAttribute('transform','translate('+(x0+(x1-x0)*split).toFixed(2)+' 0)');
-      fake.g.style.opacity=(clamp(c/200)*clear).toFixed(3);
+      // Start as one centred window. Keep it still until the copy separates,
+      // then hold both addresses in place through the comparison.
+      var mid = (x0 + x1) / 2, spread = split * clear;
+      real.g.setAttribute('transform','translate('+lerpX(x0)+' 0)');
+      fake.g.setAttribute('transform','translate('+lerpX(x1)+' 0)');
+      fake.g.style.opacity=(clamp(split * 3)*clear).toFixed(3);
+      function lerpX(end) { return (mid + (end - mid) * spread).toFixed(2); }
       // Attention follows corresponding punctuation, making the substitution legible.
       var address=ease(clamp((c-1450)/450));
       var relation=ease(clamp((c-1650)/650));

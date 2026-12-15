@@ -65,7 +65,7 @@ test('the walkthrough pauses off screen and in a short window still plays',async
  await expect.poll(()=>progress(page)).not.toBe(short);
 });
 
-for(const width of [1920,1366,1024,768,390,320]){
+for(const width of [1920,1366,1024,890,768,390,320]){
  test('the walkthrough keeps one height and stays inside the page through the whole run at '+width,async({page})=>{
   await open(page,width,900);
   const sizes=new Set();
@@ -74,7 +74,7 @@ for(const width of [1920,1366,1024,768,390,320]){
    await page.waitForTimeout(60);
    const m=await hunt(page).evaluate(el=>{
     const stage=el.querySelector('.hn-stage').getBoundingClientRect(),pane=el.querySelector('.hn-pane').getBoundingClientRect();
-    const spill=[...el.querySelectorAll('.hn-scene')].filter(s=>getComputedStyle(s).opacity>.5).map(s=>Math.round(s.getBoundingClientRect().bottom-pane.bottom)).filter(n=>n>1);
+    const spill=[...el.querySelectorAll('.hn-scene,.hn-learn-f,.hn-res,.hn-ask,.hn-plan li')].filter(s=>s.checkVisibility({opacityProperty:true})).map(s=>Math.round(s.getBoundingClientRect().bottom-pane.bottom)).filter(n=>n>1);
     const small=[...el.querySelectorAll('*')].filter(e=>e.children.length===0&&e.textContent.trim()&&e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden'&&+getComputedStyle(e).opacity>.1&&parseFloat(getComputedStyle(e).fontSize)<12).map(e=>e.className+' '+getComputedStyle(e).fontSize);
     return {h:Math.round(el.getBoundingClientRect().height),stage:Math.round(stage.height),over:document.documentElement.scrollWidth-innerWidth,spill,small:innerWidth<=736?small:[]};
    });
@@ -127,4 +127,56 @@ test('without scripts the walkthrough shows its opening frame and no dead contro
  await expect(hunt(page).locator('.hn-caps li')).toHaveCount(3);
  await expect(hunt(page).locator('.hn-ctrl')).toBeHidden();
  await context.close();
+});
+
+test('seeking holds a finding and each evidence time goes back to its source',async({page})=>{
+ await open(page,1366,900);
+ const movie=hunt(page), slider=movie.locator('.hn-seek'),links=movie.locator('.hn-back');
+ const scrub=ms=>slider.evaluate((el,v)=>{el.value=v;el.dispatchEvent(new Event('input'))},ms);
+ await scrub(14000);
+ await expect(movie.locator('.hn-time')).toHaveText('0:14 / 0:38');
+ await expect(movie.locator('.hn-ctrl')).toHaveText('Play');
+ await expect(movie.locator('.hn-run i')).toHaveCSS('animation-play-state','paused');
+ await expect(links.nth(0)).toBeEnabled();
+ await expect(links.nth(1)).toBeDisabled();
+ await expect(movie.locator('.hn-count')).toHaveText('0 rows');
+ const y=await page.evaluate(()=>scrollY);
+ for(const [k,ms] of [3100,20500,33000].entries()){
+  await scrub(LENGTH);
+  await expect(movie.locator('.hn-rv-s')).toHaveText('Awaiting the analyst’s decision');
+  await links.nth(k).click();
+  await page.waitForTimeout(240);
+  await expect(slider).toHaveValue(String(ms));
+  await expect(movie.locator('.hn-trail li[data-on=true]')).toHaveCount(k+1);
+ }
+ expect(await page.evaluate(()=>scrollY)).toBe(y);
+ await movie.locator('.hn-ctrl').click();
+ await expect.poll(()=>slider.inputValue().then(Number)).toBeGreaterThan(33000);
+});
+
+test('a phone can start the hunt before it has scrolled into the autoplay area',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.emulateMedia({reducedMotion:'no-preference'});
+ await page.goto('/work');
+ await page.evaluate(()=>document.fonts.ready);
+ const movie=hunt(page),button=movie.locator('.hn-ctrl');
+ await expect(button).toHaveAttribute('aria-label','Play');
+ await button.click();
+ await expect(movie).toHaveAttribute('data-playing','true');
+ await expect(button).toHaveAttribute('aria-label','Pause');
+ await expect.poll(()=>movie.locator('.hn-seek').inputValue().then(Number)).toBeGreaterThan(0);
+});
+
+test('the phone slider rewinds and a change to reduced motion settles on the finding',async({page})=>{
+ await open(page,390,844);
+ const movie=hunt(page), slider=movie.locator('.hn-seek');
+ await seek(page,LENGTH);
+ const bar=await slider.boundingBox();
+ await page.mouse.click(bar.x+bar.width*.53,bar.y+bar.height/2);
+ await expect(movie.locator('.hn-ctrl')).toHaveText('Play');
+ await expect(movie.locator('.hn-count')).toHaveText('2 tasks');
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await expect(movie.locator('.hn-player')).toBeHidden();
+ await expect(movie.locator('.hn-stage')).toHaveAttribute('data-tone','threat');
+ await expect(movie.locator('.hn-stage')).toHaveAttribute('data-lead','pane scope chain');
 });

@@ -1,5 +1,15 @@
 # Work contracts
 
+## Work page and interactions · 15 Dec 2026
+
+Owner-approved after local review. These decisions supersede earlier descriptions where they differ.
+
+- Keep the scope of the time saving to planning. Name the team’s work, the product decisions and the analyst’s authority above the walkthrough. Keep the fictional example label prominent.
+- One continuous 38.09s hunt with a marked seek bar and the Plan, Hunt and Flag chapters. Scrubbing and desktop evidence links pause on a frame. The three links revisit the report, query and process evidence. The final frame holds for analyst review. On narrow screens keep the chapter names and the main clock. Use dots for the internal process so it does not compete with chapter numbers.
+- The detection example pairs a daily-use result with the relevant plot. The phishing caption changes with the visible evidence. Give the statistical range a key and de-emphasise routine network connections while the unusual one forms. Preserve the manual chart selection, pause and reduced-motion behaviour.
+- Group internship dates with their employers, distinguish the interactive diagrams and highlight the scope or outcome of each project. Keep the earlier projects in a single disclosure with preview images. Use fitted landscape thumbnails and a compact list on phones. Honour reduced motion on opening and closing.
+
+
 - 14 Dec 2026. Centre manual detection choices below the sticky navigation. A walkthrough step button or Replay brings the scene back below the navigation only when it is not fully on screen: the whole walkthrough when it fits, otherwise the console. Keep the controls with the scene when they fit. Internship entries retain their whole-entry preference within that same available space. Hover, pause, resume and automatic rotation leave the scroll position alone.
 
 - Work walkthrough, 14 Dec 2026 (owner-approved rebuild, ported from the round 8 prototype; it replaces the three-step "Hunt from a report" chart, whose contract is in `docs/history/hunt-chart.md`). One fictional threat hunt, always open in the agency's card with no button to open it. Three steps since 15 Dec 2026: Plan, Hunt, Flag (owner: "i think no need the analyst decide next part. also remove the MY part below"; the Review step is gone).
