@@ -75,7 +75,12 @@ test('Personal shows the continuous timeline and linked galleries on the opening
       expect(frame.width / frame.height).toBeCloseTo(1.5, 1);
     }
     await expect(page.locator('#personal-year-2025')).toBeInViewport();
-    const line = await page.locator('.personal-timeline__line').boundingBox();
+    const line = await page.locator('.personal-timeline-year__events').first().evaluate(group => {
+      const rail = getComputedStyle(group, '::before');
+      const box = group.getBoundingClientRect();
+      return { x: box.left + parseFloat(rail.left), y: box.top + parseFloat(rail.top), width: parseFloat(rail.width) };
+    });
+    expect(line.width).toBeGreaterThan(0);
     expect(line.y).toBeLessThan(frames[0].top);
     await nag.click({trial:true});
     const instagram = await covers.first().locator('.personal-event-card__instagram').boundingBox();
@@ -99,4 +104,25 @@ test('Personal renders a local icon for every timeline entry', async ({ page }) 
   const icons = page.locator('.personal-marker use');
   await expect(icons).toHaveCount(8);
   await expect.poll(() => icons.evaluateAll(els => els.every(el => el.getBBox().width > 0))).toBe(true);
+});
+
+test('Personal reserves the sketches, defers distant art and honours reduced motion', async ({ page }) => {
+  await page.setViewportSize({width: 390, height: 844});
+  const requested = [];
+  page.on('request', request => {
+    if (request.url().includes('/personal/sketches/')) requested.push(request.url());
+  });
+  await page.goto('/personal');
+  const sketches = page.locator('.memory-art img');
+  await expect(sketches).toHaveCount(8);
+  await expect.poll(() => sketches.first().evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+  expect(requested.some(url => url.endsWith('/diving.svg'))).toBe(false);
+  await expect(page.locator('.paper-light')).toBeHidden();
+  await page.emulateMedia({reducedMotion: 'no-preference'});
+  await expect(page.locator('.paper-light')).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect.poll(() => sketches.last().evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+  await expect(page.locator('.paper-light i').last()).toHaveCSS('opacity', '1');
+  await page.emulateMedia({reducedMotion: 'reduce'});
+  await expect(page.locator('.paper-light')).toBeHidden();
 });

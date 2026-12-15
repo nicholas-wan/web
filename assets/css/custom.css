@@ -7917,23 +7917,6 @@ body.lightbox-open {
   margin: 0 auto;
   padding-bottom: 4.5rem;
 }
-.personal-timeline__line {
-  position: absolute;
-  top: 1.5rem;
-  bottom: 2rem;
-  left: var(--rail);
-  width: 2px;
-  background: #dce5e5;
-  transform: translateX(-50%);
-}
-.personal-timeline__line span {
-  display: block;
-  height: 100%;
-  background: linear-gradient(#54cdc0, #097f77);
-  transform: scaleY(var(--timeline-progress, 0));
-  transform-origin: center top;
-  transition: transform 80ms linear;
-}
 .personal-timeline__beginning,
 .personal-timeline-year > h2 {
   position: relative;
@@ -7964,7 +7947,7 @@ body.lightbox-open {
   gap: 3.8rem;
 }
 .personal-timeline-event {
-  --timeline-accent: var(--color-brand-600);
+  --timeline-accent: #395654;
   position: relative;
 }
 .personal-marker {
@@ -7972,29 +7955,23 @@ body.lightbox-open {
   top: 50%;
   left: var(--rail);
   z-index: 2;
-  width: 2.45rem;
-  height: 2.45rem;
-  padding: .46rem;
-  border: 1px solid #91cbc7;
+  width: 2.1rem;
+  height: 2.1rem;
+  padding: .38rem;
+  border: 1px solid var(--wire);
   border-radius: 50%;
-  background: #fff;
-  color: #14776f;
-  box-shadow: 0 0 0 .28rem #fff;
+  background: var(--halo);
+  color: #295c55;
+  box-shadow: 0 0 0 .23rem var(--halo);
   transform: translate(-50%, -50%);
   transition: background .3s, color .3s, transform .4s, box-shadow .4s;
 }
-.personal-timeline-event.is-past .personal-marker { background: #effbf9; }
 .personal-timeline-event.is-focus .personal-marker {
-  background: var(--timeline-accent);
+  background: #00796e;
   color: white;
   border-color: transparent;
-  box-shadow: 0 0 0 .2rem #fff, 0 0 0 .45rem #c6f2eb;
-  transform: translate(-50%, -50%) scale(1.12);
+  box-shadow: 0 0 0 .13rem var(--halo), 0 0 0 .22rem var(--ring);
 }
-@media (prefers-reduced-motion: no-preference) {
-  .personal-timeline-event.is-focus .personal-marker use { animation: marker-arrive .4s ease-out; }
-}
-@keyframes marker-arrive { from { opacity: .45; transform: translateY(20px); } }
 .personal-event-card {
   position: relative;
   display: grid;
@@ -8006,7 +7983,6 @@ body.lightbox-open {
   font: 400 1.05rem/1.55 var(--font-display);
   text-align: left;
   text-decoration: none;
-  transition: opacity .5s ease, transform .55s cubic-bezier(.2,.65,.25,1) !important;
 }
 .personal-event-card:focus-visible {
   outline: 3px solid var(--timeline-accent) !important;
@@ -8018,10 +7994,9 @@ body.lightbox-open {
   width: min(100%, 23rem);
   justify-self: end;
   aspect-ratio: 3 / 2;
-  background: #edf2f2;
+  background: var(--wire);
   overflow: hidden;
-  border-radius: var(--radius-card);
-  transition: filter .4s, opacity .4s, box-shadow .4s;
+  border-radius: .08rem;
 }
 .personal-timeline-event--left .personal-event-card__image {
   grid-column: 2;
@@ -8045,11 +8020,6 @@ body.lightbox-open {
   width: min(100%, 16rem);
   aspect-ratio: 1;
 }
-.personal-event-card__image--cats { background: #d8dde0; }
-.personal-timeline-event.is-focus .personal-event-card__image {
-  box-shadow: 0 .9rem 2rem -.9rem #0a474748;
-}
-.personal-timeline a:hover strong { color: var(--color-brand-700); }
 .personal-event-card__open > span:last-child {
   display: inline-block;
   transition: translate .25s;
@@ -8360,68 +8330,6 @@ body.lightbox-open {
   font-size: 1rem;
 }
 
-/* Entrance offset, hover lift, and reading-focus scale share one transform so
-   a card can be lifted and scaled at once instead of the last rule winning.
-   Custom properties do not interpolate, but the composed transform does, so
-   every state change still animates. */
-.personal-timeline.is-enhanced .personal-timeline-event .personal-event-card {
-  transform: translate(var(--card-enter-x, 0px), calc(var(--card-enter-y, 0px) + var(--card-lift, 0px))) scale(var(--card-scale-x, var(--card-scale, 1)), var(--card-scale-y, var(--card-scale, 1)));
-}
-
-.personal-timeline.is-enhanced .personal-timeline-event--left .personal-event-card {
-  --card-enter-x: -1.5rem;
-  opacity: 0;
-}
-
-.personal-timeline.is-enhanced .personal-timeline-event--right .personal-event-card {
-  --card-enter-x: 1.5rem;
-  opacity: 0;
-}
-
-.personal-timeline.is-enhanced .personal-timeline-event.is-visible .personal-event-card {
-  --card-enter-x: 0px;
-  opacity: 1;
-}
-
-.personal-timeline.is-enhanced .personal-timeline-event.is-visible .personal-event-card:hover,
-.personal-timeline.is-enhanced .personal-timeline-event.is-visible .personal-event-card:focus-visible {
-  --card-lift: -4px;
-}
-
-/* The card nearest the reading focus leads. Scale keeps that emphasis out of
-   the layout, so growing a card can never nudge the page under the reader. */
-.personal-timeline.is-enhanced :where(.personal-timeline__years) .personal-timeline-event.is-focus .personal-event-card {
-  --card-scale-x: 1.01;
-  --card-scale-y: 1.01;
-  z-index: 3;
-}
-
-/* Out-of-focus cards recede through their photo alone (9 Nov 2026). Fading the
-   whole card to 0.55 was fine while dimmed cards folded their text away; with
-   every description shown it left grey text on white near 2:1, so the text
-   stays at full contrast and the photo drains most of its colour instead (fully
-   grey turned the yellow Code in the Community poster a muddy beige) — a clear
-   cue, unlike the mild 0.74 card fade that read as a rendering accident. Paint
-   only, no layout; the card revives under pointer or keyboard attention. */
-.personal-timeline.is-enhanced .personal-timeline-event.is-dimmed .personal-event-card {
-  --card-scale: 0.995;
-}
-
-.personal-timeline.is-enhanced .personal-event-card__image {
-  transition: filter 0.28s ease, opacity 0.28s ease;
-}
-
-.personal-timeline.is-enhanced .personal-timeline-event.is-dimmed .personal-event-card__image {
-  filter: saturate(0.35);
-  opacity: 0.8;
-}
-
-.personal-timeline.is-enhanced .personal-timeline-event.is-dimmed .personal-event-card:hover .personal-event-card__image,
-.personal-timeline.is-enhanced .personal-timeline-event.is-dimmed .personal-event-card:focus-visible .personal-event-card__image {
-  filter: none;
-  opacity: 1;
-}
-
 .personal-event-card--static { cursor: default; }
 
 /* No photo controls (owner decision, 17 Oct 2026): the galleries crossfade on
@@ -8669,7 +8577,6 @@ body.page-home #nav {
   .personal-timeline__intro { margin-bottom: 1.5rem; text-align: left; }
   .personal-timeline__intro p { text-align: left; text-wrap: balance; }
   .personal-timeline__years { --rail: .65rem; padding-bottom: 2.5rem; }
-  .personal-timeline__line { bottom: .65rem; }
   .personal-timeline-year > h2 {
     margin: 0;
     left: 0;
@@ -8700,7 +8607,7 @@ body.page-home #nav {
   }
   .personal-timeline-year__events { padding: .85rem 0 1.65rem; gap: 2.25rem; }
   .personal-timeline-event { padding-left: 2.45rem; }
-  .personal-marker { top: 1.4rem; width: 1.8rem; height: 1.8rem; padding: .26rem; }
+  .personal-marker { top: 1.4rem; width: 1.65rem; height: 1.65rem; padding: .24rem; }
   .personal-event-card { grid-template-columns: 1fr; gap: 1rem; }
   .personal-timeline .personal-event-card__image {
     width: 100%;
@@ -8718,20 +8625,8 @@ body.page-home #nav {
   }
   .personal-event-card__meta,
   .personal-event-card__open { font-size: 0.9rem; }
-  .personal-timeline.is-enhanced .personal-timeline-event .personal-event-card {
-    --card-enter-x: 0px;
-    --card-enter-y: 1rem;
-  }
-  .personal-timeline.is-enhanced .personal-timeline-event.is-visible .personal-event-card {
-    --card-enter-y: 0px;
-  }
-  .personal-timeline.is-enhanced .personal-timeline-event.is-focus .personal-event-card {
-    --card-scale-x: 1.01;
-    --card-scale-y: 1.01;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
-  .personal-timeline__line span,
   .personal-marker,
   .personal-event-card,
   .personal-event-card__open > span,
@@ -8740,10 +8635,162 @@ body.page-home #nav {
     transition: none !important;
     animation: none !important;
   }
-  .personal-timeline.is-enhanced .personal-timeline-event .personal-event-card {
-    opacity: 1;
-    transform: none;
+}
+
+/* Five paper colours, one for each year. The no-motion version is a
+   gradient attached to the document rather than the viewport. */
+#main.personal-timeline-page {
+  --surface: #fbf5ea;
+  --light-2: #f0f3e9;
+  --light-3: #faf6ee;
+  --light-4: #f0edf1;
+  --light-5: #e5eff1;
+  --wire: #263b372f;
+  --halo: #fffdf8;
+  --ring: #22645944;
+  --link: #00594e;
+  --title: #212e30;
+  background: var(--surface);
+  isolation: isolate;
+}
+.page-personal #header, .page-personal #footer { position: relative; z-index: 3; }
+.page-personal #header { background: #040808; }
+.page-personal #header::before { content: ""; position: absolute; inset: 0 -70vw; z-index: -1; background: inherit; }
+body.page-personal #footer, body.page-personal #footer::before {
+  background: #e5eff1;
+  --fb-soft: #3a555a;
+  --fb-rule: #10384327;
+}
+#main::before { background: var(--surface); }
+#main > .personal-timeline, #main .site-pager { background: transparent; }
+.paper-light, .paper-light i { position: fixed; inset: 0; pointer-events: none; z-index: -1; }
+.paper-light { background: var(--surface); isolation: isolate; }
+.paper-light i { position: absolute; opacity: 0; }
+.paper-light i:nth-child(1) { background: var(--light-2); }
+.paper-light i:nth-child(2) { background: var(--light-3); }
+.paper-light i:nth-child(3) { background: var(--light-4); }
+.paper-light i:nth-child(4) { background: var(--light-5); }
+@media (prefers-reduced-motion: reduce) {
+  .paper-light { display: none; }
+  #main.personal-timeline-page { background: transparent; }
+  #main::before {
+    background: linear-gradient(var(--surface) 4%, var(--light-2) 25%, var(--light-3) 49%, var(--light-4) 74%, var(--light-5) 97%);
   }
+  #main *, #main *::before, #main *::after { transition: none !important; animation: none !important; }
+}
+
+/* Keep the year and first sketch together. Later sketches in a year
+   share the caption column on desktop and sit above their photo on phones. */
+.personal-timeline {
+  --sketch-width: clamp(11.25rem, 16.5vw, 15.6rem);
+  --sketch-height: calc(var(--sketch-width) * 14 / 29);
+  --sketch-gap: .6rem;
+}
+#main .personal-timeline__intro { margin-bottom: .35rem !important; }
+#main .personal-timeline__intro h1 { color: #202c2d; }
+#main .personal-timeline__intro p { max-width: 38rem; font-size: max(1rem, 15px); color: #4a4d49; text-wrap: balance; }
+#main .page-opening-eyebrow { color: #26645a; font-size: max(.78rem, 12px); }
+#main .personal-timeline-year > h2, #main .personal-timeline__beginning {
+  background: none;
+  color: var(--title);
+  font-variant-numeric: tabular-nums;
+}
+#main .personal-timeline-year > h2 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--sketch-height);
+  font-size: clamp(2.1rem, 3vw, 2.7rem);
+  font-weight: 700;
+  letter-spacing: -.037em;
+  line-height: 1.15;
+  padding: 0;
+  color: #303738;
+}
+#main .personal-timeline__beginning::before { background: var(--halo); color: var(--link); }
+.personal-timeline-year__events {
+  position: relative;
+  padding-block: var(--sketch-gap) 2.5rem;
+  gap: 3rem;
+}
+.personal-timeline-year__events::before {
+  content: "";
+  position: absolute;
+  inset-block: .15rem .35rem;
+  left: var(--rail);
+  width: 1px;
+  transform: translateX(-50%);
+  background: linear-gradient(#26665c78 72%, transparent);
+}
+.personal-timeline-year:last-of-type .personal-timeline-year__events { padding-bottom: 1.15rem; }
+.personal-timeline-year:last-of-type .personal-timeline-year__events::before { bottom: -2.5rem; background: var(--wire); }
+.personal-timeline-year:last-of-type .personal-timeline-year__events:has(.is-past)::before { background: #26665c78; }
+.memory-art {
+  pointer-events: none;
+  display: block;
+  position: absolute;
+  bottom: calc(100% + var(--sketch-gap));
+  left: calc(50% + 4.75rem);
+  width: var(--sketch-width);
+  height: var(--sketch-height);
+}
+.personal-timeline-event--left .memory-art { left: auto; right: calc(50% + 4.75rem); }
+.memory-art img { display: block; width: 100%; height: 100%; }
+.preparing-photos .memory-art img[loading="lazy"],
+.preparing-photos .personal-event-card__image > img:first-child[loading="lazy"],
+.personal-timeline .awaiting-art > img:first-child { display: none; }
+#main .personal-event-card__body strong, #main .personal-cats-demo, #main .site-pager__link > strong { color: var(--title); }
+#main .personal-event-card__body > span:not([class]), #main .site-pager__link > span { color: #394548; }
+#main .personal-cats-demo { border-top-color: var(--wire); }
+#main .personal-cats-demo strong, #main .personal-event-card__open,
+#main .personal-timeline a:hover strong { color: var(--link); }
+#main .site-pager__link:hover > strong { color: #0c6663; }
+#main .personal-event-card__meta, #main .personal-event-card__open { line-height: 1.45; }
+#main .personal-event-card__meta { font-size: max(13px, .94rem); letter-spacing: .02em; text-transform: none; }
+#main .personal-event-card__body > strong { letter-spacing: -.042em; }
+#main .personal-event-card__open { font-size: max(.96rem, 14px); }
+#main .personal-timeline a:is(:hover, :focus-visible) .personal-event-card__open { text-decoration: underline; text-underline-offset: .24em; }
+@media (min-width: 981px) {
+  #main .personal-timeline__intro h1 { letter-spacing: -.04em; }
+  #main .personal-timeline__intro p { font-size: 1.1rem; }
+}
+@media (min-width: 737px) {
+  #main .site-pager__link > span { font-size: max(12px, .7rem); }
+  .personal-event-card__body .memory-art {
+    position: static;
+    width: min(100%, 11.4rem);
+    height: auto;
+    aspect-ratio: 29 / 14;
+    margin: 0 0 .46rem;
+  }
+  .personal-event-card[href="prewed"] .memory-art { width: min(100%, 13.5rem); }
+}
+@media (max-width: 736px) {
+  .personal-timeline { --sketch-width: min(45vw, 12.5rem); --sketch-gap: .7rem; }
+  #main .personal-timeline__intro p { max-width: 29rem; line-height: 1.55; }
+  #main .personal-timeline-year > h2 { justify-content: flex-start; width: 100%; }
+  .personal-timeline-year__events {
+    padding-bottom: 1.8rem;
+    gap: calc(var(--sketch-height) * .9 + var(--sketch-gap) + 1.2rem);
+  }
+  #personal-year-2024 + .personal-timeline-year__events { gap: calc(var(--sketch-height) * 1.15 + 2.35rem); }
+  .personal-timeline-year:last-of-type .personal-timeline-year__events::before { bottom: -1.85rem; }
+  .personal-timeline-event .memory-art { left: auto; right: 3vw; }
+  .personal-event-card__body .memory-art {
+    right: 1rem;
+    width: calc(var(--sketch-width) * .9);
+    height: calc(var(--sketch-height) * .9);
+  }
+  .personal-event-card[href="prewed"] .memory-art {
+    left: 50%;
+    right: auto;
+    translate: -50% 0;
+    width: calc(var(--sketch-width) * 1.15);
+    height: calc(var(--sketch-height) * 1.15);
+  }
+  #main .personal-event-card__open { font-size: .96rem; }
+  #main .personal-event-card__body > strong { font-size: 1.61rem; }
+  #main .personal-event-card__body > span:not([class]) { font-size: max(1.05rem, 16px); }
 }
 /* Route bundle: personal-responsive:end */
 /* The hero headline resolves once from noise, replacing the retired

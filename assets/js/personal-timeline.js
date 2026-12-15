@@ -5,9 +5,6 @@
   if (!timeline) return;
 
   var years = timeline.querySelector('[data-timeline-years]');
-  /* Only the rail fill reads --timeline-progress; setting it on the years
-     container invalidated every card's style on each scroll frame. */
-  var progressFill = timeline.querySelector('[data-timeline-progress]');
   var events = Array.prototype.slice.call(timeline.querySelectorAll('[data-timeline-event]'));
   var galleryEvents = events.filter(function (event) {
     return event.querySelector('.personal-event-card__image--slideshow');
@@ -77,27 +74,79 @@
     image.addEventListener('error', resume);
   });
 
-  timeline.classList.add('is-enhanced');
+  // Limit native lazy loading, which can reach several screens ahead.
+  // main.js already handles narrow-screen photo covers. The eager cats
+  // photograph and sketch never enter either observer.
+  if ('IntersectionObserver' in window) {
+    var artObserver = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (!entry.isIntersecting) return;
+        entry.target.classList.remove('awaiting-art');
+        artObserver.unobserve(entry.target);
+      });
+    }, { rootMargin: '560px 0px' });
+    var deferred = '.memory-art img[loading="lazy"]';
+    if (!singleRail.matches) deferred += ', .personal-event-card__image > img:first-child[loading="lazy"]';
+    timeline.querySelectorAll(deferred).forEach(function (img) {
+      img.parentElement.classList.add('awaiting-art');
+      artObserver.observe(img.parentElement);
+    });
+  }
 
-  /* Focus and dimming change only opacity, transform, border and shadow. Cards
-     never change size with scroll position (9 Nov 2026): the old fold/unfold
-     moved the page under the card being read on 40% of desktop frames, and
-     the FLIP handoffs, scroll pinning and velocity gates built to hide that
-     could not. Nothing here writes scroll or changes layout. */
+  // One colour per year. Measure the group centres only when the layout
+  // changes. Fading the fixed layers avoids repainting every card on scroll.
+  var layers = document.querySelectorAll('.paper-light i');
+  var stops = [];
+  var opacity = Array.from(layers, function () { return 0; });
+  var paperFrame = null;
+  var previousTime = 0;
+
+  function measurePaper() {
+    var height = window.innerHeight;
+    var span = Math.max(1, document.documentElement.scrollHeight - height);
+    var top = window.scrollY;
+    stops = Array.from(years.querySelectorAll('.personal-timeline-year__events'), function (group, i) {
+      if (i === 0) return 0;
+      if (i === layers.length) return span;
+      var rect = group.getBoundingClientRect();
+      return top + rect.top + rect.height / 2 - height * 0.52;
+    });
+    if (paperFrame !== null) cancelAnimationFrame(paperFrame);
+    paperFrame = null;
+    previousTime = 0;
+    if (!reducedMotion.matches) paintPaper(performance.now(), true);
+    requestProgressUpdate();
+  }
+
+  function paintPaper(now, snap) {
+    paperFrame = null;
+    if (reducedMotion.matches) return;
+    var elapsed = previousTime ? Math.min(32, now - previousTime) : 16.67;
+    var rate = snap ? 1 : 1 - Math.exp(-elapsed / 105);
+    var y = window.scrollY;
+    var moving = false;
+    layers.forEach(function (layer, i) {
+      var progress = (y - stops[i]) / Math.max(1, stops[i + 1] - stops[i]);
+      var t = Math.max(0, Math.min(1, progress));
+      var goal = t * t * (3 - 2 * t);
+      if (goal === opacity[i]) return;
+      var next = opacity[i] + (goal - opacity[i]) * rate;
+      opacity[i] = Math.abs(goal - next) < 0.0015 ? goal : next;
+      layer.style.opacity = opacity[i].toFixed(4);
+      if (opacity[i] !== goal) moving = true;
+    });
+    previousTime = moving ? now : 0;
+    if (moving) paperFrame = requestAnimationFrame(paintPaper);
+  }
+
   function updateTimelineProgress() {
     scrollFrame = null;
-    if (!years) return;
-
     var scrollY = window.scrollY;
     if (scrollY !== lastScrollY) scrollDirection = scrollY < lastScrollY ? -1 : 1;
     lastScrollY = scrollY;
 
     var viewport = window.innerHeight;
-    var bounds = years.getBoundingClientRect();
-    var readingLine = viewport * 0.94;
-    var progress = (viewport * 0.62 - bounds.top) / Math.max(bounds.height, 1);
-    progress = Math.max(0, Math.min(1, progress));
-    if (progressFill) progressFill.style.setProperty('--timeline-progress', progress.toFixed(4));
+    if (!reducedMotion.matches && paperFrame === null) paintPaper(performance.now());
 
     /* A lower reading line promotes the next card early while moving down. On
        reverse scroll, shift the line upward so the previous card takes focus
@@ -106,31 +155,15 @@
       ? (scrollDirection < 0 ? 0.44 : 0.5)
       : (scrollDirection < 0 ? 0.54 : 0.62);
     var readingFocus = viewport * readingFocusFactor;
-    var dimAbove = viewport * 0.48;
-    var undimBelow = viewport * 0.58;
-    var eventBounds = [];
     var distances = [];
     var focusEvent = null;
     var focusDistance = Infinity;
 
     events.forEach(function (event, index) {
       var rect = event.getBoundingClientRect();
-      eventBounds[index] = rect;
       distances[index] = Infinity;
 
-      var eventRevealPoint = rect.top + Math.min(rect.height * 0.12, 32);
-      var reached = eventRevealPoint <= readingLine;
       event.classList.toggle('is-past', rect.top + rect.height / 2 <= viewport * 0.62);
-
-      /* The reveal is an entrance, not a state. Re-deriving it from position
-         every frame meant scrolling up ran the entrance backwards: each card
-         crossing back under the reading line faded to nothing and slid out
-         through its 1.5rem offset, so an upward read dismantled the timeline
-         card by card. The rail dot above still tracks position both ways.
-         It starts as soon as any of the card is on screen: waiting for the
-         reading line left cards blank or faint along the bottom edge. */
-      if (reducedMotion.matches || reached || rect.top < viewport) event.classList.add('is-visible');
-
       if (reducedMotion.matches || rect.bottom <= 0 || rect.top >= viewport) return;
       distances[index] = Math.abs((rect.top + rect.bottom) / 2 - readingFocus);
       if (distances[index] < focusDistance) {
@@ -149,29 +182,8 @@
     }
     focusedEvent = focusEvent;
 
-    /* At either end of the page the reading line cannot reach the first or
-       last cards, so they would stay dimmed while parked in view. */
-    var atEnd = scrollY + viewport >= document.documentElement.scrollHeight - 2;
-    var atEdge = atEnd || scrollY <= 2;
-
-    /* Phones dim every card but the one being read. Desktop dims only cards
-       already read, with a band between the two lines so a card resting on
-       the boundary does not flicker. */
-    events.forEach(function (event, index) {
-      var dimmed;
-
-      if (singleRail.matches) {
-        dimmed = event !== focusEvent;
-      } else {
-        dimmed = event.classList.contains('is-dimmed');
-        if (eventBounds[index].bottom < dimAbove) dimmed = true;
-        else if (eventBounds[index].bottom > undimBelow) dimmed = false;
-        if (event === focusEvent) dimmed = false;
-      }
-      if (atEdge && eventBounds[index].top < viewport && eventBounds[index].bottom > 0) dimmed = false;
-
+    events.forEach(function (event) {
       event.classList.toggle('is-focus', event === focusEvent);
-      event.classList.toggle('is-dimmed', dimmed && !reducedMotion.matches);
     });
 
     var activeGallery = null;
@@ -208,13 +220,15 @@
   }
 
   window.addEventListener('scroll', requestProgressUpdate, { passive: true });
-  window.addEventListener('resize', requestProgressUpdate);
+  window.addEventListener('resize', measurePaper);
+  window.addEventListener('pageshow', measurePaper);
+  if ('ResizeObserver' in window) new ResizeObserver(measurePaper).observe(years);
   singleRail.addEventListener('change', requestProgressUpdate);
-  reducedMotion.addEventListener('change', requestProgressUpdate);
+  reducedMotion.addEventListener('change', measurePaper);
   window.addEventListener('load', function () {
     pageLoaded = true;
     requestProgressUpdate();
   });
 
-  updateTimelineProgress();
+  measurePaper();
 }());

@@ -44,7 +44,7 @@ Decided 16–17 Oct 2026; do not propose otherwise. Details are under [Behaviour
 - Skills and Education were archived on 12 Dec 2026. The source and design notes are in [docs/archive/skills](docs/archive/skills/). The build keeps old Skills bookmarks working through a static redirect to Projects.
 - No Work section-shortcut row (declined 18 Oct 2026).
 - No homepage sections drawn as constellations (option "F", the owner's own idea; dropped 17 Nov 2026, owner: "doesnt look that professional"): the hunt lens and sonar already give the hero its own idea.
-- Personal: unfocused cards recede through their photo (`saturate(0.35)`, 0.8 opacity) while their text keeps full contrast (9 Nov 2026; the earlier 0.55 whole-card dim only worked while dimmed cards hid their text); galleries have no photo controls.
+- Personal: the Notebook timeline (16 Dec 2026) keeps cards still and photos at full colour. A teal marker and changing paper colour follow the reader. Galleries have no photo controls. See [Personal](docs/contracts/personal.md).
 - No skip link, no change to the homepage cards' focus ring; return-to-top stays on phones (except Work, Travel, journals, Personal and Projects, where it is hidden), and steps aside once the footer is on screen so it never sits on the contact row (14 Nov 2026; at every width since the footer band of 17 Nov 2026, whose desktop icons sit at the right, where the button is).
 - Every gallery or card image ships `-480`/`-800` siblings with a `sizes` matching its slot.
 - Phone text never drops below 12px; section headings on a page share one style.
