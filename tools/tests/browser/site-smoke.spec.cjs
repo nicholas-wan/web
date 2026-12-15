@@ -335,7 +335,9 @@ for (const [slug, stem, width, scale, tier] of [
   ['2025_japan', 'japan_banner_japan', 1366, 1, '.jpg'],
   ['2023_perth', 'porpoise_bay_02', 390, 3, 'phone-800.avif'],
   ['2024_germany', 'kleve1', 390, 3, 'phone-800.avif'],
-  ['2024_germany', 'kleve1', 737, 1, '800.webp'],
+  ['2024_germany', 'kleve1', 737, 1, 'phone-800.avif'],
+  ['2024_germany', 'kleve1', 1366, 1, 'phone-1600.avif'],
+  ['2023_perth', 'porpoise_bay_02', 1366, 1, 'phone-2048.avif'],
 ]) {
   test(`${slug} banner fetches only one tier at ${width}px DPR ${scale}`, async ({ browser, browserName }) => {
     const context = await browser.newContext({ viewport: { width, height: 844 }, deviceScaleFactor: scale });
@@ -357,8 +359,9 @@ for (const [slug, stem, width, scale, tier] of [
       return image.decode().then(() => true, () => false);
     }, sample.toString('base64'));
     if (browserName === 'chromium') expect(supportsAvif).toBe(true);
-    const fallback = tier.replace('.avif', '.webp').replace('phone-', slug === '2025_japan' ? 'phone-' : '');
-    const expected = tier === '.jpg' ? stem + tier : stem + '-' + (supportsAvif ? tier : fallback);
+    const fallback = width > 1200 ? '.jpg' : tier.replace('.avif', '.webp').replace('phone-', slug === '2025_japan' ? 'phone-' : '');
+    const file = supportsAvif ? tier : fallback;
+    const expected = stem + (file === '.jpg' ? file : '-' + file);
     expect(await banner.evaluate(image => image.currentSrc.split('/').pop())).toBe(expected);
     expect(banners).toEqual([expected]);
     await context.close();

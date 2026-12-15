@@ -292,9 +292,8 @@ function Add-ImagePerformanceAttributes([string]$Markup, [string]$ImageRoot, [ha
     })
 }
 
-# Use the same width ladder for all phone formats and mirror the first
-# source in Get-BannerPreloadLink. Japan's crop comes from phone-banner-crops.json.
-# The original img remains the desktop and legacy fallback.
+# Use the original width ladder and mirror the first source in Get-BannerPreloadLink.
+# Japan's crop is phone-only. Uncropped AVIF sets retain the full frame at every width.
 function Add-PhoneBannerSource([string]$Tag, [string]$Path, [string]$Src, [hashtable]$SourceIndex) {
     $srcsetMatch = [regex]::Match($Tag, '\ssrcset="([^"]+)"')
     if (-not $srcsetMatch.Success) { return $Tag }
@@ -325,7 +324,8 @@ function Add-PhoneBannerSource([string]$Tag, [string]$Path, [string]$Src, [hasht
             $sizes = '100vw'
             $dimensions = ' width="{0}" height="{1}"' -f $crop.Width, $crop.Height
         }
-        $source = '<source media="(max-width: 736px)" type="image/{0}" srcset="{1}" sizes="{2}"{3} />' -f $format, ($candidates -join ', '), $sizes, $dimensions
+        $media = if ($dimensions) { ' media="(max-width: 736px)"' } else { '' }
+        $source = '<source{0} type="image/{1}" srcset="{2}" sizes="{3}"{4} />' -f $media, $format, ($candidates -join ', '), $sizes, $dimensions
         $sources = $source + $sources
     }
     if (-not $sources) { return $Tag }
@@ -762,13 +762,24 @@ function Add-TripStats([string]$Markup, [string]$Slug) {
     $culture = [Globalization.CultureInfo]::InvariantCulture
     $range = [regex]::Match($Markup, '<span class="date">\s*(?<from>(?:\d{1,2} )?[A-Za-z]+ \d{4})\s*&ndash;\s*(?<to>(?:\d{1,2} )?[A-Za-z]+ \d{4})\s*</span>')
     if ($range.Success -and $range.Groups['from'].Value -match '^\d') {
-        $days = ([datetime]::ParseExact($range.Groups['to'].Value, 'd MMMM yyyy', $culture) - [datetime]::ParseExact($range.Groups['from'].Value, 'd MMMM yyyy', $culture)).Days + 1
+        $from = [datetime]::ParseExact($range.Groups['from'].Value, 'd MMMM yyyy', $culture)
+        $to = [datetime]::ParseExact($range.Groups['to'].Value, 'd MMMM yyyy', $culture)
+        $days = ($to - $from).Days + 1
     }
     elseif ($range.Success) {
         # A range in months only (Silicon Valley, August 2019 - April 2020) counts months instead.
         $from = [datetime]::ParseExact($range.Groups['from'].Value, 'MMMM yyyy', $culture)
         $to = [datetime]::ParseExact($range.Groups['to'].Value, 'MMMM yyyy', $culture)
         $months = ($to.Year - $from.Year) * 12 + $to.Month - $from.Month + 1
+    }
+    # Keep the full range in the source and tooltip. One short line leaves the
+    # cover illustration clear even on a narrow phone.
+    if ($range.Success) {
+        $startFormat = if ($months) { 'MMM' } elseif ($from.Month -eq $to.Month -and $from.Year -eq $to.Year) { '%d' } else { 'd MMM' }
+        if ($from.Year -ne $to.Year) { $startFormat += ' yyyy' }
+        $endFormat = if ($months) { 'MMM yyyy' } else { 'd MMM yyyy' }
+        $date = '<span class="date" title="{0} &ndash; {1}">{2} &ndash; {3}</span>' -f $range.Groups['from'].Value, $range.Groups['to'].Value, $from.ToString($startFormat, $culture), $to.ToString($endFormat, $culture)
+        $Markup = $Markup.Replace($range.Value, $date)
     }
     # Older journals (Japan, Guangzhou) carry only the guangzhou-* compatibility classes.
     foreach ($day in [regex]::Matches($Markup, '(?s)<section class="(?:[^"]*\s)?(?:travel-journal__day|guangzhou-day)(?=[\s"])[^"]*"[^>]*>(?<body>.*?)</section>')) {
@@ -849,19 +860,19 @@ function Get-BannerPreloadLink([string]$Markup, [string]$Slug) {
     if ($srcsetMatch.Success) { $attributes += ('imagesrcset="{0}"' -f $srcsetMatch.Groups[1].Value) }
     $sizesMatch = [regex]::Match($tag, '\ssizes="([^"]+)"')
     if ($sizesMatch.Success) { $attributes += ('imagesizes="{0}"' -f $sizesMatch.Groups[1].Value) }
-    # A phone crop <source> (Add-PhoneBannerSource) splits the preload by the
-    # same media query: phones preload the crop, wider screens the <img> as before.
-    # Only preload the preferred format. A second phone link would fetch both.
-    $phoneSource = [regex]::Match($Markup, '<picture><source media="\(max-width: 736px\)" type="image/(?<format>avif|webp)" srcset="([^"]+)" sizes="([^"]+)"[^>]*>(?:<source [^>]+>)*' + [regex]::Escape($tag))
-    if (-not $phoneSource.Success) {
+    # Only preload the first format. Split by width only for a distinct phone crop.
+    $preferred = [regex]::Match($Markup, '<picture><source(?<media> media="\(max-width: 736px\)")? type="image/(?<format>avif|webp)" srcset="(?<set>[^"]+)" sizes="(?<sizes>[^"]+)"[^>]*>(?:<source [^>]+>)*' + [regex]::Escape($tag))
+    if (-not $preferred.Success) {
         $attributes += 'fetchpriority="high"'
         return '    <link ' + ($attributes -join ' ') + ' />'
     }
+    $srcset = $preferred.Groups['set'].Value
+    $href = ($srcset -split ',\s*')[-1] -replace '\s+\d+w$', ''
+    $media = $preferred.Groups['media'].Value
+    $link = '    <link rel="preload" as="image" href="{0}" imagesrcset="{1}" imagesizes="{2}" type="image/{3}"{4} fetchpriority="high" />' -f $href, $srcset, $preferred.Groups['sizes'].Value, $preferred.Groups['format'].Value, $media
+    if (-not $media) { return $link }
     $attributes += @('media="(min-width: 737px)"', 'fetchpriority="high"')
-    $phoneSrcset = $phoneSource.Groups[1].Value
-    $phoneHref = ($phoneSrcset -split ',\s*')[-1] -replace '\s+\d+w$', ''
-    $phoneAttributes = @('rel="preload"', 'as="image"', ('href="{0}"' -f $phoneHref), ('imagesrcset="{0}"' -f $phoneSrcset), ('imagesizes="{0}"' -f $phoneSource.Groups[2].Value), ('type="image/{0}"' -f $phoneSource.Groups['format'].Value), 'media="(max-width: 736px)"', 'fetchpriority="high"')
-    return '    <link ' + ($attributes -join ' ') + ' />' + "`n" + '    <link ' + ($phoneAttributes -join ' ') + ' />'
+    return '    <link ' + ($attributes -join ' ') + ' />' + "`n" + $link
 }
 
 $webpMap = @{}
@@ -1544,7 +1555,10 @@ foreach ($page in $pages) {
     $introLine = if ($intro) { "    $intro" } else { "" }
     $canvasMarkup = if ($slug -eq 'index') { '    <canvas id="nokey" width="800" height="800" aria-hidden="true"></canvas>' } else { '' }
     $bodyFontPreloadPages = @('work', '404')
-    $preloadMarkup = '    <link rel="preload" href="assets/fonts/source-sans-pro-900-latin.woff2" as="font" type="font/woff2" crossorigin />'
+    # The trip strip, dates and stats use 700. Let desktop hover captions
+    # request Raleway through CSS so phones don't download it unnecessarily.
+    $displayWeight = if ($page.IsJournalFragment) { '700' } else { '900' }
+    $preloadMarkup = '    <link rel="preload" href="assets/fonts/source-sans-pro-{0}-latin.woff2" as="font" type="font/woff2" crossorigin />' -f $displayWeight
     # Nov 2026: only pages whose first screen is body text preload Merriweather.
     # On the homepage it starts ~1400px down; on the photo-led pages (journals,
     # Travel, Personal, House, Prewed) the 44 KB font shared the slow link with
@@ -1553,7 +1567,6 @@ foreach ($page in $pages) {
     # 25px down (CLS 0.056); the size-adjusted "Merriweather Fallback" in
     # main.css keeps the pre-swap lines in step.
     if ($bodyFontPreloadPages -contains $slug) { $preloadMarkup += "`n" + '    <link rel="preload" href="assets/fonts/merriweather-300-latin.woff2" as="font" type="font/woff2" crossorigin />' }
-    if ($tripOrder -contains $slug) { $preloadMarkup += "`n" + '    <link rel="preload" href="assets/fonts/raleway-400-latin.woff2" as="font" type="font/woff2" crossorigin />' }
     if ($bannerPreload) { $preloadMarkup += "`n" + $bannerPreload }
     # The compact menu should be ready with the first screen. Reuse the footer script.
     if ($slug -eq 'travel') { $preloadMarkup += "`n    <link rel=`"preload`" as=`"script`" href=`"$(Get-AssetRef 'assets/js/main.js')`" media=`"(max-width: 980px)`" />" }
@@ -1579,6 +1592,18 @@ foreach ($page in $pages) {
     # data-r4 and data-head="title" (15 Dec 2026, round 12): the job title as the headline, the result under it.
     # data-r5 (15 Dec 2026, research round): the project label, findings under each step, the second card's result under its name.
     $htmlAttributes = if ($slug -eq 'work') { ' data-top="band" data-t2 data-r2 data-r3 data-r4 data-r5 data-head="title"' } else { '' }
+    $themeColor = '#11807d'
+    if ($page.IsJournalFragment) {
+        $theme = $page.Journal.theme
+        if ($theme.scene -cnotmatch '^[a-z][a-z0-9-]+$' -or $theme.tone -cnotin @('light','dark') -or $theme.lettering -cnotin @('serif','book','italic','sans')) {
+            throw "Set the scene, tone and lettering for $slug in journals/manifest.json."
+        }
+        foreach ($color in @($theme.paper, $theme.ink, $theme.accent, $theme.light)) {
+            if ($color -notmatch '^#[a-f0-9]{6}$') { throw "Invalid journal colour for $slug." }
+        }
+        $themeColor = $theme.accent
+        $htmlAttributes = ' data-scene="{0}" data-tone="{1}" data-lettering="{2}" style="--paper:{3};--ink:{4};--accent:{5};--light:{6}"' -f $theme.scene, $theme.tone, $theme.lettering, $theme.paper, $theme.ink, $theme.accent, $theme.light
+    }
     $template = @"
 <!DOCTYPE HTML>
 <html lang="en"$htmlAttributes>
@@ -1589,7 +1614,7 @@ foreach ($page in $pages) {
 $travelLayoutBootstrap
 $earlyScript
     <meta name="description" content="$description" />
-    <meta name="theme-color" content="#11807d" />
+    <meta name="theme-color" content="$themeColor" />
     <link rel="canonical" href="__CANONICAL__" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="$title" />

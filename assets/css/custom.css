@@ -694,7 +694,7 @@
   display: block;
   height: 100%;
   width: 100%;
-  background: linear-gradient(90deg, var(--color-brand-600), #2fd7cf);
+  background: var(--accent, linear-gradient(90deg, var(--color-brand-600), #2fd7cf));
   transform: scaleX(0);
   transform-origin: left;
 }
@@ -3114,7 +3114,7 @@ body.is-map-fullscreen .travel-atlas__layout {
 header.major .travel-journal__stats {
   margin:0; padding:.55rem 0; overflow:hidden;
   border-block:1px solid var(--color-border-soft);
-  color:#38565a; font-size:.85rem; font-style:normal; line-height:1.6;
+  color:var(--color-ink-600); font-size:.85rem; font-style:normal; line-height:1.6;
 }
 
 .travel-journal__quick-nav{display:contents}
@@ -3123,10 +3123,11 @@ header.major .travel-journal__stats {
  header.major .travel-journal__quick-nav>.travel-journal__stats{min-width:0;margin:0;border:0}
  .travel-journal__quick-nav .travel-journal__stats-list{justify-content:flex-start}
  .chapter-picker{flex:none}
- .chapter-picker summary{min-height:34px;padding:7px 9px;border:1px solid #bad3cf;color:#17645f;background:#f5fafa;border-radius:7px;font-size:13px}
- .chapter-picker ul{inset-inline-start:auto;min-width:146px;width:max-content;max-width:calc(100vw - 32px);max-height:min(45vh,320px);overflow:auto;background:white;border:1px solid #c6d9d7}
- .chapter-picker a{color:#204f4b}
- .chapter-picker a:hover{background:#ecf5f2}
+ .chapter-picker summary{min-height:44px;padding:7px 9px;border:1px solid var(--line);color:var(--accent);background:var(--color-brand-faint);border-radius:7px;font-size:13px}
+ .chapter-picker[open] summary,.chapter-picker summary:hover{background:var(--accent);border-color:var(--accent);color:white}
+ .chapter-picker ul{inset-inline-start:auto;min-width:146px;width:max-content;max-width:calc(100vw - 32px);max-height:min(45vh,320px);overflow:auto;background:white;border:1px solid var(--color-border-soft);overscroll-behavior:contain}
+ .chapter-picker a{color:var(--pressed)}
+ .chapter-picker a:hover{background:var(--color-brand-100)}
 }
 
 .has-trip-stats {
@@ -3163,7 +3164,7 @@ header.major .travel-journal__stats {
 }
 
 .travel-journal__stat b {
-  color: #093f3e;
+  color: var(--pressed);
   font-family: var(--font-display);
   font-size: 1.12em;
   font-weight: 700;
@@ -3184,6 +3185,7 @@ header.major .travel-journal__stats {
 
 .guangzhou-day__date {
   display: block;
+  text-wrap: balance;
   margin-bottom: 0.35rem;
   color: var(--color-brand-700);
   font-family: var(--font-display);
@@ -3768,7 +3770,7 @@ header.major .travel-journal__stats {
   }
 
   .journal-gallery-controls .journal-gallery-arrow:hover:not(:disabled) {
-    background: rgba(18, 138, 134, 0.08);
+    background: var(--color-brand-100);
   }
 
   .journal-gallery-controls .journal-gallery-arrow:disabled {
@@ -3817,7 +3819,7 @@ header.major .travel-journal__stats {
   .travel-gallery--compact .content,
   .guangzhou-day--compact .masonry .content {
     min-width: 0;
-    background: #0a1b1f;
+    background: color-mix(in srgb,var(--accent) 17%,#10151a);
   }
 
   /* The dark card is for the caption band. A photo or animation that has not
@@ -3850,7 +3852,7 @@ header.major .travel-journal__stats {
     flex-direction: column;
     justify-content: flex-end;
     padding: 1.5px 12px 7.5px;
-    background: #0a1b1f;
+    background: color-mix(in srgb,var(--accent) 17%,#10151a);
     text-align: left;
     opacity: 1;
     transform: none;
@@ -6155,7 +6157,7 @@ body:not(.page-home) #wrapper.fade-in::before {
     color: rgba(255, 255, 255, 0.68);
   }
 
-  .travel-section-nav .journal-crumb a.journal-crumb__up:hover { color: #fff; }
+  .travel-section-nav .journal-crumb a.journal-crumb__up:hover { color: var(--light) !important; }
 
   .journal-crumb__sep,
   .journal-crumb__here { display: none; }
@@ -10928,6 +10930,37 @@ body .authored-scene.is-active .czf ellipse{animation:none!important;opacity:.82
 /* Route bundle: travel-navigation:end */
 
 /* Route bundle: journal-cover:start */
+/* The manifest supplies one palette per visit. All controls inherit the same
+   accent, with a lighter companion for dark navigation and night covers. */
+.page-travel-journal {
+  --trim:var(--light);
+  --pressed:color-mix(in srgb,var(--accent) 80%,#151d24);
+  --line:color-mix(in srgb,var(--accent) 68%,white);
+  --color-brand-700:var(--accent);
+  --color-brand-600:var(--accent);
+  --color-brand-200:var(--light);
+  --color-ink-600:#45565e;
+  --color-brand-100:color-mix(in srgb,var(--accent) 9%,white);
+  --color-brand-wash:color-mix(in srgb,var(--accent) 10%,transparent);
+  --color-brand-faint:color-mix(in srgb,var(--accent) 5%,white);
+  --color-border-soft:color-mix(in srgb,var(--accent) 11%,#f3f4f5);
+}
+[data-tone=light] .page-travel-journal { --trim:var(--accent) }
+.page-travel-journal :is(#navPanel,.nav-shortcuts[popover]) {
+  --shortcut-accent:var(--accent);--shortcut-line:var(--color-border-soft);--shortcut-card:var(--color-brand-faint)
+}
+#nav .nav-icon { color:#bfc4c7 }
+#nav ul.links li:is(.active,:hover) .nav-icon,#nav button.nav-expand,#return-to-top { color:var(--light)!important }
+#nav .nav-active-mark { background:var(--light);box-shadow:0 -2px 7px color-mix(in srgb,var(--light) 25%,transparent) }
+#nav .site-mark__lit { stroke:var(--light) }
+#nav .site-mark .site-mark__lit-node { fill:var(--light) }
+.travel-section-nav .travel-jump-group a.is-active { color:white!important }
+.travel-section-nav .travel-jump-group a.is-active:hover { background:var(--pressed) }
+@media (max-width:980px) {
+  .travel-section-nav .travel-jump-group a.is-active { border-color:var(--light) }
+  .travel-section-nav .travel-jump-group a:not(.is-active):hover { border-color:var(--light);color:var(--light)!important }
+}
+
 #main article.travel-journal__content { padding-top:0 }
 #main header.travel-journal__hero {
   position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,1fr);
@@ -10936,7 +10969,7 @@ body .authored-scene.is-active .czf ellipse{animation:none!important;opacity:.82
 .travel-journal__hero:has(.chapter-picker[open]) { z-index:2 }
 #main .travel-journal__hero-image {
   position:relative;left:calc(50% - 50vw);grid-area:1/1;width:100vw;z-index:-1;
-  background:#062329;overflow:hidden
+  background:var(--paper);overflow:hidden
 }
 #main .travel-journal__hero-image img.journal-banner {
   position:absolute;inset:0;height:100%;width:100%;object-fit:cover;
@@ -10944,73 +10977,118 @@ body .authored-scene.is-active .czf ellipse{animation:none!important;opacity:.82
 }
 #main .travel-journal__hero-image:after {
   content:'';position:absolute;inset:0;
-  background:linear-gradient(var(--shade,90deg),#02171de6,#061b23bf var(--edge,36%),#061b2308 var(--fade,70%)),linear-gradient(0deg,#02161ca6,transparent 54%)
+  background:linear-gradient(90deg,var(--paper) 40%,transparent 67%);
+  background:linear-gradient(var(--shade,90deg),var(--paper) var(--solid,4%),color-mix(in srgb,var(--paper) 91%,transparent) var(--edge,27%),color-mix(in srgb,var(--paper) 78%,transparent) var(--hold,41%),transparent var(--fade,61%))
 }
 #main .travel-journal__hero .journal-intro {
   grid-area:1/1;display:grid;grid-template-columns:auto minmax(0,1fr);
-  align-items:center;align-self:end;text-align:left;justify-items:start;padding:42px 0 46px
+  align-items:center;align-content:center;text-align:left;justify-items:start;padding:34px 0 36px
+}
+.journal-sketch {
+  grid-area:1/1/2/-1;width:clamp(82px,7.3vw,112px);height:auto;margin-bottom:19px;
+  color:var(--trim);fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;pointer-events:none
 }
 #main .journal-intro :is(.journal-intro__eyebrow,.date) {
-  grid-row:1;display:inline-flex;align-items:center;gap:14px;color:white;
-  font:700 13px/1.4 var(--font-display);letter-spacing:.12em;text-transform:uppercase;margin:0
+  grid-row:2;display:inline-flex;align-items:center;gap:14px;color:var(--trim);
+  font:700 13px/1.4 var(--font-display);letter-spacing:.11em;text-transform:uppercase;margin:0
 }
-#main .journal-intro .date { grid-column:2;margin-left:6px;text-wrap:balance }
-#main .journal-intro .date:before { content:'';height:1px;width:20px;flex:none;background:#aff1e4 }
+#main .journal-intro .date { grid-column:2;margin-left:6px;text-wrap:balance;color:var(--ink) }
+#main .journal-intro .date:before { content:'';height:1px;width:20px;flex:none;background:var(--trim) }
 #main .journal-intro .travel-journal__title {
-  grid-area:2/1/3/-1;color:white;text-align:left;font:700 clamp(60px,5.8vw,90px)/1.03 var(--font-body);
-  letter-spacing:-.052em;text-transform:none;margin:21px 0 16px
+  grid-area:3/1/4/-1;color:var(--ink);text-align:left;font:700 clamp(60px,5.8vw,90px)/1.03 var(--font-body);
+  letter-spacing:-.044em;text-transform:none;margin:16px 0 13px
 }
-#main .journal-intro em { font:italic 400 .92em Georgia;color:#aff1e4 }
+[data-lettering=book] #main .journal-intro .travel-journal__title { font-weight:300;letter-spacing:-.061em }
+[data-lettering=sans] #main .journal-intro .travel-journal__title {
+  font:900 clamp(56px,6.4vw,110px)/1.03 var(--font-display);letter-spacing:-.032em
+}
+[data-lettering=italic] #main .journal-intro .travel-journal__title {
+  font:italic 400 clamp(72px,7.4vw,116px)/.93 Georgia,serif;letter-spacing:-.05em
+}
+[data-scene=pearl-river] #main .journal-intro .travel-journal__title { font-weight:700;letter-spacing:-.023em }
+[data-scene=niagara-mist] #main .journal-intro .travel-journal__title { font-size:clamp(39px,4.65vw,80px) }
+#main .journal-intro em { font:italic 400 .92em Georgia,serif;color:var(--trim) }
 #main .journal-intro .travel-journal__lede {
-  grid-area:3/1/4/-1;max-width:min(56ch,calc(100% - 290px));text-wrap:balance;color:white;
-  text-align:left;font:400 18px/1.55 var(--font-body);letter-spacing:0;margin:0
+  grid-area:4/1/5/-1;max-width:min(38vw,480px);text-wrap:balance;color:var(--ink);
+  text-align:left;font:400 17px/1.55 var(--font-body);letter-spacing:0;margin:0
 }
 #main .story-scene {
   grid-area:1/1;align-self:end;justify-self:end;display:inline-flex;align-items:center;gap:8px;
-  min-height:44px;margin-bottom:32px;padding:4px 14px;border:1px solid #ffffff5c;border-radius:30px;
-  font:700 14px/1.25 var(--font-display);color:white!important;text-decoration:none;background:#061d25cf;backdrop-filter:blur(6px)
+  min-height:44px;margin-bottom:32px;padding:4px 14px;border:1px solid color-mix(in srgb,var(--trim) 34%,transparent);border-radius:30px;
+  font:700 14px/1.25 var(--font-display);color:var(--ink)!important;text-decoration:none;background:var(--paper)
 }
-#main .story-scene:hover { background:#064c48 }
-#main .story-scene:focus-visible { outline:2px solid white;outline-offset:3px }
-#main .story-scene svg { color:#aff1e4 }
+#main .story-scene:hover { background:color-mix(in srgb,var(--paper) 88%,var(--trim)) }
+#main .story-scene:focus-visible { outline:2px solid var(--trim);outline-offset:2px;box-shadow:0 0 0 2px var(--paper) }
+#main .story-scene svg { color:var(--trim) }
+#main .story-scene[href^="#photo="] svg:last-child { transform:rotate(-135deg) }
 .intro-short { display:none }
-
-#main .guangzhou-day>h2 { font:700 clamp(24px,2.35vw,38px)/1.4 var(--font-body);letter-spacing:-.035em;text-transform:none;text-align:left;color:#103437 }
+#main .guangzhou-day>h2 {
+  font:700 clamp(24px,2.35vw,38px)/1.4 var(--font-body);letter-spacing:-.035em;text-transform:none;
+  text-align:left;color:color-mix(in srgb,var(--accent) 48%,#101923)
+}
 @media (min-width:841px) {
-  /* Keep the sunset clear above the low title on the Twelve Apostles cover. */
-  #main.australia-journal .travel-journal__hero-image:after {
-    background:linear-gradient(0deg,#02171ded,#02171dc7 45%,transparent 71%)
-  }
-  /* Keep people clear of the headline. Place copy opposite a left-edge subject. */
+  /* Keep the face, the bridge, the summit and the low sun clear of the copy. */
   #main .cover-portrait img.journal-banner { left:auto;width:72% }
   #main .cover-portrait .journal-intro { width:36vw }
-  #main .cover-portrait .travel-journal__hero-image:after { background:linear-gradient(90deg,#062329 28%,#061b23cc 46%,transparent 55%) }
-  .cover-left { --shade:-90deg }
-  .cover-left,.cover-bright { --edge:47% }
+  #main .cover-portrait .travel-journal__lede { max-width:33vw }
+  .cover-portrait { --solid:28.2%;--edge:34%;--hold:41%;--fade:51% }
+  /* Shade the copy locally so both the arch and open water remain visible. */
+  #main .cover-left .travel-journal__hero-image:after {
+    background:linear-gradient(90deg,transparent 28%,#102840e6 47%,#102840c7 62%,#0d233b99 79%,#0d233b24)
+  }
+  [data-scene=lucerne-lake] { --shade:82deg;--hold:40%;--fade:56% }
+  [data-scene=niagara-mist] { --shade:64deg;--hold:39%;--fade:52% }
+  [data-scene=tianzi-peaks] { --hold:35%;--fade:58% }
   #main .cover-left .journal-intro { margin-left:47% }
-  #main :is(.cover-left,.cover-portrait) .travel-journal__lede { max-width:100% }
   #main .cover-left .story-scene { justify-self:start }
+  [data-scene=fuji-autumn] #main .travel-journal__hero-image:after {
+    background:linear-gradient(72deg,var(--paper) 15%,#fbf6ece6 32%,transparent 53%)
+  }
+  [data-scene=apostles-sunset] #main .travel-journal__hero-image:after {
+    background:linear-gradient(35deg,#25121bf5,#351b21aa 26%,transparent 43%),linear-gradient(0deg,#2b161b8c,transparent 59%)
+  }
+  [data-scene=apostles-sunset] #main .travel-journal__hero .journal-intro { align-content:end;padding-bottom:30px }
+  [data-scene=apostles-sunset] #main .journal-intro .travel-journal__title { margin-bottom:0 }
+  [data-scene=tianzi-peaks] #main .journal-intro .travel-journal__title { font-size:clamp(56px,5.5vw,90px) }
+  [data-scene=tianzi-peaks] .journal-sketch { width:clamp(74px,6.6vw,102px);margin-bottom:11px }
 }
-@media (min-width:841px) and (max-width:1200px) {
-  #main .journal-intro :is(.journal-intro__eyebrow,.date) { letter-spacing:.055em }
-  .travel-journal__hero { --edge:45%;--fade:81% }
+@media (min-width:841px) and (max-width:1120px) {
+  #main .journal-intro :is(.journal-intro__eyebrow,.date) { letter-spacing:.045em;font-size:12px }
+  #main .journal-intro .travel-journal__lede { font-size:15px;max-width:34vw }
+  .journal-sketch { width:70px;margin-bottom:13px }
+  #main .cover-portrait .journal-intro { width:38vw }
 }
 @media (max-width:840px) {
-  /* Fit the full scene above the text, with a small overlap at the fade to avoid a fractional-pixel seam. */
-  #main header.travel-journal__hero { --scene:clamp(195px,61vw,345px);grid-template-rows:minmax(310px,auto) auto }
+  #main header.travel-journal__hero { --scene:clamp(186px,55vw,336px);grid-template-rows:minmax(310px,auto) auto }
+  #main header.cover-portrait { --scene:clamp(195px,60vw,340px) }
   #main .travel-journal__hero-image img.journal-banner { height:var(--scene);object-position:var(--hero-focus-x,50%) var(--hero-phone-y,var(--hero-focus-y,50%)) }
-  #main .travel-journal__hero-image:after { height:calc(var(--scene) + 2px);background:linear-gradient(0deg,#062329 3px,#062329ed 14%,#06232936 40%,transparent 55%) }
-  #main .travel-journal__hero .journal-intro { padding:clamp(152px,46vw,262px) 0 62px }
-  #main .cover-left .journal-intro { padding-top:clamp(171px,50vw,272px) }
+  #main .travel-journal__hero-image:after {
+    height:calc(var(--scene) + 2px);background:linear-gradient(0deg,var(--paper) 10%,transparent 29%);
+    background:linear-gradient(0deg,var(--paper) 3px,color-mix(in srgb,var(--paper) 88%,transparent) 10%,transparent 29%)
+  }
+  #main .travel-journal__hero .journal-intro { padding:calc(var(--scene) - 20px) 0 57px }
   #main .has-trip-stats+.guangzhou-day { padding-top:1.1rem }
-  #main .story-scene span { text-decoration:underline #aff1e488;text-underline-offset:4px }
-  #main .journal-intro :is(.journal-intro__eyebrow,.date) { font-size:12px;letter-spacing:0;gap:6px }
+  #main .journal-intro :is(.journal-intro__eyebrow,.date) { font-size:12px;letter-spacing:.057em;gap:9px }
   #main .journal-intro .date:before { width:11px }
-  #main .journal-intro .travel-journal__title { font-size:min(12vw,60px);margin:11px 0 9px }
+  #main .journal-intro .travel-journal__title { font-size:clamp(46px,14vw,74px);margin:9px 0 }
+  [data-lettering=sans] #main .journal-intro .travel-journal__title { font-size:clamp(32px,10.3vw,58px) }
+  [data-scene=pearl-river] #main .journal-intro .travel-journal__title { font-size:clamp(38px,12vw,65px) }
+  [data-scene=niagara-mist] #main .journal-intro .travel-journal__title { font-size:clamp(30px,10vw,58px) }
+  [data-lettering=italic] #main .journal-intro .travel-journal__title { font-size:clamp(52px,16vw,83px) }
+  [data-scene=tianzi-peaks] #main .journal-intro .travel-journal__title { font-size:clamp(38px,12vw,62px) }
   #main .journal-intro .travel-journal__lede { max-width:100%;font-size:15px }
-  #main .story-scene { justify-self:start;margin-bottom:10px;padding:0;background:none;backdrop-filter:none;border:0;font-size:15px }
+  .journal-sketch { grid-area:3/1/4/-1;justify-self:end;width:min(23%,102px);margin:0 }
+  #main .story-scene,#main .story-scene:hover { justify-self:start;margin-bottom:7px;padding:0;background:none;border:0;font-size:15px }
+  #main .story-scene span { text-decoration:underline currentColor 1px;text-underline-offset:4px }
+  [data-tone=light] #main .story-scene { color:var(--accent)!important }
   #main .guangzhou-day>h2 { font-size:clamp(20px,5.25vw,28px) }
 }
+@media (max-width:359px) {
+  .guangzhou-day__date { line-height:1.55;margin-block:5px 8px }
+  #main .journal-intro :is(.journal-intro__eyebrow,.date) { letter-spacing:.025em;gap:6px }
+  #main .journal-intro .travel-journal__lede { font-size:14px }
+}
+
 @media (max-width:736px) {
   .intro-full { display:none }
   .intro-short { display:inline }
@@ -11113,7 +11191,7 @@ html.place-card-open { overflow: hidden; overscroll-behavior: none; }
   min-height: 0;
   padding: 0;
   border-radius: 50%;
-  background: #eef2f1;
+  background: var(--color-brand-faint);
   box-shadow: none;
   color: var(--color-ink-600) !important;
   font: 400 1.35rem/2.25rem var(--font-display);
@@ -11243,7 +11321,7 @@ html.place-card-open { overflow: hidden; overscroll-behavior: none; }
   height: 2.75rem;
   border: 0;
   border-radius: 0.6rem;
-  background: #eef2f1;
+  background: var(--color-brand-faint);
   color: var(--color-ink-900);
   font: 700 0.88rem/1 var(--font-display);
   text-decoration: none;
@@ -11262,9 +11340,9 @@ html.place-card-open { overflow: hidden; overscroll-behavior: none; }
 .place-card .place-card__map--amap { --pin: #1a73e8; }
 .place-card .place-card__map > :lang(zh-Hans) { font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif; font-weight: 700; }
 @media (hover: hover) {
-  .place-card .place-card__close:hover { background: #e2e9e8; }
-  .place-card .place-card__map:hover { background: #e2e9e8; }
-  .place-card .place-card__view:hover { background: var(--color-brand-700); }
+  .place-card .place-card__close:hover { background: var(--color-brand-100); }
+  .place-card .place-card__map:hover { background: var(--color-brand-100); }
+  .place-card .place-card__view:hover { background: var(--pressed); }
 }
 @media screen and (max-width: 736px) {
   .place-card { align-items: flex-end; padding: 0; }
@@ -11314,7 +11392,7 @@ html.place-card-open { overflow: hidden; overscroll-behavior: none; }
   position: relative;
   min-height: 2.4rem;
   padding: 0.45rem 1.05rem;
-  border: 1px solid rgba(17, 128, 125, 0.6);
+  border: 1px solid var(--line);
   border-radius: 999px;
   background: #fff;
   box-shadow: none;
@@ -11330,14 +11408,14 @@ html.place-card-open { overflow: hidden; overscroll-behavior: none; }
 
 .page-travel-journal .travel-route__more:hover {
   border-color: var(--color-brand-600);
-  background: #f1f7f6;
+  background: var(--color-brand-100);
   box-shadow: none;
   color: var(--color-brand-700);
 }
 
 /* Phones keep the 3rem touch target without a 3rem pill: the hit area extends past the chip. */
 @media screen and (max-width: 736px) {
-  .page-travel-journal .travel-route__more { margin-block: 0.3rem; }
+  .page-travel-journal .travel-route__more { min-height:44px; margin-block: 0.3rem; }
   .page-travel-journal .travel-route__more::after {
     position: absolute;
     inset: -0.3rem 0;
@@ -11408,7 +11486,7 @@ html.place-card-open { overflow: hidden; overscroll-behavior: none; }
 }
 .page-travel-journal .journal-place-filter__chip:hover { background: none; color: var(--color-brand-700) !important; }
 .page-travel-journal .journal-place-filter__chip[aria-pressed="true"] { background: none; color: var(--color-brand-700) !important; text-decoration: underline 2px var(--color-brand-600); text-underline-offset: 0.45em; }
-.journal-place-filter__chip span { display: inline-block; margin-left: 0.15rem; font-weight: 400; opacity: 0.7; }
+.journal-place-filter__chip span { display: inline-block; margin-left: 0.15rem; font-weight: 400; }
 .page-travel-journal .masonry .brick[hidden] { display: none; }
 
 @media screen and (max-width: 600px) {

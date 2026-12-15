@@ -302,11 +302,10 @@ foreach ($page in $pages) {
     $textFirstPage = @('work.html', '404.html') -contains $page.Name
     if (-not $textFirstPage -and $bodyFontPreload) { throw "$($page.Name) must not preload the body font." }
     if ($textFirstPage -and -not $bodyFontPreload) { throw "$($page.Name) is missing the body-font preload." }
-    # Oct 2026: the display font swaps in on every page's nav and headings and
-    # Raleway on journal titles; discovering them from the stylesheet cost up to
-    # 0.043 CLS on cold phone loads, so the head preloads them.
-    if ($scan -notmatch '<link rel="preload" href="assets/fonts/source-sans-pro-900-latin\.woff2" as="font" type="font/woff2" crossorigin />') { throw "$($page.Name) is missing the display-font preload." }
-    if ($journalPageNames -contains $page.Name -and $scan -notmatch '<link rel="preload" href="assets/fonts/raleway-400-latin\.woff2" as="font" type="font/woff2" crossorigin />') { throw "$($page.Name) is missing the journal title-font preload." }
+    $journalPage = $journalPageNames -contains $page.Name
+    $weight = if ($journalPage) { '700' } else { '900' }
+    if (!$scan.Contains(('<link rel="preload" href="assets/fonts/source-sans-pro-{0}-latin.woff2" as="font" type="font/woff2" crossorigin />' -f $weight))) { throw "$($page.Name) is missing the display-font preload." }
+    if ($journalPage -and $scan -match '<link rel="preload" href="assets/fonts/(?:raleway-|source-sans-pro-900)') { throw "$($page.Name) must only preload the font used by the chapter strip." }
     if ($scan -match 'assets/js/(?:jquery(?:\.scrollex|\.scrolly)?\.min|browser\.min|breakpoints\.min|util|arrow)\.js') { throw "$($page.Name) still loads a retired shared JavaScript dependency." }
     if ($scan -match 'fontawesome\.com|font-awesome/|font-awesome\.min\.css') { throw "$($page.Name) still loads a remote or retired Font Awesome bundle." }
     if ($scan -notmatch 'href=["'']personal["'']') { throw "$($page.Name) is missing the Personal navigation tab." }
@@ -333,12 +332,10 @@ foreach ($page in $pages) {
         $bannerPreload = [regex]::Match($scan, '<link\b[^>]*\brel="preload"[^>]*\bas="image"[^>]*>')
         if (-not $bannerPreload.Success) { throw "$($page.Name) is missing its LCP banner preload." }
         if ($bannerPreload.Value -notmatch 'fetchpriority="high"') { throw "$($page.Name) banner preload must set fetchpriority high." }
-        if ($bannerPreload.Value -notmatch [regex]::Escape('href="' + $bannerSrc + '"')) { throw "$($page.Name) banner preload must target the banner image." }
         $headEnd = $scan.IndexOf('</head>')
         if ($headEnd -lt 0 -or $scan.IndexOf($bannerPreload.Value) -gt $headEnd) { throw "$($page.Name) banner preload must live in the document head." }
-        # Phone banner crops (5 Nov 2026): a (max-width: 736px) <source> lists a
-        # -phone- crop for every <img> srcset width at 100vw, and the head preload
-        # splits by the same media query, each half mirroring its own element.
+        # Uncropped AVIF files work at all widths. Only a distinct phone crop
+        # needs two mutually exclusive preloads. Compare every href and tier.
         $imagePreloads = [regex]::Matches($scan.Substring(0, $headEnd), '<link\b[^>]*\brel="preload"[^>]*\bas="image"[^>]*>')
         $bannerSrcset = [regex]::Match($bannerImg.Value, '\ssrcset="([^"]+)"').Groups[1].Value
         $bannerSizes = [regex]::Match($bannerImg.Value, '\ssizes="([^"]+)"').Groups[1].Value
@@ -348,6 +345,7 @@ foreach ($page in $pages) {
             $bannerBase = $bannerSrc -replace '\.(jpg|jpeg|webp)$', ''
             $phoneSizes = if ($crop) { '100vw' } else { $bannerSizes }
             $dimensions = if ($crop) { ' width="1600" height="808"' } else { '' }
+            $media = if ($crop) { ' media="(max-width: 736px)"' } else { '' }
             $picture = '<picture>'
             $formats = @()
             if ($avif) { $formats += 'avif' }
@@ -359,14 +357,16 @@ foreach ($page in $pages) {
                     if (-not (Test-Path -LiteralPath (Join-Path $dist $file))) { throw "$file is not published." }
                     "$file $($width)w"
                 }) -join ', '
-                $picture += '<source media="(max-width: 736px)" type="image/{0}" srcset="{1}" sizes="{2}"{3} />' -f $format, $phoneSet, $phoneSizes, $dimensions
+                $picture += '<source{0} type="image/{1}" srcset="{2}" sizes="{3}"{4} />' -f $media, $format, $phoneSet, $phoneSizes, $dimensions
                 if ($format -eq $formats[0]) {
-                    $phonePreload = '<link rel="preload" as="image" href="{0}" imagesrcset="{1}" imagesizes="{2}" type="image/{3}" media="(max-width: 736px)" fetchpriority="high" />' -f $file, $phoneSet, $phoneSizes, $format
+                    $preferredPreload = '<link rel="preload" as="image" href="{0}" imagesrcset="{1}" imagesizes="{2}" type="image/{3}"{4} fetchpriority="high" />' -f $file, $phoneSet, $phoneSizes, $format, $media
                 }
             }
             if (-not $scan.Contains($picture + $bannerImg.Value + '</picture>')) { throw "$($page.Name) phone sources must preserve each tier and its framing." }
             $desktopPreload = '<link rel="preload" as="image" href="{0}" imagesrcset="{1}" imagesizes="{2}" media="(min-width: 737px)" fetchpriority="high" />' -f $bannerSrc, $bannerSrcset, $bannerSizes
-            if ($imagePreloads.Count -ne 2 -or $imagePreloads[0].Value -ne $desktopPreload -or $imagePreloads[1].Value -ne $phonePreload) { throw "$($page.Name) must preload only the preferred phone source and the desktop image on separate media queries." }
+            if ($crop) {
+                if ($imagePreloads.Count -ne 2 -or $imagePreloads[0].Value -ne $desktopPreload -or $imagePreloads[1].Value -ne $preferredPreload) { throw "$($page.Name) must preload the crop and the desktop image on separate media queries." }
+            } elseif ($imagePreloads.Count -ne 1 -or $imagePreloads[0].Value -ne $preferredPreload) { throw "$($page.Name) needs one full-frame AVIF preload." }
         } else {
             if ($scan -match '-phone-\d+\.(webp|avif)') { throw "$($page.Name) references an unexpected phone banner." }
             if ($imagePreloads.Count -ne 1 -or $imagePreloads[0].Value -match '\smedia=') { throw "$($page.Name) must keep one unconditional banner preload." }
@@ -634,7 +634,9 @@ if ($chronologySource -notmatch 'pending=\(self\.scenes\|\|fetch\(source\.datase
 # 44 -> 45 (19 Nov 2026, owner: "do the recommended"): the phone caption band G (left-aligned Source Sans, 50px with names on one line, 37px for one-line galleries, Chinese top lines) and its font stack over the Raleway rules (45,302 bytes).
 # 45 -> 46 (27 Nov 2026, owner-approved from lab/visual-ideas): every journal's editorial opening (Japan's rules widened to all ten) and the desktop lead photo per day.
 # 46 -> 47 (12 Dec 2026): the phone chapter picker beside the trip stats.
-Assert-FileSizeBudget 'assets\css\travel-journal.css' 47
+# 47 -> 53 (15 Dec 2026): illustrated covers and coordinated controls. Only
+# the current trip's colours and drawing appear in its markup.
+Assert-FileSizeBudget 'assets\css\travel-journal.css' 53
 Assert-FileSizeBudget 'assets\css\place-tag.css' 4
 Assert-FileSizeBudget 'assets\js\place-tag.js' 4
 # Photo search styles live in their own route bundle because travel-map-page.css
@@ -1091,7 +1093,7 @@ $journalDates = [ordered]@{
 }
 foreach ($journalDate in $journalDates.GetEnumerator()) {
     $journalDateMarkup = Get-Content -LiteralPath (Join-Path $dist $journalDate.Key) -Raw -Encoding UTF8
-    if ($journalDateMarkup -notmatch ('<span class="date">' + [regex]::Escape($journalDate.Value) + '</span>')) { throw "$($journalDate.Key) must use the shared full-year travel date format." }
+    if ($journalDateMarkup -notmatch ('<span class="date" title="' + [regex]::Escape($journalDate.Value) + '">[^<]+ &ndash; [^<]+</span>')) { throw "$($journalDate.Key) needs a compact cover date and its complete range." }
 }
 if ($guangzhou -notmatch '10 May 2026 &ndash; 15 May 2026' -or $guangzhou -notmatch 'Shamian Island' -or $guangzhou -notmatch 'Chimelong Safari Park' -or $guangzhou -notmatch 'Baiyun Mountain' -or $guangzhou -notmatch 'Canton Tower') { throw "Guangzhou journal is missing itinerary dates or core destinations." }
 if ([regex]::Matches($seoul, 'class="travel-journal__day travel-journal__day--compact guangzhou-day guangzhou-day--compact"').Count -ne 3 -or [regex]::Matches($seoul, 'class="travel-gallery__item').Count -ne 11 -or $seoul -notmatch 'Yongsan-gu' -or $seoul -notmatch 'Namsan Tower' -or $seoul -notmatch 'Nami Island' -or $seoul -notmatch 'Gwacheon National Science Museum' -or $seoul -notmatch 'Elysian Gangchon Ski Resort' -or $seoul -notmatch 'Soyanggang Skywalk') { throw "Seoul must retain its three compact winter chapters, eleven photographs, and confirmed place names." }
@@ -1194,13 +1196,16 @@ if ($customCss -notmatch '(?s)@media screen and \(max-width: 600px\).*?\.guangzh
 # phone brick must reset aspect-ratio to auto or the 4/3 box clips the caption.
 if ($customCss -notmatch '(?s)@media screen and \(max-width: 600px\).*?\.guangzhou-day--compact \.masonry \.brick\s*\{[^}]*aspect-ratio:\s*auto[^}]*content-visibility:\s*visible[^}]*contain-intrinsic-size:\s*none') { throw "Phone gallery rows must fit the image and caption without clipping or reserving a 320px offscreen placeholder." }
 # Reserve the cover before the photo loads. The fallback must keep white text legible.
-if ($travelJournalCss -notmatch '(?s)#main \.travel-journal__hero-image\s*\{[^}]*width:100vw[^}]*background:#062329' -or $travelJournalCss -notmatch '\.story-scene\s*\{[^}]*color:white!important') { throw "Cover photos need full-width space and readable scene links, including on hover." }
+if ($travelJournalCss -notmatch '(?s)#main \.travel-journal__hero-image\s*\{[^}]*width:100vw[^}]*background:var\(--paper\)' -or $travelJournalCss -notmatch '\.story-scene\s*\{[^}]*color:var\(--ink\)!important') { throw "Cover photos need full-width space and the trip's ink on its paper, including on hover." }
 if ($guangzhou -notmatch '(?s)Monday, 11 May.*?wanguo-outlet-mall\.webp.*?</section>' -or $guangzhou -match '(?s)Wednesday, 13 May.*?<small>W.ngu. .ot.l.is.</small>.*?</section>') { throw "The Wanguo Outlets photo must remain on 11 May only (its route stop went with the highlights-only trim, 19 Nov 2026)." }
 if ($guangzhou -match 'class="content-(?:title|text)"[^>]*>[^<]*(?:10|11|12|13|14|15) May') { throw "Guangzhou image captions must not repeat itinerary dates." }
 if ($guangzhou -notmatch '(?s)Sunday, 10 May.*?hotel-breakfast-buffet\.webp.*?</section>' -or $guangzhou -notmatch '(?s)Wednesday, 13 May.*?echic-hotel-room\.webp.*?roast-duck-wraps\.webp.*?</section>' -or $guangzhou -notmatch 'Men Tong Bing Sutt' -or $guangzhou -notmatch 'Secret Trip Western Restaurant' -or $guangzhou -notmatch 'Kapeng Western Restaurant') { throw "Guangzhou meal locations or corrected moments are missing." }
 if ($guangzhou -notmatch '(?s)Day 5 &ndash; Science Centre.*?bubble-tram-sunset\.webp.*?meal-collage-four\.webp.*?hotpot-dinner\.webp.*?meal-collage-five\.webp.*?tianhe-steak\.webp.*?canton-tower-frame\.jpg.*?canton-tower-bubble-tram\.webp.*?</section>') { throw "Guangzhou Day 5 must alternate its final tall and standard images to fill the desktop grid without an empty row." }
 if ($customCss -notmatch '(?s)\[id\^="trip-section-"\]\s*\{[^}]*scroll-margin-top:\s*var\(--travel-nav-offset, 7rem\)' -or $customCss -notmatch '(?s)\.travel-jump-groups\s*\{[^}]*flex-wrap:\s*nowrap[^}]*overflow-x:\s*auto' -or $customCss -notmatch '(?s)@media screen and \(max-width: 980px\).*?\[id\^="trip-section-"\]\s*\{[^}]*scroll-margin-top:\s*var\(--travel-nav-offset, 4rem\)' -or $customCss -notmatch '(?s)\.page-travel-journal #wrapper > #navPanelToggle\s*\{[^}]*opacity:\s*0[^}]*pointer-events:\s*none' -or $customCss -notmatch '(?s)\.travel-section-nav--with-menu #navPanelToggle[^}]*position:\s*static[^}]*border-right:' -or $customCss -notmatch '(?s)\.travel-section-nav\s*\{[^}]*width:\s*100%[^}]*background:\s*rgba\(25, 30, 35, 0\.98\)[^}]*transition:' -or $customCss -notmatch '(?s)\.travel-section-nav\.is-stuck\s*\{[^}]*background:\s*rgba\(25, 30, 35, 0\.98\)' -or $travelNavJs -notmatch 'nav\.insertBefore\(menuToggle, nav\.firstChild\)' -or $travelNavJs -notmatch "nav\.classList\.toggle\('is-stuck'" -or $travelNavJs -notmatch 'ResizeObserver' -or $travelNavJs -notmatch 'observer\.observe\(nav\)' -or $travelNavJs -notmatch 'cancelUnexpectedScroll' -or $travelNavJs -notmatch "document\.readyState !== 'complete'" -or $travelNavJs -notmatch 'stableTicks >= 2' -or $travelNavJs -notmatch '(?s)var correct = function.*?updateNavSurface\(\).*?getBoundingClientRect\(\)\.height' -or $travelNavJs -notmatch 'window\.location\.hash' -or $travelNavJs -notmatch '--travel-nav-offset') { throw "Travel tabs must retain the one-row dark sticky rail, integrated menu, user-scroll cancellation, and settled post-load anchor correction." }
 if ($travelNavJs -notmatch '(?s)var cleanup = function \(\) \{.*?cancelled = true;' -or $travelNavJs -notmatch 'document\.documentElement\.scrollHeight - window\.innerHeight' -or $travelNavJs -notmatch 'Math\.min\(targetTop - offset, maxScroll\)' -or $travelNavJs -match '\.scrollIntoView\(') { throw "Anchor landing must disarm on teardown, clamp its target to the end of the scroll range, and never call scrollIntoView." }
+$usedScenes = @{}
+$usedPalettes = @{}
+$usedSketches = @{}
 foreach ($journalName in $journalPageNames) {
     $journalMarkup = Get-Content -LiteralPath (Join-Path $dist $journalName) -Raw -Encoding UTF8
     if ($journalMarkup -notmatch 'travel-journal__title') { throw "$journalName is missing its text title." }
@@ -1209,6 +1214,17 @@ foreach ($journalName in $journalPageNames) {
     $chapterTargets = @([regex]::Matches($chapters, 'href="#trip-section-\d+"') | ForEach-Object Value)
     $stripTargets = @([regex]::Matches($sectionNav, 'href="#trip-section-\d+"') | ForEach-Object Value)
     $cover = [regex]::Match($journalMarkup, '(?s)<header class="major travel-journal__hero [^"]*">.*?</header>').Value
+    # Returning to the same country is fine. Reusing its scene, colour pair
+    # or drawing is almost always a copy left behind in a new fragment.
+    $theme = $journalManifest.Where({ "$($_.slug).html" -eq $journalName }, 'First')[0].theme
+    $pair = "$($theme.paper)/$($theme.accent)"
+    $art = [regex]::Matches($cover, '(?s)<svg class="journal-sketch" viewBox="0 0 120 66" aria-hidden="true">(.*?)</svg>')
+    if ($art.Count -ne 1 -or !$journalMarkup.Contains(('data-scene="{0}"' -f $theme.scene)) -or !$journalMarkup.Contains(('--paper:{0};--ink:{1};--accent:{2};--light:{3}' -f $theme.paper,$theme.ink,$theme.accent,$theme.light))) { throw "$journalName needs its own cover drawing and palette." }
+    $drawing = $art[0].Groups[1].Value -replace '\s+', ''
+    if (!$drawing -or $usedSketches[$drawing]) { throw "$journalName needs a new illustration. Check $($usedSketches[$drawing])." }
+    if ($usedScenes[$theme.scene]) { throw "$journalName repeats the cover scene from $($usedScenes[$theme.scene])." }
+    if ($usedPalettes[$pair]) { throw "$journalName repeats the paper and accent from $($usedPalettes[$pair])." }
+    $usedScenes[$theme.scene] = $usedPalettes[$pair] = $usedSketches[$drawing] = $journalName
     $sceneLinks = [regex]::Matches($cover, '<a class="story-scene" (href="#(?<chapter>trip-section-\d+)")(?: data-scene-photo="(?<photo>[^"]+)")?>')
     if ($sceneLinks.Count -ne 1 -or $cover -notmatch '<a class="story-scene" [^>]*><svg [^>]+aria-hidden="true"' -or $stripTargets -notcontains $sceneLinks[0].Groups[1].Value -or $cover -notmatch 'class="journal-intro__eyebrow">[^<]+<' -or $cover -notmatch 'class="travel-journal__quick-nav"') { throw "$journalName needs a location, one scene link to a listed chapter and the trip summary in its cover." }
     $scenePhoto = $sceneLinks[0].Groups['photo'].Value

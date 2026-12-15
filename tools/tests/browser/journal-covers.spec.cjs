@@ -1,4 +1,6 @@
 const { test, expect } = require('@playwright/test');
+const journals = require('../../../journals/manifest.json');
+const rgb = hex => 'rgb(' + hex.slice(1).match(/../g).map(pair => parseInt(pair, 16)).join(', ') + ')';
 
 // The chapter remains the fallback when a scene opens its exact photo.
 const fuji = '#photo=2025_japan/day14_hakone/fuji2';
@@ -15,7 +17,9 @@ const scenes = {
   travel_2026_guangzhou: [5, 'Canton Tower']
 };
 
-for (const width of [320, 360, 390, 841, 1366]) {
+// The content column loses its outer gutters below 481px. Check the
+// narrowest inset layout as well as the switch to a panoramic cover.
+for (const width of [320, 360, 390, 481, 841, 1366]) {
   test(`journal covers stay legible and reach their chapters at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     for (const [slug, [id, chapter]] of Object.entries(scenes)) {
@@ -36,10 +40,16 @@ for (const width of [320, 360, 390, 841, 1366]) {
           const lines = lede ? Math.round(lede.offsetHeight / parseFloat(getComputedStyle(lede).lineHeight)) : 0;
           const photo = bounds('.travel-journal__hero-image');
           const scene = bounds('.story-scene');
+          const sketch = bounds('.journal-sketch');
+          const title = bounds('.travel-journal__title');
+          const point = document.elementFromPoint(scene.left + scene.width / 2, scene.top + scene.height / 2);
           const intro = Array.from(el.querySelectorAll('.journal-intro > *'), node => node.getBoundingClientRect());
           const smallestLabel = Math.min(...Array.from(el.querySelectorAll('.journal-intro__eyebrow, .date'),
             node => parseFloat(getComputedStyle(node).fontSize)));
           return {
+            hit: !!point?.closest('.story-scene'),
+            sketchFits: sketch.width > 0 && (sketch.right <= title.left || sketch.left >= title.right + 4 || sketch.bottom <= title.top),
+            date: el.querySelector('.date').textContent,
             smallestLabel,
             left: photo.left, right: photo.right, lines,
             gap: bounds('.travel-journal__stats').top - photo.bottom,
@@ -52,6 +62,9 @@ for (const width of [320, 360, 390, 841, 1366]) {
         expect(layout.gap).toBeGreaterThanOrEqual(-1);
         expect(layout.gap).toBeLessThan(36);
         expect(layout.inside).toBe(true);
+        expect(layout.hit).toBe(true);
+        expect(layout.sketchFits).toBe(true);
+        expect(layout.date).toMatch(/^(?:\d{1,2}(?: [A-Z][a-z]{2})?|[A-Z][a-z]{2})(?: \d{4})? – (?:\d{1,2} )?[A-Z][a-z]{2} \d{4}$/);
         if (width <= 736) {
           expect(layout.smallestLabel).toBeGreaterThanOrEqual(12);
           expect(layout.lines).toBeLessThanOrEqual(width < 360 ? 2 : 1);
@@ -62,7 +75,11 @@ for (const width of [320, 360, 390, 841, 1366]) {
         }
         expect(layout.overlaps).toBe(false);
         if (width > 840) await link.hover();
-        await expect(link).toHaveCSS('color', 'rgb(255, 255, 255)');
+        const { theme } = journals.find(entry => entry.slug === slug);
+        const lightLink = width <= 840 && theme.tone === 'light';
+        await expect(link).toHaveCSS('color', rgb(lightLink ? theme.accent : theme.ink));
+        await expect(page.locator('.travel-section-nav a.is-active').first()).toHaveCSS('background-color', rgb(theme.accent));
+        await expect(page.locator('.read-progress__fill')).toHaveCSS('background-color', rgb(theme.accent));
         await link.click();
         const heading = page.locator(target);
         await expect(heading).toContainText(chapter);
@@ -104,6 +121,33 @@ test.describe('Phone chapter picker', () => {
       await expect(page.locator(target)).toBeInViewport();
     }
   });
+});
+
+test('a slow gallery script keeps the next desktop chapter out of the opening download', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 900 });
+  let resume;
+  const gate = new Promise(resolve => { resume = resolve; });
+  await page.route('**/gallery.js*', async route => { await gate; await route.continue(); });
+  const hits = [];
+  page.on('request', req => { if (req.url().includes('panda-in-bamboo')) hits.push(req.url()); });
+  const next = page.locator('.brick img[data-lead][src*="panda-in-bamboo"]');
+  const first = page.locator('.brick img[src*="blue-tears-bridge"]').first();
+  try {
+    await page.goto('/travel_2026_chengdu_zhangjiajie', { waitUntil: 'commit' });
+    // main.js releases the near wrapper. The preparing-photos class still
+    // reserves the image itself until the parser reaches DOMContentLoaded.
+    await expect(next.locator('..')).toHaveClass(/awaiting-photo/);
+    await expect(first.locator('..')).not.toHaveClass(/awaiting-photo/);
+    await expect(next.locator('..')).toHaveClass(/awaiting-photo/);
+    expect(hits).toEqual([]);
+  } finally {
+    resume();
+  }
+  await page.waitForLoadState();
+  await expect.poll(() => first.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+  await expect(next.locator('..')).toHaveClass(/awaiting-photo/);
+  await next.locator('..').scrollIntoViewIfNeeded();
+  await expect.poll(() => next.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
 });
 
 test('Japan retains the Tokyo chapter link without the photo viewer', async ({ page }) => {

@@ -62,8 +62,10 @@
 		if (mobileNav.matches) selector += ', .personal-event-card__image > img:first-child[loading="lazy"], .app-more li > img[loading="lazy"]';
 		var rows = main.querySelectorAll(selector);
 		if (rows.length) {
-			// Keep the screenshot row below the compact project cards out of the first phone download.
-			var margin = body.classList.contains('page-projects') ? '360px' : '560px 360px';
+			// Before gallery.js lays out the controls, the next chapter can be
+			// about a row closer. Let its final layout decide the 560px warmup.
+			// Projects also holds its screenshot row until the reader is closer.
+			var margin = !mobileNav.matches || body.classList.contains('page-projects') ? '360px' : '560px 360px';
 			var nearby = new IntersectionObserver(function(entries) {
 				entries.forEach(function(entry) {
 					if (!entry.isIntersecting) return;

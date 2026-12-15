@@ -126,7 +126,12 @@ for (const width of [320, 375, 768, 1024, 1366, 1920]) {
 
 test('section and journal pagers tint only the destination on hover', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  for (const path of ['/personal', '/projects', '/travel_2026_guangzhou']) {
+  for (const [path, tint] of [
+    ['/personal', 'rgb(12, 102, 99)'],
+    ['/projects', 'rgb(95, 224, 210)'],
+    ['/travel_2026_guangzhou', 'rgb(121, 65, 92)'],
+    ['/travel_2025_japan', 'rgb(162, 45, 39)']
+  ]) {
     await page.goto(path);
     const links = page.locator('.site-pager__link, .travel-pagination a');
     await expect(links).toHaveCount(2);
@@ -136,7 +141,7 @@ test('section and journal pagers tint only the destination on hover', async ({ p
       await link.hover();
       await expect(link).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
       await expect(label).toHaveCSS('color', original);
-      await expect(link.locator('strong')).toHaveCSS('color', path === '/projects' ? 'rgb(95, 224, 210)' : 'rgb(12, 102, 99)');
+      await expect(link.locator('strong')).toHaveCSS('color', tint);
     }
   }
 });
