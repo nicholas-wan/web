@@ -4,7 +4,7 @@
 
 - The three most recent journals open from linked photographs. Use the lead title and two smaller titles as the links, with no diagonal arrows. Keep links usable before scripts arrive and disable zoom for reduced motion.
 - When a new journal arrives, update the three featured links and the archive range in travel.html. The year picker reads the newest entry for each year from the journal dates.
-- All journals, Browse photos and Explore map share one row with search on wider screens. On phones they sit below it. The example searches appear on focus and stay clear of the retry button.
+- All journals, Browse photos and Explore map share one row with search on wider screens. On phones they sit below it. The example searches appear on focus and stay clear of the retry button. Keep their space through a phone tap so all three shortcuts respond on the first press. Release the space before measuring the scroll destination.
 - The illustrated archive follows the photographs. Keep two rows of five from 1024px. On phones the scene and text sit side by side and either opens the journal. The scene nearest the middle of the screen has the focus ring. Keep the photo grid switch, the flight path between illustrations, and the reduced-motion view.
 - The opening above supersedes older shortcuts, first-screen placement and full-width phone artwork rules below.
 

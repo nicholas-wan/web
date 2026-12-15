@@ -200,3 +200,33 @@ test('a phone search example opens matching photos and returns on clear',async({
  await page.locator('.photo-search__clear').click();
  await expect(example).toBeVisible();
 });
+
+test.describe('phone shortcuts below an empty search', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+  for (const name of ['All journals', 'Browse photos', 'Explore map']) {
+    test(name + ' opens on the first tap after focusing search', async ({ page }) => {
+      await page.goto('/travel');
+      await page.evaluate(() => document.fonts.ready);
+      const input = page.getByRole('searchbox');
+      const examples = page.locator('#photo-search-example');
+      const form = page.locator('#photo-search');
+      const height = (await form.boundingBox()).height;
+      await input.tap();
+      await expect(examples).toBeVisible();
+
+      // A scripted click skips the blur between press and release.
+      await page.locator('.travel-portals').getByRole('link', { name, exact: true }).tap();
+      if (name === 'Explore map') {
+        await expect(page.locator('body')).toHaveClass(/is-map-fullscreen/);
+        await page.getByRole('button', { name: 'Close map', exact: true }).click();
+      } else {
+        if (name === 'All journals') await expect(page.locator('#travel-archive-title')).toBeFocused();
+        else await expect(page).toHaveURL(/#photo-explore-title$/);
+        await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(100);
+      }
+      await expect(examples).toBeHidden();
+      await expect.poll(async () => (await form.boundingBox()).height).toBe(height);
+    });
+  }
+});
