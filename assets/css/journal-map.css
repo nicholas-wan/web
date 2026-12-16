@@ -1,0 +1,164 @@
+/* Pinned journal map (16 Dec 2026): one street map beside the story from 1280px.
+   journal-map.js fetches this file, so no page pays for it up front. The script
+   sets html.has-journal-map while the map shows, and the map's own colours as
+   --map-* on the aside, from the journal's route data. Page-side colours come
+   from the journal's theme. docs/contracts/journals.md, "Pinned map". */
+
+/* Hide map / Show map: one quiet chip at the end of the day strip, in the day
+   chips' own shape, so the control never moves. */
+.journal-map-toggle {
+  all: unset; box-sizing: border-box; flex: none; display: inline-flex; align-items: center; gap: .35rem; margin-left: .25rem;
+  padding: .45rem .75rem .45rem .6rem; border: 1px solid color-mix(in srgb, var(--paper) 24%, transparent); border-radius: 999px;
+  cursor: pointer; white-space: nowrap; font: 700 .78rem/1 var(--map-font); color: color-mix(in srgb, var(--paper) 92%, white);
+  background: color-mix(in srgb, var(--surface, #fff) 45%, white);
+}
+.journal-map-toggle[hidden] { display: none; }
+.journal-map-toggle svg, .journal-map-toggle:hover { color: var(--accent); }
+.journal-map-toggle:focus:not(:focus-visible) { outline: 0; }
+
+html { --map-font: "Source Sans Pro", "Source Sans Fallback", Helvetica, sans-serif; }
+html.has-journal-map { --map-width: clamp(340px, 26vw, 500px); --map-full: calc(100vh - var(--map-top) - 30px); }
+
+/* While the map shows, the strip runs the window's width, so nothing scrolls
+   past beside it, and its breadcrumb starts on the story's edge. */
+html.has-journal-map #main > .travel-section-nav {
+  box-sizing: border-box; width: var(--map-vw); max-width: none; margin-left: calc((100% - var(--map-vw)) / 2);
+  padding-left: 38px; padding-right: 30px; background: var(--surface, #fff);
+}
+/* The wrapper breaks out of the centred page to the window's width. */
+html.has-journal-map #main > .journal-map-days {
+  display: grid; grid-template-columns: minmax(0, 1fr) var(--map-width); column-gap: 20px; align-items: start;
+  width: calc(var(--map-vw) - 32px); max-width: none; margin: 0 0 0 calc((100% - var(--map-vw)) / 2 + 16px);
+  padding: 0; border: 0; background: none;
+}
+/* Each day keeps the spacing the script read from it, on narrower gutters. */
+.journal-map-days > section {
+  grid-column: 1; width: 100%; max-width: calc(var(--map-w0) + 3rem); margin-left: auto; margin-right: auto;
+  padding-left: 1.5rem !important; padding-right: 1.5rem !important; background-size: calc(100% - 3rem) 1px !important;
+}
+.journal-map { grid-column: 2; align-self: stretch; font-family: var(--map-font); }
+.journal-map__panel {
+  position: sticky; top: calc(var(--map-top) + 14px); height: var(--map-full); margin-top: var(--map-lead, 14px);
+  overflow: hidden; border-radius: 12px; background: var(--map-land); box-shadow: 0 0 0 1px rgba(70, 50, 20, .16), 0 2px 10px rgba(70, 50, 20, .12);
+}
+/* The map keeps its full height when the panel is cut short at the page's end. */
+.journal-map__canvas { position: absolute; left: 0; right: 0; top: 0; height: var(--map-full); transition: opacity .2s; }
+/* A click on the map should not leave a dark ring round it. */
+.journal-map .maplibregl-canvas:focus:not(:focus-visible) { outline: 0; }
+
+/* The card: one line in the site's date-label style. */
+.journal-map__card {
+  position: absolute; z-index: 5; top: 12px; left: 12px; max-width: calc(100% - 24px); padding: .55rem .8rem .5rem;
+  background: var(--map-card); border-radius: 8px; box-shadow: 0 1px 2px rgba(70, 50, 20, .3), 0 1px 3px 1px rgba(70, 50, 20, .15);
+  font: 700 .7rem/1.4 var(--map-font); letter-spacing: .12em; text-transform: uppercase; color: var(--map-label);
+}
+/* A seal in the corner of the card, as on a painting. */
+.journal-map__card:has(+ .journal-map__seal) { padding-right: 3.1rem; }
+.journal-map__seal {
+  display: grid; place-items: center; position: absolute; z-index: 6; width: 30px; height: 30px; border-radius: 4px; pointer-events: none;
+  background: var(--map-route); color: var(--map-card); font: 700 12px/1 "Noto Serif SC", "Songti SC", SimSun, serif;
+  writing-mode: vertical-rl; letter-spacing: 1px; transform: rotate(-3deg);
+  box-shadow: inset 0 0 0 1.5px var(--map-route), inset 0 0 0 2.5px color-mix(in srgb, var(--map-card) 75%, transparent);
+}
+/* The leg being pointed at: from, to, how far and how. */
+.journal-map__leg {
+  position: absolute; z-index: 5; left: 12px; top: 52px; max-width: calc(100% - 24px); padding: .4rem .7rem .4rem 1.45rem;
+  background: #fff; border-radius: 8px; box-shadow: 0 1px 2px rgba(70, 50, 20, .3), 0 1px 3px 1px rgba(70, 50, 20, .15);
+  font: 700 .78rem/1.35 var(--map-font); color: #212931;
+}
+.journal-map__leg::before { content: ""; position: absolute; left: .6rem; top: .78rem; width: .55rem; height: 4px; border-radius: 2px; background: var(--map-hot); }
+.journal-map__trip, .journal-map__reset {
+  all: unset; box-sizing: border-box; position: absolute; z-index: 5; left: 12px; bottom: 28px; padding: .5rem .8rem; cursor: pointer;
+  white-space: nowrap; font: 700 .78rem/1 var(--map-font); color: #212931; background: #fff; border-radius: 999px; box-shadow: 0 1px 4px rgba(0, 0, 0, .3);
+}
+.journal-map__reset { bottom: 68px; }
+.journal-map__trip:hover, .journal-map__reset:hover { color: var(--map-label); }
+.journal-map__trip:focus:not(:focus-visible), .journal-map__reset:focus:not(:focus-visible) { outline: 0; }
+.journal-map__leg[hidden], .journal-map__trip[hidden], .journal-map__reset[hidden] { display: none; }
+.journal-map__zoom { position: absolute; z-index: 5; right: 12px; bottom: 28px; display: flex; flex-direction: column; overflow: hidden; background: #fff; border-radius: 8px; box-shadow: 0 1px 4px rgba(0, 0, 0, .3); }
+.journal-map__zoom button { all: unset; box-sizing: border-box; display: grid; place-items: center; width: 40px; height: 40px; cursor: pointer; font: 400 24px/1 var(--map-font); color: #666; }
+.journal-map__zoom button:hover { color: #333; background: #f3efe6; }
+.journal-map__zoom button + button { border-top: 1px solid #e6e6e6; }
+.journal-map__credit { position: absolute; z-index: 5; right: 0; bottom: 0; padding: 1px 6px; font: 10px/16px var(--map-font); color: #444; background: rgba(255, 255, 255, .7); }
+.journal-map__credit a { color: inherit; text-decoration: none; border: 0; }
+.journal-map__credit a:hover { text-decoration: underline; }
+
+/* Whole trip: a name and its days over each place the stops gather in.
+   all: unset also drops MapLibre's marker positioning; it is put back. */
+.journal-map__area {
+  all: unset; position: absolute; top: 0; left: 0; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 1px;
+  padding: .4rem .7rem .45rem; cursor: pointer; background: #fff; border-radius: 8px; box-shadow: 0 1px 4px rgba(0, 0, 0, .3); white-space: nowrap; font-family: var(--map-font);
+}
+.journal-map__area::after { content: ""; position: absolute; left: 50%; bottom: -5px; width: 10px; height: 10px; margin-left: -5px; background: #fff; transform: rotate(45deg); box-shadow: 2px 2px 2px rgba(0, 0, 0, .12); }
+.journal-map__area b { position: relative; z-index: 1; font: 700 .86rem/1.2 var(--map-font); color: #212931; }
+.journal-map__area span { position: relative; z-index: 1; font: 700 .66rem/1.2 var(--map-font); letter-spacing: .1em; text-transform: uppercase; color: var(--map-label); }
+.journal-map__area:hover b { color: var(--map-label); }
+
+/* Pins: a numbered drop, with a white name tag beside it. A day of four or
+   more stops keeps its tags for the pin being pointed at. */
+.map-pin { width: 27px; height: 43px; cursor: default; }
+.map-pin--pick { cursor: pointer; }
+.map-pin svg { display: block; transform-origin: 50% 100%; filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, .35)); }
+.map-pin__n { position: absolute; left: 0; top: 5px; width: 27px; text-align: center; font: 700 13px/17px var(--map-font); color: var(--map-card); }
+.map-pin__n.is-many { font-size: 11px; letter-spacing: -.03em; }
+.map-pin__label {
+  position: absolute; z-index: 2; top: 1px; left: 31px; display: flex; flex-direction: column; width: max-content; padding: 4px 9px 5px;
+  pointer-events: none; background: #fff; border-radius: 7px; box-shadow: 0 1px 3px rgba(0, 0, 0, .32);
+}
+.map-pin.is-left .map-pin__label { left: auto; right: 31px; align-items: flex-end; }
+.map-pin__name { font: 700 12.5px/1.3 var(--map-font); color: #212931; }
+.map-pin__name i { font-style: normal; font-weight: 400; font-size: 12px; color: #5f6368; }
+.map-pin--quiet .map-pin__label { display: none; }
+.map-pin--quiet:hover .map-pin__label, .map-pin--quiet.is-hot .map-pin__label { display: flex; }
+/* The two ends of a lit leg lift without their name tags, which would collide. */
+.map-pin--quiet.is-hot.is-end .map-pin__label { display: none; }
+.map-pin:hover, .map-pin.is-hot { z-index: 12; }
+/* A pin lit from the page (a photo, a stop, a tab) grows, shows its name and
+   stands on a soft halo, so the place is easy to find on the map. */
+.map-pin svg, .map-pin__n, .map-pin__label { transition: opacity .25s, transform .25s; }
+.map-pin.is-hot svg { transform: scale(1.35); }
+.map-pin.is-hot .map-pin__n { transform: translateY(-9px) scale(1.2); }
+.map-pin.is-hot::before {
+  content: ""; position: absolute; left: 50%; bottom: -13px; width: 26px; height: 26px; margin-left: -13px; border-radius: 50%;
+  background: color-mix(in srgb, var(--map-hot) 35%, transparent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--map-hot) 80%, transparent);
+}
+/* Pins wait for the drawn route to reach them, then drop in. */
+.map-pin.is-waiting { pointer-events: none; }
+.map-pin.is-waiting svg, .map-pin.is-waiting .map-pin__n { opacity: 0; transform: translateY(-8px); }
+.map-pin.is-waiting .map-pin__label { opacity: 0; }
+/* Pointing at a pin: one of the day's photos taken there, with its name. */
+.map-pin__photo {
+  display: none; position: absolute; z-index: 3; left: 50%; bottom: 50px; width: 190px; transform: translateX(-50%); pointer-events: none;
+  flex-direction: column; overflow: hidden; background: #fff; border-radius: 10px; box-shadow: 0 2px 10px rgba(0, 0, 0, .35);
+}
+.map-pin__photo.is-below { bottom: auto; top: 48px; }
+.map-pin__photo img { display: block; width: 100%; height: 132px; object-fit: cover; background: var(--map-land); }
+.map-pin__photo span { display: flex; flex-direction: column; gap: 1px; padding: 6px 10px 8px; }
+.map-pin__photo b { font: 700 12.5px/1.3 var(--map-font); color: #212931; }
+.map-pin__photo small { font: 700 10px/1.3 var(--map-font); letter-spacing: .1em; text-transform: uppercase; color: var(--map-label); }
+.map-pin:hover .map-pin__photo, .map-pin.is-photo .map-pin__photo { display: flex; }
+.map-pin.has-photo:hover .map-pin__label, .map-pin.has-photo.is-photo .map-pin__label { display: none; }
+
+/* The page's side of a lit place: its route stop, its place tab, its photos,
+   and the arrow of a lit leg. (No larger hit area on the arrows: a
+   pseudo-element that overflows the route makes travel-nav.js fold it.) */
+.journal-map-days :is(.travel-route, .guangzhou-route) > i.is-map-on { color: var(--accent); }
+.journal-map-days :is(.travel-route__stop, .guangzhou-route__stop).is-map-on {
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface, #fff)); box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 14%, var(--surface, #fff)); border-radius: 3px;
+}
+.journal-map-days .journal-place-filter__chip.is-map-on { color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent); }
+.journal-map-days .brick.is-map-lit { box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--accent); border-radius: 4px; transition: box-shadow .15s; }
+/* The route's stops carry their pin's number while the map shows. */
+.journal-map-days [data-pin]::before {
+  content: attr(data-pin); display: inline-block; width: 1.55em; height: 1.55em; margin-right: .45em; border-radius: 50%;
+  background: var(--paper); color: var(--surface, #fff); font: 700 .74em/1.55 var(--map-font); text-align: center; vertical-align: .12em; text-decoration: none;
+}
+/* The return-to-top button would sit on the map's corner; the strip's first
+   chip does its job while the map shows. */
+html.has-journal-map #return-to-top { display: none !important; }
+
+@media print {
+  .journal-map, .journal-map-toggle { display: none !important; }
+  html.has-journal-map #main > .journal-map-days { display: block; width: auto; margin: 0; }
+  .journal-map-days > section { max-width: none; }
+}

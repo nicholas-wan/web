@@ -930,6 +930,7 @@ $cssSegments = @(
     [pscustomobject]@{ Bundle = 'personal-page.css'; Name = 'personal-base' },
     [pscustomobject]@{ Bundle = 'travel-journal.css'; Name = 'journal-polish' },
     [pscustomobject]@{ Bundle = 'travel-journal.css'; Name = 'journal-cover' },
+    [pscustomobject]@{ Bundle = 'journal-paper.css'; Name = 'journal-paper' },
     [pscustomobject]@{ Bundle = 'place-tag.css'; Name = 'place-tag' },
     [pscustomobject]@{ Bundle = 'personal-page.css'; Name = 'personal-responsive' },
     [pscustomobject]@{ Bundle = 'travel-search.css'; Name = 'travel-search' },
@@ -981,7 +982,7 @@ foreach ($bundle in $routeCssParts.Keys) {
     $routeCssBundles[$bundle] = Remove-CssComments ($routeCssParts[$bundle] -join "`n`n")
 }
 $runtimeCssText = @{}
-foreach ($file in @('icons.css', 'main.css', 'noscript.css', 'internship-peek.css', 'work-hunt.css', 'projects.css', 'projects-packing.css')) {
+foreach ($file in @('icons.css', 'main.css', 'noscript.css', 'internship-peek.css', 'work-hunt.css', 'projects.css', 'projects-packing.css', 'journal-map.css')) {
     $runtimeCssText[$file] = Remove-CssComments (Read-SourceText (Join-Path $root "assets\css\$file"))
 }
 
@@ -1006,6 +1007,8 @@ if ($pageTransitionsJs -match '</script') { throw 'Unsafe inline page transition
 # without its whole-line comments (Remove-JsCommentLines, common.ps1).
 $runtimeJs = @('game.js', 'listing-effects.js', 'journal-progress.js', 'gallery.js', 'travel-nav.js', 'travel-map.js', 'travel-discovery.js', 'personal-timeline.js', 'scramble-reveal.js', 'photo-search.js', 'anomaly-peek.js', 'internship-peek.js', 'work-hunt.js', 'travel-shortcuts.js', 'travel-rail.js', 'travel-effects.js', 'travel-chronology.js', 'projects.js', 'projects-packing.js', 'projects-finance.js', 'projects-laptop.js', 'projects-companions.js', 'place-card.js', 'place-tag.js')
 $runtimeJs += 'nav-shortcuts.js'
+# The pinned journal map (16 Dec 2026), fetched after load by travel-nav.js on journals with route data.
+$runtimeJs += 'journal-map.js'
 $runtimeJsText = @{}
 foreach ($file in $runtimeJs) {
     $runtimeJsText[$file] = Remove-JsCommentLines (Read-SourceText (Join-Path $root "assets\js\$file"))
@@ -1032,6 +1035,16 @@ function Get-InlineStyle([string]$Path, [string]$Prefix) {
         $script:inlineStyleCache[$key] = "<style data-href=`"$Prefix$(Get-AssetRef $Path)`">" + (ConvertTo-InlineCss $script:publishedCss[$Path] $Prefix) + '</style>'
     }
     return $script:inlineStyleCache[$key]
+}
+# Pinned journal maps: journals/maps/<slug>.json holds a journal's stops and routed legs. Published
+# as written (already compact), under a content hash. MapLibre GL is vendored, never a CDN.
+$mapLibraryVersion = '5.6.0'
+$journalMapData = @{}
+foreach ($journal in $journalManifest) {
+    $mapSource = Join-Path $root "journals\maps\$($journal.slug).json"
+    if (-not (Test-Path -LiteralPath $mapSource)) { continue }
+    $journalMapData[$journal.slug] = Read-SourceText $mapSource
+    $assetVersions["assets/data/maps/$($journal.slug).json"] = Get-ContentVersion $journalMapData[$journal.slug]
 }
 function Get-AssetRef([string]$Path) {
     if (-not $script:assetVersions.ContainsKey($Path)) { throw "No content version computed for $Path" }
@@ -1446,6 +1459,12 @@ foreach ($page in $pages) {
     # written on every journal's hero article, with or without a class (Japan, Australia).
     if ($tripOrder -contains $slug) { $main = ([regex]'<article\b[^>]*').Replace($main, "`$0 data-place-card=`"$(Get-AssetRef 'assets/js/place-card.js')`"", 1) }
     if ($slug -eq 'travel_2025_japan') { $main = ([regex]'<article\b[^>]*').Replace($main, "`$0 data-place-tags=`"$(Get-AssetRef 'assets/js/place-tag.js')`"", 1) }
+    # Pinned map (16 Dec 2026): a journal with route data in journals/maps/ names the map script for
+    # travel-nav.js, and the files that script fetches in turn: data | MapLibre script | MapLibre styles | map styles.
+    if ($journalMapData.ContainsKey($slug)) {
+        $mapFiles = @((Get-AssetRef "assets/data/maps/$slug.json"), "assets/vendor/maplibre-gl/maplibre-gl.js?v=$mapLibraryVersion", "assets/vendor/maplibre-gl/maplibre-gl.css?v=$mapLibraryVersion", (Get-AssetRef 'assets/css/journal-map.css')) -join '|'
+        $main = ([regex]'<article\b[^>]*').Replace($main, "`$0 data-journal-map=`"$(Get-AssetRef 'assets/js/journal-map.js')`" data-map-files=`"$mapFiles`"", 1)
+    }
     $main = Add-TripStats $main $slug
     $main = Add-RouteSummaries $main $slug
     if ($slug -eq 'travel') {
@@ -1537,6 +1556,8 @@ foreach ($page in $pages) {
     if ($galleryPages -contains $slug) { $routeStylesheets += "    <link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/gallery.css')`" />" }
     if ($tripOrder -contains $slug) { $routeStylesheets += "    <link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/travel-journal.css')`" />" }
     if ($slug -eq 'travel_2025_japan') { $routeStylesheets += "    <link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/place-tag.css')`" />" }
+    # The tinted page and day seals: only the journals whose theme asks for either.
+    if ($page.IsJournalFragment -and ($page.Journal.theme.surface -or $page.Journal.theme.seal)) { $routeStylesheets += "    <link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/journal-paper.css')`" />" }
     if ($slug -eq 'work') { $routeStylesheets += "    <link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/experience-page.css')`" /><link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/internship-peek.css')`" /><link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/work-hunt.css')`" />" }
     # Projects speaks the Work page's case-study cards, so it takes Work's bundle and adds its own.
     if ($slug -eq 'projects') { $routeStylesheets += "    <link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/projects.css')`" />" }
@@ -1603,6 +1624,16 @@ foreach ($page in $pages) {
         }
         $themeColor = $theme.accent
         $htmlAttributes = ' data-scene="{0}" data-tone="{1}" data-lettering="{2}" style="--paper:{3};--ink:{4};--accent:{5};--light:{6}"' -f $theme.scene, $theme.tone, $theme.lettering, $theme.paper, $theme.ink, $theme.accent, $theme.light
+        # Optional (16 Dec 2026, Chengdu & Zhangjiajie): "surface" tints the reading page (white otherwise)
+        # and "seal" stamps each day's date with its number in that script (zh only).
+        if ($theme.surface) {
+            if ($theme.surface -notmatch '^#[a-f0-9]{6}$') { throw "Invalid journal surface colour for $slug." }
+            $htmlAttributes = $htmlAttributes.Replace(' style="', ' data-surface style="--surface:' + $theme.surface + ';')
+        }
+        if ($theme.seal) {
+            if ($theme.seal -cne 'zh') { throw "Unknown day seal for $slug (only zh)." }
+            $htmlAttributes = $htmlAttributes.Replace(' style="', ' data-seal="zh" style="')
+        }
     }
     $template = @"
 <!DOCTYPE HTML>
@@ -1696,6 +1727,14 @@ foreach ($file in $runtimeJs) {
 New-Item -ItemType Directory -Path (Join-Path $out "assets\data") -Force | Out-Null
 Write-Utf8 (Join-Path $out 'assets\data\photo-index.json') $photoIndexJson
 Write-Utf8 (Join-Path $out 'assets\data\travel-scenes.svg') $travelScenesSvg
+if ($journalMapData.Count) {
+    New-Item -ItemType Directory -Path (Join-Path $out 'assets\data\maps') -Force | Out-Null
+    foreach ($mapSlug in $journalMapData.Keys) { Write-Utf8 (Join-Path $out "assets\data\maps\$mapSlug.json") $journalMapData[$mapSlug] }
+    New-Item -ItemType Directory -Path (Join-Path $out 'assets\vendor\maplibre-gl') -Force | Out-Null
+    foreach ($file in @('maplibre-gl.js', 'maplibre-gl.css', 'LICENSE.txt')) {
+        Copy-Item -LiteralPath (Join-Path $root "vendor\maplibre-gl\$file") -Destination (Join-Path $out "assets\vendor\maplibre-gl\$file") -Force
+    }
+}
 Sync-Directory (Join-Path $root "assets\fonts") (Join-Path $out "assets\fonts")
 Sync-Directory (Join-Path $root "assets\icons") (Join-Path $out "assets\icons")
 # Copied before the image scan so the manifest's icon references get published.

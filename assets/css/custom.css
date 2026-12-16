@@ -11156,6 +11156,45 @@ body .authored-scene.is-active .czf ellipse{animation:none!important;opacity:.82
 }
 /* Route bundle: journal-cover:end */
 
+/* Route bundle: journal-paper:start */
+/* Its own file (journal-paper.css): only journals whose theme sets "surface" or "seal" load it,
+   so the others pay nothing and travel-journal.css keeps its budget. */
+/* Paper page (16 Dec 2026, owner picked "Paper" for Chengdu & Zhangjiajie from three mocked
+   designs): a manifest theme may add "surface", which tints the reading page, the route box and
+   the desktop rail, sets the headings in the cover's ink and mats each photo like a print.
+   Journals without it keep the white page. */
+[data-surface] .page-travel-journal {
+  --mat:color-mix(in srgb,var(--surface) 30%,white);
+  --color-brand-faint:color-mix(in srgb,var(--surface) 45%,white);
+  --color-border-soft:color-mix(in srgb,var(--paper) 12%,var(--surface))
+}
+[data-surface] .page-travel-journal #main { background-color:var(--surface) }
+[data-surface] #main .guangzhou-day>h2 { color:color-mix(in srgb,var(--paper) 92%,black) }
+[data-surface] .page-travel-journal .guangzhou-day__route { box-shadow:inset 0 0 0 1px var(--color-border-soft) }
+/* Not on phones: their swipe row sizes each tile to its photo (journal-grid.spec). */
+@media screen and (min-width:737px) {
+  [data-surface] .page-travel-journal .travel-gallery__item {
+    padding:6px;border-radius:2px;background:var(--mat);
+    box-shadow:0 1px 2px color-mix(in srgb,var(--paper) 22%,transparent),0 6px 18px -8px color-mix(in srgb,var(--paper) 35%,transparent)
+  }
+}
+@media screen and (min-width:981px) {
+  [data-surface] .page-travel-journal .travel-section-nav,[data-surface] .page-travel-journal .journal-crumb { background:var(--surface) }
+  [data-surface] .page-travel-journal .journal-crumb::after {
+    background:linear-gradient(90deg,var(--surface) 45%,color-mix(in srgb,var(--surface) 80%,transparent) 65%,transparent)
+  }
+}
+/* Day seal: the day's number as a small red stamp before its date (第一天, 第二天 ...). It hangs
+   in the date line without making it taller, so deep links land where they always did. */
+[data-seal] .page-travel-journal #main { counter-reset:day-seal }
+[data-seal] .page-travel-journal .guangzhou-day { counter-increment:day-seal }
+[data-seal] .page-travel-journal .guangzhou-day>.guangzhou-day__date::before {
+  content:"\7B2C" counter(day-seal,cjk-ideographic) "\5929";display:inline-block;vertical-align:middle;
+  margin:-.5rem .7rem -.4rem 0;padding:.3rem .4rem .28rem;border-radius:3px;background:var(--accent);color:var(--surface,#fff);
+  font:700 .78rem/1 "Noto Serif SC","Songti SC",SimSun,serif;letter-spacing:.12em;text-indent:.12em;transform:rotate(-2deg)
+}
+/* Route bundle: journal-paper:end */
+
 /* Route bundle: place-tag:start */
 .lightbox:not(.is-caption-collapsed) .lightbox__caption:has(.place-pair) {
   background:transparent; padding:0; margin-top:8px; max-width:100%; min-width:min(330px,94vw); border-radius:0;

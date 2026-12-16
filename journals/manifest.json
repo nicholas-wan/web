@@ -183,10 +183,12 @@
       "scene": "tianzi-peaks",
       "tone": "dark",
       "lettering": "serif",
-      "paper": "#0b302e",
+      "paper": "#1d1714",
       "ink": "#fffdf4",
-      "accent": "#236254",
-      "light": "#d2e9b7"
+      "accent": "#b3291a",
+      "light": "#ecd9a6",
+      "surface": "#f7f1e4",
+      "seal": "zh"
     },
     "contentOnly": true,
     "mainClass": "chengdu-zhangjiajie-2026-journal",

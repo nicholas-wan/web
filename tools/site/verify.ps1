@@ -256,6 +256,7 @@ $routeCssOwners = @{
     'travel-search.css' = @('travel.html')
     'travel-journal.css' = $journalPageNames
     'place-tag.css' = @('travel_2025_japan.html')
+    'journal-paper.css' = @($journalManifest | Where-Object { $_.theme.surface -or $_.theme.seal } | ForEach-Object { "$($_.slug).html" })
     'experience-page.css' = @('work.html')
     'projects.css' = @('projects.html')
     'personal-page.css' = @('personal.html')
@@ -688,6 +689,13 @@ Assert-FileSizeBudget 'assets\js\projects-companions.js' 12
 # 8 -> 9 (18 Nov 2026, owner): every journal gets the card, so it names Japanese stops in Japanese and
 # shows Amap only for a place with a Chinese name.
 Assert-FileSizeBudget 'assets\js\place-card.js' 9
+# Pinned journal map (16 Dec 2026, owner: "Build it"): journal-map.js, its stylesheet and a journal's route data are
+# fetched by desktop windows after load (travel-nav.js), outside the 80 KB ceiling like place-card.js. MapLibre GL is
+# vendored (about 940 KB raw, 250 KB over the wire) and fetched only when the map shows.
+Assert-FileSizeBudget 'assets\js\journal-map.js' 40
+Assert-FileSizeBudget 'assets\css\journal-map.css' 12
+# The tinted page and day seals, linked only by journals whose theme sets "surface" or "seal".
+Assert-FileSizeBudget 'assets\css\journal-paper.css' 3
 # Masonry, lightbox and event context bar, split out of shared custom.css (5 Nov 2026).
 # 15 -> 16 (18 Nov 2026, owner): the sideways-phone viewer layout (mockup K3), the place strip's reserved row and the route price rules a full review asked for.
 Assert-FileSizeBudget 'assets\css\gallery.css' 16
@@ -794,7 +802,7 @@ function Add-LatinCharacter([int]$Cp, [string]$Where) {
     }
 }
 # -Include is ignored beside -LiteralPath in Windows PowerShell 5.1, so filter by extension.
-$latinExtScan = Get-ChildItem -LiteralPath $dist -Recurse -File | Where-Object { @('.html', '.js', '.json', '.css', '.svg') -contains $_.Extension -and $_.FullName.Substring($dist.Length) -notmatch '^\\images\\' }
+$latinExtScan = Get-ChildItem -LiteralPath $dist -Recurse -File | Where-Object { @('.html', '.js', '.json', '.css', '.svg') -contains $_.Extension -and $_.FullName.Substring($dist.Length) -notmatch '^\\(images|assets\\vendor)\\' }
 foreach ($scanFile in $latinExtScan) {
     $rawText = Get-Content -LiteralPath $scanFile.FullName -Raw -Encoding UTF8
     # Scripts set entities through innerHTML (gallery.js, projects.js), so
@@ -1184,7 +1192,7 @@ if ([regex]::Matches($australia, '<div class="masonry mason4">').Count -ne 10 -o
 if ($australia -notmatch 'class="[^"]*travel-journal__hero-image[^"]*"' -or $australia -notmatch 'class="[^"]*journal-banner[^"]*"[^>]+alt="The Twelve Apostles and the Great Ocean Road cliffs at sunset"') { throw "The Melbourne and Sydney banner must retain the Twelve Apostles image description." }
 if ($customCss -notmatch '(?s)@media screen and \(max-width: 600px\).*?\.guangzhou-route\s*\{[^}]*display:\s*grid[^}]*counter-reset:\s*route-stop' -or $customCss -notmatch '(?s)\.guangzhou-route__stop::before\s*\{[^}]*content:\s*counter\(route-stop\)' -or $customCss -notmatch '(?s)\.guangzhou-route i\s*\{[^}]*display:\s*none') { throw "Guangzhou mobile routes must use the numbered vertical itinerary." }
 if ($australia -notmatch 'sydney_bluemountain/zoo1\.jpg[^>]+--focus-y: 18%' -or $australia -notmatch 'sydney_bluemountain/zoo2\.jpg[^>]+--focus-y: 8%' -or $australia -notmatch 'sydney_zoo/zoo2\.jpg[^>]+--focus-y: 28%' -or $australia -notmatch 'sydney_aquarium/aqua5\.jpg[^>]+--focus-y: 18%' -or $japan -notmatch 'day5_osaka_usj/usj3\.jpg[^>]+--focus-y: 8%' -or $guangzhou -notmatch 'owl-photo-stop\.webp[^>]+--focus-y: 35%') { throw "Reviewed human and animal subjects must retain their head-safe focal points." }
-if ([regex]::Matches($guangzhou, 'class="guangzhou-day__route guangzhou-day__route--collapsible"').Count -ne 2 -or [regex]::Matches($guangzhou, 'class="travel-route__more guangzhou-route__more"').Count -ne 4 -or $guangzhou -notmatch [regex]::Escape((Get-DistAssetRef 'assets/js/travel-nav.js')) -or $travelNavJs -notmatch "group\.classList\.toggle\('is-expanded'" -or $travelNavJs -match 'HTMLDialogElement|showModal\(' -or $travelNavJs -notmatch 'is-desktop-wrapped' -or $travelNavJs -notmatch 'route\.hidden = phoneNav\.matches && !expanded' -or $travelNavJs -notmatch 'travel-route-summary' -or $travelNavJs -notmatch "'View all '" -or $customCss -notmatch '(?s)\.is-desktop-wrapped\.is-truncated[^}]*max-height:\s*2\.45rem') { throw "Long Guangzhou routes must expand inline on both desktop and mobile." }
+if ([regex]::Matches($guangzhou, 'class="guangzhou-day__route guangzhou-day__route--collapsible"').Count -ne 2 -or [regex]::Matches($guangzhou, 'class="travel-route__more guangzhou-route__more"').Count -ne 4 -or $guangzhou -notmatch [regex]::Escape((Get-DistAssetRef 'assets/js/travel-nav.js')) -or $travelNavJs -notmatch "group\.classList\.toggle\('is-expanded'" -or $travelNavJs -match 'HTMLDialogElement|showModal\(' -or $travelNavJs -notmatch 'is-desktop-wrapped' -or $travelNavJs -notmatch 'route\.hidden = phoneNav\.matches && !expanded' -or $guangzhou -notmatch '<p class="travel-route-summary">' -or $travelNavJs -notmatch "'View all '" -or $customCss -notmatch '(?s)\.is-desktop-wrapped\.is-truncated[^}]*max-height:\s*2\.45rem') { throw "Long Guangzhou routes must expand inline on both desktop and mobile." }
 if ($guangzhou -notmatch 'class="[^"]*guangzhou-2026-journal[^"]*"' -or $customCss -notmatch '(?s)#main\.guangzhou-2026-journal \.travel-journal__content > \.guangzhou-day\s*\{[^}]*padding-top:\s*1\.25rem' -or $customCss -notmatch '(?s)#main\.guangzhou-2026-journal \.travel-journal__content > \.guangzhou-day:not\(:first-of-type\)\s*\{[^}]*margin-top:\s*0\.75rem') { throw "Guangzhou must retain its isolated compact mobile day spacing trial." }
 if ($travelNavJs -notmatch "classList\.add\('is-travel-journal-scroll-guard'\)" -or $travelNavJs -notmatch 'strip\.scrollTo' -or $travelNavJs -match 'guangzhouScrollTrial' -or $customCss -notmatch '(?s)html\.is-travel-journal-scroll-guard,\s*html\.is-travel-journal-scroll-guard body\s*\{[^}]*overscroll-behavior-y:\s*none') { throw "Every journal must suppress Safari pull-to-refresh and centre active tabs by scrolling only the horizontal strip." }
 # Four tall bricks since Oct 2026: the Day 5 driving-simulator clip became a normal tile so that day's 14 tiles fill four complete rows (owner: the lone tile in a fifth row read as broken spacing).
@@ -1225,6 +1233,31 @@ foreach ($journalName in $journalPageNames) {
     if ($usedScenes[$theme.scene]) { throw "$journalName repeats the cover scene from $($usedScenes[$theme.scene])." }
     if ($usedPalettes[$pair]) { throw "$journalName repeats the paper and accent from $($usedPalettes[$pair])." }
     $usedScenes[$theme.scene] = $usedPalettes[$pair] = $usedSketches[$drawing] = $journalName
+    # Optional theme keys: the page says so on <html> and links journal-paper.css; no other journal does.
+    $paperLink = $journalMarkup -match 'data-href="/?assets/css/journal-paper\.css\?v=|href="/?assets/css/journal-paper\.css\?v='
+    if ([bool]$theme.surface -ne ($journalMarkup.Contains(' data-surface ') -and $journalMarkup.Contains(' style="--surface:' + $theme.surface + ';')) -or [bool]$theme.seal -ne $journalMarkup.Contains(' data-seal="' + $theme.seal + '"') -or $paperLink -ne [bool]($theme.surface -or $theme.seal)) { throw "$journalName and its theme disagree on the page surface or day seal." }
+    # Pinned map: a journal has one exactly when journals/maps/<slug>.json exists. Its article names journal-map.js and
+    # four published files; every day in the data is a section on the page, every stop a route stop of that day.
+    $mapSlug = [IO.Path]::GetFileNameWithoutExtension($journalName)
+    $mapSource = Join-Path $root "journals\maps\$mapSlug.json"
+    $mapTag = [regex]::Match($journalMarkup, '<article\b[^>]* data-journal-map="(assets/js/journal-map\.js\?v=[0-9a-f]+)" data-map-files="([^"]+)"')
+    if ((Test-Path -LiteralPath $mapSource) -ne $mapTag.Success) { throw "$journalName and journals/maps disagree on whether it has a pinned map." }
+    if ($mapTag.Success) {
+        $mapFiles = $mapTag.Groups[2].Value.Split('|')
+        if ($mapFiles.Count -ne 4 -or $mapFiles[0] -notmatch "^assets/data/maps/$mapSlug\.json\?v=[0-9a-f]+$" -or $mapFiles[1] -notmatch '^assets/vendor/maplibre-gl/maplibre-gl\.js\?v=[\d.]+$' -or $mapFiles[2] -notmatch '^assets/vendor/maplibre-gl/maplibre-gl\.css\?v=[\d.]+$' -or $mapFiles[3] -notmatch '^assets/css/journal-map\.css\?v=[0-9a-f]+$') { throw "$journalName lists the wrong files for its pinned map." }
+        foreach ($mapFile in $mapFiles) { if (-not (Test-Path -LiteralPath (Join-Path $dist ($mapFile -replace '\?.*$', '')))) { throw "$journalName names a pinned-map file that was not published: $mapFile" } }
+        Assert-FileSizeBudget "assets\data\maps\$mapSlug.json" 24
+        $mapData = Get-Content -LiteralPath $mapSource -Raw -Encoding UTF8 | ConvertFrom-Json
+        if ($mapData.style -notmatch '^https://tiles\.openfreemap\.org/' -or -not $mapData.palette.route -or @($mapData.days).Count -eq 0) { throw "$mapSlug.json needs a style, a palette and its days." }
+        foreach ($mapDay in @($mapData.days)) {
+            $daySection = [regex]::Match($journalMarkup, '(?s)<section\b(?:(?!<section\b).)*?<h2 id="' + [regex]::Escape($mapDay.id) + '".*?</section>').Value
+            if (-not $daySection) { throw "$mapSlug.json names a day the page does not have: $($mapDay.id)" }
+            foreach ($mapStop in @($mapDay.stops)) {
+                if ($daySection -notmatch ('<span>' + [regex]::Escape([System.Net.WebUtility]::HtmlEncode($mapStop.name)) + '</span>') -and $daySection -notmatch ('<span>' + [regex]::Escape($mapStop.name) + '</span>')) { throw "$mapSlug.json has a stop the route of $($mapDay.id) does not name: $($mapStop.name)" }
+            }
+            foreach ($mapLeg in @($mapDay.legs)) { if (@('drive', 'walk', 'ride') -notcontains $mapLeg.mode -or @($mapLeg.path).Count -lt 2) { throw "$mapSlug.json has a leg without a mode or a path in $($mapDay.id)." } }
+        }
+    }
     $sceneLinks = [regex]::Matches($cover, '<a class="story-scene" (href="#(?<chapter>trip-section-\d+)")(?: data-scene-photo="(?<photo>[^"]+)")?>')
     if ($sceneLinks.Count -ne 1 -or $cover -notmatch '<a class="story-scene" [^>]*><svg [^>]+aria-hidden="true"' -or $stripTargets -notcontains $sceneLinks[0].Groups[1].Value -or $cover -notmatch 'class="journal-intro__eyebrow">[^<]+<' -or $cover -notmatch 'class="travel-journal__quick-nav"') { throw "$journalName needs a location, one scene link to a listed chapter and the trip summary in its cover." }
     $scenePhoto = $sceneLinks[0].Groups['photo'].Value

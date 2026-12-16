@@ -37,6 +37,10 @@ module.exports = defineConfig({
   ],
   use: {
     baseURL: `http://127.0.0.1:${port}`,
+    // The pinned journal map (journal-map.js) shows by default from 1280px and draws tiles from
+    // another host. Every spec starts with the reader's own "Hide map" choice stored, so pages
+    // keep their built layout and stay off the network; journal-map.spec.cjs clears it.
+    storageState: { cookies: [], origins: [{ origin: `http://127.0.0.1:${port}`, localStorage: [{ name: 'journal-map-hidden', value: '1' }] }] },
     reducedMotion: 'reduce',
     screenshot: 'only-on-failure',
     trace: 'retain-on-failure'

@@ -1,0 +1,126 @@
+const { test, expect } = require('@playwright/test');
+
+// The pinned journal map (assets/js/journal-map.js; docs/contracts/journals.md,
+// "Pinned map"). The shared config stores "journal-map-hidden" so every other
+// spec keeps the plain layout; here the map shows, as it does for a new reader.
+test.use({ storageState: { cookies: [], origins: [] } });
+
+const PAGE = '/travel_2026_chengdu_zhangjiajie';
+// The tile host is never reached from a test: a style with one background
+// layer is enough for the map to load and for the route layers to sit on.
+const STYLE = { version: 8, sources: {}, layers: [{ id: 'background', type: 'background', paint: { 'background-color': '#ffffff' } }] };
+
+async function open(page, { width = 1440, height = 800, tiles = 'ok', hash = '' } = {}) {
+  const asked = [];
+  page.on('request', request => asked.push(request.url()));
+  await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, route => {
+    if (tiles === 'ok' && /tiles\.openfreemap\.org\/styles\//.test(route.request().url())) return route.fulfill({ json: STYLE });
+    return route.abort();
+  });
+  await page.setViewportSize({ width, height });
+  await page.goto(PAGE + hash);
+  return asked;
+}
+const ready = page => page.waitForFunction(() => document.documentElement.classList.contains('is-journal-map-ready'));
+const toDay = (page, n) => page.evaluate(n => {
+  const heading = document.getElementById('trip-section-' + n);
+  window.scrollTo(0, heading.getBoundingClientRect().top + window.scrollY - 110);
+}, n);
+
+test('from 1280px the map sits beside the days, names the whole trip, then follows the day being read', async ({ page }) => {
+  const asked = await open(page);
+  await ready(page);
+  await expect(page.locator('.journal-map__card')).toHaveText('Whole trip');
+  await expect(page.locator('.journal-map__area')).toHaveCount(2);
+  // Everything the map needs but the tiles comes from this site.
+  expect(asked.filter(url => !url.startsWith('http://127.0.0.1') && !/tiles\.openfreemap\.org/.test(url))).toEqual([]);
+  const layout = await page.evaluate(() => {
+    const story = document.querySelector('.journal-map-days > section').getBoundingClientRect();
+    const map = document.querySelector('.journal-map__panel').getBoundingClientRect();
+    return { days: document.querySelectorAll('#main > .journal-map-days > section').length, gap: map.left - story.right, right: innerWidth - map.right, overflow: document.documentElement.scrollWidth - innerWidth };
+  });
+  expect(layout.days).toBe(7);
+  expect(layout.gap).toBeGreaterThanOrEqual(0);
+  expect(layout.right).toBeGreaterThanOrEqual(0);
+  expect(layout.overflow).toBeLessThanOrEqual(0);
+
+  await toDay(page, 5);
+  await expect(page.locator('.journal-map__card')).toHaveText(/^Day 5 · 6 stops · \d+ km by road$/);
+  await expect(page.locator('.travel-section-nav a.is-active')).toHaveAttribute('href', '#trip-section-5');
+  // Six stops; pins that stand close together merge, and their numbers still add up.
+  const numbered = await page.locator('.journal-map .map-pin').evaluateAll(pins => pins.flatMap(pin => pin.dataset.names.split('|')));
+  expect(numbered).toHaveLength(6);
+  // The route's stops carry their pin's number.
+  await expect(page.locator('#trip-section-5 ~ .travel-journal__route [data-pin]').first()).toHaveAttribute('data-pin', '1');
+  // The panel stays pinned under the day strip.
+  const pinned = await page.evaluate(() => document.querySelector('.journal-map__panel').getBoundingClientRect().top - document.querySelector('.travel-section-nav').getBoundingClientRect().bottom);
+  expect(pinned).toBeGreaterThanOrEqual(0);
+  expect(pinned).toBeLessThan(40);
+
+  // Scrolling back up to the cover returns to the whole trip.
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(page.locator('.journal-map__card')).toHaveText('Whole trip');
+});
+
+test('pointing at a route stop lights its pin and its leg; a pin with a card opens the place card', async ({ page }) => {
+  await open(page);
+  await ready(page);
+  await toDay(page, 2);
+  await expect(page.locator('.journal-map__card')).toHaveText(/^Day 2 /);
+  const stop = page.locator('#trip-section-2 ~ .travel-journal__route .travel-route__stop').nth(1);
+  await stop.hover();
+  await expect(page.locator('.journal-map .map-pin.is-hot')).toHaveCount(1);
+  await expect(page.locator('.journal-map__leg')).toHaveText(/^Stop 1 to 2 · \d+ (k?m) · road$/);
+  // Pointing at the pin lights the stop on the page in turn.
+  await page.locator('.journal-map .map-pin').first().hover();
+  await expect(page.locator('#trip-section-2 ~ .travel-journal__route .travel-route__stop.is-map-on')).toHaveCount(1);
+  await page.locator('.journal-map .map-pin--pick').first().click();
+  await expect(page.locator('.place-card')).toBeVisible();
+});
+
+test('Hide map restores the built layout, is remembered, and never fetches the map library again', async ({ page }) => {
+  await open(page);
+  await ready(page);
+  await toDay(page, 3);
+  const before = await page.evaluate(() => document.getElementById('trip-section-3').getBoundingClientRect().top);
+  await page.locator('.journal-map-toggle').click();
+  await expect(page.locator('.journal-map-toggle')).toHaveText('Show map');
+  await expect(page.locator('.journal-map-days')).toHaveCount(0);
+  expect(await page.evaluate(() => document.querySelectorAll('#main > section.travel-journal__day').length)).toBe(7);
+  expect(await page.evaluate(() => document.querySelector('#main > section.travel-journal__day').getAttribute('style') || '')).toBe('');
+  await expect(page.locator('[data-pin]')).toHaveCount(0);
+  // The reader stays on the heading they were reading.
+  await expect.poll(() => page.evaluate(() => document.getElementById('trip-section-3').getBoundingClientRect().top)).toBeCloseTo(before, 0);
+
+  const asked = [];
+  page.on('request', request => asked.push(request.url()));
+  await page.reload();
+  await expect(page.locator('.journal-map-toggle')).toHaveText('Show map');
+  expect(asked.some(url => /maplibre-gl/.test(url))).toBe(false);
+  await page.locator('.journal-map-toggle').click();
+  await ready(page);
+  await expect(page.locator('#main > .journal-map-days > section')).toHaveCount(7);
+});
+
+for (const width of [390, 1100]) {
+  test(`under 1280px there is no map and nothing of it is fetched (${width}px)`, async ({ page }) => {
+    const asked = await open(page, { width, height: 844 });
+    await page.waitForLoadState('load');
+    await page.waitForTimeout(400);
+    expect(asked.filter(url => /journal-map|maplibre|assets\/data\/maps/.test(url))).toEqual([]);
+    await expect(page.locator('.journal-map-toggle, .journal-map-days')).toHaveCount(0);
+  });
+}
+
+test('a map that cannot load steps aside: the built layout, and no chip', async ({ page }) => {
+  await open(page, { tiles: 'down' });
+  await expect(page.locator('.journal-map-toggle')).toBeHidden();
+  await expect(page.locator('.journal-map-days')).toHaveCount(0);
+  expect(await page.evaluate(() => document.querySelectorAll('#main > section.travel-journal__day').length)).toBe(7);
+  expect(await page.evaluate(() => localStorage.getItem('journal-map-hidden'))).toBeNull();
+});
+
+test('journals without route data name no map', async ({ page }) => {
+  await page.goto('/travel_2025_japan');
+  await expect(page.locator('[data-journal-map]')).toHaveCount(0);
+});
