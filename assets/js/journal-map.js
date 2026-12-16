@@ -45,11 +45,12 @@
   function ll(p) { return [p[1], p[0]]; }
   function fc(paths) { return { type: 'FeatureCollection', features: paths.map(function (p) { return { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: p.map(ll) } }; }) }; }
   function legsOf(index) {
-    var d = days[index], out = { drive: [], walk: [], ride: [], flight: [], km: 0, road: 0 };
+    var d = days[index], out = { drive: [], walk: [], ride: [], flight: [], km: 0, road: 0, foot: 0 };
     d.legs.forEach(function (leg) {
       out[leg.mode].push(leg.path);
       out.km += leg.km;
       if (leg.mode === 'drive') out.road += leg.km;
+      if (leg.mode === 'walk') out.foot += leg.km;
     });
     if (d.flight) out.flight.push(arc(d.flight.from, d.flight.to));
     return out;
@@ -81,7 +82,7 @@
       else if (id === 'natural_earth' || id === 'building-3d' || id === 'park_outline' || /hatching|one_way|road_area_pattern|shield/.test(id)) hide();
       else if (id === 'water') set('fill-color', P.water);
       else if (/^waterway/.test(id) && l.type === 'line') set('line-color', P.water);
-      else if (id === 'park') { set('fill-color', P.park); set('fill-opacity', 1); }
+      else if (id === 'park') { set('fill-color', P.park); set('fill-opacity', 1); set('fill-outline-color', P.park); }
       else if (id === 'landcover_wood') { set('fill-color', P.wood); set('fill-opacity', 0.9); }
       else if (id === 'landcover_grass') { set('fill-color', P.wood); set('fill-opacity', 0.6); }
       else if (id === 'landuse_residential') { set('fill-color', P.homes); set('fill-opacity', 0.7); }
@@ -207,14 +208,25 @@
     var first = sections[0], date = first.querySelector('.travel-journal__date, .guangzhou-day__date');
     // The map starts level with Day 1's date line.
     html.style.setProperty('--map-lead', Math.round(date ? date.getBoundingClientRect().top - first.getBoundingClientRect().top : 14) + 'px');
-    return sections.map(function (s) { var c = getComputedStyle(s), o = {}; SNAP.forEach(function (k) { o[k] = c[k]; }); return o; });
+    return sections.map(function (s) { var c = getComputedStyle(s), o = {}; SNAP.forEach(function (k) { o[k] = c[k]; }); if (parseFloat(c.borderTopWidth)) o.rule = [c.borderTopWidth, c.borderTopColor]; return o; });
   }
   function stepOut() {
     sections.forEach(function (s) { SNAP.forEach(function (k) { s.style[k] = ''; }); wrap.before(s); });
   }
   function stepIn() {
     var snaps = snapshot();
-    sections.forEach(function (s, i) { SNAP.forEach(function (k) { s.style[k] = snaps[i][k]; }); wrap.appendChild(s); });
+    sections.forEach(function (s, i) {
+      var o = snaps[i];
+      SNAP.forEach(function (k) { s.style[k] = o[k]; });
+      // A day ruled with a border (Guangzhou) draws its line as the others do,
+      // inset with the text; the first day's line is the trip line above it.
+      if (o.rule) {
+        s.style.borderTop = '0';
+        s.style.paddingTop = 'calc(' + o.paddingTop + ' + ' + o.rule[0] + ')';
+        if (i) { s.style.backgroundImage = 'linear-gradient(' + o.rule[1] + ',' + o.rule[1] + ')'; s.style.backgroundPosition = '50% 0'; s.style.backgroundRepeat = 'no-repeat'; }
+      }
+      wrap.appendChild(s);
+    });
   }
   // travel-nav.js decides whether a long route folds by measuring its box, and
   // only measures again when the window's width changes (updateDesktopWrap).
@@ -366,23 +378,29 @@
     return { top: top, bottom: bottom, left: 52, right: 52 };
   }
 
+  // A section's name: "Day 2" on day journals; a chapter journal names its
+  // chapter's pill, as the place card does.
+  function sectionName(i) {
+    var h = headings[i], t = h.textContent.trim();
+    return (/^Day\s+\d+/i.exec(t) || [h.dataset.navLabel || t])[0];
+  }
   // The card: the day, its stops and how far, in one line.
   function card(index) {
     var bits = ['Whole trip'];
     if (index >= 0) {
       var d = days[index], n = d.stops.length, legs = legsOf(index);
-      bits = ['Day ' + (index + 1)];
+      bits = [sectionName(index)];
       if (d.flight) bits.push(d.flight.text);
       if (n) bits.push(n + (n === 1 ? ' stop' : ' stops'));
       if (!d.flight && legs.road >= 1) bits.push(Math.round(legs.road) + ' km by road');
-      else if (!d.flight && legs.km >= 1) bits.push(Math.round(legs.km) + ' km on foot');
+      else if (!d.flight && legs.foot >= 1) bits.push(Math.round(legs.foot) + ' km on foot');
     }
     var box = aside.querySelector('.journal-map__card'), seal = aside.querySelector('.journal-map__seal');
     box.textContent = bits.join(' · ');
     if (seal) { seal.style.left = (box.offsetLeft + box.offsetWidth - 39) + 'px'; seal.style.top = (box.offsetTop + (box.offsetHeight - 30) / 2) + 'px'; }
     var trip = aside.querySelector('.journal-map__trip'), back = held ? heldAt : index;
     trip.hidden = !held && (index < 0 || !days[index].stops.length);
-    trip.textContent = held ? (back < 0 ? 'Back to the start' : 'Back to Day ' + (back + 1)) : 'Whole trip';
+    trip.textContent = held ? (back < 0 ? 'Back to the start' : 'Back to ' + sectionName(back)) : 'Whole trip';
   }
   // The reader's own photos of a stop: the day's gallery tiles titled with the
   // stop's name, or with a title the stop lists in data-photos.
@@ -450,7 +468,7 @@
       var el = document.createElement('button');
       el.type = 'button';
       el.className = 'journal-map__area';
-      el.innerHTML = (a.name ? '<b>' + esc(a.name) + '</b>' : '') + '<span>' + (a.first === a.last ? 'Day ' + (a.first + 1) : 'Days ' + (a.first + 1) + '–' + (a.last + 1)) + '</span>';
+      el.innerHTML = (a.name ? '<b>' + esc(a.name) + '</b>' : '') + '<span>' + esc(a.first === a.last ? sectionName(a.first) : /^Day \d+$/.test(sectionName(a.first)) ? 'Days ' + (a.first + 1) + '–' + (a.last + 1) : a.in.length + ' chapters') + '</span>';
       el.addEventListener('click', function (e) { e.stopPropagation(); goDay(a.first); });
       extras.push(new maplibregl.Marker({ element: el, anchor: 'bottom', offset: [0, -12] }).setLngLat([a.lon, a.lat]).addTo(map));
     });
@@ -532,6 +550,8 @@
     if (view === shownView) return;
     var canvas = aside.querySelector('.journal-map__canvas'), bounds = new maplibregl.LngLatBounds();
     (view < 0 ? days : [days[view]]).forEach(function (d) { d.stops.forEach(function (s) { bounds.extend(ll(s.at)); }); });
+    // A road that swings wide between two stops stays in view; the way in to the first stop does not count.
+    if (view >= 0) { var sg = segsOf(view); Object.keys(sg).forEach(function (k) { if (+k) sg[k].forEach(function (leg) { leg.path.forEach(function (q) { bounds.extend(ll(q)); }); }); }); }
     var cam = map.cameraForBounds(bounds, { padding: pad(), maxZoom: 15 }) || map.cameraForBounds(bounds, { padding: 24, maxZoom: 15 });
     // No fit yet (the map has no size): leave the day unmarked so the next
     // scroll tries again.
@@ -590,7 +610,7 @@
     if (segs[index]) return segs[index];
     var d = days[index], out = {}, k = 0, cur = [];
     d.legs.forEach(function (leg) {
-      if (k === 0 && !cur.length && near(leg.path[0], d.stops[0])) k = 1;
+      if (!cur.length) for (var j = Math.max(0, k - 1); j < d.stops.length; j++) if (near(leg.path[0], d.stops[j])) { k = j + 1; break; }
       cur.push(leg);
       if (near(leg.path[leg.path.length - 1], d.stops[k])) { out[k] = cur; cur = []; k++; }
     });
@@ -605,7 +625,7 @@
     var legs = segsOf(index)[k];
     if (!legs || !ready) return hideLeg();
     var total = 0, how = [];
-    legs.forEach(function (leg) { total += leg.km; if (how.indexOf(WORDS[leg.mode]) < 0) how.push(WORDS[leg.mode]); });
+    legs.forEach(function (leg) { var w = leg.how || WORDS[leg.mode]; total += leg.km; if (how.indexOf(w) < 0) how.push(w); });
     map.getSource('trip-leg').setData(fc(legs.map(function (leg) { return leg.path; })));
     var box = aside.querySelector('.journal-map__leg'), top = aside.querySelector('.journal-map__card');
     box.textContent = (k ? 'Stop ' + k + ' to ' + (k + 1) : 'To stop 1') + ' · ' + (total < 1 ? Math.max(50, Math.round(total * 20) * 50) + ' m' : Math.round(total) + ' km') + ' · ' + how.join(', ');
@@ -746,8 +766,9 @@
       if (!all.flight.length) all.flight = legs.flight;
       d.stops.forEach(function (s) {
         var a = areas.filter(function (a) { return km([a.lat, a.lon], s.at) < 150; })[0];
-        if (!a) { a = { lat: s.at[0], lon: s.at[1], first: i, pts: [] }; areas.push(a); }
+        if (!a) { a = { lat: s.at[0], lon: s.at[1], first: i, pts: [], in: [] }; areas.push(a); }
         a.pts.push(s);
+        if (a.in.indexOf(i) < 0) a.in.push(i);
         a.last = i;
       });
     });

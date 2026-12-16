@@ -25,8 +25,10 @@ html.has-journal-map #main > .travel-section-nav {
   box-sizing: border-box; width: var(--map-vw); max-width: none; margin-left: calc((100% - var(--map-vw)) / 2);
   padding-left: 38px; padding-right: 30px; background: var(--surface, #fff);
 }
-/* The wrapper breaks out of the centred page to the window's width. */
-html.has-journal-map #main > .journal-map-days {
+/* The wrapper breaks out of the centred page to the window's width. It is a
+   child of #main, or of the journal's article where that holds the days
+   (Guangzhou, Japan); both are centred columns of the same width. */
+html.has-journal-map #main .journal-map-days {
   display: grid; grid-template-columns: minmax(0, 1fr) var(--map-width); column-gap: 20px; align-items: start;
   width: calc(var(--map-vw) - 32px); max-width: none; margin: 0 0 0 calc((100% - var(--map-vw)) / 2 + 16px);
   padding: 0; border: 0; background: none;
@@ -159,6 +161,6 @@ html.has-journal-map #return-to-top { display: none !important; }
 
 @media print {
   .journal-map, .journal-map-toggle { display: none !important; }
-  html.has-journal-map #main > .journal-map-days { display: block; width: auto; margin: 0; }
+  html.has-journal-map #main .journal-map-days { display: block; width: auto; margin: 0; }
   .journal-map-days > section { max-width: none; }
 }

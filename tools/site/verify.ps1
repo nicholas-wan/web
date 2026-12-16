@@ -1253,7 +1253,7 @@ foreach ($journalName in $journalPageNames) {
             $daySection = [regex]::Match($journalMarkup, '(?s)<section\b(?:(?!<section\b).)*?<h2 id="' + [regex]::Escape($mapDay.id) + '".*?</section>').Value
             if (-not $daySection) { throw "$mapSlug.json names a day the page does not have: $($mapDay.id)" }
             foreach ($mapStop in @($mapDay.stops)) {
-                if ($daySection -notmatch ('<span>' + [regex]::Escape([System.Net.WebUtility]::HtmlEncode($mapStop.name)) + '</span>') -and $daySection -notmatch ('<span>' + [regex]::Escape($mapStop.name) + '</span>')) { throw "$mapSlug.json has a stop the route of $($mapDay.id) does not name: $($mapStop.name)" }
+                if ($daySection -notmatch ('<span(?: lang="[\w-]+")?>' + [regex]::Escape([System.Net.WebUtility]::HtmlEncode($mapStop.name)) + '</span>') -and $daySection -notmatch ('<span(?: lang="[\w-]+")?>' + [regex]::Escape($mapStop.name) + '</span>')) { throw "$mapSlug.json has a stop the route of $($mapDay.id) does not name: $($mapStop.name)" }
             }
             foreach ($mapLeg in @($mapDay.legs)) { if (@('drive', 'walk', 'ride') -notcontains $mapLeg.mode -or @($mapLeg.path).Count -lt 2) { throw "$mapSlug.json has a leg without a mode or a path in $($mapDay.id)." } }
         }

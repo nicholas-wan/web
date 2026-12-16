@@ -10,7 +10,7 @@ const PAGE = '/travel_2026_chengdu_zhangjiajie';
 // layer is enough for the map to load and for the route layers to sit on.
 const STYLE = { version: 8, sources: {}, layers: [{ id: 'background', type: 'background', paint: { 'background-color': '#ffffff' } }] };
 
-async function open(page, { width = 1440, height = 800, tiles = 'ok', hash = '' } = {}) {
+async function open(page, { width = 1440, height = 800, tiles = 'ok', hash = '', path = PAGE } = {}) {
   const asked = [];
   page.on('request', request => asked.push(request.url()));
   await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, route => {
@@ -18,7 +18,7 @@ async function open(page, { width = 1440, height = 800, tiles = 'ok', hash = '' 
     return route.abort();
   });
   await page.setViewportSize({ width, height });
-  await page.goto(PAGE + hash);
+  await page.goto(path + hash);
   return asked;
 }
 const ready = page => page.waitForFunction(() => document.documentElement.classList.contains('is-journal-map-ready'));
@@ -124,3 +124,31 @@ test('journals without route data name no map', async ({ page }) => {
   await page.goto('/travel_2025_japan');
   await expect(page.locator('[data-journal-map]')).toHaveCount(0);
 });
+
+// The other mapped journals (17 Dec 2026). Seoul and Australia are in chapters,
+// so the card names the chapter; Guangzhou keeps its days inside the article
+// and rules them with a border, which the map layout has to carry.
+for (const [path, days, second, card] of [
+  ['/travel_2017_seoul', 3, 'trip-section-2', /^Nami Island · 2 stops · \d+ km by road$/],
+  ['/travel_2024_australia', 10, 'trip-section-3', /^Great Ocean Road · 4 stops · \d+ km by road$/],
+  ['/travel_2026_guangzhou', 6, 'trip-section-4', /^Day 4 · 2 stops · 1 km on foot$/]
+]) {
+  test(`the map sits beside the story and names the section on ${path}`, async ({ page }) => {
+    await open(page, { path });
+    await ready(page);
+    const layout = await page.evaluate(() => {
+      const story = document.querySelector('.journal-map-days > section').getBoundingClientRect();
+      const map = document.querySelector('.journal-map').getBoundingClientRect();
+      const heading = document.querySelector('.journal-map-days h2').getBoundingClientRect();
+      return { days: document.querySelectorAll('.journal-map-days > section').length, gap: map.left - story.right, right: innerWidth - map.right, inset: heading.left - story.left, overflow: document.documentElement.scrollWidth - innerWidth, borders: [...document.querySelectorAll('.journal-map-days > section')].filter(s => parseFloat(getComputedStyle(s).borderTopWidth)).length, pinned: getComputedStyle(document.querySelector('.journal-map__panel')).position };
+    });
+    expect(layout).toEqual({ days, gap: 20, right: 16, inset: 24, overflow: 0, borders: 0, pinned: 'sticky' });
+    await page.evaluate(id => { const h = document.getElementById(id); window.scrollTo(0, h.getBoundingClientRect().top + scrollY - 140); }, second);
+    await expect(page.locator('.journal-map__card')).toHaveText(card);
+    // Hiding the map gives back the page exactly as it was built.
+    await page.locator('.journal-map-toggle').click();
+    await expect(page.locator('.journal-map-days')).toHaveCount(0);
+    expect(await page.evaluate(() => [...document.querySelectorAll('#main h2[id^="trip-section-"]')].filter(h => h.closest('section').getAttribute('style')).length)).toBe(0);
+  });
+}
+
