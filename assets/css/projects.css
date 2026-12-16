@@ -713,7 +713,7 @@ html .page-projects .portfolio-headline h1{color:#ecedf0}
  .page-projects .app-card{scroll-margin-top:14px}
 }
 
-@media(max-width:980px){
+@media screen and (max-width:980px){
 /* Reserve the screenshot slot during parsing as well as after main.js
    takes over. The head script releases this class on DOMContentLoaded. */
 .preparing-photos .page-projects .app-more li>img[loading=lazy],

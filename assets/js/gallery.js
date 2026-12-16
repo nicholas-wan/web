@@ -62,6 +62,8 @@
     attachSource(video, playing);
   };
   if (clips.length) {
+    // Printing shows every animation as its still, reached or not.
+    addEventListener('beforeprint', function () { clips.forEach(revealPoster) })
     if ('IntersectionObserver' in window) {
       var animationWarmup = new IntersectionObserver(function (entries) {
         entries.forEach(function (entry) {
