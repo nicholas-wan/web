@@ -8746,6 +8746,11 @@ body.page-personal #footer, body.page-personal #footer::before {
 .preparing-photos .memory-art img[loading="lazy"],
 .preparing-photos .personal-event-card__image > img:first-child[loading="lazy"],
 .personal-timeline .awaiting-art > img:first-child { display: none; }
+/* Print every sketch whole, including ones not drawn or not yet reached. */
+@media print {
+  .personal-timeline .memory-art > img:first-child { display: block; opacity: 1; }
+  .memory-art__drawing { display: none; }
+}
 #main .personal-event-card__body strong, #main .personal-cats-demo, #main .site-pager__link > strong { color: var(--title); }
 #main .personal-event-card__body > span:not([class]), #main .site-pager__link > span { color: #394548; }
 #main .personal-cats-demo { border-top-color: var(--wire); }

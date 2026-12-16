@@ -135,14 +135,18 @@
     var pageScale = scaleOf(svg);
     var pencil = [];
     var wash = [];
-    svg.querySelectorAll('path, circle').forEach(function (shape) {
+    // Measure every shape before changing any: each change would make the
+    // next measurement lay the page out again (three times slower on phones).
+    var shapes = Array.from(svg.querySelectorAll('path, circle'));
+    var scales = shapes.map(function (shape) { return scaleOf(shape) / pageScale; });
+    shapes.forEach(function (shape, index) {
       var stroke = shape.getAttribute('stroke');
       if (!stroke || shape.tagName !== 'path') {
         wash.push({ node: shape, opacity: Number(shape.getAttribute('opacity') || 1), weight: 9 });
         return;
       }
       // Opacity moves to a group, so split strokes still blend as one path.
-      var scale = scaleOf(shape) / pageScale;
+      var scale = scales[index];
       var group = document.createElementNS(svg.namespaceURI, 'g');
       ['opacity', 'transform'].forEach(function (name) {
         if (shape.hasAttribute(name)) group.setAttribute(name, shape.getAttribute(name));
@@ -201,10 +205,14 @@
 
   function drawSketch(art) {
     prepareSketch(art).then(function (marks) {
-      var begun = null;
+      // Count at most 50ms a frame, so a hidden tab or a slow frame pauses
+      // the pen instead of jumping to the finished sketch.
+      var elapsed = 0;
+      var last = null;
       requestAnimationFrame(function step(now) {
-        if (begun === null) begun = now;
-        var t = (now - begun) / DRAW_MS;
+        if (last !== null) elapsed += Math.min(50, now - last);
+        last = now;
+        var t = elapsed / DRAW_MS;
         marks = marks.filter(function (mark) { return paintMark(mark, t); });
         if (marks.length) requestAnimationFrame(step);
       });

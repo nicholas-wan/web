@@ -205,3 +205,38 @@ test('a Personal sketch that cannot be drawn shows its image', async ({ browser 
   await expect.poll(() => art.locator('img').evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
   await context.close();
 });
+
+test('a printed Personal page shows every sketch whole', async ({ browser }) => {
+  // Sketches below the fold have not drawn (or even loaded) when printing.
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, reducedMotion: 'no-preference' });
+  const page = await context.newPage();
+  await page.goto(BASE + '/personal');
+  await expect(page.locator('.memory-art.to-draw')).toHaveCount(8);
+  await page.emulateMedia({ media: 'print' });
+  const images = page.locator('.memory-art > img');
+  for (let i = 0; i < 8; i += 1) {
+    await expect(images.nth(i)).toHaveCSS('opacity', '1');
+    await expect(images.nth(i)).toBeVisible();
+  }
+  await expect(page.locator('.memory-art__drawing').first()).toBeHidden();
+  await context.close();
+});
+
+test('a stalled Personal sketch pauses instead of skipping to the end', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'no-preference' });
+  const page = await context.newPage();
+  await page.goto(BASE + '/personal');
+  const cats = page.locator('.memory-art').first();
+  const waiting = () => cats.evaluate(el => el.querySelectorAll('.memory-art__drawing [style*="display: none"]').length);
+  await expect.poll(waiting).toBeGreaterThan(20);
+  // Block the page for 2.5s, longer than the whole draw, as a hidden tab would.
+  const after = await page.evaluate(() => new Promise(done => {
+    const start = performance.now();
+    while (performance.now() - start < 2500) { /* stall */ }
+    requestAnimationFrame(() => requestAnimationFrame(() => done(
+      document.querySelector('.memory-art').querySelectorAll('.memory-art__drawing [style*="display: none"]').length)));
+  }));
+  expect(after).toBeGreaterThan(0);
+  await expect.poll(waiting, { timeout: 6000 }).toBe(0);
+  await context.close();
+});
