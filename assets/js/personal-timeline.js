@@ -10,6 +10,10 @@
     return event.querySelector('.personal-event-card__image--slideshow');
   });
   var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  // Chromium drops a list's change event if the list is read after the
+  // setting flips and before the event is sent, as the scroll code does on
+  // every frame. Listen on a second list that nothing else reads.
+  var motionChange = window.matchMedia('(prefers-reduced-motion: reduce)');
   var singleRail = window.matchMedia('(max-width: 980px)');
   var scrollFrame = null;
   var pageLoaded = document.readyState === 'complete';
@@ -78,7 +82,7 @@
   // wash after. An inline copy of the SVG is drawn in the image's box and
   // stays, so nothing shifts at the end. The image is the fallback for reduced
   // motion, a failed request, or a sketch the reader has already passed.
-  var DRAW_MS = 1400;
+  var DRAW_MS = 1800;
   var PENCIL_END = 0.74;
   var WASH_START = 0.34;
   var probe = document.createElementNS('http://www.w3.org/2000/svg', 'path');
@@ -227,22 +231,43 @@
       artObserver.observe(img.parentElement);
     });
 
+    function settleSketch(art, passed) {
+      if (art.settled) return;
+      art.settled = true;
+      drawObserver.unobserve(art);
+      edgeObserver.unobserve(art);
+      if (passed) showSketchImage(art);
+      else drawSketch(art);
+    }
+    // Wait until the whole sketch sits above the bottom quarter of the
+    // screen, where the reader is looking, rather than at the very edge.
     var drawObserver = new IntersectionObserver(function (entries) {
       entries.forEach(function (entry) {
         var passed = !entry.isIntersecting && entry.boundingClientRect.bottom < 0;
-        if (!passed && entry.intersectionRatio < 0.95) return;
-        drawObserver.unobserve(entry.target);
-        if (passed) showSketchImage(entry.target);
-        else drawSketch(entry.target);
+        if (passed || entry.intersectionRatio >= 0.95) settleSketch(entry.target, passed);
       });
-    }, { threshold: [0, 0.95] });
+    }, { rootMargin: '0px 0px -25% 0px', threshold: [0, 0.95] });
+    // The opening sketch, and one too near the end of the page ever to leave
+    // the bottom quarter (tall or zoomed-out screens), draw once whole on screen.
+    var edgeObserver = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.intersectionRatio < 0.95) return;
+        var box = entry.boundingClientRect;
+        var lowest = document.documentElement.scrollHeight - window.innerHeight * 0.25;
+        if (entry.target === sketches[0] || box.bottom - box.height * 0.05 + window.scrollY > lowest) {
+          settleSketch(entry.target, false);
+        }
+      });
+    }, { threshold: 0.95 });
     sketches.forEach(function (art) {
       art.classList.add('to-draw');
       drawObserver.observe(art);
+      edgeObserver.observe(art);
     });
-    reducedMotion.addEventListener('change', function () {
-      if (!reducedMotion.matches) return;
+    motionChange.addEventListener('change', function (event) {
+      if (!event.matches) return;
       drawObserver.disconnect();
+      edgeObserver.disconnect();
       sketches.forEach(showSketchImage);
     });
   }
@@ -378,7 +403,7 @@
   window.addEventListener('pageshow', measurePaper);
   if ('ResizeObserver' in window) new ResizeObserver(measurePaper).observe(years);
   singleRail.addEventListener('change', requestProgressUpdate);
-  reducedMotion.addEventListener('change', measurePaper);
+  motionChange.addEventListener('change', measurePaper);
   window.addEventListener('load', function () {
     pageLoaded = true;
     requestProgressUpdate();

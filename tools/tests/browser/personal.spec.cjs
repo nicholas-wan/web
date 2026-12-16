@@ -144,9 +144,17 @@ test('Personal sketches draw once on arrival and stay', async ({ browser }) => {
   await expect.poll(() => unfinished(arts.first())).toBe(0);
   await expect(arts.first().locator('img')).toHaveCSS('opacity', '0');
   expect(requested.some(url => url.endsWith('/diving.svg'))).toBe(false);
-  // The 2024 sketch sits whole at the foot of this screen, so it draws without
-  // a scroll; an empty space beside the year would look broken.
+  // The 2024 sketch sits whole at the foot of this screen, inside the bottom
+  // quarter, so it waits until the reader scrolls it up.
   await expect(arts.nth(1)).toBeInViewport({ ratio: 1 });
+  const notStarted = art => art.evaluate(el => {
+    const marks = [...el.querySelectorAll('.memory-art__drawing :is(path, circle)')];
+    return marks.length > 0 && marks.every(m => m.style.display === 'none');
+  });
+  await expect.poll(() => notStarted(arts.nth(1))).toBe(true);
+  await page.waitForTimeout(400);
+  expect(await notStarted(arts.nth(1))).toBe(true);
+  await page.evaluate(() => window.scrollBy(0, 300));
   await expect.poll(() => unfinished(arts.nth(1))).toBe(0);
 
   await arts.last().scrollIntoViewIfNeeded();
@@ -166,6 +174,22 @@ test('Personal sketches draw once on arrival and stay', async ({ browser }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(page.locator('.memory-art__drawing')).toHaveCount(0);
   await expect(arts.first().locator('img')).toHaveCSS('opacity', '1');
+  await context.close();
+});
+
+test('the last Personal sketch still draws on a screen too tall to lift it', async ({ browser }) => {
+  // At 2400px the page cannot scroll the diving sketch above the bottom
+  // quarter, so it draws once whole on screen instead of staying empty.
+  const context = await browser.newContext({ viewport: { width: 1440, height: 2400 }, reducedMotion: 'no-preference' });
+  const page = await context.newPage();
+  await page.goto(BASE + '/personal');
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const last = page.locator('.memory-art').last();
+  await expect(last).toBeInViewport({ ratio: 1 });
+  await expect.poll(() => last.evaluate(el => {
+    const marks = [...el.querySelectorAll('.memory-art__drawing :is(path, circle)')];
+    return marks.length > 0 && marks.every(m => m.style.display !== 'none' && !m.style.strokeDasharray);
+  }), { timeout: 8000 }).toBe(true);
   await context.close();
 });
 
