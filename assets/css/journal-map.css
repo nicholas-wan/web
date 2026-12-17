@@ -153,7 +153,7 @@ html.has-journal-map #main .journal-map-days {
 /* The route's stops carry their pin's number while the map shows. */
 .journal-map-days [data-pin]::before {
   content: attr(data-pin); display: inline-block; width: 1.55em; height: 1.55em; margin-right: .45em; border-radius: 50%;
-  background: var(--paper); color: var(--surface, #fff); font: 700 .74em/1.55 var(--map-font); text-align: center; vertical-align: .12em; text-decoration: none;
+  background: var(--map-pin, var(--paper)); color: var(--surface, #fff); font: 700 .74em/1.55 var(--map-font); text-align: center; vertical-align: .12em; text-decoration: none;
 }
 /* The return-to-top button would sit on the map's corner; the strip's first
    chip does its job while the map shows. */

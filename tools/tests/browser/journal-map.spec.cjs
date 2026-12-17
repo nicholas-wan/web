@@ -121,7 +121,7 @@ test('a map that cannot load steps aside: the built layout, and no chip', async 
 });
 
 test('journals without route data name no map', async ({ page }) => {
-  await page.goto('/travel_2025_japan');
+  await page.goto('/travel_2024_germany');
   await expect(page.locator('[data-journal-map]')).toHaveCount(0);
 });
 
@@ -131,7 +131,12 @@ test('journals without route data name no map', async ({ page }) => {
 for (const [path, days, second, card] of [
   ['/travel_2017_seoul', 3, 'trip-section-2', /^Nami Island · 2 stops · \d+ km by road$/],
   ['/travel_2024_australia', 10, 'trip-section-3', /^Great Ocean Road · 4 stops · \d+ km by road$/],
-  ['/travel_2026_guangzhou', 6, 'trip-section-4', /^Day 4 · 2 stops · 1 km on foot$/]
+  ['/travel_2026_guangzhou', 6, 'trip-section-4', /^Day 4 · 2 stops · 1 km on foot$/],
+  // Europe, Perth, USA & Canada and Japan (17 Dec 2026). Japan is in chapters and keeps them inside the article.
+  ['/travel_2022_europe', 8, 'trip-section-2', /^Day 2 · 5 stops · \d+ km by road$/],
+  ['/travel_2023_perth', 10, 'trip-section-5', /^Day 5 · 4 stops · \d+ km by road$/],
+  ['/travel_2023_usacanada', 18, 'trip-section-3', /^Day 3 · 8 stops · \d+ km by road$/],
+  ['/travel_2025_japan', 5, 'trip-section-2', /^Osaka & Nara · 11 stops · \d+ km by road$/]
 ]) {
   test(`the map sits beside the story and names the section on ${path}`, async ({ page }) => {
     await open(page, { path });

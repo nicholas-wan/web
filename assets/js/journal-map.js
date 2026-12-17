@@ -140,11 +140,12 @@
   }
 
   // ---- Pins: a numbered drop per stop; near pins merge into one ---------------
-  // "2–4" for a run of stops, "1,5" otherwise.
+  // "2–4" for a run of stops, "1,5" for two apart, "2+" for three or more that
+  // are not a run (the pin's head has no room for "2,3,4,5,11").
   function numbers(items) {
     var n = items.map(function (x) { return x.n; }).sort(function (a, b) { return a - b; });
     if (n.length === 1) return String(n[0]);
-    return n[n.length - 1] - n[0] === n.length - 1 ? n[0] + '–' + n[n.length - 1] : n.join(',');
+    return n[n.length - 1] - n[0] === n.length - 1 ? n[0] + '–' + n[n.length - 1] : n.length > 2 ? n[0] + '+' : n.join(',');
   }
   // Pins are DOM markers, placed for the camera the map is heading to and made
   // again after every zoom, since stops merge and part with the zoom.
@@ -268,7 +269,7 @@
     aside.className = 'journal-map';
     aside.setAttribute('aria-label', 'Trip map');
     aside.style.gridRow = '1 / span ' + sections.length;
-    ['route', 'hot', 'card', 'label', 'pin', 'land'].forEach(function (k) { aside.style.setProperty('--map-' + k, P[k]); });
+    ['route', 'hot', 'card', 'label', 'pin', 'land'].forEach(function (k) { wrap.style.setProperty('--map-' + k, P[k]); });
     aside.innerHTML = '<div class="journal-map__panel"><div class="journal-map__canvas"></div><div class="journal-map__card"></div>' +
       (data.seal ? '<span class="journal-map__seal" aria-hidden="true">' + esc(data.seal) + '</span>' : '') +
       '<div class="journal-map__leg" hidden></div><button type="button" class="journal-map__reset" hidden>Back to route</button>' +
@@ -474,7 +475,8 @@
       var el = document.createElement('button');
       el.type = 'button';
       el.className = 'journal-map__area';
-      el.innerHTML = (a.name ? '<b>' + esc(a.name) + '</b>' : '') + '<span>' + esc(a.first === a.last ? sectionName(a.first) : /^Day \d+$/.test(sectionName(a.first)) ? 'Days ' + (a.first + 1) + '–' + (a.last + 1) : a.in.length + ' chapters') + '</span>';
+      var sub = a.first === a.last ? sectionName(a.first) : /^Day \d+$/.test(sectionName(a.first)) ? 'Days ' + (a.first + 1) + '–' + (a.last + 1) : a.in.length + ' chapters';
+      el.innerHTML = (a.name ? '<b>' + esc(a.name) + '</b>' : '') + (sub === a.name ? '' : '<span>' + esc(sub) + '</span>');
       el.addEventListener('click', function (e) { e.stopPropagation(); goDay(a.first); });
       extras.push(new maplibregl.Marker({ element: el, anchor: 'bottom', offset: [0, -12] }).setLngLat([a.lon, a.lat]).addTo(map));
     });
@@ -490,9 +492,18 @@
 
   // ---- A day arrives: the route draws itself on -------------------------------
   function routeShown(on) { ROUTE.forEach(function (r) { map.setPaintProperty(r[0], r[1], on ? 1 : 0); }); }
-  function reveal(t) {
+  // gaps: the stretches of the drawn line ([from, to] as fractions) that join
+  // two trips of one section which were not travelled as one; they stay clear.
+  function reveal(t, gaps) {
     [['trip-draw-case', P.routeDark], ['trip-draw', P.route]].forEach(function (l) {
-      map.setPaintProperty(l[0], 'line-gradient', ['step', ['line-progress'], l[1], t >= 1 ? 2 : Math.max(0.0005, t), 'rgba(0,0,0,0)']);
+      var ex = ['step', ['line-progress'], l[1]], cut = t >= 1 ? 2 : Math.max(0.0005, t), last = 0, clear = 'rgba(0,0,0,0)';
+      (gaps || []).forEach(function (g) {
+        if (cut < 0 || g[0] <= last || g[0] >= cut || g[1] <= g[0]) return;
+        ex.push(g[0], clear); last = g[0];
+        if (g[1] < cut) { ex.push(g[1], l[1]); last = g[1]; } else cut = -1;
+      });
+      if (cut > last) ex.push(cut, clear);
+      map.setPaintProperty(l[0], 'line-gradient', ex);
     });
   }
   // Pins wait for the drawn line to reach them, then drop in.
@@ -511,12 +522,16 @@
     routeShown(true);
     waiting(false);
     if (view < 0 || calm.matches) return;
-    var pts = [], dist = [0], fracs = {}, d = days[view], k = 0, cur = 0;
-    d.legs.forEach(function (leg) { leg.path.forEach(function (q) { pts.push(q); }); });
+    var pts = [], dist = [0], fracs = {}, d = days[view], k = 0, cur = 0, jumps = [], gaps = [], off = 0;
+    // A leg that does not start where the last one ended begins another trip: the line is not drawn across.
+    d.legs.forEach(function (leg) { if (pts.length && km(pts[pts.length - 1], leg.path[0]) > 0.15) jumps.push(pts.length); leg.path.forEach(function (q) { pts.push(q); }); });
     if (pts.length < 2) return;
     for (var i = 1; i < pts.length; i++) dist.push(dist[i - 1] + km(pts[i - 1], pts[i]));
     var total = dist[dist.length - 1];
     if (!total) return;
+    jumps.forEach(function (j) { gaps.push([dist[j - 1] / total, dist[j] / total]); off += gaps[gaps.length - 1][1] - gaps[gaps.length - 1][0]; });
+    // The pace runs over the drawn stretches only; along() gives the place on the whole line.
+    function along(e) { var at = e * (1 - off); gaps.forEach(function (g) { if (at >= g[0]) at += g[1] - g[0]; }); return Math.min(1, at); }
     // Where along the line each stop is reached.
     d.legs.forEach(function (leg) {
       if (k === 0 && cur === 0 && near(leg.path[0], d.stops[0])) { fracs[d.stops[0].name] = 0; k = 1; }
@@ -524,7 +539,7 @@
       if (near(leg.path[leg.path.length - 1], d.stops[k])) { fracs[d.stops[k].name] = dist[cur - 1] / total; k++; }
     });
     map.getSource('trip-draw').setData(fc([pts]));
-    reveal(0);
+    reveal(0, gaps);
     routeShown(false);
     waiting(true, -1, fracs);
     var began = 0, long = 0;
@@ -534,10 +549,11 @@
         began = now;
         var px = 0, last = null, step = Math.max(1, Math.floor(pts.length / 240));
         for (var j = 0; j < pts.length; j += step) { var q = map.project(ll(pts[j])); if (last) px += Math.hypot(q.x - last.x, q.y - last.y); last = q; }
+        px *= 1 - off;
         long = Math.max(1200, Math.min(3600, px * 3.4));
       }
-      var t = Math.min(1, (now - began) / long), e = 0.5 - Math.cos(Math.PI * t) / 2;
-      reveal(e);
+      var t = Math.min(1, (now - began) / long), e = t < 1 ? along(0.5 - Math.cos(Math.PI * t) / 2) : 1;
+      reveal(e, gaps);
       waiting(true, e, fracs);
       if (t < 1) { requestAnimationFrame(frame); return; }
       // Hand over to the real layers (dotted walks, dashed rides, chevrons).
@@ -764,12 +780,14 @@
     if (!days.length || headings.indexOf(null) >= 0) return;
     sections = headings.map(function (h) { return h.parentElement; });
     strip = main.querySelector('.travel-section-nav');
-    // The whole trip: every road, walk and ride, one flight line, and the
+    // The whole trip: every road, walk and ride, each flight once (there and
+    // back is one line), and the
     // places the stops gather in (within 150 km), named from the data file.
+    var flown = {};
     days.forEach(function (d, i) {
       var legs = legsOf(i);
       ['drive', 'walk', 'ride'].forEach(function (k) { all[k] = all[k].concat(legs[k]); });
-      if (!all.flight.length) all.flight = legs.flight;
+      if (d.flight) { var fk = [d.flight.from + '', d.flight.to + ''].sort().join(); if (!flown[fk]) { flown[fk] = 1; all.flight = all.flight.concat(legs.flight); } }
       d.stops.forEach(function (s) {
         var a = areas.filter(function (a) { return km([a.lat, a.lon], s.at) < 150; })[0];
         if (!a) { a = { lat: s.at[0], lon: s.at[1], first: i, pts: [], in: [] }; areas.push(a); }
