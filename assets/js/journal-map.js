@@ -27,7 +27,7 @@
   var wrap = null, aside = null, toggleBtn = null, map = null, ready = false, building = false, libAsked = false;
   var shown = -2, shownView = -2, pinSet = null, extras = [], timer = 0, held = false, heldAt = -2, ticking = false, token = 0;
   var aliases = [], resizeTimer = 0, failTimer = 0, fitted = null, lastFrom = null, hidden = false, failed = false;
-  var all = { drive: [], walk: [], ride: [], flight: [] }, areas = [], segs = {};
+  var all = { drive: [], walk: [], ride: [], flight: [] }, areas = [], segs = {}, pend = null, seenIdx = -9, seenAt = 0, fitH = 0;
 
   // ---- Geometry: points are [lat, lon] --------------------------------------
   function km(a, b) {
@@ -136,6 +136,8 @@
     map.addSource('trip-draw', { type: 'geojson', lineMetrics: true, data: fc([]) });
     map.addLayer({ id: 'trip-draw-case', type: 'line', source: 'trip-draw', layout: round, paint: { 'line-color': P.routeDark, 'line-width': caseWidth } });
     map.addLayer({ id: 'trip-draw', type: 'line', source: 'trip-draw', layout: round, paint: { 'line-color': P.route, 'line-width': lineWidth } });
+    // The route's layers switch on and off in one frame (see the note at setTransition).
+    ROUTE.forEach(function (r) { map.setPaintProperty(r[0], r[1] + '-transition', { duration: 0, delay: 0 }); });
     map.addLayer({ id: 'trip-dots', type: 'circle', source: 'trip-dots', paint: { 'circle-radius': 4, 'circle-color': P.pin, 'circle-stroke-color': '#fff', 'circle-stroke-width': 1.5 } });
   }
 
@@ -182,9 +184,11 @@
         if (canPick) el.addEventListener('click', function (e) { e.stopPropagation(); pick(g.items.map(function (x) { return x.s; })); });
         made.push(new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(ll(g.items[0].s.at)).addTo(map));
       });
+      if (pend) waiting(true, pend[0], pend[1]);
     }
     map.on('zoomend', draw);
     draw();
+    // (draw() ends by putting back the wait of a route still being drawn.)
     return { remove: function () { map.off('zoomend', draw); clear(); } };
   }
 
@@ -290,7 +294,7 @@
     });
     aside.addEventListener('pointerover', function (e) {
       var pin = e.target.closest && e.target.closest('.map-pin');
-      if (pin && pin._photo === undefined && shownView >= 0) photoCard(pin);
+      if (pin && pin._photo === undefined && shownView >= 0 && !pend) photoCard(pin);
     });
     // The wheel scrolls the page until the reader clicks or drags the map;
     // then it zooms the map until the pointer leaves it.
@@ -372,6 +376,8 @@
   }
   // Keep the route clear of the card, and of the part of the map that is off
   // the screen at the top of the page or cut short at the end.
+  // How much of the panel is on the screen.
+  function seen() { var r = panel().getBoundingClientRect(); return Math.min(r.bottom, window.innerHeight) - r.top; }
   function pad() {
     var box = aside.querySelector('.journal-map__card'), canvas = aside.querySelector('.journal-map__canvas');
     var r = panel().getBoundingClientRect(), h = canvas.clientHeight;
@@ -453,7 +459,7 @@
     if (items.length > 1 && map.getZoom() < 16.5) {
       var b = new maplibregl.LngLatBounds();
       items.forEach(function (s) { b.extend(ll(s.at)); });
-      if (km([b.getSouth(), b.getWest()], [b.getNorth(), b.getEast()]) > 0.08) {
+      if (km([b.getSouth(), b.getWest()], [b.getNorth(), b.getEast()]) > 0.04) {
         map.fitBounds(b, { padding: pad(), maxZoom: 17, duration: calm.matches ? 0 : 600 });
         return;
       }
@@ -470,15 +476,32 @@
     setTimeout(function () { if (ready && !held && isOn()) show(current(), false); }, 450);
   }
   // Whole trip: a name and its days over each place the stops gather in.
+  // "2–7, 16–17": the days an area was visited, as runs (a trip can leave a city and come back).
+  function runs(list) {
+    var out = [], a = list[0], b = a;
+    list.slice(1).concat([-9]).forEach(function (n) { if (n === b + 1) { b = n; return; } out.push(a === b ? a + 1 : (a + 1) + '–' + (b + 1)); a = b = n; });
+    return out.join(', ');
+  }
   function areaPins() {
     areas.forEach(function (a) {
       var el = document.createElement('button');
       el.type = 'button';
       el.className = 'journal-map__area';
-      var sub = a.first === a.last ? sectionName(a.first) : /^Day \d+$/.test(sectionName(a.first)) ? 'Days ' + (a.first + 1) + '–' + (a.last + 1) : a.in.length + ' chapters';
+      var sub = a.first === a.last ? sectionName(a.first) : /^Day \d+$/.test(sectionName(a.first)) ? 'Days ' + runs(a.in) : a.in.length + ' chapters';
       el.innerHTML = (a.name ? '<b>' + esc(a.name) + '</b>' : '') + (sub === a.name ? '' : '<span>' + esc(sub) + '</span>');
       el.addEventListener('click', function (e) { e.stopPropagation(); goDay(a.first); });
       extras.push(new maplibregl.Marker({ element: el, anchor: 'bottom', offset: [0, -12] }).setLngLat([a.lon, a.lat]).addTo(map));
+    });
+    requestAnimationFrame(tagsIn);
+  }
+  // An area tag near the map's side slides in until the whole of it shows.
+  function tagsIn() {
+    if (shownView >= 0 || !aside) return;
+    var box = panel().getBoundingClientRect();
+    extras.forEach(function (m) {
+      var r = m.getElement().getBoundingClientRect(), was = m.getOffset().x, left = r.left - was, right = r.right - was;
+      var dx = left < box.left + 6 ? box.left + 6 - left : right > box.right - 6 ? box.right - 6 - right : 0;
+      if (dx !== was) m.setOffset([dx, -12]);
     });
   }
   // The other days' stops stay as small dots; on the whole trip every stop is one.
@@ -508,6 +531,7 @@
   }
   // Pins wait for the drawn line to reach them, then drop in.
   function waiting(on, upTo, fracs) {
+    pend = on ? [upTo, fracs] : null;
     var list = aside.querySelectorAll('.map-pin');
     for (var i = 0; i < list.length; i++) {
       var f = fracs ? Math.min.apply(null, list[i].dataset.names.split('|').map(function (n) { return fracs[n] === undefined ? 0 : fracs[n]; })) : 0;
@@ -533,26 +557,45 @@
     // The pace runs over the drawn stretches only; along() gives the place on the whole line.
     function along(e) { var at = e * (1 - off); gaps.forEach(function (g) { if (at >= g[0]) at += g[1] - g[0]; }); return Math.min(1, at); }
     // Where along the line each stop is reached.
+    // A leg that begins a trip (the first, or one after a gap) may start at any later stop, as in segsOf().
     d.legs.forEach(function (leg) {
-      if (k === 0 && cur === 0 && near(leg.path[0], d.stops[0])) { fracs[d.stops[0].name] = 0; k = 1; }
+      if (cur === 0 || jumps.indexOf(cur) >= 0) for (var j = Math.max(0, k - 1); j < d.stops.length; j++) if (near(leg.path[0], d.stops[j])) { if (fracs[d.stops[j].name] === undefined) fracs[d.stops[j].name] = dist[cur] / total; k = j + 1; break; }
       cur += leg.path.length;
       if (near(leg.path[leg.path.length - 1], d.stops[k])) { fracs[d.stops[k].name] = dist[cur - 1] / total; k++; }
     });
+    // A stop no leg reaches (a day spent in one place) comes in with the stop before it.
+    var lastF = 0;
+    d.stops.forEach(function (st) { if (fracs[st.name] === undefined) fracs[st.name] = lastF; else lastF = fracs[st.name]; });
     map.getSource('trip-draw').setData(fc([pts]));
     reveal(0, gaps);
     routeShown(false);
     waiting(true, -1, fracs);
-    var began = 0, long = 0;
+    var began = 0, long = 0, from = 0;
     function frame(now) {
       if (run !== token || !isOn()) return;
       if (!began) {
         began = now;
-        var px = 0, last = null, step = Math.max(1, Math.floor(pts.length / 240));
-        for (var j = 0; j < pts.length; j += step) { var q = map.project(ll(pts[j])); if (last) px += Math.hypot(q.x - last.x, q.y - last.y); last = q; }
-        px *= 1 - off;
+        // A way in that starts far outside the view (a train from the last city) is drawn from where it
+        // comes into the map, or the reader watches nothing happen while the line crosses the country.
+        var px = 0, last = null, step = Math.max(1, Math.floor(pts.length / 240)), box = map.getContainer(), into = -1, lastJ = 0, g0 = 0;
+        function inView(x, y) { return x > -30 && y > -30 && x < box.clientWidth + 30 && y < box.clientHeight + 30; }
+        for (var j = 0; j < pts.length; j += step) {
+          var q = map.project(ll(pts[j]));
+          if (into < 0 && inView(q.x, q.y)) {
+            // Where between the last point outside and this one the line crosses into the map.
+            var f = 1;
+            if (last) for (var n = 1; n <= 40; n++) if (inView(last.x + (q.x - last.x) * n / 40, last.y + (q.y - last.y) * n / 40)) { f = (n - 1) / 40; break; }
+            into = j; g0 = last ? (dist[lastJ] + (dist[j] - dist[lastJ]) * f) / total : 0;
+            px = last ? Math.hypot(q.x - last.x, q.y - last.y) * (1 - f) : 0; last = q; lastJ = j; continue;
+          }
+          if (last && into >= 0) px += Math.hypot(q.x - last.x, q.y - last.y);
+          last = q; lastJ = j;
+        }
+        if (g0 > 0) { var cut0 = 0; gaps.forEach(function (g) { if (g[1] <= g0) cut0 += g[1] - g[0]; }); from = Math.max(0, Math.min(0.95, (g0 - cut0) / (1 - off))); }
+        else px *= 1 - off;
         long = Math.max(1200, Math.min(3600, px * 3.4));
       }
-      var t = Math.min(1, (now - began) / long), e = t < 1 ? along(0.5 - Math.cos(Math.PI * t) / 2) : 1;
+      var t = Math.min(1, (now - began) / long), e = t < 1 ? along(from + (1 - from) * (1 - Math.pow(1 - t, 1.7))) : 1;
       reveal(e, gaps);
       waiting(true, e, fracs);
       if (t < 1) { requestAnimationFrame(frame); return; }
@@ -561,7 +604,9 @@
       waiting(false);
       map.getSource('trip-draw').setData(fc([]));
     }
-    setTimeout(function () { if (run === token && isOn()) requestAnimationFrame(frame); }, wait);
+    function start() { if (run === token && isOn()) requestAnimationFrame(frame); }
+    // wait: milliseconds, or a function that is handed the start to call when the map is ready.
+    if (typeof wait === 'function') wait(start); else setTimeout(start, wait);
   }
   function show(index, instant) {
     if (!ready) return;
@@ -569,7 +614,12 @@
     shown = index;
     // A day with no stops (the flight home) shows the whole trip.
     var view = index >= 0 && days[index].stops.length ? index : -1;
-    if (view === shownView) return;
+    if (view === shownView) {
+      // The same view, but more or less of the panel is on screen than when it was fitted (the top of the
+      // page, its end): fit it again, so no pin or area tag is left below the fold or under the panel's edge.
+      if (instant || pend || !aside.querySelector('.journal-map__reset').hidden || Math.abs(seen() - fitH) <= 40) return;
+      instant = 2;
+    }
     var canvas = aside.querySelector('.journal-map__canvas'), bounds = new maplibregl.LngLatBounds();
     (view < 0 ? days : [days[view]]).forEach(function (d) { d.stops.forEach(function (s) { bounds.extend(ll(s.at)); }); });
     // A road that swings wide between two stops stays in view; the way in to the first stop does not count.
@@ -580,9 +630,13 @@
     if (!cam) { shown = -2; return; }
     shownView = view;
     fitted = cam;
+    fitH = seen();
     lastFrom = null; clearFocus();
     var here = map.getCenter(), run = ++token;
-    var far = km([here.lat, here.lng], [cam.center.lat, cam.center.lng]) > 40 || Math.abs(map.getZoom() - cam.zoom) > 3.5;
+    // Far is judged on the screen as well: a glide of most of the panel's width, or of more than a zoom
+    // level and a half, runs over tiles that have not loaded (5 km across Sydney at street zoom was blank).
+    var to = map.project([cam.center.lng, cam.center.lat]), mid = map.project(here), dz = Math.abs(map.getZoom() - cam.zoom);
+    var far = km([here.lat, here.lng], [cam.center.lat, cam.center.lng]) > 40 || dz > 1.6 || Math.hypot(to.x - mid.x, to.y - mid.y) > canvas.clientWidth * 0.8;
     function paint() {
       if (pinSet) { pinSet.remove(); pinSet = null; }
       extras.forEach(function (m) { m.remove(); });
@@ -594,6 +648,10 @@
       dots(view);
     }
     map.stop();
+    // Stopping a glide part-way must not offer "Back to route": the map is about to go there itself.
+    aside.querySelector('.journal-map__reset').hidden = true;
+    // 2: the same view fitted again (the panel grew or shrank at the page's end); no draw-on.
+    if (instant === 2 && !calm.matches) { canvas.style.opacity = ''; paint(); travel(-1, run, 0); map.easeTo({ center: cam.center, zoom: cam.zoom, duration: 400 }); return; }
     if (instant || calm.matches) { canvas.style.opacity = ''; paint(); travel(-1, run, 0); map.jumpTo(cam); return; }
     // A short move glides; a long one (another city, or out to the whole trip)
     // dips and jumps, so the map never sweeps across blank country.
@@ -603,8 +661,12 @@
       if (run !== token) return;
       paint();
       map.jumpTo(cam);
-      travel(view, run, 450);
-      setTimeout(function () { if (run === token) canvas.style.opacity = ''; }, 60);
+      // The map comes back, and the route starts to draw, once the new place's tiles are in (0.9 s at most).
+      var back = false, begin = null;
+      function arrive() { if (back || run !== token) return; back = true; canvas.style.opacity = ''; if (begin) setTimeout(begin, 220); }
+      travel(view, run, function (start) { begin = start; });
+      map.once('idle', arrive);
+      setTimeout(arrive, 900);
     }, 140);
   }
   // A strip jump crosses several days: wait until the scrolling settles on one.
@@ -615,13 +677,20 @@
     if (!isOn()) return;
     fitHeight();
     if (!ready) return;
-    clearTimeout(timer);
-    timer = setTimeout(function () {
+    function settle() {
       if (!ready || !isOn()) return;
       var index = current();
       if (held) { if (index === heldAt) return; held = false; if (index === shown) { card(index); return; } }
       if (index !== shown) show(index, false);
-    }, 150);
+      else if (shownView > -2) show(index, false);
+    }
+    clearTimeout(timer);
+    timer = setTimeout(settle, 150);
+    // Scrolling that never pauses (a trackpad glide, a held wheel) would leave the map on a section long
+    // gone: once the reader has been in one section for half a second, go there without waiting for a stop.
+    var at = current(), now = Date.now();
+    if (at !== seenIdx) { seenIdx = at; seenAt = now; }
+    else if (at !== shown && now - seenAt > 500) { clearTimeout(timer); settle(); }
   }
 
   // ---- One place, lit everywhere ----------------------------------------------
@@ -665,7 +734,8 @@
   // map lights the other three; an arrow between two stops lights that leg.
   function point(e) {
     if (!e.target.closest) return;
-    if (!isOn()) { if (lastFrom) { lastFrom = null; clearFocus(); } return; }
+    // While a route is drawing itself on, its pins are not there yet: nothing lights.
+    if (!isOn() || pend) { if (lastFrom) { lastFrom = null; clearFocus(); } return; }
     var t = e.target, pin = t.closest('.journal-map .map-pin'), stop = !pin && t.closest('.travel-route__stop, .guangzhou-route__stop');
     var brick = !pin && !stop && t.closest('.brick'), chip = !pin && !stop && !brick && t.closest('.journal-place-filter__chip');
     var arrow = !pin && !stop && !brick && !chip && t.closest('.travel-route > i, .guangzhou-route > i');
@@ -738,10 +808,17 @@
       container: aside.querySelector('.journal-map__canvas'), style: data.style, attributionControl: false, scrollZoom: false,
       center: ll(areas[0] ? [areas[0].lat, areas[0].lon] : days[0].stops[0].at), zoom: 5, dragRotate: false, pitchWithRotate: false, touchPitch: false, fadeDuration: 0
     });
+    // The basemap stays out of sight until it is drawn in the journal's colours at the first view.
+    var veil = aside.querySelector('.journal-map__canvas');
+    veil.style.visibility = 'hidden';
+    function unveil() { if (!veil) return; var c = veil; veil = null; c.style.opacity = '0'; c.style.visibility = ''; requestAnimationFrame(function () { requestAnimationFrame(function () { c.style.opacity = ''; }); }); }
     map.on('error', function (e) { if (!ready && !(e && e.sourceId)) fail(); });
     failTimer = setTimeout(fail, 12000);
     map.on('load', function () {
       clearTimeout(failTimer);
+      // Paint changes land at once: with the library's 300 ms fade the route blinked out when the drawn
+      // line handed over to the real layers, and the next day's finished route flashed before its draw.
+      if (map.setTransition) map.setTransition({ duration: 0, delay: 0 });
       recolour(); addLayers();
       // Another day's dot goes to that day.
       map.on('click', 'trip-dots', function (e) {
@@ -758,6 +835,7 @@
       // merged pin's click zooms in too), offer the way back.
       map.on('moveend', function () {
         if (!fitted || map.isMoving()) return;
+        tagsIn();
         var off = map.project([fitted.center.lng, fitted.center.lat]), mid = map.project(map.getCenter());
         var reset = aside.querySelector('.journal-map__reset');
         reset.hidden = Math.abs(map.getZoom() - fitted.zoom) <= 0.08 && Math.hypot(off.x - mid.x, off.y - mid.y) <= 12;
@@ -766,9 +844,11 @@
       ready = true;
       building = false;
       html.classList.add('is-journal-map-ready');
-      if (!isOn()) return;
+      if (!isOn()) { unveil(); return; }
       map.resize();
       show(current(), true);
+      map.once('idle', unveil);
+      setTimeout(unveil, 1500);
     });
   }
 

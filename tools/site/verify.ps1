@@ -692,7 +692,8 @@ Assert-FileSizeBudget 'assets\js\place-card.js' 9
 # Pinned journal map (16 Dec 2026, owner: "Build it"): journal-map.js, its stylesheet and a journal's route data are
 # fetched by desktop windows after load (travel-nav.js), outside the 80 KB ceiling like place-card.js. MapLibre GL is
 # vendored (about 940 KB raw, 250 KB over the wire) and fetched only when the map shows.
-Assert-FileSizeBudget 'assets\js\journal-map.js' 40
+# 44 KB since 17 Dec 2026 (was 40): the frame-by-frame review's fixes (gaps in the draw-on, waiting for tiles, refits).
+Assert-FileSizeBudget 'assets\js\journal-map.js' 44
 Assert-FileSizeBudget 'assets\css\journal-map.css' 12
 # The tinted page and day seals, linked only by journals whose theme sets "surface" or "seal".
 Assert-FileSizeBudget 'assets\css\journal-paper.css' 3
