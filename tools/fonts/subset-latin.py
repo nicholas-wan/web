@@ -118,6 +118,9 @@ def used_points(dist, latin):
             continue
         if "images" in path.relative_to(dist).parts:
             continue
+        # The vendored map library draws its own text; verify.ps1 leaves it out the same way.
+        if path.relative_to(dist).parts[:2] == ("assets", "vendor"):
+            continue
         where = path.relative_to(dist).as_posix()
         for ch in set(scan_text(path)):
             if ord(ch) not in latin:

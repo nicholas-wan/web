@@ -69,6 +69,9 @@ def used_points(dist):
             continue
         if "images" in path.relative_to(dist).parts:
             continue
+        # The vendored map library draws its own text; verify.ps1 leaves it out the same way.
+        if path.relative_to(dist).parts[:2] == ("assets", "vendor"):
+            continue
         text = path.read_text(encoding="utf-8")
         if path.suffix != ".css":
             # Scripts set entities through innerHTML.
