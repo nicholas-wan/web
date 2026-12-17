@@ -287,6 +287,12 @@ function Add-ImagePerformanceAttributes([string]$Markup, [string]$ImageRoot, [ha
         }
         if ($attributes.Count) { $tag = ($tag -replace '\s*/?>$', '') + ' ' + ($attributes -join ' ') + ' />' }
         $state.Counter++
+        if ($isJournalBanner -and $dimensions -and $tag -notmatch '--banner-w') {
+            # The desktop cover never draws the photo wider than its own pixels
+            # (custom.css, "--banner-w"; 17 Dec 2026): past that it fades into the paper.
+            $bannerWidth = '--banner-w: {0}px;' -f $dimensions.Width
+            $tag = if ($tag -match '\bstyle="') { $tag -replace '\bstyle="', ('style="' + $bannerWidth + ' ') } else { ($tag -replace '\s*/?>$', '') + ' style="' + $bannerWidth + '" />' }
+        }
         if ($isJournalBanner -and $dimensions) { $tag = Add-PhoneBannerSource $tag $path $srcMatch.Groups[1].Value $SourceIndex }
         return $tag
     })

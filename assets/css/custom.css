@@ -11083,8 +11083,25 @@ body .authored-scene.is-active .czf ellipse{animation:none!important;opacity:.82
   text-align:left;color:color-mix(in srgb,var(--accent) 48%,#101923)
 }
 @media (min-width:841px) {
-  /* Keep the face, the bridge, the summit and the low sun clear of the copy. */
-  #main .cover-portrait img.journal-banner { left:auto;width:72% }
+  /* Never draw a cover wider than its own pixels (17 Dec 2026, owner: the Seoul banner was
+     "too bad quality and its stretched"): past --banner-w, which the build writes from the
+     file, the photo stops growing and its free edge fades into the paper behind the copy. */
+  #main .travel-journal__hero-image img.journal-banner {
+    left:auto;width:min(100%,var(--banner-w,100%));
+    --banner-fade:clamp(0px,(100vw - var(--banner-w,100vw)) * 2,26%);
+    -webkit-mask-image:linear-gradient(90deg,transparent,#000 var(--banner-fade));
+    mask-image:linear-gradient(90deg,transparent,#000 var(--banner-fade))
+  }
+  #main .cover-left img.journal-banner {
+    left:0;right:auto;
+    -webkit-mask-image:linear-gradient(270deg,transparent,#000 var(--banner-fade));
+    mask-image:linear-gradient(270deg,transparent,#000 var(--banner-fade))
+  }
+  /* Keep the face, the bridge, the summit and the low sun clear of the copy. A portrait
+     cover also stops at 2.3 times its height, so wide screens do not crop to the faces. */
+  #main .cover-portrait img.journal-banner {
+    width:auto;max-width:min(72%,var(--banner-w,100%));aspect-ratio:2.3;--banner-fade:24%
+  }
   #main .cover-portrait .journal-intro { width:36vw }
   #main .cover-portrait .travel-journal__lede { max-width:33vw }
   .cover-portrait { --solid:28.2%;--edge:34%;--hold:41%;--fade:51% }
