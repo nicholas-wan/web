@@ -264,7 +264,6 @@
 #agentic-ai .hn-typed b.k{color:#93c5fd}
 #agentic-ai .hn-typed b.s{color:#fcd34d}
 #agentic-ai .hn-typed b.c{color:#fff;font-weight:600;text-decoration:underline;text-decoration-color:var(--amber);text-decoration-thickness:2px;text-underline-offset:3px}
-#agentic-ai .hn-ask[data-kind=empty] .hn-typed b{color:inherit}
 #agentic-ai .hn-caret{width:1.5px;height:16px;background:#93c5fd;margin-left:-8px;opacity:0;flex:none}
 #agentic-ai .hn-caret[data-on=true]{opacity:1;animation:hn-blink .9s steps(2,jump-none) infinite}
 @keyframes hn-blink{50%{opacity:0}}
@@ -273,11 +272,9 @@
 #agentic-ai .hn-valid[data-on=true]{opacity:1}
 #agentic-ai .hn-count{margin-left:auto;flex:none;font:600 12px/16px var(--ui);font-variant-numeric:tabular-nums;padding:1px 8px;border-radius:9999px;background:var(--c2);color:var(--t2);white-space:nowrap;opacity:0;transition:opacity .3s,background .3s,color .3s}
 #agentic-ai .hn-count[data-on=true]{opacity:1}
-#agentic-ai [data-tone=empty] .hn-count{background:#334155;color:#f1f5f9}
 #agentic-ai [data-tone=match] .hn-count{background:#451a03;color:#fde68a}
 /* the results table is there from the start, header and all: empty while a query runs, then the empty state or the rows */
 #agentic-ai .hn-results{position:relative;flex:none;height:94px;overflow:hidden;border:1px solid var(--c2);border-radius:8px;background:var(--c1)}
-#agentic-ai .hunt p.hn-none{position:absolute;inset:26px 0 0;display:grid;place-items:center;padding:0 10px;text-align:center;font:400 13px/20px var(--ui);color:var(--t2);pointer-events:none}
 /* round 9b: the table fills the results panel: its two rows share the height under the header (40px each at most), so there is
    no thin strip between the last row and the panel's edge. The 1px overhang tucks the closing hairline under the panel's border */
 #agentic-ai .hunt .hn-tasks{position:absolute;inset:0;display:flex;flex-direction:column;border:0;border-radius:0;background:none;opacity:1!important}
@@ -649,7 +646,6 @@
 #agentic-ai .hn-sk-r{display:grid;grid-template-columns:7.4em 8.4em minmax(0,1fr) 3.6em;align-items:center;gap:10px;height:26px;padding:0 8px;border-radius:6px;transition:background .4s,box-shadow .4s}
 #agentic-ai .hn-sk-x{display:grid;font:500 13px/18px var(--mono);color:var(--t2)}
 #agentic-ai .hn-sk-n{display:grid;font:500 13px/18px var(--mono);color:var(--t1)}
-#agentic-ai .hn-sk-r[data-pv=true] .hn-sk-x span:first-child,#agentic-ai .hn-sk-r[data-pv=true] .hn-sk-n span:first-child,#agentic-ai .hn-sk-r:not([data-pv=true]) .hn-sk-x span+span,#agentic-ai .hn-sk-r:not([data-pv=true]) .hn-sk-n span+span{opacity:0}
 #agentic-ai .hn-sk-bar{height:8px;border-radius:4px;background:var(--c2);overflow:hidden}
 #agentic-ai .hn-sk-bar i{display:block;height:100%;width:100%;transform:scaleX(var(--w,0));transform-origin:left;min-width:0;border-radius:4px;background:#64748b}
 #agentic-ai .hn-sk-r[data-r="1"][data-on=true] .hn-sk-bar i{width:8px;transform:none;background:var(--blue)}
@@ -1270,3 +1266,16 @@ html[data-t2] #agentic-ai .hn-top strong{font-size:18px;white-space:normal}
 @media(prefers-reduced-motion:reduce){
  html[data-t2] #agentic-ai .hn-top>.hn-player{display:none}
 }
+/* Trimmed cut, 17 Dec 2026 (docs/contracts/work.md; lab/dec17-review/blind). The Flag caption keeps its verdict back until the AI flags the file. */
+#agentic-ai .hunt:not([data-flagged=true]) .tc-post,#agentic-ai .hunt[data-flagged=true] .tc-pre{display:none}
+#agentic-ai .hunt:not([data-flagged=true]) .hn-found[data-s=Flag] :is(b,.hn-fd-t){visibility:hidden}
+/* Phones keep the short hashes, so the two updater.exe rows never read as a duplicate, and name the lead and the threat under their tactic (space reserved, so nothing moves). */
+@container hunt (max-width:619px){
+ #agentic-ai .hn-cmp.hn-stk .hn-sk-r{grid-template-columns:5.6em 6.4em minmax(0,1fr) 2.6em;gap:6px}
+ #agentic-ai .hn-cmp.hn-stk .hn-sk-x{display:grid;font-size:12px}
+ #agentic-ai .hn-chev .hn-cv small{display:block;visibility:hidden;min-height:14px;font-size:12px;line-height:14px}
+ #agentic-ai .hn-chev:is([data-kind=lead],[data-kind=threat]) .hn-cv small{visibility:visible}
+ #agentic-ai .hn-chev[data-kind=lead] .hn-cv small{color:#fcd34d}
+ #agentic-ai .hn-chev[data-kind=threat] .hn-cv small{color:#fca5a5}
+}
+@container hunt (max-width:340px){#agentic-ai .hn-cmp.hn-stk .hn-sk-r{grid-template-columns:3.9em 6.2em minmax(0,1fr) 2.6em;gap:5px}}

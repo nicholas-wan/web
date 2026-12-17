@@ -1,9 +1,10 @@
 const {test,expect}=require('@playwright/test');
 
 // The Work page's threat hunt walkthrough (docs/contracts/work.md, "Work walkthrough").
-// work-hunt.js listens for a hunt-seek event (milliseconds from the start) so a test can hold any moment.
+// work-hunt.js listens for a hunt-seek event (milliseconds on the play clock) so a test can hold any moment.
 // Three steps (Plan, Hunt, Flag; 15 Dec 2026): the run ends on the flag and its evidence in the analyst's pane.
-const LENGTH=38090;
+// Trimmed cut (17 Dec 2026): 25.5s on the play clock, one query in the Hunt step and no pivot in the Flag step.
+const LENGTH=25500;
 const hunt=page=>page.locator('#agentic-ai .hunt');
 const seek=(page,ms)=>hunt(page).evaluate((el,ms)=>el.dispatchEvent(new CustomEvent('hunt-seek',{detail:ms})),ms);
 const open=async(page,width,height,motion='no-preference')=>{
@@ -133,15 +134,18 @@ test('seeking holds a finding and each evidence time goes back to its source',as
  await open(page,1366,900);
  const movie=hunt(page), slider=movie.locator('.hn-seek'),links=movie.locator('.hn-back');
  const scrub=ms=>slider.evaluate((el,v)=>{el.value=v;el.dispatchEvent(new Event('input'))},ms);
- await scrub(14000);
- await expect(movie.locator('.hn-time')).toHaveText('0:14 / 0:38');
+ await scrub(11000);
+ await expect(movie.locator('.hn-time')).toHaveText('0:11 / 0:25');
  await expect(movie.locator('.hn-ctrl')).toHaveText('Play');
  await expect(movie.locator('.hn-run i')).toHaveCSS('animation-play-state','paused');
  await expect(links.nth(0)).toBeEnabled();
  await expect(links.nth(1)).toBeDisabled();
- await expect(movie.locator('.hn-count')).toHaveText('0 rows');
+ await expect(movie.locator('.hn-count')).toHaveText('2 tasks');
+ // the Flag caption keeps its verdict back until the AI flags the file
+ await expect(movie.locator('.hn-caps li').nth(2).locator('strong')).toHaveText('Find the copy that doesn’t fit',{useInnerText:true});
  const y=await page.evaluate(()=>scrollY);
- for(const [k,ms] of [3100,20500,33000].entries()){
+ // the report, query and process evidence, on the play clock
+ for(const [k,ms] of [2690,12400,22040].entries()){
   await scrub(LENGTH);
   await expect(movie.locator('.hn-rv-s')).toHaveText('Awaiting the analyst’s decision');
   await links.nth(k).click();
@@ -151,7 +155,9 @@ test('seeking holds a finding and each evidence time goes back to its source',as
  }
  expect(await page.evaluate(()=>scrollY)).toBe(y);
  await movie.locator('.hn-ctrl').click();
- await expect.poll(()=>slider.inputValue().then(Number)).toBeGreaterThan(33000);
+ await expect.poll(()=>slider.inputValue().then(Number)).toBeGreaterThan(22040);
+ await scrub(LENGTH);
+ await expect(movie.locator('.hn-caps li').nth(2).locator('strong')).toHaveText('The AI flags renamed PowerShell',{useInnerText:true});
 });
 
 test('a phone can start the hunt before it has scrolled into the autoplay area',async({page})=>{

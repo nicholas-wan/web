@@ -5,6 +5,8 @@
 // animates this markup, so a class or element renamed here must be renamed there too.
 // Everything shown is invented for the example except the MITRE ATT&CK technique IDs, names and tactic names.
 // Ported 15 Dec 2026 from the round 12 prototype (three steps: Plan, Hunt, Flag; the Flag step is a search of process logs).
+// Trimmed cut, 17 Dec 2026 (lab/dec17-review): one query in the Hunt step, no powershell.exe pivot in the Flag step, and the
+// Flag caption keeps its verdict back (tc-pre / tc-post) until the AI flags the file.
 const fs = require('fs'); const path = require('path');
 const F=4,N=12
 // exact ATT&CK technique IDs and names, in tactic order (owner, 14 Dec 2026: do not dumb it down)
@@ -35,12 +37,14 @@ for(let i=0;i<N;i++){
 }
 svg+='</svg>'
 
+// [chapter, title, note, and for the Flag step the title and note shown until the verdict lands]
 const caps=[
  ['Plan','One report, 12 sub-hunts','The AI maps a threat report to 12 MITRE ATT&CK techniques, one sub-hunt each.'],
- ['Hunt','Find the tasks that still run','The creation logs show nothing. A second query finds two tasks that still run the file.'],
- ['Flag','The AI flags renamed PowerShell','One host runs a different updater.exe. Its built-in name reveals PowerShell.']]
+ ['Hunt','Find the tasks that run it','Task-creation logs roll over, so the AI queries task runs instead and finds two tasks that start the file.'],
+ ['Flag','The AI flags renamed PowerShell','One host runs a different updater.exe. Its built-in name reveals PowerShell.','Find the copy that doesn’t fit','One host runs a different updater.exe. The AI reads what it really is.']]
+const until=(pre,post)=>pre?'<span class="tc-pre">'+pre+'</span><span class="tc-post">'+post+'</span>':post
 // what each step found, as a record readable without watching (band5, 15 Dec 2026, after Dropzone's hunt record)
-const FOUND=['<span class="hn-found" data-s="Plan"><i>1 report</i><b aria-hidden="true">→</b><i>12 sub-hunts</i></span>','<span class="hn-found" data-s="Hunt"><i>0 creation events</i><b aria-hidden="true">→</b><i>2 tasks running</i></span>','<span class="hn-found" data-s="Flag"><i>1 of 2,400 hosts</i><b aria-hidden="true">·</b><i class="hn-fd-t">PowerShell, renamed</i></span>']
+const FOUND=['<span class="hn-found" data-s="Plan"><i>1 report</i><b aria-hidden="true">→</b><i>12 sub-hunts</i></span>','<span class="hn-found" data-s="Hunt"><i>1 query</i><b aria-hidden="true">→</b><i>2 tasks running</i></span>','<span class="hn-found" data-s="Flag"><i>1 of 2,400 hosts</i><b aria-hidden="true">·</b><i class="hn-fd-t">PowerShell, renamed</i></span>']
 const QUESTIONS=['Which file is scheduled?','Which tasks run it?','Which file is out of place?']
 const TRAIL=[['Report','Attackers schedule <code>updater.exe</code>'],['Query','2 scheduled tasks launch it'],['Evidence','<span class="hn-segs"><i>1 of 2,400 hosts</i><i>PowerShell, renamed</i></span>']]
 let inner=
@@ -65,18 +69,18 @@ let inner=
     '<div class="hn-card-h"><code>T1053.005</code><b>Scheduled Task</b><span class="hn-tac">Persistence</span><em class="hn-pill"></em></div>'+
     '<ol class="hn-lock">'+
      '<li><span class="hn-step"><i class="hn-n" aria-hidden="true"></i><b>Learn</b></span><p data-l="Learn"><span>Hypothesis: a scheduled task relaunches it.</span></p></li>'+
-     '<li><span class="hn-step"><i class="hn-n" aria-hidden="true"></i><b>Observe</b></span><p data-l="Observe"><span>Baseline: IT-signed copy. <i>Others suspect.</i></span></p></li>'+
+     '<li><span class="hn-step"><i class="hn-n" aria-hidden="true"></i><b>Observe</b></span><p data-l="Observe"><span>Baseline: IT’s own copy. <i>Others suspect.</i></span></p></li>'+
      '<li><span class="hn-step"><i class="hn-n" aria-hidden="true"></i><b>Check</b></span><p class="hn-say" data-l="Check"></p></li>'+
     '</ol>'+
     '<div class="hn-body">'+
      '<div class="hn-view hn-learn"><div class="hn-src"><span class="hn-cap">'+I.quote+'From the report</span><p>“…the attackers <b>schedule this file to run later</b>”</p></div><div class="hn-learn-f">'+file('hn-file-learn')+'<code>runs on a schedule</code><small>'+I.book+'Technique runbook loaded: Scheduled Task</small></div></div>'+
-     '<div class="hn-view hn-observe"><div class="hn-tile"><span class="hn-cap">'+I.ok+'Baseline</span><b>IT’s own updater</b><small>runs weekly</small><code>C:\\IT\\Tools\\</code></div><div class="hn-tile hn-tile-sus"><span class="hn-cap">'+I.warn+'Suspect</span><b>Same name, but…</b><small>a different file, or a rare one</small><code>any other path</code></div></div>'+
+     '<div class="hn-view hn-observe"><div class="hn-tile"><span class="hn-cap">'+I.ok+'Baseline</span><b>IT’s own updater</b><code>C:\\IT\\Tools\\</code></div><div class="hn-tile hn-tile-sus"><span class="hn-cap">'+I.warn+'Suspect</span><b>Same name, but…</b><code>any other path</code></div></div>'+
      '<div class="hn-view hn-search">'+
       '<div class="hn-ask"><div class="hn-ask-h"><span class="hn-cap">'+I.code+'Query</span><span class="hn-valid">'+tick+'validated<i> · read-only</i></span><em class="hn-count"></em></div><div class="hn-code"><i class="hn-gut" aria-hidden="true">1</i><span class="hn-typed"></span><i class="hn-caret"></i></div></div>'+
-      '<div class="hn-results"><p class="hn-none"><span>No task-creation events in the log window.</span></p><div class="hn-tasks"><div class="hn-th" aria-hidden="true"><span>Task</span><span>Path</span><span>How often</span></div><ol>'+TASKS.map(([a,b,c])=>'<li><b>'+a+'</b><code>'+b+'</code><span>'+c+'</span></li>').join('')+'</ol></div></div>'+
+      '<div class="hn-results"><div class="hn-tasks"><div class="hn-th" aria-hidden="true"><span>Task</span><span>Path</span><span>How often</span></div><ol>'+TASKS.map(([a,b,c])=>'<li><b>'+a+'</b><code>'+b+'</code><span>'+c+'</span></li>').join('')+'</ol></div></div>'+
      '</div><div class="hn-view hn-evid"><div class="hn-bench">'+
       '<div class="hn-cmp hn-stk" data-kind="wait" data-p="0" aria-hidden="true">'+
-       '<span class="hn-sk-rows">'+[['41d07b3c…','updater.exe','b3e8d1f6…','powershell.exe'],['b3e8d1f6…','updater.exe']].map(([h,n,h2,n2],k)=>'<span class="hn-sk-r" data-r="'+k+'"><code class="hn-sk-x"><span>'+h+'</span>'+(h2?'<span>'+h2+'</span>':'')+'</code><b class="hn-sk-n"><span>'+n+'</span>'+(n2?'<span>'+n2+'</span>':'')+'</b><span class="hn-sk-bar"><i></i></span><em class="hn-sk-c"></em></span>').join('')+'</span>'+
+       '<span class="hn-sk-rows">'+[['41d07b3c…','updater.exe'],['b3e8d1f6…','updater.exe']].map(([h,n],k)=>'<span class="hn-sk-r" data-r="'+k+'"><code class="hn-sk-x"><span>'+h+'</span></code><b class="hn-sk-n"><span>'+n+'</span></b><span class="hn-sk-bar"><i></i></span><em class="hn-sk-c"></em></span>').join('')+'</span>'+
        '<span class="hn-sk-id"><span><small>Name on disk</small><b>updater.exe</b></span><i>≠</i><span><small>Built-in name</small><b>PowerShell.EXE</b></span><span class="hn-sk-cmd"><small>Hidden, encoded command</small><code>-nop -w hidden -enc JABjAGwA…</code></span></span>'+
       '</div>'+
       '<ol class="hn-res">'+TASKS.map(([a,b,c],k)=>'<li data-c="'+k+'"><span class="hn-ev-n"><b>'+a+'</b><small>'+c+'<i class="hn-res-p"> · '+b+'</i></small></span><span class="hn-res-v"><b aria-hidden="true">≠</b>No IOC match</span><i class="hn-tag">'+(k?'Threat':'Not flagged')+'</i></li>').join('')+'</ol>'+
@@ -96,7 +100,7 @@ let inner=
  '</div></div></div>'+
  '<span class="hn-fly hn-fly-file">'+file()+'</span><span class="hn-fly hn-fly-pill">Threat</span>'+
  '</div>'+
-'<ol class="hn-caps">'+caps.map(([short,title,note],i)=>'<li><button type="button" aria-label="Play step '+(i+1)+': '+title+'"><span class="hn-bar-p"><i></i></span><span class="hn-num"><b>'+(i+1)+'</b><em>'+short+'</em><span class="hn-start"></span></span><strong>'+title+'</strong><span class="hn-note">'+note+'</span>'+FOUND[i]+'</button></li>').join('')+'</ol>'
+'<ol class="hn-caps">'+caps.map(([short,title,note,preTitle,preNote],i)=>'<li><button type="button" aria-label="Play step '+(i+1)+': '+title+'"><span class="hn-bar-p"><i></i></span><span class="hn-num"><b>'+(i+1)+'</b><em>'+short+'</em><span class="hn-start"></span></span><strong>'+until(preTitle,title)+'</strong><span class="hn-note">'+until(preNote,note)+'</span>'+FOUND[i]+'</button></li>').join('')+'</ol>'
 
 // each marked passage carries its technique ID, drawn by the stylesheet from data-t
 inner=inner.replace(/<u data-k="(\d+)"/g,(m,k)=>m+' data-t="'+TECH[k][0]+'"')
