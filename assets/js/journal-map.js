@@ -26,7 +26,7 @@
   var data = null, days = [], P = {}, headings = [], sections = [], strip = null;
   var wrap = null, aside = null, toggleBtn = null, map = null, ready = false, building = false, libAsked = false;
   var shown = -2, shownView = -2, pinSet = null, extras = [], timer = 0, held = false, heldAt = -2, ticking = false, token = 0;
-  var aliases = [], resizeTimer = 0, failTimer = 0, fitted = null, lastFrom = null, hidden = false, failed = false;
+  var aliases = [], resizeTimer = 0, fitted = null, lastFrom = null, hidden = false, failed = false;
   var all = { drive: [], walk: [], ride: [], flight: [] }, areas = [], segs = {}, pend = null, seenIdx = -9, seenAt = 0, fitH = 0;
 
   // ---- Geometry: points are [lat, lon] --------------------------------------
@@ -786,7 +786,6 @@
   // for this visit: the plain layout, no chip, nothing remembered.
   function fail() {
     if (ready || failed) return;
-    clearTimeout(failTimer);
     failed = true;
     if (map) { map.remove(); map = null; }
     sync();
@@ -813,9 +812,16 @@
     veil.style.visibility = 'hidden';
     function unveil() { if (!veil) return; var c = veil; veil = null; c.style.opacity = '0'; c.style.visibility = ''; requestAnimationFrame(function () { requestAnimationFrame(function () { c.style.opacity = ''; }); }); }
     map.on('error', function (e) { if (!ready && !(e && e.sourceId)) fail(); });
-    failTimer = setTimeout(fail, 12000);
+    // Twelve seconds of drawn frames, not of the clock: a tab opened in the background draws none, so the
+    // map cannot load there, and a plain timer gave it up before the reader ever looked (17 Dec 2026).
+    var drawn = 0, lastBeat = 0;
+    requestAnimationFrame(function beat(now) {
+      if (ready || failed) return;
+      if (lastBeat) drawn += Math.min(1000, now - lastBeat);
+      lastBeat = now;
+      if (drawn > 12000) fail(); else requestAnimationFrame(beat);
+    });
     map.on('load', function () {
-      clearTimeout(failTimer);
       // Paint changes land at once: with the library's 300 ms fade the route blinked out when the drawn
       // line handed over to the real layers, and the next day's finished route flashed before its draw.
       if (map.setTransition) map.setTransition({ duration: 0, delay: 0 });
