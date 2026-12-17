@@ -246,8 +246,14 @@
   // Showing or hiding the map reflows every gallery; keep the reader on the
   // same day heading, and check again once the photos have settled.
   function keeping(change) {
-    var h = headings[Math.max(0, current())], before = h.getBoundingClientRect().top;
-    function hold() { var d = h.getBoundingClientRect().top - before; if (Math.abs(d) > 1) window.scrollBy(0, d); }
+    var h = headings[Math.max(0, current())], before = h.getBoundingClientRect().top, left;
+    // The later checks stand down once the reader has scrolled on, or a quick scroll after load would be pulled back.
+    function hold() {
+      if (left !== undefined && Math.abs(window.scrollY - left) > 1) return;
+      var d = h.getBoundingClientRect().top - before;
+      if (Math.abs(d) > 1) window.scrollBy(0, d);
+      left = window.scrollY;
+    }
     change();
     hold();
     requestAnimationFrame(function () { requestAnimationFrame(hold); });
