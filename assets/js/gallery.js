@@ -105,7 +105,7 @@
       // zoom cursor or open the lightbox. Exclude it by class, with the hero
       // container as belt-and-braces in case the class ever moves.
       !image.classList.contains('journal-banner') &&
-      !image.closest('.travel-journal__hero-image, .guangzhou-journal__hero-image') &&
+      !image.closest('.guangzhou-journal__hero-image') &&
       !image.closest('.travel-section-nav, .travel-pagination, .site-pager');
   });
   var galleryMedia = images.concat(clips).sort(function (left, right) {
@@ -1306,7 +1306,7 @@
   var galleryWarmup = 'IntersectionObserver' in window ? new IntersectionObserver(function (entries) {
     entries.forEach(function (entry) { galleryWarmers.get(entry.target)(entry.isIntersecting); });
   }, { rootMargin: (onPhone ? '50%' : imageAhead) + ' 0px' }) : null;
-  Array.prototype.forEach.call(document.querySelectorAll('.travel-gallery--compact, .guangzhou-day--compact .masonry'), function (gallery, galleryIndex) {
+  Array.prototype.forEach.call(document.querySelectorAll('.guangzhou-day--compact .masonry'), function (gallery, galleryIndex) {
     var shell = document.createElement('div');
     var controls = document.createElement('div');
     var counter = document.createElement('div');

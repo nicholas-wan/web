@@ -16,7 +16,7 @@
   var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   var sectionStart = function (heading) {
     var previous = heading && heading.previousElementSibling;
-    return previous && previous.matches('.guangzhou-day__date, .travel-journal__date') ? previous : heading;
+    return previous && previous.matches('.guangzhou-day__date') ? previous : heading;
   };
   /* Publish the real single-row toolbar height for native anchor jumps;
      the bounded correction also clears the date above each heading. */

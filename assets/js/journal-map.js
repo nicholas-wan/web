@@ -194,7 +194,7 @@
 
   // ---- The page beside the map ------------------------------------------------
   function nameOf(stop) { return (stop.querySelector('span') || stop).textContent.trim(); }
-  function stopsIn(section) { return section.querySelectorAll('.travel-route__stop, .guangzhou-route__stop'); }
+  function stopsIn(section) { return section.querySelectorAll('.guangzhou-route__stop'); }
   function stopFor(index, name) {
     var stops = sections[index] ? stopsIn(sections[index]) : [];
     for (var i = 0; i < stops.length; i++) { if (nameOf(stops[i]) === name) return stops[i]; }
@@ -210,7 +210,7 @@
   // The day sections are styled as direct children of #main, so each one's
   // spacing and divider is read first and carried into the wrapper.
   function snapshot() {
-    var first = sections[0], date = first.querySelector('.travel-journal__date, .guangzhou-day__date');
+    var first = sections[0], date = first.querySelector('.guangzhou-day__date');
     // The map starts level with Day 1's date line.
     html.style.setProperty('--map-lead', Math.round(date ? date.getBoundingClientRect().top - first.getBoundingClientRect().top : 14) + 'px');
     return sections.map(function (s) { var c = getComputedStyle(s), o = {}; SNAP.forEach(function (k) { o[k] = c[k]; }); if (parseFloat(c.borderTopWidth)) o.rule = [c.borderTopWidth, c.borderTopColor]; return o; });
@@ -239,7 +239,7 @@
   // repeated here; keep the two in step.
   function nudge() {
     Array.prototype.forEach.call(main.querySelectorAll('.is-truncated'), function (group) {
-      var route = group.querySelector('.travel-route, .guangzhou-route');
+      var route = group.querySelector('.guangzhou-route');
       if (!route) return;
       var stops = stopsIn(route);
       group.classList.remove('is-desktop-wrapped');
@@ -736,9 +736,9 @@
     if (!e.target.closest) return;
     // While a route is drawing itself on, its pins are not there yet: nothing lights.
     if (!isOn() || pend) { if (lastFrom) { lastFrom = null; clearFocus(); } return; }
-    var t = e.target, pin = t.closest('.journal-map .map-pin'), stop = !pin && t.closest('.travel-route__stop, .guangzhou-route__stop');
+    var t = e.target, pin = t.closest('.journal-map .map-pin'), stop = !pin && t.closest('.guangzhou-route__stop');
     var brick = !pin && !stop && t.closest('.brick'), chip = !pin && !stop && !brick && t.closest('.journal-place-filter__chip');
-    var arrow = !pin && !stop && !brick && !chip && t.closest('.travel-route > i, .guangzhou-route > i');
+    var arrow = !pin && !stop && !brick && !chip && t.closest('.guangzhou-route > i');
     var from = pin || stop || brick || chip || arrow || null;
     if (from === lastFrom) return;
     lastFrom = from;
@@ -750,7 +750,7 @@
     function onPin(el) { return el.dataset.names.split('|').some(has); }
     if (arrow) {
       var prev = arrow.previousElementSibling, next = arrow.nextElementSibling;
-      while (next && !next.matches('.travel-route__stop, .guangzhou-route__stop')) next = next.nextElementSibling;
+      while (next && !next.matches('.guangzhou-route__stop')) next = next.nextElementSibling;
       if (!prev || !next) return;
       names = [nameOf(prev), nameOf(next)];
       arrow.classList.add('is-map-on');

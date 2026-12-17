@@ -243,7 +243,7 @@ Each page's contracts live in its own file under `docs/contracts/` (moved word f
 
 1. Copy `journals/_template.html` to `journals/travel_YYYY_destination.html`.
 2. Keep only content: no `<html>`, `<head>`, navigation, footer, script or stylesheet markup.
-3. Keep the template's compatibility classes; the `guangzhou-*` aliases carry the styling.
+3. Keep the template's compatibility classes; the `guangzhou-*` aliases carry the styling. Scripts and styles select a journal's parts by the `guangzhou-*` name alone (17 Dec 2026: every journal carries it, while Australia, Japan and Guangzhou lack most `travel-*` twins), so never select by a `travel-*` twin or by both.
 4. Pick a cover without embedded text. Set `--hero-focus-x` and `--hero-focus-y` on the banner, plus `--hero-phone-y` if needed. Point `story-scene` at the chapter containing that scene. Keep `--focus-x` and `--focus-y` for gallery photos.
 5. Use `travel-gallery__item--tall guangzhou-gallery__brick--tall` only for vertical collages spanning exactly two desktop rows.
 6. Add one ordered `journals/manifest.json` entry with `contentOnly: true`, `source` set to the fragment, and the metadata. Give the visit its own `theme` and draw a small `journal-sketch` inside `journal-intro`. See [journal covers](docs/contracts/journals.md) for colour roles and repeat visits. A desktop map beside the story is optional: add `journals/maps/<slug>.json` (see "Pinned map" in the same file).

@@ -856,7 +856,7 @@
           var images = {};
           var mediaSelector = 'img.content-image, video[poster], video[data-poster], img';
           new window.DOMParser().parseFromString(markup, 'text/html').querySelectorAll('h2[id^="trip-section-"]').forEach(function (heading) {
-            var section = heading.closest('.travel-journal__day, .guangzhou-day');
+            var section = heading.closest('.guangzhou-day');
             var media = section && section.querySelector(mediaSelector);
             var sibling = heading.nextElementSibling;
             while (!media && sibling && !sibling.matches('h2[id^="trip-section-"]')) {
