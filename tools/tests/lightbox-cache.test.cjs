@@ -1,16 +1,16 @@
-// Deterministic download/decode ordering checks for the production lightbox.
+// Deterministic download/decode ordering checks for the production lightbox (gallery-viewer.js since 18 Dec 2026).
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const source = fs.readFileSync(path.join(__dirname, '../../assets/js/gallery.js'), 'utf8');
-// The suites run slices of gallery.js between two declarations. A renamed or reordered
+const source = fs.readFileSync(path.join(__dirname, '../../assets/js/gallery-viewer.js'), 'utf8');
+// The suites run slices of gallery-viewer.js between two declarations. A renamed or reordered
 // declaration used to give indexOf -1 and silently run the wrong code (26 Nov 2026).
 function between(from, to) {
   const start = source.indexOf(from), end = source.indexOf(to, start + 1);
-  assert.ok(start >= 0, `gallery.js no longer declares "${from.trim()}"`);
-  assert.ok(end > start, `gallery.js no longer declares "${to.trim()}" after "${from.trim()}"`);
+  assert.ok(start >= 0, `gallery-viewer.js no longer declares "${from.trim()}"`);
+  assert.ok(end > start, `gallery-viewer.js no longer declares "${to.trim()}" after "${from.trim()}"`);
   return source.slice(start, end);
 }
 const code = between('  var responsiveCandidate =', '  var lightboxSource =') +

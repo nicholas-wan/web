@@ -530,7 +530,7 @@ $prewed = Read-PageMarkup 'prewed.html'
 # working tree and every self-consistent hash check below would tell us nothing.
 foreach ($copiedAsset in @('assets/css/icons.css', 'assets/css/main.css', 'assets/css/noscript.css',
         'assets/js/game.js', 'assets/js/listing-effects.js', 'assets/js/journal-progress.js',
-        'assets/js/gallery.js', 'assets/js/travel-nav.js', 'assets/js/travel-map.js',
+        'assets/js/gallery.js', 'assets/js/gallery-viewer.js', 'assets/js/travel-nav.js', 'assets/js/travel-map.js',
         'assets/js/personal-timeline.js', 'assets/icons/phosphor.svg', 'assets/js/scramble-reveal.js',
         'assets/js/travel-discovery.js', 'assets/js/photo-search.js',
         'assets/js/anomaly-peek.js', 'assets/js/travel-shortcuts.js', 'assets/js/travel-rail.js', 'assets/js/travel-effects.js', 'assets/js/travel-chronology.js',
@@ -557,7 +557,13 @@ if ($sharedCustomCss -notmatch '(?s)body:not\(\.page-home\) #wrapper\.fade-in::b
 # different words never overlap, and page-transitions.js sits them out off-screen.
 if ($sharedCustomCss -notmatch '(?s)@media screen and \(min-width: 981px\)\s*\{\s*#portfolio-title,\s*#personal-timeline-title,\s*#travel-atlas-title\s*\{[^}]*view-transition-name:\s*page-title' -or $sharedCustomCss -notmatch '(?s)@keyframes page-title-out\s*\{\s*50%, 100%\s*\{\s*opacity:\s*0' -or $pageTransitionsJs -notmatch "viewTransitionName === 'page-title'") { throw "Desktop tab-page titles must glide between pages without overlapping, and sit out off-screen." }
 $personalTimelineJs = Get-Content -LiteralPath (Join-Path $dist 'assets\js\personal-timeline.js') -Raw -Encoding UTF8
-$galleryJs = Get-Content -LiteralPath (Join-Path $dist 'assets\js\gallery.js') -Raw -Encoding UTF8
+# The viewer moved to gallery-viewer.js (18 Dec 2026); the gallery checks below read both files as one.
+$galleryJs = (Get-Content -LiteralPath (Join-Path $dist 'assets\js\gallery.js') -Raw -Encoding UTF8) + "`n" + (Get-Content -LiteralPath (Join-Path $dist 'assets\js\gallery-viewer.js') -Raw -Encoding UTF8)
+$galleryViewerTag = '<script src="' + (Get-DistAssetRef 'assets/js/gallery.js') + '" data-viewer="' + (Get-DistAssetRef 'assets/js/gallery-viewer.js') + '"></script>'
+foreach ($viewerPage in @($eventPageNames + $journalPageNames)) {
+    if (-not (Read-PageMarkup $viewerPage).Contains($galleryViewerTag)) { throw "$viewerPage must load gallery.js with its viewer's versioned URL in data-viewer." }
+}
+if ($galleryJs -notmatch "document\.currentScript\.getAttribute\('data-viewer'\)" -or $galleryJs -notmatch "window\.addEventListener\('load', function \(\) \{ withViewer\(\); \}" -or $galleryJs -notmatch 'window\.galleryViewer = function \(g\)') { throw 'gallery.js must fetch gallery-viewer.js after load or at the first press on a photo.' }
 $routeThumb = 'images/travel/2026_chengdu_zhangjiajie/day2/raccoon-feeding-thumb.webp'
 $chengduPage = Read-PageMarkup 'travel_2026_chengdu_zhangjiajie.html'
 if (-not $chengduPage.Contains('data-thumb="' + $routeThumb + '"') -or -not $galleryJs.Contains('thumb.src = first.dataset.thumb || stillOf(first)')) {
@@ -689,6 +695,9 @@ Assert-FileSizeBudget 'assets\js\projects-companions.js' 12
 # 8 -> 9 (18 Nov 2026, owner): every journal gets the card, so it names Japanese stops in Japanese and
 # shows Amap only for a place with a Chinese name.
 Assert-FileSizeBudget 'assets\js\place-card.js' 9
+# gallery-viewer.js (18 Dec 2026): the photo viewer, moved out of gallery.js so the journals keep room under
+# their 80 KB ceiling; gallery.js fetches it after load or at the first press on a photo.
+Assert-FileSizeBudget 'assets\js\gallery-viewer.js' 36
 # Pinned journal map (16 Dec 2026, owner: "Build it"): journal-map.js, its stylesheet and a journal's route data are
 # fetched by desktop windows after load (travel-nav.js), outside the 80 KB ceiling like place-card.js. MapLibre GL is
 # vendored (about 940 KB raw, 250 KB over the wire) and fetched only when the map shows.

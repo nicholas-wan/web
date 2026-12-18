@@ -1011,7 +1011,7 @@ $pageTransitionsJs = Remove-JsCommentLines (Read-SourceText (Join-Path $root 'as
 if ($pageTransitionsJs -match '</script') { throw 'Unsafe inline page transition script.' }
 # Publish only runtime assets used by the generated Pages site; each ships
 # without its whole-line comments (Remove-JsCommentLines, common.ps1).
-$runtimeJs = @('game.js', 'listing-effects.js', 'journal-progress.js', 'gallery.js', 'travel-nav.js', 'travel-map.js', 'travel-discovery.js', 'personal-timeline.js', 'scramble-reveal.js', 'photo-search.js', 'anomaly-peek.js', 'internship-peek.js', 'work-hunt.js', 'travel-shortcuts.js', 'travel-rail.js', 'travel-effects.js', 'travel-chronology.js', 'projects.js', 'projects-packing.js', 'projects-finance.js', 'projects-laptop.js', 'projects-companions.js', 'place-card.js', 'place-tag.js')
+$runtimeJs = @('game.js', 'listing-effects.js', 'journal-progress.js', 'gallery.js', 'gallery-viewer.js', 'travel-nav.js', 'travel-map.js', 'travel-discovery.js', 'personal-timeline.js', 'scramble-reveal.js', 'photo-search.js', 'anomaly-peek.js', 'internship-peek.js', 'work-hunt.js', 'travel-shortcuts.js', 'travel-rail.js', 'travel-effects.js', 'travel-chronology.js', 'projects.js', 'projects-packing.js', 'projects-finance.js', 'projects-laptop.js', 'projects-companions.js', 'place-card.js', 'place-tag.js')
 $runtimeJs += 'nav-shortcuts.js'
 # The pinned journal map (16 Dec 2026), fetched after load by travel-nav.js on journals with route data.
 $runtimeJs += 'journal-map.js'
@@ -1540,7 +1540,8 @@ foreach ($page in $pages) {
     }
 
     $galleryPages = @("house", "prewed") + $tripOrder
-    $galleryScript = if ($galleryPages -contains $slug) { "<script src=`"$(Get-AssetRef 'assets/js/gallery.js')`"></script>" } else { "" }
+    # gallery.js fetches its viewer from data-viewer after load (18 Dec 2026), outside the 80 KB ceiling.
+    $galleryScript = if ($galleryPages -contains $slug) { "<script src=`"$(Get-AssetRef 'assets/js/gallery.js')`" data-viewer=`"$(Get-AssetRef 'assets/js/gallery-viewer.js')`"></script>" } else { "" }
     $travelNavScript = if ($tripOrder -contains $slug) { "<script src=`"$(Get-AssetRef 'assets/js/travel-nav.js')`"></script>" } else { "" }
     $travelDiscoveryScript = if ($slug -eq 'travel') { "<script src=`"$(Get-AssetRef 'assets/js/travel-discovery.js')`"></script>" } else { "" }
     $personalTimelineScript = if ($slug -eq 'personal') { "<script src=`"$(Get-AssetRef 'assets/js/personal-timeline.js')`"></script>" } else { "" }
