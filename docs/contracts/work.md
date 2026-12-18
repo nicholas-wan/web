@@ -66,3 +66,5 @@ Part of the site's behaviour contracts: recorded UX decisions that are intention
 - Never show two charts at once or overlay the writeup.
 
 - 13 Dec 2026. Keep the whole header in view on arrival at `work#selected-work`. Highlight the time saved in the original outcome sentence and separate product leadership from model evaluation in two short paragraphs.
+
+- 18 Dec 2026 review. The Earlier projects pictures (BrainHack and Hack4Climate) ship `-480`/`-800` WebP tiers with `sizes` matching their slots: the summary chips are at most 132px wide on phones (480px and below) and 83px elsewhere; the cards 127px on phones, about 27vw to 1100px, 328px to 1680px and 438px above. Before this every visit fetched the 1000-1200px originals (about 122 KB each) for a 57-102px chip; a phone now takes the `-480` (about 22 KB each). Devil's Whisper's PNG is 18 KB and keeps one file.
