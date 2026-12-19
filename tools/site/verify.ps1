@@ -286,7 +286,7 @@ foreach ($page in $pages) {
             throw '404 assets and recovery links must resolve from the site root on nested missing URLs.'
         }
         # Compare shared navigation/assets using the same local-path form.
-        $scan = $scan -replace '(\b(?:src|href)=")/(?!/)', '$1'
+        $scan = $scan -replace '(\b(?:src|href)=")/(?![/"#])', '$1'
     }
     foreach ($tag in @('html', 'head', 'body')) {
         if ([regex]::Matches($scan, "<$tag\b", 'IgnoreCase').Count -ne 1) { throw "$($page.Name) must contain exactly one <$tag> tag." }
@@ -1509,9 +1509,9 @@ if ($experience -notmatch '<h1 id="portfolio-title">Selected work</h1>' -or [reg
 if ([regex]::Matches($experience, 'class="case-study case-study--work"').Count -ne 2) { throw "The two DSTA cards must use the same work-card format." }
 if ($experience -match 'case-study--compact' -or $experience -match 'case-study--lead' -or $experience -match 'case-study--wide') { throw "Retired work-card variants are still present." }
 if ([regex]::Matches($experience, 'class="case-study case-study--internship"').Count -ne 3 -or [regex]::Matches($experience, 'class="internship-entry__body"').Count -ne 3) { throw "Internships must retain three entries with grouped descriptions and tags." }
-if ($experience -notmatch 'April &ndash; November 2020 &middot; 8 months' -or $experience -notmatch 'August 2019 &ndash; April 2020 &middot; 9 months' -or $experience -notmatch 'San Francisco,(&nbsp;| )USA') { throw "Internship dates or locations are missing." }
+if ($experience -notmatch 'April &ndash; November 2020 &middot; 8&nbsp;months' -or $experience -notmatch 'August 2019 &ndash; April 2020 &middot; 9&nbsp;months' -or $experience -notmatch 'San Francisco,(&nbsp;| )USA') { throw "Internship dates or locations are missing." }
 if ([regex]::Matches($experience, '>Singapore</span>').Count -ne 2) { throw "Shopee and NUHS internships should be located in Singapore." }
-if ($experience -notmatch 'id="clinical-data-science"' -or $experience -notmatch 'National University Health System logo' -or $experience -notmatch '>NUHS</span>' -or $experience -notmatch 'December 2018 &ndash; July 2019 &middot; 8 months') { throw "The aligned NUHS data science internship card is missing." }
+if ($experience -notmatch 'id="clinical-data-science"' -or $experience -notmatch 'National University Health System logo' -or $experience -notmatch '>NUHS</span>' -or $experience -notmatch 'December 2018 &ndash; July 2019 &middot; 8&nbsp;months') { throw "The aligned NUHS data science internship card is missing." }
 if ($experience -match 'Guco Consulting' -or $experience -match 'Professional timeline' -or $experience -match 'career-timeline') { throw "Retired Guco or professional timeline content is still present." }
 if ($experience -match 'case-study__visual' -or $experience -match 'case-study__facts' -or $experience -match 'case-study__decisions' -or $experience -match 'R&amp;D') { throw "Verbose or retired case-study content is still present." }
 if ([regex]::Matches($experience, 'class="case-study__result"').Count -ne 2) { throw "Main work cards should use one result each." }
@@ -1562,7 +1562,7 @@ if ($customCss -notmatch '(?s)\.personal-event-card__image img\s*\{[^}]*object-p
 if ($customCss -notmatch '(?s)@media \(hover: none\).*?animation-duration:\s*20s.*?img:first-child\s*\{[^}]*animation-delay:\s*-2s;.*?nth-child\(2\)\s*\{\s*animation-delay:\s*2s;\s*\}.*?nth-child\(3\)\s*\{\s*animation-delay:\s*6s;\s*\}.*?nth-child\(4\)\s*\{\s*animation-delay:\s*10s;\s*\}.*?nth-child\(5\)\s*\{\s*animation-delay:\s*14s;\s*\}') { throw "Touch autoplay must transition after two seconds, then retain four-second image slots." }
 if ($personal -match 'personal-timeline__eyebrow' -or $personal -notmatch '(?s)personal-timeline-event--left"[^>]*data-timeline-event[^>]*data-category="community".*?Orientation Group Leader.*?personal-timeline-event personal-timeline-event--right"[^>]*data-timeline-event[^>]*data-category="community".*?Deaf Lightsabering') { throw "Personal heading cleanup or the separated 2018 timeline layout has regressed." }
 if ($personal -match '(?i)data-category="milestone"|>Milestone<|milestone-label' -or $personal -match 'personal-timeline__legend') { throw "Personal timeline should not show milestone labels or a category legend." }
-foreach ($timelineDate in @('27 November 2025', 'November 2024', 'February 2024', 'January &ndash; April 2019', '2017 &ndash; 2019', '23 &ndash; 31 July 2018', 'January &ndash; April 2018', '2016 &ndash; 2017')) {
+foreach ($timelineDate in @('27 November 2025', '9 November 2024', '26 February 2024', 'January &ndash; April 2019', '2017 &ndash; 2019', '23 &ndash; 31 July 2018', 'January &ndash; April 2018', '2016 &ndash; 2017')) {
     if ($personal -notmatch ('class="personal-event-card__meta">[^<]*' + [regex]::Escape($timelineDate))) { throw "Personal timeline card is missing its date: $timelineDate" }
 }
 if ($personal -notmatch 'I taught underprivileged children basic coding skills using Scratch\.' -or $personal -notmatch 'I served on the CAPTs_Lock committee' -or $personal -notmatch 'I facilitated the Lightsabering with the Deaf trail') { throw "Personal page writeups are missing their past-tense community descriptions." }
@@ -1570,7 +1570,7 @@ if ($personal -match 'I am excited to volunteer|we will be teaching|I am part of
 foreach ($eventMarkup in @($house, $prewed)) {
     if ($eventMarkup -match '<header id="header">|section-intro--gallery' -or $eventMarkup -notmatch '<body class="is-preload page-personal page-event">') { throw "Personal event pages must open directly without top banners." }
     # The return link points back, so it sits in the previous slot with a left arrow (7 Nov 2026).
-    if ($eventMarkup -notmatch '(?s)<nav class="site-pager site-pager--single".*?site-pager__link site-pager__link--previous" href="personal".*?<span>Back to</span><strong>&#8592; Personal timeline</strong>' -or $eventMarkup -match 'site-pager__link--next" href="personal"') { throw "Personal event pages must use the left-aligned previous-slot return link." }
+    if ($eventMarkup -notmatch '(?s)<nav class="site-pager site-pager--single".*?site-pager__link site-pager__link--previous" href="personal#personal-year-2024".*?<span>Back to</span><strong>&#8592; Personal timeline</strong>' -or $eventMarkup -match 'site-pager__link--next" href="personal"') { throw "Personal event pages must use the left-aligned previous-slot return link." }
 }
 # Site polish (7 Nov 2026): About, 404 and House open like the tab pages and journals; journals
 # share one phone gutter, the day-strip chip and eyebrow; Travel's headings match.
@@ -1587,7 +1587,7 @@ if ($customCss -match 'personal-event-card__image--brawl' -or $customCss -match 
 if ($personal -notmatch '<img src="images/personal/cats-banner\.webp" style="--focus-y: 15%"') { throw "The cats banner must keep both faces balanced in the mobile crop." }
 if ($homeHtml -match 'class="site-pager') { throw 'Home already links to Work in its section list.' }
 $primaryPagers = @{
-    'work.html' = @('site-pager__link--previous" href="index#about-me"', '>Projects &#8594;</strong>')
+    'work.html' = @('site-pager__link--previous" href="/#about-me"', '>Projects &#8594;</strong>')
     'projects.html' = @('&#8592; Work</strong>', '>Personal &#8594;</strong>')
     'personal.html' = @('&#8592; Projects</strong>', 'href="travel"')
     'travel.html' = @('href="personal"', '&#8592; Personal</strong>')

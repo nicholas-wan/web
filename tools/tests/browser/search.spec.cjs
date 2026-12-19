@@ -141,7 +141,9 @@ test('initial and shuffled postcards render the reviewed thumbnail and crop for 
       expect(card.src).toBe(data.photos.find(p => p.id === card.id).thumb);
       expect(card.crop).toBe(`${cover.fx}% ${cover.fy}%`);
       expect(card.caption).not.toContain('Photo:');
-      expect(card.caption).toMatch(/ · \d{4}/);
+      // "Place · 2025", or the year alone when the place repeats the title (19 Dec 2026).
+      expect(card.caption).toMatch(/\d{4}$/);
+      expect(card.caption).not.toMatch(/[\u3400-\u9fff]/);
       expect(card.caption).not.toContain('Â');
     }
     if (!batch) {

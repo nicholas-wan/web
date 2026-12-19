@@ -415,7 +415,9 @@
     stop.addEventListener('keydown', function (event) { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open(); } });
     if (!own.length) return;
     var first = own[0];
-    var group = { name: place.name, own: own, heading: heading, stop: stop };
+    /* Tabs and the viewer name a Japanese stop by its English subtitle, as its captions do; a
+       Chinese stop keeps its name, because its subtitle is pinyin (19 Dec 2026). */
+    var group = { name: place.lang == 'ja' && place.sub || place.name, own: own, heading: heading, stop: stop };
     placeGroups.push(group);
     own.forEach(function (media) { var index = galleryMedia.indexOf(media); if (!placeOf[index]) placeOf[index] = group; });
     var thumb = document.createElement('img');

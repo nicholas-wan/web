@@ -251,7 +251,6 @@
     display: flex;
     flex-direction: column;
     justify-content: center;
-    min-height: calc(100svh - var(--dock, 0px));
     padding-block: 1rem 2.5rem;
     scroll-margin-top: var(--dock, 0px);
   }
@@ -304,8 +303,10 @@
   }
 }
 
+/* Full height from 981px only (19 Dec 2026): on portrait tablets it left a
+   blank band above the photo and below the links. */
 @media screen and (min-width: 981px) {
-  #main.homepage > .post.featured { --dock: 3.5rem; }
+  #main.homepage > .post.featured { --dock: 3.5rem; min-height: calc(100svh - var(--dock)); }
 }
 
 /* A hand-turned photo album within the existing portrait's footprint. */
@@ -369,8 +370,11 @@
   margin-right: auto;
   border: 0;
 }
+/* Out of flow in padding the caption reserves, so the arrow never wraps alone (19 Dec 2026). */
 .album-caption::after {
   content: "";
+  position: absolute;
+  margin-top: .17em;
   display: inline-block;
   width: 12px;
   height: 12px;
@@ -386,7 +390,7 @@
 @media (prefers-reduced-motion: no-preference) {
   .album-position i { transition: background-color 180ms; }
 }
-.album-caption { color: white; font: 600 clamp(13px,.9rem,15px)/1.3 var(--font-display); }
+.album-caption { padding-right: 18px; color: white; font: 600 clamp(13px,.9rem,15px)/1.3 var(--font-display); }
 .album-controls button {
   display: grid;
   place-items: center;
@@ -545,7 +549,7 @@
   margin: 0.65rem 0 0;
   color: var(--color-ink-500);
   font-family: var(--font-body);
-  font-size: max(var(--text-floor), 0.9rem);
+  font-size: max(1rem, 15px);
   font-style: normal;
   font-weight: 300;
   line-height: 1.65;
@@ -2812,6 +2816,10 @@ body.is-map-fullscreen .travel-atlas__layout {
   .travel-map__trip-picker { grid-column: 1 / 3; }
   .travel-map__status { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
 }
+/* Up to 900px the hint left the status 95px, so "Select a destination" wrapped to two lines. */
+@media (min-width: 841px) and (max-width: 900px) {
+  .travel-map__hint { display: none; }
+}
 
 .travel-map .travel-map__hint, .travel-map .travel-map__status {
   text-transform: none;
@@ -4643,6 +4651,7 @@ header.major .travel-journal__stats {
   width: 100%;
   min-height: 0;
   aspect-ratio: 16 / 9;
+  border-bottom: 0;
   background: #edf2f2;
   overflow: hidden;
 }
@@ -5510,6 +5519,11 @@ body:not(.page-home) #wrapper.fade-in::before {
     color: #28d7c5;
   }
 
+  /* Home's pill sits under the sheet's dim, as the other pages' does (19 Dec 2026). */
+  body > #navPanelToggle {
+    z-index: 10000;
+  }
+
   :is(#wrapper, body) > #navPanelToggle.is-scrolled-away {
     opacity: 0;
     pointer-events: none;
@@ -5624,6 +5638,11 @@ body:not(.page-home) #wrapper.fade-in::before {
     background: color-mix(in srgb, var(--shortcut-accent) 9%, transparent);
     color: var(--shortcut-accent);
     box-shadow: inset 0 -2px currentColor;
+  }
+  /* A tapped tile stays hovered on touch screens; the site-wide hover colour
+     is dark teal, unreadable on the dark sheets (19 Dec 2026). */
+  #navPanel .links li a[aria-expanded="true"]:hover {
+    color: var(--shortcut-accent) !important;
   }
   #navPanel .links:has([aria-expanded]) li.active a:not([aria-expanded="true"]) {
     background: none;
@@ -6607,7 +6626,7 @@ a.travel-jump-group__label {
   min-height: 3.25rem;
   flex: 1 1 0;
   flex-direction: column;
-  justify-content: center;
+  justify-content: flex-start;
   /* Desktop pager text sits flush with the 64rem copy column (x=208); phones
      set --pager-pad so the label starts at the footer label's 2rem inset. */
   padding: 0.45rem var(--pager-pad, 0);
@@ -8381,6 +8400,12 @@ body.page-event #nav {
   margin-top: 0 !important;
 }
 
+/* The date sits 2rem under the bar on tablets and landscape phones too, as on phones and
+   desktop (19 Dec 2026; it was 4rem from 737 to 980px). */
+@media screen and (min-width: 737px) and (max-width: 980px) {
+  .page-event #main > article { padding-top: 2rem; }
+}
+
 /* House opens like the journals beside it (7 Nov 2026): date between rules, Raleway title-case
    title, upright muted credit, instead of 64px uppercase Source Sans and an italic credit 90px
    lower. `:has(h2)` keeps Pre-wedding's wordmark, which leans on the date's 64px gap. */
@@ -8617,7 +8642,7 @@ body.page-home #nav {
     grid-row: 1;
   }
   .personal-timeline .personal-event-card--static.personal-event-card--upright .personal-event-card__image {
-    width: min(100%, 21rem);
+    width: 100%;
     justify-self: start;
   }
   .personal-timeline .personal-event-card__body {
@@ -8691,7 +8716,7 @@ body.page-personal #footer, body.page-personal #footer::before {
 #main .personal-timeline__intro { margin-bottom: .35rem !important; }
 #main .personal-timeline__intro h1 { color: #202c2d; }
 #main .personal-timeline__intro p { max-width: 38rem; font-size: max(1rem, 15px); color: #4a4d49; text-wrap: balance; }
-#main .page-opening-eyebrow { color: #26645a; font-size: max(.78rem, 12px); }
+#main .page-opening-eyebrow { color: #26645a; }
 #main .personal-timeline-year > h2, #main .personal-timeline__beginning {
   background: none;
   color: var(--title);
@@ -8756,14 +8781,14 @@ body.page-personal #footer, body.page-personal #footer::before {
   .memory-art__drawing { display: none; }
 }
 #main .personal-event-card__body strong, #main .personal-cats-demo, #main .site-pager__link > strong { color: var(--title); }
-#main .personal-event-card__body > span:not([class]), #main .site-pager__link > span { color: #394548; }
+#main .personal-event-card__body > span:not([class]) { color: #394548; }
 #main .personal-cats-demo { border-top-color: var(--wire); }
 #main .personal-cats-demo strong, #main .personal-event-card__open,
 #main .personal-timeline a:hover strong { color: var(--link); }
 #main .site-pager__link:hover > strong { color: #0c6663; }
 #main .personal-event-card__meta, #main .personal-event-card__open { line-height: 1.45; }
 #main .personal-event-card__meta { font-size: max(13px, .94rem); letter-spacing: .02em; text-transform: none; }
-#main .personal-event-card__body > strong { letter-spacing: -.042em; }
+#main .personal-event-card__body > strong { letter-spacing: -.042em; text-wrap: balance; }
 #main .personal-event-card__open { font-size: max(.96rem, 14px); }
 #main .personal-timeline a:is(:hover, :focus-visible) .personal-event-card__open { text-decoration: underline; text-underline-offset: .24em; }
 @media (min-width: 981px) {
@@ -9085,6 +9110,11 @@ body.page-personal #footer, body.page-personal #footer::before {
   background: none;
 }
 
+/* Touch tablets get the phones' 44px recent chips. */
+@media (min-width: 737px) and (pointer: coarse) {
+  .photo-search__chips--recent .photo-search__chip { min-height: 44px; }
+}
+
 .photo-search .photo-search__forget {
   border-color: transparent;
   color: var(--color-ink-500) !important;
@@ -9250,6 +9280,8 @@ body.page-personal #footer, body.page-personal #footer::before {
   text-transform: uppercase;
 }
 
+.photo-hit__trip i { font-style: normal; }
+
 .photo-hit__video {
   position: absolute;
   top: 0.4rem;
@@ -9387,10 +9419,32 @@ body.page-personal #footer, body.page-personal #footer::before {
     min-width: 0;
   }
 
+  /* Recent searches keep to one row that scrolls sideways, Clear at its end. */
+  .photo-search__chips--recent {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  /* A very long query still ends inside the row with an ellipsis. */
+  .photo-search__chips--recent li {
+    flex: none;
+    max-width: 75%;
+  }
+
+  .photo-search__chips--recent li:last-child {
+    position: sticky;
+    right: 0;
+    margin-left: auto;
+    background: var(--color-surface);
+  }
+
   .photo-results__grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.6rem;
   }
+
+  .photo-hit__trip i { display: none; }
 
   .photo-results__more,
   .photo-results__clear {
@@ -9575,6 +9629,12 @@ body.page-personal #footer, body.page-personal #footer::before {
   .photo-explore__caption { position: static; background: none; padding: 8px 0 0; gap: 3px; }
   .photo-explore__caption strong { font-size: 16px; color: var(--color-ink-900); }
   .photo-explore__caption > span { color: var(--color-ink-600); font-size: 12px; }
+}
+/* Phone results share the search row's side gutter instead of touching the
+   screen edge; the journal legend still bleeds to it (19 Dec 2026). */
+@media (max-width:736px) {
+  #main .photo-results { margin:0 1.15rem }
+  #main .photo-results__trips { margin-left:-1.15rem; margin-right:-1.15rem; padding-left:1.15rem; padding-right:1.15rem }
 }
 /* Route bundle: travel-search:end */
 
@@ -10331,7 +10391,7 @@ html.travel-timeline{--timeline-icon-width:152px;--timeline-icon-height:101px;--
  .travel-timeline .photo-search__meta{flex:0 0 100%;display:flex;align-items:center;justify-content:space-between;gap:6px;margin:2px 0 0}
  .travel-timeline .photo-search__meta:has(.photo-search__example[hidden]){display:none}
  .travel-timeline .photo-search__meta .photo-search__example{flex:0 1 auto;margin:0!important}
- .photo-search__browse{display:inline-flex;position:relative;align-items:center;min-height:26px;white-space:nowrap;border:0;font:700 13px/1.3 var(--font-display);color:var(--color-brand-700)!important}
+ .photo-search__browse{display:inline-flex;position:relative;align-items:center;min-height:26px;white-space:nowrap;border:0;font:700 13px/1.3 var(--font-display);color:#103437!important}
  .photo-search__browse:hover{text-decoration:underline}
  #photo-explore-title{scroll-margin-top:24px}
 }
@@ -10889,7 +10949,7 @@ body .authored-scene.is-active .czf ellipse{animation:none!important;opacity:.82
 #main #photo-explore-title { color:#fffefa }
 #photo-explore .photo-explore__hint { color:#d6e2dd; max-width:32ch; font:400 16px/1.55 var(--font-body); margin:0 }
 #photo-explore .photo-explore__button { color:#d2fff4!important; background:transparent; border:1px solid #97b5af; min-height:44px }
-#photo-explore .photo-explore__button:hover { background:#215457; color:white!important }
+@media (hover:hover) { #photo-explore .photo-explore__button:hover { background:#215457; color:white!important } }
 #photo-explore .photo-explore__cards { gap:14px }
 #photo-explore .photo-explore__card { border-radius:5px }
 #photo-explore .photo-explore__card img { width:100%; height:100%!important; aspect-ratio:auto; object-fit:cover }
@@ -10974,6 +11034,11 @@ body .authored-scene.is-active .czf ellipse{animation:none!important;opacity:.82
   .travel-portals svg { display:none }
   .trip-feature__copy { padding:9px }
   .trip-feature__meta { letter-spacing:.02em; gap:6px }
+}
+/* "Oct – Nov 2025 · 17 days" keeps to one line in the 159px side card at 320px. */
+@media (max-width:340px) {
+  .trip-feature__copy { padding:9px 6px }
+  .trip-feature__meta { letter-spacing:0 }
 }
 @media (min-width:737px) and (max-width:980px) {
   #main .photo-search__input { font-size:14px }
@@ -11678,6 +11743,10 @@ body.page-home #intro h1 em { font: normal .86em Book,serif; letter-spacing: -.0
   body.page-home #intro h1 { font-size: 13vw; line-height: 1.1; }
   body.page-home #intro h1 em { display: block; font-size: 1em; }
   #intro .hero-contour { width: 210vw; right: -55vw; stroke-width: 1.55px; }
+}
+/* Landscape phones: bound the name by height so the buttons stay on the first screen. */
+@media (max-width:980px) and (orientation:landscape) and (max-height:500px) {
+  body.page-home #intro h1 { font-size: min(13vw, 14svh); }
 }
 @media (prefers-reduced-motion:no-preference) {
   #intro .hero-contour path { animation: traceLight 8s calc(var(--n)*.14s - 8s) infinite ease-in-out }

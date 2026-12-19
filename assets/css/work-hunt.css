@@ -2,7 +2,7 @@
    prototype, with the dark band of the top study). The markup comes from tools/scenes/work-hunt/apply.cjs and the motion from assets/js/work-hunt.js, which
    sets the data attributes and custom properties these rules read.
    The report, plan and followed sub-hunt share one panel. The evidence stays next to it at 1040px and up.
-   Below 620px the scope moves under the main panel. All layouts keep the final finding in place.
+   Below 600px the scope moves under the main panel. All layouts keep the final finding in place.
    One lead at a time (data-lead): the areas the story is not in recede. Scenes and views leave before the next arrives.
    One easing family: in cubic-bezier(.2,0,0,1), out cubic-bezier(.4,0,1,1). No bounce or shake, and nothing changes size
    when a label appears.
@@ -462,12 +462,12 @@
  #agentic-ai .hn-learn-f small{margin-left:0}
 }
 /* ---------- phones: stacked. Header, main, the scope as a status row, then the chain ---------- */
-@container hunt (max-width:619px){
+@container hunt (max-width:599px){
  #agentic-ai .hn-top{padding:0 14px 12px}
  #agentic-ai .hn-top strong{font-size:18.500px}
  #agentic-ai .hn-sub{font-size:13.500px;line-height:1.35}
  #agentic-ai .hn-ctrl span{display:none}
- #agentic-ai .hunt .hn-ctrl{min-width:40px;width:40px;height:40px;padding:0}
+ #agentic-ai .hunt .hn-ctrl{min-width:44px;width:44px;height:44px;padding:0}
  #agentic-ai .hn-stage{--side:0;grid-template-columns:minmax(0,1fr);grid-template-rows:none;grid-template-areas:"bar" "main" "rail" "foot";border-radius:0;box-shadow:none}
  #agentic-ai .hn-bar{min-height:40px;padding:5px 12px;gap:8px;border-radius:0}
  #agentic-ai .hn-bar>svg{width:26px;height:26px}
@@ -523,14 +523,14 @@
  /* round 10: the bench keeps all 12 characters on phones (round 9 cut them to 8) */
  #agentic-ai .hn-cmp{padding:7px 10px;column-gap:14px}
  #agentic-ai .hn-bench{gap:6px}
- #agentic-ai .hunt .hn-res li{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;align-content:center;column-gap:10px;row-gap:0;padding:0 10px}
+ #agentic-ai .hunt .hn-res li{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;align-content:center;column-gap:10px;row-gap:4px;padding:0 10px}
  #agentic-ai .hn-res .hn-ev-n{grid-row:1/3}
  #agentic-ai .hn-res .hn-tag{grid-column:2;grid-row:1}
  #agentic-ai .hn-res-v{grid-column:2;grid-row:2;justify-self:end;gap:4px;font-size:12px;line-height:14px}
  #agentic-ai .hn-res-v b{font-size:13px;line-height:14px}
  #agentic-ai .hn-res .hn-ev-n{display:grid;gap:0}
  #agentic-ai .hn-res .hn-ev-n b{font-size:13px;line-height:17px}
- #agentic-ai .hn-res{grid-auto-rows:39px}
+ #agentic-ai .hn-res{grid-auto-rows:44px}
  /* analyst panel as the last scene */
  #agentic-ai .hn-review{padding:12px 12px 14px}
  /* touch-sized field and buttons, the buttons under the field */
@@ -552,7 +552,7 @@
  #agentic-ai .hn-foot{padding:8px 12px 10px}
  #agentic-ai .hn-chain-h{margin-bottom:6px}
  #agentic-ai .hn-chain-h span{display:none}
- #agentic-ai .hn-chevs{grid-template-columns:repeat(5,auto);justify-content:space-between;gap:0 6px}
+ #agentic-ai .hn-chevs{gap:0 6px}
  #agentic-ai .hn-chev{grid-template-rows:28px auto;align-content:start;margin:0;padding-top:5px;border-top:2px solid var(--c3);transition:border-color .4s}
  #agentic-ai .hn-chev[data-kind=running]{border-top-color:var(--blue)}
  #agentic-ai .hn-chev[data-kind=clear]{border-top-color:#64748b}
@@ -604,7 +604,7 @@
  #agentic-ai .hn-num b{width:20px;height:20px}
  /* five exact tactic names cannot share one row at 12px on the narrowest phones: a two-column list instead */
  #agentic-ai .hn-chevs{grid-template-columns:1fr 1fr;grid-template-rows:repeat(3,auto);grid-auto-flow:column;justify-content:stretch;gap:3px 10px}
- #agentic-ai .hn-chev{grid-template-columns:78px auto;justify-content:start;grid-template-rows:auto;align-items:center;gap:5px;height:22px;padding:0 0 0 7px;border-top:0;border-left:2px solid var(--c3)}
+ #agentic-ai .hn-chev{grid-template-columns:78px auto;justify-content:start;grid-template-rows:auto;align-items:center;gap:5px;height:28px;padding:0 0 0 7px;border-top:0;border-left:2px solid var(--c3)}
  #agentic-ai .hn-chev[data-kind=running]{border-left-color:var(--blue)}
  #agentic-ai .hn-chev[data-kind=clear]{border-left-color:#64748b}
  #agentic-ai .hn-chev[data-kind=threat]{border-left-color:var(--red)}
@@ -613,13 +613,13 @@
  #agentic-ai .hn-boxes .hn-box{width:10px;height:10px}
 }
 /* above phone widths: status reads across the evidence row (label, then its tag at the row's end), and table headers are the product's small caps */
-@container hunt (min-width:620px){
+@container hunt (min-width:600px){
  #agentic-ai .hn-th{letter-spacing:.06em;color:#8491a5}
  /* round 10: the bench's labels sit left of the hashes, one block per string */
  #agentic-ai .hn-cmp{grid-template-columns:128px auto minmax(0,1fr);grid-template-areas:"lt ioc out" ". zip out" "lb file out";align-items:center;padding:9px 14px}
 }
-/* fit pass: a console between 620 and 760 px wide (tablets) has a narrow main area */
-@container hunt (min-width:620px) and (max-width:760px){
+/* fit pass: a console between 600 and 760 px wide (tablets) has a narrow main area */
+@container hunt (min-width:600px) and (max-width:760px){
  #agentic-ai .hn-cmp{grid-template-columns:112px auto minmax(0,1fr);column-gap:14px;padding:9px 12px}
  #agentic-ai .hn-res-p{display:none}
 }
@@ -663,12 +663,12 @@
 #agentic-ai .hn-sk-id>i{font:600 18px/20px var(--ui);font-style:normal;color:#fca5a5}
 #agentic-ai .hn-sk-cmd{flex:1 1 100%;font:400 12px/16px var(--mono);color:#fca5a5;opacity:0;transition:opacity .45s cubic-bezier(.2,0,0,1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #agentic-ai .hn-sk-cmd[data-on=true]{opacity:1}
-@container hunt (max-width:619px){#agentic-ai .hn-sk-r{grid-template-columns:6.2em minmax(0,1fr) 3.2em;gap:8px}#agentic-ai .hn-sk-x{display:none}}
+@container hunt (max-width:599px){#agentic-ai .hn-sk-r{grid-template-columns:6.2em minmax(0,1fr) 3.2em;gap:8px}#agentic-ai .hn-sk-x{display:none}}
 /* fix12b: the stack's parts span the bench, so the host-count bar has room */
 #agentic-ai .hn-cmp.hn-stk>*{align-self:stretch;width:100%;box-sizing:border-box}
 #agentic-ai .hn-cmp.hn-stk .hn-sk-r{width:100%}
 /* fix12c: phones. The stack is shorter (tighter rows, one-line header, no hash column) so the task list below still fits the panel */
-@container hunt (max-width:619px){
+@container hunt (max-width:599px){
  #agentic-ai .hn-cmp.hn-stk{gap:5px;padding:8px 10px 9px}
  #agentic-ai .hn-sk-rows{gap:3px}
  #agentic-ai .hn-sk-r{height:22px;grid-template-columns:8.6em minmax(0,1fr) 3.2em;padding:0 6px}
@@ -679,16 +679,16 @@
 /* fix12d: fits the panel. No header (the status line above says it), the two names and the command on one line where they fit */
 #agentic-ai .hn-sk-id>span{flex-direction:row;align-items:baseline;gap:6px}
 #agentic-ai .hn-sk-id small{text-transform:none;letter-spacing:0;font-size:12px}
-#agentic-ai .hn-sk-cmd{flex:1 1 12em;min-width:0}
-@container hunt (max-width:619px){#agentic-ai .hn-sk-cmd{flex-basis:100%}#agentic-ai .hn-sk-r{height:21px}}
+#agentic-ai .hn-sk-cmd{flex:1 1 26em;min-width:0}
+@container hunt (max-width:599px){#agentic-ai .hn-sk-cmd{flex-basis:100%}#agentic-ai .hn-sk-r{height:21px}}
 /* fix12e: a little less air in the stack, so the card fits its panel at every width */
 #agentic-ai .hn-cmp.hn-stk{gap:5px;padding-top:8px;padding-bottom:9px}
 #agentic-ai .hn-sk-rows{gap:3px}
 #agentic-ai .hn-sk-r{height:24px}
 #agentic-ai .hn-sk-id{padding-top:6px}
-@container hunt (max-width:619px){#agentic-ai .hn-sk-r{height:21px}#agentic-ai .hn-cmp.hn-stk{gap:4px;padding:7px 10px 8px}#agentic-ai .hn-sk-id{padding-top:4px}}
-/* fix12f: phones show the two names only; the hidden, encoded command stays from 620px up (it would push the task list out) */
-@container hunt (max-width:619px){#agentic-ai .hn-sk-cmd{display:none}}
+@container hunt (max-width:599px){#agentic-ai .hn-sk-r{height:21px}#agentic-ai .hn-cmp.hn-stk{gap:4px;padding:7px 10px 8px}#agentic-ai .hn-sk-id{padding-top:4px}}
+/* fix12f: phones show the two names only; the hidden, encoded command stays from 600px up (it would push the task list out) */
+@container hunt (max-width:599px){#agentic-ai .hn-sk-cmd{display:none}}
 /* Round 12b (blind panel, 15 Dec 2026): the pivot row is marked while it turns; the command line is labelled and readable, on phones too
    (the identity row drops its labels there, so the two lines fit); the bench's frame turns red with the verdict */
 #agentic-ai .hn-sk-r[data-r="0"][data-now=true]{background:#1e3a8a33;box-shadow:inset 2px 0 0 var(--blue)}
@@ -697,7 +697,7 @@
 #agentic-ai .hn-sk-cmd small{flex:none}
 #agentic-ai .hn-sk-cmd code{min-width:0;font:500 13px/18px var(--mono);color:#fecaca;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #agentic-ai .hn-stk[data-kind=threat]{border-color:#7f1d1d;transition:border-color .35s}
-@container hunt (max-width:619px){
+@container hunt (max-width:599px){
  #agentic-ai .hn-sk-cmd{display:flex!important;flex-basis:100%}
  #agentic-ai .hn-sk-id>span small{display:none}
  #agentic-ai .hn-sk-id{flex-wrap:wrap;gap:2px 8px}
@@ -713,17 +713,18 @@ html[data-r5] #agentic-ai .hn-found i{font:600 12.5px/1 var(--ui);font-style:nor
 html[data-r5] #agentic-ai .hn-found i.hn-fd-t{background:#3a1219;border-color:#7f1d1d;color:#fecaca}
 html[data-r5] #agentic-ai .hn-found b{font:600 12px/1 var(--ui);color:#7c8ea3}
 @container hunt (max-width:1039px){
- html[data-r5] #agentic-ai .hn-caps .hn-found{grid-column:1/-1;grid-row:5;padding:0 14px 6px;margin-top:8px;transition:opacity .3s}
+ html[data-r5] #agentic-ai .hn-caps .hn-found{grid-column:1/-1;grid-row:5;padding:0 4px 6px;margin-top:8px;transition:opacity .3s}
  html[data-r5] #agentic-ai .hn-caps li:not([data-state=now]) .hn-found{opacity:0;visibility:hidden}
  html[data-r5] #agentic-ai .hn-caps li[data-state=done]:last-child .hn-found{opacity:1;visibility:visible}
 }
+@media(max-width:736px){html[data-r5] #agentic-ai .hn-caps .hn-found{padding-inline:14px}}
 /* band5, after the blind panel (15 Dec 2026): the flagged file's encoded PowerShell command makes T1059 (Execution) a lead for a
    person, in the walkthrough's amber ("a person should look"), not a second threat */
 #agentic-ai :is(.hn-box,.hn-sw)[data-kind=lead]{background:var(--amber);border-color:var(--amber)}
 #agentic-ai .hn-chev[data-kind=lead] .hn-cv{background:#3a2a06}
 #agentic-ai .hn-chev[data-kind=lead] b{color:#fde68a}
 #agentic-ai .hn-chev[data-kind=lead] small{color:#fff;font-weight:600}
-@container hunt (max-width:619px){
+@container hunt (max-width:599px){
  #agentic-ai .hn-chev[data-kind=lead]{border-top-color:var(--amber)}
  #agentic-ai .hn-chev:is([data-kind=lead]) .hn-cv{min-height:0;padding:0;background:none;clip-path:none;box-shadow:none}
  #agentic-ai .hn-chev[data-kind=lead] b{color:#fcd34d}
@@ -949,9 +950,10 @@ html[data-r2] body #agentic-ai .case-study__company{grid-area:3/1/4/-1!important
 html[data-r2] body #agentic-ai .case-study__writeup{margin-top:14px!important}
 }
 @media (max-width:736px){
-html[data-r2] body #agentic-ai .work-identity>header h2{max-width:19rem;text-wrap:wrap;font-size:1.375rem!important}
+html[data-r2] body #agentic-ai .work-identity>header h2{text-wrap:wrap;font-size:1.375rem!important}
 html[data-r2] body #agentic-ai .case-study__result{font-size:1.09375rem!important}
 }
+@media (max-width:540px){html[data-r2] body #agentic-ai .work-identity>header h2{max-width:19rem}}
 /* band, round 2 */
 html[data-r2][data-top=band] #selected-work .page-opening-eyebrow{font-size:12.5px!important}
 html[data-r2][data-top=band] #portfolio-title{font-size:12.5px!important;color:#aab4c2!important}
@@ -1199,7 +1201,7 @@ html[data-t2] #agentic-ai .hn-top .hn-eyebrow{margin:0}
 #agentic-ai .hn-lock li[data-state=done] .hn-n{background:#7487a4;border-color:#7487a4}
 #agentic-ai .hn-lock li:is([data-state=now],[data-state=threat]) .hn-n{background:#77b1ff;border-color:#77b1ff}
 #agentic-ai .hn-caps .hn-num{opacity:1}
-@container hunt (max-width:619px){
+@container hunt (max-width:599px){
  #agentic-ai .hn-caps .hn-num{height:46px}
  #agentic-ai .hn-caps .hn-num em{font-size:14px}
  #agentic-ai .hn-lock p.hn-say{font-size:14px}
@@ -1222,7 +1224,7 @@ html[data-t2] #agentic-ai .hn-top strong{font-size:18px;white-space:normal}
  #agentic-ai .hn-start{position:absolute;right:4px;top:22px}
  #agentic-ai .hn-caps button strong{padding-right:38px}
 }
-@container hunt (max-width:619px){#agentic-ai .hn-start{display:none}}
+@container hunt (max-width:599px){#agentic-ai .hn-start{display:none}}
 @media(max-width:600px){
  html[data-head][data-r4][data-r3][data-r2][data-t2][data-top=band] body #agentic-ai .work-identity>header h2{text-wrap:pretty}
 }
@@ -1247,7 +1249,7 @@ html[data-t2] #agentic-ai .hn-top strong{font-size:18px;white-space:normal}
 #agentic-ai .hn-acts .hn-act{pointer-events:none}
 @container hunt (max-width:899px){
  html[data-t2] #agentic-ai .hn-top>.hn-player{flex-basis:32%}
- html[data-t2] #agentic-ai .hunt .hn-ctrl{min-width:40px;width:40px;height:40px;padding:0}
+ html[data-t2] #agentic-ai .hunt .hn-ctrl{min-width:44px;width:44px;height:44px;padding:0}
  #agentic-ai .hn-ctrl span{display:none}
 }
 @container hunt (max-width:679px){
@@ -1270,7 +1272,7 @@ html[data-t2] #agentic-ai .hn-top strong{font-size:18px;white-space:normal}
 #agentic-ai .hunt:not([data-flagged=true]) .tc-post,#agentic-ai .hunt[data-flagged=true] .tc-pre{display:none}
 #agentic-ai .hunt:not([data-flagged=true]) .hn-found[data-s=Flag] :is(b,.hn-fd-t){visibility:hidden}
 /* Phones keep the short hashes, so the two updater.exe rows never read as a duplicate, and name the lead and the threat under their tactic (space reserved, so nothing moves). */
-@container hunt (max-width:619px){
+@container hunt (max-width:599px){
  #agentic-ai .hn-cmp.hn-stk .hn-sk-r{grid-template-columns:5.6em 6.4em minmax(0,1fr) 2.6em;gap:6px}
  #agentic-ai .hn-cmp.hn-stk .hn-sk-x{display:grid;font-size:12px}
  #agentic-ai .hn-chev .hn-cv small{display:block;visibility:hidden;min-height:14px;font-size:12px;line-height:14px}

@@ -512,7 +512,9 @@ window.galleryViewer = function (g) {
       if (figCaption) parts.push(figCaption.textContent.trim());
     }
     parts = parts.filter(function (part, index) { return part && parts.indexOf(part) === index; });
-    if (!parts.length) parts.push(accessibleName);
+    /* House and Pre-wedding have no captions: no pill repeating the alt text (19 Dec 2026). */
+    if (!parts.length && !document.body.matches('.page-event')) parts.push(accessibleName);
+    caption.style.display = parts.length ? '' : 'none';
     handOffFocusBeforeHiding(caption);
     caption.textContent = parts.join(' · ');
     var heading = mediaSections[current];
@@ -523,11 +525,14 @@ window.galleryViewer = function (g) {
       var context = document.createElement('span');
       context.className = 'lightbox__context';
       var dayLabel = day ? day[0] : heading.textContent.trim().replace(/^#\d+\s*-\s*/, '');
-      context.textContent = ' ' + dayLabel + ' · ' + (sectionMedia.indexOf(source) + 1) + ' of ' + sectionMedia.length;
+      /* Neither the place nor the section is named again when the caption above has it (19 Dec 2026). */
+      var said = function (name) { return parts.some(function (part) { return placeKey(part) === placeKey(name); }); };
+      if (said(dayLabel)) dayLabel = '';
+      context.textContent = ' ' + (dayLabel && dayLabel + ' · ') + (sectionMedia.indexOf(source) + 1) + ' of ' + sectionMedia.length;
       /* A photo of a route stop counts within that place instead (18 Nov 2026), naming the
          place only when the caption above does not already (`2 of 2 · Day 6`). */
       var group = placeOf[current];
-      if (group) context.textContent = ' ' + (group.own.indexOf(source) + 1) + ' of ' + group.own.length + (placeKey(parts[0]) === placeKey(group.name) ? '' : ' at ' + group.name) + ' · ' + dayLabel;
+      if (group) context.textContent = ' ' + (group.own.indexOf(source) + 1) + ' of ' + group.own.length + (said(group.name) ? '' : ' at ' + group.name) + (dayLabel && ' · ' + dayLabel);
       caption.appendChild(context);
     }
     if (context && textEl && textEl.dataset.placeTag) {
@@ -733,9 +738,15 @@ window.galleryViewer = function (g) {
       var deltaY = moved.clientY - swipeStartY;
       if (gestureMode === 'swipe') {
         /* Lock the axis on the first movement past the slop. */
-        if (swipeAxisLocked || Math.max(Math.abs(deltaX), Math.abs(deltaY)) < SWIPE_CLICK_SLOP) return;
+        if (!swipeAxisLocked && Math.max(Math.abs(deltaX), Math.abs(deltaY)) < SWIPE_CLICK_SLOP) return;
+        /* A sideways swipe is ours from the lock on: left to the browser, a fast flick
+           swallowed the next tap in Chromium (19 Dec 2026). */
+        if (swipeAxisLocked || zoomLevel > 1 || rotation || deltaY <= Math.abs(deltaX) * SWIPE_AXIS_RATIO) {
+          swipeAxisLocked = true;
+          if (event.cancelable) event.preventDefault();
+          return;
+        }
         swipeAxisLocked = true;
-        if (zoomLevel > 1 || rotation || deltaY <= Math.abs(deltaX) * SWIPE_AXIS_RATIO) return;
         gestureMode = 'dismiss';
         clearTimeout(dismissTimer);
         figure.style.transition = 'none';

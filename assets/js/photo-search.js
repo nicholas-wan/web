@@ -189,7 +189,7 @@
 			'" aria-label="' + label + '">' + (title ? '<li class="photo-search__label" aria-hidden="true">' + title + '</li>' : '') +
 			list.map(function(tag) {
 				return '<li><button type="button" class="photo-search__chip" data-tag="' + escape(tag.tag) + '"' +
-					(replaceAll ? ' data-replace' : '') + '>' + escape(tag.tag) + (tag.count ? ' <span>' + tag.count + '</span>' : '') + '</button></li>';
+					(replaceAll ? ' data-replace' : '') + '>' + escape(tag.tag) + (tag.via ? ' <span>' + escape(tag.via) + '</span>' : '') + '</button></li>';
 			}).join('') + (extra || '') + '</ul>';
 	}
 
@@ -262,7 +262,10 @@
 	function exploreMarkup(batch) {
 		return batch.map(function(item) {
 			var title = titles[item.tag] || item.tag.replace(/(^|\s)\S/g, function(letter) { return letter.toUpperCase(); });
-			var context = item.photo.place + ' · ' + trips[item.photo.trip].year;
+			// A place that repeats the title is dropped; one with no Latin letters gives way to the trip name.
+			var place = item.photo.place, trip = trips[item.photo.trip];
+			if (!/[a-z]/i.test(place)) place = trip.label;
+			var context = (fold(place) === fold(title) ? '' : place + ' · ') + trip.year;
 			return '<a class="photo-explore__card" data-cover-id="' + escape(item.photo.id) + '" data-explore-action="tag" data-tag="' + escape(item.tag) +
 				'" href="travel?q=' + encodeURIComponent(item.tag) + '">' + thumbnail(item.photo) +
 				'<span class="photo-explore__caption"><strong>' + escape(title) + '</strong><span><span>' + escape(context) +
@@ -338,6 +341,15 @@
 		});
 	}
 
+	// Put the field just below the phone pill or the desktop bar.
+	function settle() {
+		// The pill's offsets give its resting place even while it slides back in.
+		var top = 0, pill = document.getElementById('navPanelToggle'), nav = document.getElementById('nav');
+		if (pill && getComputedStyle(pill).position === 'fixed') top = pill.offsetTop + pill.offsetHeight;
+		if (nav && getComputedStyle(nav).position === 'sticky') top = Math.max(top, nav.getBoundingClientRect().bottom);
+		window.scrollBy(0, input.getBoundingClientRect().top - top - 12);
+	}
+
 	function consumeIntent() {
 		var action = form.dataset.exploreIntent;
 		if (!action || !photos && !failed) return;
@@ -355,11 +367,7 @@
 			// focus without a ring: after a tap WebKit showed :focus-visible on it
 			// (a square outline and the hover lift; 27 Nov 2026).
 			results.querySelector('.photo-hit').focus({ preventScroll: true, focusVisible: false });
-			// The pill's offsets give its resting place even while it slides back in.
-			var top = 0, pill = document.getElementById('navPanelToggle'), nav = document.getElementById('nav');
-			if (pill && getComputedStyle(pill).position === 'fixed') top = pill.offsetTop + pill.offsetHeight;
-			if (nav && getComputedStyle(nav).position === 'sticky') top = Math.max(top, nav.getBoundingClientRect().bottom);
-			window.scrollBy(0, input.getBoundingClientRect().top - top - 12);
+			settle();
 		} else if (action === 'shuffle') {
 			mixExplore();
 		}
@@ -377,7 +385,9 @@
 		var words = value.trim().split(/\s+/), keys = tag.keys;
 		for (var i = 0; i < words.length; i++) {
 			var tail = fold(words.slice(i).join(' '));
-			if (keys.some(function(key) { return key.indexOf(tail) === 0; })) return { value: words.slice(0, i).concat(tag.tag).join(' '), start: i };
+			var hit = keys.filter(function(key) { return key.indexOf(tail) === 0; })[0];
+			// via: the synonym that matched when the tag's own name did not.
+			if (hit != null) return { value: words.slice(0, i).concat(tag.tag).join(' '), start: i, via: hit === keys[0] ? '' : hit };
 		}
 		return null;
 	}
@@ -399,7 +409,8 @@
 			'<span class="photo-hit__media"><img loading="lazy" decoding="async" src="' + escape(photo.thumb) +
 			'" alt="' + escape(photo.alt) + '" width="' + photo.w + '" height="' + photo.h + '"' + focal + '>' +
 			(photo.video ? '<span class="photo-hit__video">Animation</span>' : '') +
-			'</span><span class="photo-hit__trip">' + escape(tripLabel(photo.trip)) + '</span>' +
+			// Phones hide the <i>, so a long double name stays on one line (Chengdu · 2026).
+			'</span><span class="photo-hit__trip">' + escape(tripLabel(photo.trip)).replace(/ &#38; .{9,}(?= \u00b7)/, '<i>$&</i>') + '</span>' +
 			'<span class="photo-hit__title"><strong>' + highlight(photo.place, terms) +
 			'</strong>' + caption + '</span>' +
 			(why ? '<span class="photo-hit__why">' + escape(whyText(why)) + '</span>' : '') + '</a></li>';
@@ -421,7 +432,7 @@
 		}).sort(function(a, b) {
 			return completeTag(value, a).start - completeTag(value, b).start;
 		}).slice(0, 6);
-		chips.innerHTML = found.length ? chipList(found, 'Suggested tags') : value.trim() || !photos ? '' : starters();
+		chips.innerHTML = found.length ? chipList(found.map(function(tag) { return { tag: tag.tag, via: completeTag(value, tag).via }; }), 'Suggested tags') : value.trim() || !photos ? '' : starters();
 	}
 
 	function closeAtlasOverlay() {
@@ -593,6 +604,8 @@
 		if (composing) return;
 		run();
 		if (matchMedia('(pointer: coarse)').matches) input.blur();
+		// A submitted phone search brings its results up, as a postcard tap does (19 Dec 2026).
+		if (!results.hidden && matchMedia('(max-width: 736px)').matches) settle();
 	});
 
 	form.addEventListener('click', onClick);

@@ -11,10 +11,10 @@ test('nested missing URLs retain working assets and recovery links', async ({ pa
   await expect(page.locator('#main')).toBeVisible();
   expect(failures).toEqual([]);
   const links = page.locator('.homepage-link');
-  expect(await links.evaluateAll(items => items.map(a => new URL(a.href).pathname))).toEqual(['/index', '/work', '/projects', '/travel']);
+  expect(await links.evaluateAll(items => items.map(a => new URL(a.href).pathname))).toEqual(['/', '/work', '/projects', '/travel']);
   await expect(links.first().locator('.homepage-link__label')).toHaveText('Home');
   await links.first().click();
-  await expect(page).toHaveURL(/\/index$/);
+  await expect(page).toHaveURL(/^https?:\/\/[^/]+\/$/);
   await expect(page.locator('main')).toBeVisible();
 });
 
@@ -114,7 +114,8 @@ test('desktop About settles with the photo and cards in one frame', async ({ pag
     expect(frame.gap).toBeGreaterThan(20);
     expect(frame.gap).toBeLessThan(40);
     // Centred as one cluster: the space above the photo matches the space under the cards.
-    expect(Math.abs(frame.top - frame.bottom)).toBeLessThan(40);
+    // Portrait tablets drop the full-height stage (19 Dec 2026), so About follows the hero there.
+    if (width > 980) expect(Math.abs(frame.top - frame.bottom)).toBeLessThan(40);
     // The photo keeps its 3:4 shape (portrait tablets once letterboxed it inside a tall white card).
     expect(Math.abs(frame.ratio - 0.75)).toBeLessThan(0.01);
   }
@@ -539,11 +540,11 @@ test('About opens the bio while the site name opens the top of Home', async ({ p
   for (const width of [1366, 390]) {
     await page.setViewportSize({ width, height: 844 });
     await page.goto('/work');
-    await expect(page.locator('.site-pager__link--previous')).toHaveAttribute('href', 'index#about-me');
-    await expect(page.locator('.footer-band__tabs a').first()).toHaveAttribute('href', 'index#about-me');
+    await expect(page.locator('.site-pager__link--previous')).toHaveAttribute('href', '/#about-me');
+    await expect(page.locator('.footer-band__tabs a').first()).toHaveAttribute('href', '/#about-me');
     if (width < 981) await page.locator('#navPanelToggle').click();
     await page.locator(width < 981 ? '#navPanel .links' : '#nav .links').getByRole('link', { name: 'About', exact: true }).click();
-    await expect(page).toHaveURL(/index#about-me$/);
+    await expect(page).toHaveURL(/\/#about-me$/);
     await expect(page.locator('.aboutblock p')).toBeInViewport();
     if (width > 980) {
       await page.locator('.nav-brand').click();
@@ -851,7 +852,7 @@ for (const slug of ['house', 'prewed']) {
     const bar = page.locator('.mobile-context-bar');
     await expect(bar).toBeVisible();
     const back = bar.locator('.mobile-context-bar__back');
-    await expect(back).toHaveAttribute('href', 'personal');
+    await expect(back).toHaveAttribute('href', 'personal#personal-year-2024');
     const layout = await page.evaluate(() => {
       const bar = document.querySelector('.mobile-context-bar');
       const toggle = bar.querySelector('#navPanelToggle');
@@ -885,7 +886,7 @@ for (const slug of ['house', 'prewed']) {
     await page.keyboard.press('Escape');
     await expect(viewer).toBeHidden();
     await back.click();
-    await expect(page).toHaveURL(/\/personal$/);
+    await expect(page).toHaveURL(/\/personal#personal-year-2024$/);
     expect(errors).toEqual([]);
   });
 }

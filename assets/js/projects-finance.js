@@ -183,11 +183,11 @@ export default function init(root) {
 
 	function render(push) {
 		const c = cat && breakdowns[period].concat(FLAG).find(x => x.k === cat);
-		$('.f-top').hidden = !!c; $('.f-bar').hidden = !c && tab !== 'spending';
+		$('.f-bar').hidden = !c && tab !== 'spending';
 		$('.f-back span').textContent = c && c !== FLAG ? 'Key spending' : 'Overview';
 		scroll.innerHTML = M(`<div class="f-page${push && !still() ? ' is-push' : ''}">${c ? PAGES.cat(c) : PAGES[tab](sub[tab] ?? +(tab === 'wealth'))}</div>`);
 		$('.f-top .f-title')?.remove();
-		if (!$('.f-top').hidden) $('.f-mark').after($('.f-scroll .f-title'));
+		$('.f-mark').after($('.f-scroll .f-title'));
 		fd.querySelectorAll('.f-tab').forEach(t => t.setAttribute('aria-pressed', t.dataset.tab === (tab === 'spending' ? 'overview' : tab)));
 		scrub = $('.f-spark') && bindScrub();
 	}

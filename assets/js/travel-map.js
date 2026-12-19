@@ -221,6 +221,9 @@
   var renderSettleTimer = 0;
   var committedScale = 1;
   var status = map.querySelector('.travel-map__status');
+  /* Touch screens zoom by pinching; the markup keeps the wheel wording. */
+  var hint = map.querySelector('.travel-map__hint');
+  if (hint && window.matchMedia('(hover: none)').matches) hint.textContent = 'Pinch to zoom \u00b7 Drag to move';
   /* Qualified by tag: region markers and generated detail links carry
      data-map-trip too, and the markers precede the picker in the document. */
   var tripPicker = map.querySelector('select[data-map-trip]');
@@ -338,6 +341,20 @@
           selectTripAndEnter(point[5]);
           return;
         }
+        // A later stop's 44px halo can cover an earlier dot, so a tap off the
+        // labels opens the stop whose dot is nearest (19 Dec 2026).
+        var hit = link, nearest = Infinity;
+        if (isFullscreen && (event.clientX || event.clientY) && !event.target.closest('.travel-map__detail-label')) {
+          detailLinks.forEach(function (other) {
+            if (other.getAttribute('tabindex') !== '0' || !other.offsetWidth) return;
+            var box = other.getBoundingClientRect();
+            var dx = event.clientX - box.left - box.width / 2, dy = event.clientY - box.top - box.height / 2;
+            var reach = box.width * (0.5 + 1.15 / 0.72);
+            var gap = Math.hypot(dx, dy);
+            if (Math.abs(dx) <= reach && Math.abs(dy) <= reach && gap < nearest) { nearest = gap; hit = other; }
+          });
+        }
+        if (hit !== link) { hit.click(); return; }
         showPointDetails(point, link);
       });
       layer.appendChild(link);
@@ -1480,6 +1497,12 @@
   createRouteLayer();
   createDetailPoints();
   resetView();
+  // Back restores the picker's last value while the map restarts on all trips.
+  var syncTripPicker = function () {
+    if (tripPicker && tripPicker.value !== activeTrip) tripPicker.value = activeTrip;
+  };
+  syncTripPicker();
+  window.addEventListener('pageshow', syncTripPicker);
   var labelObserver = new ResizeObserver(scheduleLabelLayout);
   [map, detailCard].forEach(function (el) { labelObserver.observe(el); });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(scheduleLabelLayout);

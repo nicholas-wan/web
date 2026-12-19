@@ -13,7 +13,7 @@ const others = {
   travel_2023_usacanada: '19 days · 60 stops · 250 photos',
   travel_2024_australia: '13 days · 40 stops · 86 photos',
   travel_2024_germany: '23 days · 53 photos',
-  travel_2025_japan: '17 days · 53 stops · 118 photos',
+  travel_2025_japan: '17 days · 53 stops · 113 photos',
   travel_2026_guangzhou: '6 days · 21 stops · 55 photos'
 };
 

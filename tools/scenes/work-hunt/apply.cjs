@@ -41,7 +41,7 @@ svg+='</svg>'
 const caps=[
  ['Plan','One report, 12 sub-hunts','The AI maps a threat report to 12 MITRE ATT&CK techniques, one sub-hunt each.'],
  ['Hunt','Find the tasks that run it','Task-creation logs roll over, so the AI queries task runs instead and finds two tasks that start the file.'],
- ['Flag','The AI flags renamed PowerShell','One host runs a different updater.exe. Its built-in name reveals PowerShell.','Find the copy that doesn’t fit','One host runs a different updater.exe. The AI reads what it really is.']]
+ ['Flag','The AI flags renamed PowerShell','One host runs a different <code>updater.exe</code>. Its built&#8209;in name reveals PowerShell.','Find the copy that doesn’t fit','One host runs a different <code>updater.exe</code>. The AI reads what it really is.']]
 const until=(pre,post)=>pre?'<span class="tc-pre">'+pre+'</span><span class="tc-post">'+post+'</span>':post
 // what each step found, as a record readable without watching (band5, 15 Dec 2026, after Dropzone's hunt record)
 const FOUND=['<span class="hn-found" data-s="Plan"><i>1 report</i><b aria-hidden="true">→</b><i>12 sub-hunts</i></span>','<span class="hn-found" data-s="Hunt"><i>1 query</i><b aria-hidden="true">→</b><i>2 tasks running</i></span>','<span class="hn-found" data-s="Flag"><i>1 of 2,400 hosts</i><b aria-hidden="true">·</b><i class="hn-fd-t">PowerShell, renamed</i></span>']

@@ -129,6 +129,7 @@ Part of the site's behaviour contracts: recorded UX decisions that are intention
 - `tools/tests/browser` blocks deployment on collisions, clipping or missing fallback entries.
 - 12px floor (`max(12px, …rem)`, Oct 2026): status pill, destination labels, card step line, date, link, Prev/Next, and the gesture hint under the map (24 Oct 2026, at 62% white). Dot numbers and inline-map place labels keep canvas sizes.
 - Phone stop dots: 1.15rem transparent halo = 44px target; `travel-map.js` reserves the dot, not the halo, for labels.
+- Overlapping halos (19 Dec 2026): a tap off the labels opens the stop whose dot centre is nearest among halos holding the point, not the top-most halo. The trip picker is `autocomplete="off"` and is set to the active trip on start and `pageshow`, so Back never shows a trip the map has not applied.
 - Region dots (`role="button"`): `aria-controls="travel-map-detail-card"`, `aria-expanded` set by `setActiveTrip` (Oct 2026).
 - Fullscreen drops `.travel-atlas__layout`'s `z-index: 1` (else the overlay hit-tests beneath archive cards).
 - Dense labels may move and use leader lines; collisions never hide an in-view destination.
@@ -171,6 +172,7 @@ Part of the site's behaviour contracts: recorded UX decisions that are intention
 - Day/section pill removed on purpose; do not restore.
 - Arrow keys follow the live column count.
 - Suggestions: ≤6 tag chips (buttons, not a combobox) whose tag/synonym starts with the last term and has ≥1 photo; no counts.
+- A chip suggested through a synonym shows that synonym muted after the tag (`church cathedral` for "cat") (19 Dec 2026).
 - A chip replaces the longest matching phrase suffix ("Japan mount f" → "Japan mount fuji").
 - `verify.ps1` warns, not fails, on photo-less tags; re-add pruned tags when a journal needs them.
 - No hits: populated subjects from temple, mountain, food, cat, sunset and waterfall, without counts, plus Clear search.
@@ -192,6 +194,12 @@ Part of the site's behaviour contracts: recorded UX decisions that are intention
 - Glyphs: ↻ on Another mix; none on postcards.
 - Search hides postcards; clearing restores them.
 - Recent: four distinct successful queries, localStorage, validated, with Clear.
+- Phones (19 Dec 2026): the Recent row is one line that scrolls sideways, with Clear pinned at its right end.
+- 19 Dec 2026. A submitted (Enter) search on phones scrolls the field under the Menu pill, as a postcard tap does; typing alone never scrolls. Touch tablets get 44px Recent chips.
+- 19 Dec 2026. On phones a result tile's trip chip drops a long second name (`Chengdu · 2026`); the legend and wider screens keep the full name.
+- 19 Dec 2026. A postcard whose place repeats its title shows the year alone, and a place with no Latin letters shows the trip name (`Guangzhou · 2026`). `build.ps1` and `exploreMarkup` share the rule.
+- 19 Dec 2026. Another mix fills on hover only where hover exists, so a tap leaves no filled state. The three phone shortcuts share one colour.
+- 19 Dec 2026. The map hint reads "Pinch to zoom" on touch screens (set by `travel-map.js`; the markup keeps "Scroll to zoom") and is hidden from 841 to 900px, where it squeezed the status onto two lines.
 - IME: wait for committed text.
 - Pending input inerts old results; stale paging/filter actions never mix queries.
 - Collapsed map/archive are inert during search.

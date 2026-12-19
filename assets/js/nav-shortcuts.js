@@ -84,16 +84,19 @@ function add(parent, tag, text) {
 	parent.append(el);
 	return el;
 }
+// Shortcut links and pictures are written from the site root, so resolve them
+// there: the 404 page is also served at nested paths (19 Dec 2026).
+const siteRoot = new URL('../../', import.meta.url);
 function destination(parent, name, sub, href, art) {
 	const a = add(parent, 'a');
-	a.href = href;
+	a.href = href.startsWith('#') ? href : new URL(href, siteRoot).href;
 	if (art && art.startsWith('M')) {
 		a.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="' + art + '"/></svg>';
 	} else if (art) {
 		const image = add(a, 'img');
 		image.alt = '';
 		image.loading = 'lazy';
-		image.src = art;
+		image.src = new URL(art, siteRoot).href;
 	}
 	const label = add(a, 'span');
 	add(label, 'strong', name);
@@ -125,7 +128,7 @@ export function fill(panel, key) {
 	title.className = 'nav-topic';
 	function overview() {
 		if (panel === pop) return;
-		const labels = {work:'View all work', projects:'All projects', personal:'Timeline', travel:'Travel overview'};
+		const labels = {work:'All work', projects:'All projects', personal:'Timeline', travel:'All travel'};
 		panel.previousElementSibling.querySelectorAll('a').forEach(a => {
 			const icon = a.querySelector('.nav-icon').dataset.icon;
 			if (icon === 'index') return;
@@ -205,7 +208,14 @@ export function land() {
 	if (demo) {
 		if (matchMedia('(min-width:981px)').matches) document.getElementById('tab-' + key)?.click();
 		demo.scrollIntoView({block:'center',behavior:'instant'});
-		if (key !== 'squashbot') demo.closest('.app-card').querySelector('.pj-try')?.click();
+		if (key === 'squashbot') return;
+		const card = demo.closest('.app-card'), calm = e => e.target.blur();
+		// The view opens by script: drop the focus it sets until a tap or key, so no ring is drawn.
+		if (!document.activeElement?.matches(':focus-visible')) {
+			card.addEventListener('focusin', calm);
+			['pointerdown','keydown'].forEach(t => addEventListener(t, () => card.removeEventListener('focusin', calm), {once:true, capture:true}));
+		}
+		card.querySelector('.pj-try')?.click();
 		return;
 	}
 	// The threat hunt walkthrough is always open in its card and plays once it is on screen:

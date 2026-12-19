@@ -634,7 +634,7 @@ function Add-PageNavigation([string]$Markup, [string]$Slug) {
         $current = [array]::IndexOf($sectionOrder, $Slug)
         if ($current -gt 0) {
             $previous = $sectionOrder[$current - 1]
-            $previousHref = if ($previous -eq 'index') { 'index#about-me' } else { $previous }
+            $previousHref = if ($previous -eq 'index') { '/#about-me' } else { $previous }
             $links += '<a class="site-pager__link site-pager__link--previous" href="' + $previousHref + '"><span>Previous section</span><strong>&#8592; ' + $sectionLabels[$previous] + '</strong></a>'
         }
         if ($current -lt ($sectionOrder.Count - 1)) {
@@ -643,7 +643,7 @@ function Add-PageNavigation([string]$Markup, [string]$Slug) {
         }
     } elseif ($Slug -in @('house', 'prewed')) {
         # Points back, so it takes the previous slot and arrow (7 Nov 2026).
-        $links += '<a class="site-pager__link site-pager__link--previous" href="personal"><span>Back to</span><strong>&#8592; Personal timeline</strong></a>'
+        $links += '<a class="site-pager__link site-pager__link--previous" href="personal#personal-year-2024"><span>Back to</span><strong>&#8592; Personal timeline</strong></a>'
     }
     if ($links.Count -eq 0) { return $Markup }
     $modifier = if ($links.Count -eq 1) { ' site-pager--single' } else { '' }
@@ -682,7 +682,7 @@ function Add-GalleryPageHeading([string]$Markup, [string]$Slug) {
     $label = if ($Slug -eq 'house') {
         'House Photoshoot'
     } elseif ($Slug -eq 'prewed') {
-        'Pre-Wedding Photoshoot'
+        'Pre-wedding Photoshoot'
     } elseif ($tripOrder -contains $Slug) {
         [System.Net.WebUtility]::HtmlEncode($tripLabels[$Slug]) + ' travel journal'
     } else {
@@ -798,7 +798,9 @@ function Add-TripStats([string]$Markup, [string]$Slug) {
         }
     }
     # Count gallery bricks only.
-    $photos = [regex]::Matches($Markup, 'class="(?![^"]*hero-image)(?:[^"]*\s)?brick(?=[\s"])').Count
+    # Tiles inside HTML comments are not on the page (Japan keeps five), so they are not counted.
+    $visibleMarkup = [regex]::Replace($Markup, '(?s)<!--.*?-->', '')
+    $photos = [regex]::Matches($visibleMarkup, 'class="(?![^"]*hero-image)(?:[^"]*\s)?brick(?=[\s"])').Count
     $stats = New-Object 'System.Collections.Generic.List[string]'
     foreach ($part in @(@($days, 'day'), @($months, 'month'), @($stops, 'stop'), @($photos, 'photo'))) {
         if ($part[0] -gt 0) { $stats.Add("<b>$($part[0])</b> $($part[1])" + $(if ($part[0] -eq 1) { '' } else { 's' })) }
@@ -1347,7 +1349,9 @@ $exploreCards = @(foreach ($theme in $exploreThemes.PSObject.Properties) {
     $title = [System.Net.WebUtility]::HtmlEncode($theme.Value)
     $alt = [System.Net.WebUtility]::HtmlEncode($photo.Alt)
     $photoYear = if ($photo.Trip -match '_(\d{4})_') { $Matches[1] } else { '' }
-    $photoContext = [System.Net.WebUtility]::HtmlEncode($photo.Place + ' ' + [char]0xB7 + ' ' + $photoYear)
+    # As exploreMarkup in photo-search.js: no place that repeats the title, and the trip name for one with no Latin letters.
+    $photoPlace = if ($photo.Place -match '[A-Za-z]') { $photo.Place } else { $tripLabels[$photo.Trip] }
+    $photoContext = [System.Net.WebUtility]::HtmlEncode($(if ($photoPlace -ieq $theme.Value) { '' } else { $photoPlace + ' ' + [char]0xB7 + ' ' }) + $photoYear)
     $focus = $photo.FocusX.ToString([System.Globalization.CultureInfo]::InvariantCulture) + '% ' + $photo.FocusY.ToString([System.Globalization.CultureInfo]::InvariantCulture) + '%'
     $responsive = if ($photo.Srcset) { ' srcset="' + $photo.Srcset + '" sizes="(max-width: 980px) 45vw, 25vw"' } else { '' }
     $card = '<a class="photo-explore__card" data-cover-id="' + [System.Net.WebUtility]::HtmlEncode($photo.Id) + '" data-explore-action="tag" data-tag="' + $name + '" data-title="' + $title + '" href="travel?q=' + [uri]::EscapeDataString($tag) + '">' +
@@ -1533,7 +1537,7 @@ foreach ($page in $pages) {
     }
     if ($eventPages -contains $slug) {
         $navigation = [regex]::Replace($navigation, '(?s)^\s*<header id="header">.*?</header>\s*', '')
-        $navigation = '<div class="mobile-context-bar" aria-label="Event navigation"><a class="mobile-context-bar__back" href="personal">&#8592; Personal timeline</a></div>' + "`n" + $navigation
+        $navigation = '<div class="mobile-context-bar" aria-label="Event navigation"><a class="mobile-context-bar__back" href="personal#personal-year-2024">&#8592; Personal timeline</a></div>' + "`n" + $navigation
     }
     if ($slug -eq 'index') {
         $navigation = [regex]::Replace($navigation, '(?s)^\s*<header id="header">.*?</header>\s*', '')
