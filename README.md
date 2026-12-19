@@ -66,6 +66,7 @@ Root HTML files are legacy content sources; `tools/site/build.ps1` generates `di
 
 - The build fails on any generated reference to an `images/` path missing from both `images/` and `images-webp/`; it alone covers CSS `url()`, script strings and `data-poster`.
 - `verify.ps1` checks HTML attributes and fails on any `<img>` without `alt`.
+- The live icon directory holds the three Font Awesome masks used by `icons.css`, their licence, and the Personal Phosphor sheet. Retired icons and flag credits are kept in `docs/archive/icons/`.
 - Only referenced images ship, plus `CNAME`, `robots.txt`, `sitemap.xml`, `site.webmanifest` and `favicon.ico` (Chromium always requests it).
 
 ### Responsive images

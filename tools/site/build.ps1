@@ -910,6 +910,19 @@ function Replace-Marker([string]$Text, [string]$Marker, [string]$Value, [string]
     return $Text.Replace($Marker, $Value)
 }
 
+# Render independent copies where an icon has its own animation. The static
+# footer can reference the contact paths directly, even on no-script pages.
+function Get-NavigationArt([string]$Name) {
+    $art = [regex]::Match($navigationTemplate, '(?s)<svg [^>]*data-icon="' + $Name + '"[^>]*>.*?</svg>')
+    if (-not $art.Success) { throw "Missing navigation artwork for $Name." }
+    return $art.Value
+}
+
+$navigationTemplate = Replace-Marker $navigationTemplate '<!-- SITE_MARK -->' (Get-NavigationArt 'brand') 'site-navigation'
+$contacts = [regex]::Match($navigationTemplate, '(?s)<ul class="icons">(.*?)</ul>').Groups[1].Value.Trim()
+$footerContacts = $contacts -replace '(?s)<g id="(contact-[a-z]+)">.*?</g>', '<use href="#$1"/>'
+$footerTemplate = Replace-Marker $footerTemplate '<!-- CONTACT_LINKS -->' $footerContacts 'site-footer'
+
 function Get-FileContentVersion([string]$Path) {
     return Get-ContentVersion (Read-SourceText $Path)
 }
@@ -1447,6 +1460,8 @@ foreach ($page in $pages) {
         $introEnd = $html.IndexOf('<a href="javascript:" id="return-to-top">')
         if ($introStart -ge 0 -and $introEnd -gt $introStart) {
             $intro = $html.Substring($introStart, $introEnd - $introStart).Trim()
+            $intro = Replace-Marker $intro '<!-- HERO_WORK_ICON -->' (Get-NavigationArt 'work') $slug
+            $intro = Replace-Marker $intro '<!-- HERO_PROJECTS_ICON -->' (Get-NavigationArt 'projects') $slug
         }
     }
 

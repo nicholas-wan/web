@@ -2,6 +2,7 @@
 
 The Projects page: the dark showcase, the four live demos and their companion devices.
 
+- 19 Dec 2026. The SquashBot heading and the compact menu share the same adjustment for the dark racket artwork. Keep the original in the sample chat.
 - 19 Dec 2026. All four demo phones reference the same status artwork in the page sprite. Keep that sprite outside the tab panels so hidden demos can still supply icons. Inline and downloaded demos share the visibility observer. Downloaded demos start earlier and can retry after a failed load.
 - 13 Dec 2026. The shortcuts above the demos open the named view on every tap. View courts uses the Courts message even if the current pin is Tab. Check essentials leaves Last call on when pressed twice. Keep both controls inside the demos independent. Clip the SquashBot racket to the round avatar and use a deep brown behind the white Nag-bot reply labels.
 

@@ -415,6 +415,12 @@ foreach ($page in $pages) {
     if ($page.Name -ne '404.html' -and [regex]::Matches($sharedNav.Value, '<li class="active"><a\b[^>]*\baria-current="(?:page|true)"[^>]*>(?:(?!</a>).)*</a><span class="nav-active-mark" aria-hidden="true"></span></li>').Count -ne 1) { throw "$($page.Name) must carry exactly one nav-active-mark and aria-current inside its active tab." }
     if ([regex]::Matches($sharedNav.Value, '<svg class="nav-icon" data-icon="(?:index|work|projects|personal|travel)"').Count -ne 5 -or $sharedNav.Value -notmatch 'class="site-mark__pulse"') { throw "$($page.Name) is missing the interactive header artwork." }
     if ([regex]::Matches($sharedNav.Value, '<li\b[^>]*><a\b[^>]*><svg class="nav-icon"[^>]*aria-hidden="true"').Count -ne 5) { throw "$($page.Name) must give every primary tab its hidden icon." }
+    foreach ($contact in @('email', 'github', 'linkedin')) {
+        if ([regex]::Matches($sharedNav.Value, ('id="contact-' + $contact + '"')).Count -ne 1 -or
+            [regex]::Matches($scan, ('<use href="#contact-' + $contact + '"')).Count -ne 1) {
+            throw "$($page.Name) must share the $contact drawing between the bar and footer."
+        }
+    }
     # Footer band (17 Nov 2026): five tabs, the current section's marked by the
     # build (no script), and no retired Contact strip.
     $footerTabs = [regex]::Match($scan, '(?s)<footer id="footer">\s*<div class="footer-band__inner">.*?<nav class="footer-band__tabs"[^>]*>(.*?)</nav>')
@@ -723,8 +729,16 @@ Assert-FileSizeBudget 'assets\css\journal-paper.css' 3
 Assert-FileSizeBudget 'assets\css\gallery.css' 16
 Assert-FileSizeBudget 'assets\css\icons.css' 4
 if ($iconsCss -match '@font-face|fontawesome-webfont' -or [regex]::Matches($iconsCss, '\.\bfa-[a-z0-9-]+::before').Count -ne 3) { throw 'The minimal icon stylesheet must map exactly the selected self-hosted page icons without a webfont.' }
-$publishedIconSvgs = @(Get-ChildItem -LiteralPath (Join-Path $dist 'assets\icons\fontawesome') -Filter '*.svg' -File -Recurse)
-if ($publishedIconSvgs.Count -ne 22 -or ($publishedIconSvgs | Measure-Object Length -Sum).Sum -gt 24KB) { throw 'The self-hosted Font Awesome SVG subset is missing icons or exceeds its 24 KB budget.' }
+# Only the three CSS masks and the Personal symbol sheet belong in the live icon directory.
+$iconRoot = Join-Path $dist 'assets\icons'
+$iconFiles = @(Get-ChildItem -LiteralPath $iconRoot -Filter '*.svg' -File -Recurse)
+$iconMasks = [regex]::Matches($iconsCss, '\.\./icons/(fontawesome/[\w/-]+\.svg)')
+if ($iconMasks.Count -ne 3 -or $iconFiles.Count -ne ($iconMasks.Count + 1)) { throw 'Publish only the icon masks used in icons.css and the Personal symbol sheet.' }
+foreach ($mask in $iconMasks) {
+    if (-not (Test-Path -LiteralPath (Join-Path $iconRoot $mask.Groups[1].Value) -PathType Leaf)) { throw "Missing icon mask: $($mask.Groups[1].Value)" }
+}
+if (-not (Test-Path -LiteralPath (Join-Path $iconRoot 'fontawesome\LICENSE.txt')) -or
+    ($iconFiles | Where-Object DirectoryName -Like '*\fontawesome\*' | Measure-Object Length -Sum).Sum -gt 24KB) { throw 'The Font Awesome licence is missing or its SVG subset exceeds 24 KB.' }
 if (Get-ChildItem -LiteralPath (Join-Path $dist 'assets\fonts') -Filter 'fontawesome*' -File) { throw 'The retired Font Awesome webfont is still published.' }
 # The Merriweather files are static single-weight instances of the upstream
 # variable font; a regression back to the ~95KB variable files doubles the
@@ -1422,9 +1436,9 @@ foreach ($mapTarget in $requiredMapTargets.GetEnumerator()) {
     $signature = "'" + $mapTarget.Key + "', '" + $mapTarget.Value + "'"
     if ($travelMapJs -notmatch [regex]::Escape($signature)) { throw "Travel map is missing direct section link: $signature" }
 }
-if ($homeHtml -notmatch 'class="portfolio-hero__cta"' -or $homeHtml -notmatch 'class="portfolio-hero__cta-icon icon line-icon--work"' -or $homeHtml -notmatch '<span class="portfolio-hero__cta-label">View selected work</span>') { throw "Homepage selected-work call to action is missing." }
+if ($homeHtml -notmatch 'class="portfolio-hero__cta"' -or $homeHtml -notmatch 'class="portfolio-hero__cta-icon" aria-hidden="true"><svg class="nav-icon" data-icon="work"' -or $homeHtml -notmatch '<span class="portfolio-hero__cta-label">View selected work</span>') { throw "Homepage selected-work call to action is missing." }
 if ($homeHtml -notmatch 'href="work#selected-work"') { throw "Homepage selected-work links should land above the portfolio cards." }
-if ($homeHtml -notmatch '(?s)<a href="projects" class="portfolio-hero__cta portfolio-hero__cta--projects">\s*<span class="portfolio-hero__cta-icon icon line-icon--projects" aria-hidden="true"></span>\s*<span class="portfolio-hero__cta-label">View projects</span>' -or [regex]::Matches($homeHtml, 'class="portfolio-hero__cta[ "]').Count -ne 2 -or $customCss -notmatch '(?s)@media screen and \(min-width: 981px\)\s*\{\s*#intro \.portfolio-hero__actions li\s*\{[^}]*width:\s*3rem[^}]*\}\s*#intro \.portfolio-hero__actions li:first-child\s*\{[^}]*justify-content:\s*flex-end') { throw "Homepage hero must keep its two calls to action, selected work then Projects, each opening outwards from a fixed slot." }
+if ($homeHtml -notmatch '(?s)<a href="projects" class="portfolio-hero__cta portfolio-hero__cta--projects">\s*<span class="portfolio-hero__cta-icon" aria-hidden="true"><svg class="nav-icon" data-icon="projects".*?</svg></span>\s*<span class="portfolio-hero__cta-label">View projects</span>' -or [regex]::Matches($homeHtml, 'class="portfolio-hero__cta[ "]').Count -ne 2 -or $customCss -notmatch '(?s)@media screen and \(min-width: 981px\)\s*\{\s*#intro \.portfolio-hero__actions li\s*\{[^}]*width:\s*3rem[^}]*\}\s*#intro \.portfolio-hero__actions li:first-child\s*\{[^}]*justify-content:\s*flex-end') { throw "Homepage hero must keep its two calls to action, selected work then Projects, each opening outwards from a fixed slot." }
 if ($customCss -match '\.intro-swipe::after' -or $gameJs -match 'initHeroSnap|window\.scroll(To|By)\(' -or $gameJs -notmatch 'function initIntroSwipe') { throw "Home should animate About in normal flow and leave scrolling to the visitor." }
 if ($homeHtml -notmatch '<body class="is-preload page-home">' -or $homeHtml -match 'page-index|hero-signal|hero-capabilities' -or $homeHtml -match 'class="logo site-name"|<header id="header">') { throw "Homepage must retain the clean hero while using the full-screen page scope without a redundant home header." }
 if ($homeHtml -notmatch [regex]::Escape((Get-DistAssetRef 'assets/js/main.js')) -or $homeHtml -notmatch [regex]::Escape((Get-DistAssetRef 'assets/js/canvas-background.js')) -or $homeHtml -notmatch [regex]::Escape((Get-DistAssetRef 'assets/js/game.js')) -or $mainJs -match 'ball_limit|compactCanvas' -or $canvasJs -match '!reducedMotion && !compactCanvas' -or $canvasJs -notmatch 'ball_limit = compactCanvas \? 9 : 14' -or $mainJs -notmatch "body\.classList\.contains\('page-home'\)" -or $mainJs -notmatch 'body\.prepend\(navPanelToggle\)' -or $mainJs -notmatch "body\.classList\.toggle\('is-navPanel-visible'" -or $gameJs -notmatch 'window\.innerHeight - bounds\.top' -or $gameJs -notmatch 'textProgress = phone \? ease' -or $customCss -notmatch '(?s)@media screen and \(max-width: 736px\)\s*\{\s*canvas#nokey\s*\{\s*display:\s*block') { throw "Homepage mobile animation, navigation, or visibility-driven About transition is missing." }
@@ -1537,7 +1551,7 @@ foreach ($workCardId in @('agentic-ai', 'cloud-analytics')) {
 if ($experiencePageCss -notmatch '(?s)@media screen and \(max-width: 980px\).*?\.case-study--work > \.case-study__result\s*\{[^}]*grid-row:\s*3' -or $experiencePageCss -notmatch '(?s)#cloud-analytics \.anomaly-peek\s*\{[^}]*grid-row:\s*4' -or $experiencePageCss -notmatch '(?s)#agentic-ai \.case-study__writeup\s*\{[^}]*grid-row:\s*4' -or $workHuntCss -notmatch '@media\(max-width:980px\)\{#agentic-ai \.hunt\{grid-row:6') { throw "On mobile, present the result before the supporting detail, the detection demo before its account, and the agency's walkthrough after its account and capabilities." }
 if ($experience -notmatch 'images/company/dsta-mark-white\.svg' -or $experience -notmatch 'images/company/the-league\.png' -or $experience -notmatch 'images/company/shopee\.svg' -or $experience -notmatch 'images/company/nuhs\.png') { throw "Portfolio company logos are missing." }
 if ($experience -match 'case-study__icon') { throw "Standalone work-card icons should not consume a separate row." }
-if ($customCss -notmatch '(?s)\.company-logo--shopee\s*\{[^}]*background:\s*transparent' -or $customCss -notmatch '(?s)\.company-logo--nuhs\s*\{[^}]*background:\s*transparent') { throw "Shopee and NUHS logos must not sit on white tiles." }
+if ($customCss -notmatch '(?s)\.company-logo\s*\{[^}]*background:\s*transparent' -or $customCss -match '\.company-logo--(?:shopee|nuhs)\s*\{[^}]*background:') { throw "Shopee and NUHS logos must not sit on white tiles." }
 foreach ($companyLogo in @('images\company\dsta-mark-white.svg', 'images\company\the-league.png', 'images\company\shopee.svg', 'images\company\nuhs.png')) {
     if (-not (Test-Path -LiteralPath (Join-Path $dist $companyLogo))) { throw "Generated site is missing company logo: $companyLogo" }
 }

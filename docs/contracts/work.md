@@ -1,5 +1,7 @@
 # Work contracts
 
+- 19 Dec 2026. Company marks sit on the card colour by default. The League keeps its dark backing with a little less inset to give the lettering more room. Keep the original aspect ratios.
+
 ## Work page and interactions · 15 Dec 2026
 
 Owner-approved after local review. These decisions supersede earlier descriptions where they differ.

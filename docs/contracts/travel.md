@@ -2,6 +2,7 @@
 
 ## Travel opening · 15 December 2026
 
+- 19 Dec 2026. The shortcut row keeps the book, photograph and folded map. Match their stroke weight to the section icons and keep the narrow text-only layout.
 - The ten illustrated phone rows give 37.5% of each row to the 3:2 animation at up to 736px. Keep the original framing, shared artwork, playback and focus ring. Leave at least 12px between artwork and copy. Let names and notes wrap naturally so even the longest captions remain complete at 320px.
 - On phones the lead cover and first journal row say Chengdu. Name Zhangjiajie in both captions and keep the full trip name in accessible links, on desktop, in the journal and in the map details.
 

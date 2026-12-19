@@ -2,6 +2,7 @@
 
 Navigation, the bar and footer, page transitions, tokens, fonts and other behaviour every page shares.
 
+- 19 Dec 2026. The site mark and contact links live in `partials/site-navigation.html`. The footer references the three contact drawings with SVG use elements. Keep the contact groups in the document when the phone menu takes the section links. Only the header icons animate.
 - 19 Dec 2026. Keep the five main navigation icons and the name mark consistent across breakpoints. Work and Travel use the same shortcut list with action icons. Projects uses the four real app logos and Personal uses album photographs. Keep each image decorative beside its text label.
 - 19 Dec 2026. Photo search, place cards, the journal map and SquashBot share `escapeHtml` in `main.js` for text and double-quoted attributes. Load the shell before the page scripts. Search marks matches before escaping the text.
 - 13 Dec 2026. Keep all four recovery links visible on a 320 × 568 phone at default text size. Each 404 link uses two lines with an arrow centred at the right edge.

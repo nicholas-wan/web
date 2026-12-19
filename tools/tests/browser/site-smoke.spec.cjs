@@ -962,6 +962,13 @@ test('the section links have separate tap areas, including on narrow phones', as
     const contacts = await page.locator('#footer .footer-band__social a').evaluateAll(links =>
       links.map(link => link.getBoundingClientRect().toJSON()));
     expect(contacts).toHaveLength(3);
+    const contactArt = await page.locator('#footer .footer-band__social a').evaluateAll(links =>
+      links.map(link => {
+        const use = link.querySelector('use');
+        const drawing = document.querySelector(use.getAttribute('href'));
+        return [link.innerText.trim(), drawing.closest('a').href === link.href, use.getBBox().width > 0];
+      }));
+    expect(contactArt).toEqual(['Email', 'GitHub', 'LinkedIn'].map(label => [label, true, true]));
     for (const link of contacts) {
       expect(link.height).toBeGreaterThanOrEqual(44);
       expect(link.width).toBeGreaterThanOrEqual(44);

@@ -15,13 +15,6 @@ const escapeHtml = value => String(value).replace(/[&<>"]/g, c => '&#' + c.charC
 	var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 	var mobileNav = window.matchMedia('(max-width: 980px)');
 
-	// Keep the static masks as a no-script fallback. Reuse the tab artwork
-	// in both hero links before the tabs move to the phone sheet.
-	document.querySelectorAll('#intro .portfolio-hero__cta-icon').forEach(function(slot) {
-		var name = slot.classList.contains('line-icon--work') ? 'work' : 'projects';
-		slot.appendChild(nav.querySelector('[data-icon="' + name + '"]').cloneNode(true));
-	});
-
 	// The same anchors move into the phone sheet. Animate their artwork
 	// once per interaction, without waiting for it before following the link.
 	var artwork = document.querySelectorAll('#nav .nav-icon, #nav .site-mark, #header .site-mark, #nav .nav-social__icon, #intro .nav-icon');

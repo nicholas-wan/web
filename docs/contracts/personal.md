@@ -1,5 +1,7 @@
 # Personal contracts
 
+- 19 Dec 2026. Keep the eight Phosphor timeline drawings inside the existing marker circles. Smaller insets keep the inner details readable on phones.
+
 The Personal timeline and its House and Pre-wedding pages.
 
 - 13 Dec 2026. On House and Pre-wedding at 736px and below, reserve each gallery photo’s own aspect ratio. Let the first two load normally and prepare the next 360px on arrival. Start the usual longer warmup on scroll. House starts its small second photo eagerly. Keep the second Pre-wedding photo lazy so its larger download does not delay the first. Retain the 800px phone sources and the full no-script galleries.
