@@ -5719,7 +5719,10 @@ body:not(.page-home) #wrapper.fade-in::before {
 .nav-shortcuts img { border-radius: 6px; object-fit: cover; }
 .nav-cards img { width: 27px; height: 27px; box-shadow: 0 0 0 1px color-mix(in srgb,currentColor 18%,transparent); }
 .nav-cards :is(img[src*="squashbot"], img[src*="nag-bot"]) { border-radius: 50%; }
-/* Bring the dark racket strings out against the black tile. */
+/* The square photo reaches beyond its circular mask at both ends of the racket.
+   The menu and chat use 22-30px discs. Projects doubles the inset for its heading. */
+img[src$="/icon-squashbot.webp"] { padding: 3px; background: #000; }
+/* Keep the original exposure in the chat. */
 :is(.nav-cards img, .app-card__icon)[src$="/icon-squashbot.webp"] { filter: brightness(1.55); }
 [data-section="personal"] .nav-cards img { width: 44px; height: 44px; }
 .nav-shortcuts[popover][data-section="personal"] .nav-cards a { padding-inline: 8px; gap: 7px; }
