@@ -104,10 +104,11 @@ test('at 320px All stays in view once the place chips scroll, and every chip is 
     const port = chip.parentNode.getBoundingClientRect();
     const x = box.left + box.width / 2;
     const at = y => { const found = document.elementFromPoint(x, y); return found && found.closest('button') === chip; };
-    return { height: box.height, visible: box.left >= port.left && box.right <= Math.min(port.right, innerWidth), reach: at(box.top + box.height / 2 - 21.75) && at(box.top + box.height / 2 + 21.75) };
+    return { width: box.width, height: box.height, visible: box.left >= port.left && box.right <= Math.min(port.right, innerWidth), reach: at(box.top + box.height / 2 - 21.75) && at(box.top + box.height / 2 + 21.75) };
   }));
   expect(targets.filter(target => target.visible).length).toBeGreaterThan(1);
   for (const target of targets.filter(target => target.visible)) {
+    expect(target.width).toBeGreaterThanOrEqual(44);
     expect(target.height).toBeGreaterThanOrEqual(44);
     expect(target.reach).toBe(true);
   }

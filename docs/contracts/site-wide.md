@@ -2,6 +2,8 @@
 
 Navigation, the bar and footer, page transitions, tokens, fonts and other behaviour every page shares.
 
+- 19 Dec 2026. The name, Menu and primary touch controls use a 44px floor where 3rem shrinks to 40px. Footer tabs and contacts share their link style. Keep separate tap areas for all five tabs at 320px. Modified clicks leave menu previews and the current page alone. Section, event and journal pagers use the same link builder, with the arrow attached to the destination. Keep the journal row top-aligned and section links centred vertically.
+
 - 19 Dec 2026. The site mark and contact links live in `partials/site-navigation.html`. The footer references the three contact drawings with SVG use elements. Keep the contact groups in the document when the phone menu takes the section links. Only the header icons animate.
 - 19 Dec 2026. Keep the five main navigation icons and the name mark consistent across breakpoints. Work and Travel use the same shortcut list with action icons. Projects uses the four real app logos and Personal uses album photographs. Keep each image decorative beside its text label.
 - 19 Dec 2026. Photo search, place cards, the journal map and SquashBot share `escapeHtml` in `main.js` for text and double-quoted attributes. Load the shell before the page scripts. Search marks matches before escaping the text.

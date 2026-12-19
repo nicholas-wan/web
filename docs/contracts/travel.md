@@ -1,5 +1,7 @@
 # Travel page contracts
 
+- 19 Dec 2026. Use the shared 44px minimum for the touch map controls and trip picker. Keep the zoom stack below Close and the status below the picker when the root font shrinks. Modified clicks on shortcuts leave the current search in place.
+
 ## Travel opening · 15 December 2026
 
 - 19 Dec 2026. The shortcut row keeps the book, photograph and folded map. Match their stroke weight to the section icons and keep the narrow text-only layout.

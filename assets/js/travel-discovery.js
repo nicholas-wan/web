@@ -52,7 +52,7 @@
   });
   document.addEventListener('click', function (e) {
     var b = e.target.closest('[data-explore-action]');
-    if (!b || b.disabled || b.getAttribute('aria-disabled') === 'true' || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    if (!b || b.disabled || b.getAttribute('aria-disabled') === 'true' || !isPlainClick(e)) return;
     e.preventDefault();
     pendingMix(b === mixButton);
     form.dataset.exploreIntent = b.dataset.exploreAction === 'tag' ? 'tag:' + b.dataset.tag : b.dataset.exploreAction;

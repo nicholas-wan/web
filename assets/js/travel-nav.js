@@ -284,7 +284,7 @@
   var links = Array.prototype.slice.call(nav.querySelectorAll('a[href^="#trip-section-"]'));
   document.addEventListener('click', function (event) {
     // Repeating the same chapter or cover photo sends no hashchange.
-    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    if (!isPlainClick(event)) return;
     if (event.target.closest('a[href^="#trip-section-"], .story-scene')) {
       event.target.closest('.chapter-picker')?.removeAttribute('open');
       requestAnimationFrame(landSection);

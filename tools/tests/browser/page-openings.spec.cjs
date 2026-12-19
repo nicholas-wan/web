@@ -133,7 +133,7 @@ test('section and journal pagers tint only the destination on hover', async ({ p
     ['/travel_2025_japan', 'rgb(162, 45, 39)']
   ]) {
     await page.goto(path);
-    const links = page.locator('.site-pager__link, .travel-pagination a');
+    const links = page.locator('.site-pager__link');
     await expect(links).toHaveCount(2);
     for (const link of await links.all()) {
       const label = link.locator('span');

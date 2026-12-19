@@ -19,6 +19,8 @@
   --radius-card: 0.75rem;
   --radius-compact: 0.5rem;
   --radius-control: 0.3rem;
+  /* The phone root drops to 13.33px, where 3rem is only 40px. */
+  --tap-size: max(44px, 3rem);
   /* Small uppercase labels (eyebrows, pager kickers, day dates) share one
      size and tracking; the size floors at 12px on phones through --text-floor. */
   --eyebrow-size: max(var(--text-floor), 0.7rem);
@@ -2152,7 +2154,7 @@ body.is-map-fullscreen .travel-atlas__layout {
 
 .travel-map.is-fullscreen .travel-map__controls {
   position: absolute;
-  top: calc(4.15rem + env(safe-area-inset-top));
+  top: calc(1.15rem + var(--tap-size) + env(safe-area-inset-top));
   right: calc(0.875rem + env(safe-area-inset-right));
   flex-direction: column;
   margin: 0;
@@ -2181,7 +2183,7 @@ body.is-map-fullscreen .travel-atlas__layout {
   /* Map controls keep a 3rem touch target at phone and tablet widths. The
      contract's exemption covers dense pins, not the region controls offered in
      their place; measured at the 11pt phone root these chips were 40px. */
-  min-height: 3rem;
+  min-height: var(--tap-size);
   align-items: center;
   padding: 0.4rem 0.85rem;
   /* Each chip carries its own pill so it reads as a button, not bare text. */
@@ -2694,11 +2696,6 @@ body.is-map-fullscreen .travel-atlas__layout {
     gap: 0.35rem;
   }
 
-  .travel-map__zoom-btn {
-    width: 2.5rem;
-    height: 2.5rem;
-  }
-
   .travel-map.is-fullscreen .travel-map__detail-card {
     grid-template-columns: 4.75rem minmax(0, 1fr);
     padding: 0.55rem 2rem 0.55rem 0.55rem;
@@ -2711,12 +2708,12 @@ body.is-map-fullscreen .travel-atlas__layout {
 
   .travel-map.is-fullscreen .travel-map__detail-card-link,
   .travel-map.is-fullscreen .travel-map__detail-card-close {
-    min-height: 3rem;
+    min-height: var(--tap-size);
   }
 
   .travel-map.is-fullscreen .travel-map__detail-card-close {
-    width: 3rem;
-    height: 3rem;
+    width: var(--tap-size);
+    height: var(--tap-size);
   }
 
   /* Phone-overlay typography: the desktop point sizes render around 7-9px
@@ -2760,14 +2757,9 @@ body.is-map-fullscreen .travel-atlas__layout {
 
   /* iOS zooms the page when a focused control's text is under 16px. */
   .travel-map__trip-picker select {
-    height: 3rem;
     font-size: 16px;
   }
 
-  /* The taller picker ends ~1.65rem lower; keep the pill clear below it. */
-  .travel-map.is-fullscreen .travel-map__status {
-    top: calc(7.75rem + env(safe-area-inset-top));
-  }
 }
 
 /* Let the desktop map own the whole plot. Controls share a toolbar so
@@ -2830,7 +2822,8 @@ body.is-map-fullscreen .travel-atlas__layout {
   width: min(20rem, calc(100% - 5.4rem));
 }
 .travel-map.is-fullscreen .travel-map__trip-picker label { margin: 0; }
-.travel-map.is-fullscreen .travel-map__status { top: calc(6.65rem + env(safe-area-inset-top)); }
+/* The picker grows by four pixels on the smallest phones. Move the status with it. */
+.travel-map.is-fullscreen .travel-map__status { top: calc(3.65rem + var(--tap-size) + env(safe-area-inset-top)); }
 .travel-map.is-fullscreen .travel-map__marker-label { display: none; }
 .travel-map.is-fullscreen .travel-map__marker .travel-map__place { opacity: 1; }
 
@@ -2851,7 +2844,7 @@ body.is-map-fullscreen .travel-atlas__layout {
 .travel-map .travel-map__detail-card-steps { grid-row: 4; grid-column: 1 / 3; }
 .travel-map .travel-map__detail-card-link { grid-row: 4; grid-column: 3; font-size: 0.9rem; }
 @media (max-width: 360px) {
-  .travel-map .travel-map__region-btn { padding-inline: 0.5rem; }
+  .travel-map .travel-map__region-btn { min-width: 44px; padding-inline: 0.5rem; }
   .travel-map .travel-map__detail-step { padding-inline: 0.45rem; }
   .travel-map .travel-map__detail-card > img { width: 4rem; height: 4.6rem; }
 }
@@ -3038,6 +3031,24 @@ body.is-map-fullscreen .travel-atlas__layout {
   padding: 0 1rem;
   font-size: max(var(--text-floor), 0.62rem);
   line-height: 2.25rem;
+}
+
+@media screen and (max-width: 980px) {
+  .travel-map__trip-picker select,
+  .travel-map.is-fullscreen .travel-map__close,
+  .travel-map__zoom-btn,
+  .travel-grid .travel-card .actions.special .button {
+    height: var(--tap-size);
+  }
+
+  .travel-map.is-fullscreen .travel-map__close,
+  .travel-map__zoom-btn {
+    width: var(--tap-size);
+  }
+
+  .travel-grid .travel-card .actions.special .button {
+    line-height: var(--tap-size);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -3258,7 +3269,7 @@ header.major .travel-journal__stats {
 
 @media screen and (min-width: 601px) {
   .guangzhou-day__route--collapsible.is-desktop-wrapped.is-truncated:not(.is-expanded) .guangzhou-route {
-    max-height: 2.45rem;
+    max-height: var(--route-row, 2.45rem);
     overflow: hidden;
   }
 
@@ -4628,7 +4639,7 @@ header.major .travel-journal__stats {
 
 .earlier-work__grid a {
   display: inline-flex;
-  min-height: max(44px, 3rem);
+  min-height: var(--tap-size);
   align-items: center;
   color: var(--color-brand-700);
   font-family: var(--font-display);
@@ -5398,8 +5409,6 @@ body:not(.page-home) #wrapper.fade-in::before {
 
   /* Sentence case at 15px, 48px tall, the first one leading in teal (27 Nov 2026, approved
      from lab/visual-ideas): they were two identical grey boxes in 12px tracked capitals. */
-  /* .portfolio-hero__actions out-ranks the later touch rule's 3rem, which is 40-44px where the
-     phone root shrinks (27 Nov 2026 review). */
   #intro .portfolio-hero__actions .portfolio-hero__cta { min-height: 48px; height: 48px; }
   #intro .portfolio-hero__cta-label { font-size: 15px; letter-spacing: 0.01em; text-transform: none; }
   #intro .portfolio-hero__cta--projects { background: transparent; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3); }
@@ -5413,6 +5422,7 @@ body:not(.page-home) #wrapper.fade-in::before {
   #navPanelToggle,
   #navPanelToggle.alt {
     display: inline-flex;
+    min-height: var(--tap-size);
     border-radius: 999px;
     background: #11181a;
     box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14), 0 0.25rem 0.9rem rgba(0, 0, 0, 0.35);
@@ -5806,8 +5816,7 @@ body:not(.page-home) #wrapper.fade-in::before {
 
   .mobile-context-bar__back {
     display: inline-flex;
-    /* 3rem is 40px where the root shrinks (320-360px). */
-    min-height: max(44px, 3rem);
+    min-height: var(--tap-size);
     align-items: center;
     padding-left: 0.25rem;
     border: 0 !important;
@@ -5821,8 +5830,11 @@ body:not(.page-home) #wrapper.fade-in::before {
 
   .mobile-context-bar__back:hover { color: #fff !important; }
 
+  /* Event and journal pages move the same Menu control into a dark bar. */
   .mobile-context-bar #navPanelToggle,
-  .mobile-context-bar #navPanelToggle.alt {
+  .mobile-context-bar #navPanelToggle.alt,
+  .travel-section-nav--with-menu #navPanelToggle,
+  .travel-section-nav--with-menu #navPanelToggle.alt {
     position: static;
     order: -1;
     display: flex;
@@ -5842,7 +5854,8 @@ body:not(.page-home) #wrapper.fade-in::before {
     font-size: 0;
   }
 
-  .mobile-context-bar #navPanelToggle::before {
+  .mobile-context-bar #navPanelToggle::before,
+  .travel-section-nav--with-menu #navPanelToggle::before {
     margin: 0;
     font-size: 1rem;
   }
@@ -5897,10 +5910,7 @@ body:not(.page-home) #wrapper.fade-in::before {
 /* Route bundle: home-phone:end */
 
 @media screen and (max-width: 736px) {
-  /* The home button forms one toolbar row with the fixed Menu pill
-     (top 0.75rem, 3rem tall): same height, same vertical centre, and
-     1rem of clear black between the button and the white sheet below —
-     it previously touched the seam with a sub-44px tap target. */
+  /* Keep the name and Menu pill centred on the same line. */
   #header {
     height: 4.75rem;
     min-height: 4.75rem;
@@ -5909,7 +5919,7 @@ body:not(.page-home) #wrapper.fade-in::before {
 
   #header .logo {
     display: inline-flex;
-    min-height: 3rem;
+    min-height: var(--tap-size);
     align-items: center;
     font-size: 1rem;
     padding: 0 1rem;
@@ -5962,7 +5972,7 @@ body:not(.page-home) #wrapper.fade-in::before {
 
   #header .logo.site-name {
     display: inline-flex;
-    min-height: 3rem;
+    min-height: var(--tap-size);
     align-items: center;
     gap: 0.5rem;
     padding: 0;
@@ -6097,7 +6107,7 @@ body:not(.page-home) #wrapper.fade-in::before {
   .journal-crumb {
     position: relative;
     margin-right: 0.15rem;
-    padding: 0 0.85rem 0 0.25rem;
+    padding: 0;
     font-size: max(var(--text-floor), 0.82rem);
   }
 
@@ -6114,8 +6124,9 @@ body:not(.page-home) #wrapper.fade-in::before {
 
   .travel-section-nav .journal-crumb a.journal-crumb__up,
   .travel-section-nav.is-stuck .journal-crumb a.journal-crumb__up {
-    min-height: 3rem;
-    padding: 0;
+    min-height: var(--tap-size);
+    min-width: var(--tap-size);
+    padding: 0 0.85rem 0 0.25rem;
     border: 0;
     background: none;
     color: rgba(255, 255, 255, 0.68);
@@ -6336,35 +6347,9 @@ a.travel-jump-group__label {
     pointer-events: none;
   }
 
-  .travel-section-nav--with-menu #navPanelToggle,
-  .travel-section-nav--with-menu #navPanelToggle.alt {
-    position: static;
-    top: auto;
-    right: auto;
-    display: flex;
-    width: 3.5rem;
-    height: 3.5rem;
-    min-width: 3.5rem;
-    min-height: 3.5rem;
-    flex: 0 0 3.5rem;
-    align-items: center;
-    justify-content: center;
-    margin-right: 0.5rem;
-    padding: 0;
-    border: 0;
-    border-right: 1px solid rgba(255, 255, 255, 0.16);
-    border-radius: 0;
-    background: transparent;
-    box-shadow: none;
-    color: #fff;
-    font-size: 0;
+  .travel-section-nav--with-menu #navPanelToggle {
     transition: color var(--motion-standard) ease,
       border-color var(--motion-standard) ease;
-  }
-
-  .travel-section-nav--with-menu #navPanelToggle::before {
-    margin-right: 0;
-    font-size: 1rem;
   }
 
   .travel-section-nav::-webkit-scrollbar {
@@ -6374,6 +6359,7 @@ a.travel-jump-group__label {
   .travel-section-nav > .travel-jump-groups {
     gap: 0.45rem;
     align-self: stretch;
+    padding-block: 0;
   }
   .travel-jump-group + .travel-jump-group {
     padding-left: 0.45rem;
@@ -6381,7 +6367,7 @@ a.travel-jump-group__label {
 
   .travel-jump-group__label,
   .travel-section-nav a {
-    min-height: 3rem;
+    min-height: var(--tap-size);
     padding: 0.4rem 0.7rem;
     border-color: rgba(255, 255, 255, 0.28);
     background: rgba(255, 255, 255, 0.06);
@@ -6486,72 +6472,6 @@ a.travel-jump-group__label {
   #main > .travel-pagination { width: calc(100% - 4rem); padding-inline: 0; }
 }
 
-.travel-pagination a {
-  position: relative;
-  display: flex;
-  min-width: 0;
-  max-width: 25rem;
-  min-height: 3.25rem;
-  flex: 1 1 0;
-  flex-direction: column;
-  justify-content: flex-start;
-  /* Desktop pager text sits flush with the 64rem copy column (x=208); phones
-     set --pager-pad so the label starts at the footer label's 2rem inset. */
-  padding: 0.45rem var(--pager-pad, 0);
-  border: 0;
-  border-radius: var(--radius-control);
-  background: transparent;
-  box-shadow: none;
-  color: var(--color-ink-900);
-}
-
-.travel-pagination a > span,
-.site-pager__link > span {
-  color: var(--color-ink-500);
-  font-family: var(--font-display);
-  font-size: var(--eyebrow-size);
-  font-weight: 700;
-  letter-spacing: var(--eyebrow-tracking);
-  text-transform: uppercase;
-}
-
-.travel-pagination a > strong,
-.site-pager__link > strong {
-  color: var(--color-ink-900);
-  font-family: var(--font-display);
-  font-size: max(var(--text-floor), 1.02rem);
-  line-height: 1.35;
-}
-
-/* The destination reads a step above its label, as on MDN's previous/next (21 Nov 2026, owner
-   pick "D" from lab/travel-ux; the short teal bar under the arrow was dropped: "dont like how it looks"). */
-.travel-pagination a > span,
-.site-pager__link > span {
-  margin-bottom: 0.15rem;
-}
-
-/* The label never wraps and each link is at least its label's width, so "Previous journal" stays on
-   one line on 360-390px phones; the destination may wrap, and build.ps1 ties each arrow to its word
-   with &nbsp; (27 Nov 2026: Guangzhou's pager had the label on two lines and the arrow alone after
-   "Chengdu & Zhangjiajie"). */
-.travel-pagination a > span {
-  white-space: nowrap;
-}
-
-.travel-pagination a {
-  min-width: min-content;
-}
-
-.travel-pagination__next,
-.site-pager__link--next {
-  align-items: flex-end;
-  text-align: right;
-}
-
-.travel-pagination__next {
-  margin-left: auto;
-}
-
 .site-pager {
   display: grid;
   width: 100%;
@@ -6573,13 +6493,14 @@ a.travel-jump-group__label {
   background: #fff;
 }
 
+/* Sections use a grid with space between the links. Journal destinations
+   can wrap, so keep both labels on the same baseline in their flex row. */
 .site-pager__link {
-  position: relative;
-  justify-self: start;
   display: flex;
-  min-height: 3.75rem;
   flex-direction: column;
   justify-content: center;
+  justify-self: start;
+  min-height: 3.75rem;
   padding: 0.45rem var(--pager-pad, 0);
   border: 0;
   border-radius: var(--radius-control);
@@ -6588,46 +6509,65 @@ a.travel-jump-group__label {
   overflow: hidden;
 }
 
-/* Leave the full click target clear. Only the destination and arrow respond. */
-.travel-pagination a > strong,
+.site-pager__link > span {
+  margin-bottom: 0.15rem;
+  color: var(--color-ink-500);
+  font-family: var(--font-display);
+  font-size: var(--eyebrow-size);
+  font-weight: 700;
+  letter-spacing: var(--eyebrow-tracking);
+  text-transform: uppercase;
+}
+
 .site-pager__link > strong {
+  color: var(--color-ink-900);
+  font-family: var(--font-display);
+  font-size: max(var(--text-floor), 1.02rem);
+  line-height: 1.35;
   transition: color var(--motion-standard) ease, transform var(--motion-standard) var(--ease-standard);
 }
 
-.travel-pagination a:is(:hover, :focus-visible) > strong,
+.site-pager__link--next {
+  justify-self: end;
+  align-items: flex-end;
+  text-align: right;
+}
+
+/* Only the destination and arrow respond. */
 .site-pager__link:is(:hover, :focus-visible) > strong {
   color: var(--color-brand-700);
 }
 
-.travel-pagination__previous:hover > strong,
-.travel-pagination__previous:focus-visible > strong,
-.site-pager__link--previous:hover > strong,
-.site-pager__link--previous:focus-visible > strong {
+.site-pager__link--previous:is(:hover, :focus-visible) > strong {
   transform: translateX(-0.2rem);
 }
 
-.travel-pagination__next:hover > strong,
-.travel-pagination__next:focus-visible > strong,
-.site-pager__link--next:hover > strong,
-.site-pager__link--next:focus-visible > strong {
+.site-pager__link--next:is(:hover, :focus-visible) > strong {
   transform: translateX(0.2rem);
 }
 
-.site-pager__link--next { justify-self: end; }
-
-.site-pager--single .site-pager__link--next {
-  grid-column: 2;
+.travel-pagination .site-pager__link {
+  flex: 1 1 0;
+  justify-content: flex-start;
+  min-width: min-content;
+  max-width: 25rem;
+  min-height: 3.25rem;
+  overflow: visible;
 }
+
+.travel-pagination .site-pager__link > span { white-space: nowrap; }
+.travel-pagination .site-pager__link--next { margin-left: auto; }
+
 
 /* Below 64rem the pager ran edge to edge; inset it to the footer "Contact"
    label (4rem a side from 737px, 2rem to 601px). The link's own pad gives the
    destination and arrow room to move without clipping. */
 @media screen and (min-width: 601px) {
-  .site-pager__link {
+  .site-pager .site-pager__link {
     --pager-pad: 0.75rem;
   }
-  .site-pager__link--previous { margin-left: -.75rem; padding-right: .15rem; }
-  .site-pager__link--next { margin-right: -.75rem; padding-left: .15rem; }
+  .site-pager .site-pager__link--previous { margin-left: -.75rem; padding-right: .15rem; }
+  .site-pager .site-pager__link--next { margin-right: -.75rem; padding-left: .15rem; }
 }
 
 @media screen and (min-width: 737px) {
@@ -6638,48 +6578,23 @@ a.travel-jump-group__label {
   .site-pager { width: calc(100% - 4rem); }
 }
 
-/* On each page's own content edges (19 Nov 2026, full-bleed review). The
-   pager sat on a 64rem column (x=208 at 1440) that only journals and event
-   pages use, between the tab pages' content and footer (176) and Home's cards
-   (272): with the sheet's edge gone, those three edges stacked up at the
-   bottom of every page. Tab pages: the sheet less 2rem a side, the footer's
-   inset. Home: its article's 8rem side padding (4rem at 1280px and below,
-   which the 8rem rule above already matches). Event pages keep 64rem. */
+/* Tab pages follow the footer inset. Event pages keep their 64rem column.
+   Home ends on its own section cards and has no pager. */
 @media screen and (min-width: 737px) {
-  body:not(.page-home):not(.page-event) .site-pager {
+  body:not(.page-event) .site-pager {
     width: calc(100% - 4rem);
     max-width: none;
   }
-}
-
-@media screen and (min-width: 1281px) {
-  .page-home .site-pager {
-    width: calc(100% - 16rem);
-    max-width: none;
-  }
-}
-
-/* Home's cards already end on their own hairline and the article's 3.5rem
-   bottom pad; without the pager's rule, their 2rem bottom margin and its
-   1.25rem top pad left the label ~145px under the cards at 1885px, against
-   ~90px under the last block on the tab pages. */
-@media screen and (min-width: 737px) {
   #main.homepage .homepage-links { margin-bottom: 0; }
-  .page-home .site-pager { padding-top: 0 !important; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .travel-pagination a,
-  .travel-pagination a > strong,
   .site-pager__link,
   .site-pager__link > strong {
     transition: none;
   }
 
-  .travel-pagination a:hover > strong,
-  .travel-pagination a:focus-visible > strong,
-  .site-pager__link:hover > strong,
-  .site-pager__link:focus-visible > strong {
+  .site-pager__link:is(:hover, :focus-visible) > strong {
     transform: none;
   }
 }
@@ -6794,6 +6709,13 @@ html:has(> body.page-projects) { background: #111214; }
 }
 
 #footer .footer-band__inner a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: max(44px, 2.75rem);
+  border-radius: var(--radius-control);
+  color: var(--fb-soft);
+  transition: color var(--motion-fast) ease, background-color var(--motion-fast) ease;
   border-bottom: 0;
   text-decoration: none;
 }
@@ -6813,16 +6735,10 @@ html:has(> body.page-projects) { background: #111214; }
 }
 
 #footer .footer-band__tabs a {
-  display: inline-flex;
-  align-items: center;
-  min-height: max(44px, 2.75rem);
   padding: 0 0.6rem;
-  border-radius: var(--radius-control);
-  color: var(--fb-soft);
   font: 600 max(var(--text-floor), 0.84rem)/1 var(--font-display);
   letter-spacing: 0.01em;
   white-space: nowrap;
-  transition: color var(--motion-fast) ease, background-color var(--motion-fast) ease;
 }
 
 #footer .footer-band__tabs a[aria-current] {
@@ -6833,7 +6749,6 @@ html:has(> body.page-projects) { background: #111214; }
 }
 
 #footer .footer-band__social {
-  --contact-size: max(44px, 2.75rem);
   grid-area: social;
   display: flex;
   justify-self: end;
@@ -6852,16 +6767,7 @@ html:has(> body.page-projects) { background: #111214; }
   padding: 0;
 }
 
-#footer .footer-band__social a {
-  display: inline-flex;
-  gap: .45rem;
-  height: var(--contact-size);
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--radius-control);
-  color: var(--fb-soft);
-  transition: color var(--motion-fast) ease, background-color var(--motion-fast) ease;
-}
+#footer .footer-band__social a { gap: .45rem; }
 
 #footer .footer-band__social .label {
   display: inline;
@@ -6889,6 +6795,7 @@ html:has(> body.page-projects) { background: #111214; }
   }
 
   #footer .footer-band__tabs a {
+    min-width: 44px;
     padding: 0 0.5rem;
     font-size: max(var(--text-floor), clamp(0.8rem, 3.5vw, 0.9rem));
   }
@@ -6968,34 +6875,6 @@ html:has(> body.page-projects) { background: #111214; }
 }
 
 /* Route bundle: gallery-bricks:end */
-
-/* Touch-first layouts keep primary controls at a comfortable 44px-or-larger
-   target without enlarging their desktop mouse treatment. */
-@media screen and (max-width: 980px) {
-  #intro .portfolio-hero__cta,
-  #intro .portfolio-hero__cta:hover,
-  #intro .portfolio-hero__cta:focus-visible {
-    min-height: 3rem;
-  }
-
-  #intro .portfolio-hero__cta,
-  #intro .portfolio-hero__cta:hover,
-  #intro .portfolio-hero__cta:focus-visible,
-  #main .travel-map.is-fullscreen .travel-map__close,
-  #main .travel-map__zoom-btn,
-  .travel-grid .travel-card .actions.special .button {
-    height: 3rem;
-  }
-
-  #main .travel-map.is-fullscreen .travel-map__close,
-  #main .travel-map__zoom-btn {
-    width: 3rem;
-  }
-
-  .travel-grid .travel-card .actions.special .button {
-    line-height: 3rem;
-  }
-}
 
 /* Route bundle: gallery-lightbox:start */
 html.lightbox-open,
@@ -7429,26 +7308,15 @@ body.lightbox-open {
     padding: 0.8rem 1rem 2.5rem !important;
   }
 
-  .travel-pagination a {
-    --pager-pad: 1rem;
-    flex: 0 1 auto;
-    border: 0;
-    background: transparent;
-    box-shadow: none;
-  }
+  .site-pager__link { --pager-pad: 1rem; }
+  .travel-pagination .site-pager__link { flex: 0 1 auto; }
 
-  /* Size to the label so "Chengdu & Zhangjiajie →" keeps its arrow. */
-  .travel-pagination__next { flex: 1 1 auto; }
-
-  .site-pager__link {
-    --pager-pad: 1rem;
-    min-height: 3rem;
+  .site-pager .site-pager__link {
+    min-height: var(--tap-size);
     padding-block: 0.4rem;
   }
 
-  .site-pager__link > strong {
-    overflow-wrap: anywhere;
-  }
+  .site-pager .site-pager__link > strong { overflow-wrap: anywhere; }
 
   iframe,
   video,
@@ -7462,9 +7330,9 @@ body.lightbox-open {
    pager's text sat at 2rem (its own 1rem pad plus the link's) and the footer at 2rem, so the page
    ended on two other edges. The link keeps its 1rem pad for the tap tint, outside the text. */
 @media screen and (max-width: 480px) {
-  body:not(.page-home) .site-pager { padding-inline: 1.15rem !important; }
-  body:not(.page-home) .site-pager__link--previous { margin-left: -1rem; padding-right: .15rem; }
-  body:not(.page-home) .site-pager__link--next { margin-right: -1rem; padding-left: .15rem; }
+  .site-pager { padding-inline: 1.15rem !important; }
+  .site-pager .site-pager__link--previous { margin-left: -1rem; padding-right: .15rem; }
+  .site-pager .site-pager__link--next { margin-right: -1rem; padding-left: .15rem; }
   body:not(.page-home) #footer .footer-band__inner { padding-inline: 1.15rem; }
 }
 
@@ -9266,7 +9134,7 @@ body.page-personal #footer, body.page-personal #footer::before {
   }
 
   .photo-search__chip {
-    min-height: 3rem;
+    min-height: var(--tap-size);
   }
 
   .photo-search__label {
@@ -9302,7 +9170,7 @@ body.page-personal #footer, body.page-personal #footer::before {
 
   .photo-results__more,
   .photo-results__clear {
-    min-height: 3rem;
+    min-height: var(--tap-size);
   }
 
   /* Active query: scroll the journal legend as one edge-bleeding,
@@ -11446,9 +11314,24 @@ html.place-card-open { overflow: hidden; overscroll-behavior: none; }
   color: var(--color-brand-700);
 }
 
-/* Phones keep the 3rem touch target without a 3rem pill: the hit area extends past the chip. */
+/* On tablets the fold must fit the full first row of place links. */
+@media screen and (min-width: 601px) and (max-width: 980px) {
+  .guangzhou-route { --route-row: 44px; }
+  .page-travel-journal .guangzhou-route__stop {
+    min-height: var(--route-row);
+    min-width: 44px;
+    justify-content: center;
+    align-content: center;
+  }
+}
+
+@media screen and (max-width: 980px) {
+  .page-travel-journal .travel-route__more { min-height: 44px; }
+}
+
+/* The phone button also takes taps in its vertical margin. */
 @media screen and (max-width: 736px) {
-  .page-travel-journal .travel-route__more { min-height:44px; margin-block: 0.3rem; }
+  .page-travel-journal .travel-route__more { margin-block: 0.3rem; }
   .page-travel-journal .travel-route__more::after {
     position: absolute;
     inset: -0.3rem 0;
@@ -11521,8 +11404,18 @@ html.place-card-open { overflow: hidden; overscroll-behavior: none; }
 .journal-place-filter__chip span { display: inline-block; margin-left: 0.15rem; font-weight: 400; }
 .page-travel-journal .masonry .brick[hidden] { display: none; }
 
+@media screen and (max-width: 980px) {
+  /* Give even “All 5” a full target without moving its text off the gutter. */
+  .page-travel-journal .journal-place-filter__chip {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    text-align: left;
+  }
+}
+
 @media screen and (max-width: 600px) {
-  .journal-place-filter { flex-wrap: nowrap; gap: 0 1rem; margin: -0.3rem -1.1rem 0.2rem 0; }
+  .journal-place-filter { flex-wrap: nowrap; gap: 0 0.5rem; margin: -0.3rem -1.1rem 0.2rem 0; }
   .journal-place-filter__places {
     display: flex;
     flex: 1;
@@ -11538,8 +11431,7 @@ html.place-card-open { overflow: hidden; overscroll-behavior: none; }
     -webkit-mask-image: linear-gradient(90deg, transparent 0.3rem, #000 2rem);
     mask-image: linear-gradient(90deg, transparent 0.3rem, #000 2rem);
   }
-  /* A real 44px target; the underline sits just under the words. */
-  .page-travel-journal .journal-place-filter__chip { flex: none; min-height: 44px; padding: 0; }
+  .page-travel-journal .journal-place-filter__chip { flex: none; }
 }
 /* A packaged tour (18 Nov 2026, owner): the price actually paid per person, from the booking, on the days
    it covered, after the official total; a small Klook mark, quiet like the total. */

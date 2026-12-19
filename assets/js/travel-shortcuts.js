@@ -36,7 +36,7 @@
 
   nav.querySelectorAll('[data-portal]').forEach(function (link) {
     link.addEventListener('click', function (event) {
-      if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      if (!isPlainClick(event)) return;
       var mapLink = link.dataset.portal === 'map';
       var target = document.querySelector(mapLink ? '.travel-atlas__layout' : '#travel-archive-title');
       if (!target) return;

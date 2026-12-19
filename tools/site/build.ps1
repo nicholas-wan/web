@@ -509,6 +509,13 @@ foreach ($journal in $journalManifest) {
     if ($journal.ogImage) { $ogImages[$journal.slug] = $journal.ogImage }
 }
 
+# Keep each arrow with its nearest word when a long destination wraps.
+function New-PagerLink([string]$Direction, [string]$Href, [string]$Label, [string]$Title) {
+    $text = [System.Net.WebUtility]::HtmlEncode($Title)
+    $destination = if ($Direction -eq 'previous') { '&#8592;&nbsp;' + $text } else { $text + '&nbsp;&#8594;' }
+    return '<a class="site-pager__link site-pager__link--' + $Direction + '" href="' + $Href + '"><span>' + $Label + '</span><strong>' + $destination + '</strong></a>'
+}
+
 function Add-TravelNavigation([string]$Markup, [string]$Slug) {
     if ($tripOrder -notcontains $Slug) { return $Markup }
 
@@ -599,12 +606,11 @@ function Add-TravelNavigation([string]$Markup, [string]$Slug) {
     $currentIndex = [array]::IndexOf($tripOrder, $Slug)
     $previous = if ($currentIndex -gt 0) { $tripOrder[$currentIndex - 1] } else { $null }
     $next = if ($currentIndex -lt ($tripOrder.Count - 1)) { $tripOrder[$currentIndex + 1] } else { $null }
-    $previousLink = if ($previous) { '<a class="travel-pagination__previous" href="' + $previous + '"><span>Previous journal</span><strong>&#8592;&nbsp;' + $tripLabels[$previous] + '</strong></a>' } else { '' }
-    $nextLink = if ($next) { '<a class="travel-pagination__next" href="' + $next + '"><span>Next journal</span><strong>' + $tripLabels[$next] + '&nbsp;&#8594;</strong></a>' } else { '' }
-    # The newest and oldest journals have one neighbour: the empty side leads back to all journals (21 Nov 2026),
-    # rather than leaving half the row blank.
-    if (-not $next) { $nextLink = '<a class="travel-pagination__next" href="travel"><span>Travel</span><strong>All journals&nbsp;&#8594;</strong></a>' }
-    if (-not $previous) { $previousLink = '<a class="travel-pagination__previous" href="travel"><span>Travel</span><strong>&#8592;&nbsp;All journals</strong></a>' }
+    # The first and last journals use the spare slot for a way back to Travel.
+    $previousLink = if ($previous) { New-PagerLink 'previous' $previous 'Previous journal' $tripLabels[$previous] }
+                    else { New-PagerLink 'previous' 'travel' 'Travel' 'All journals' }
+    $nextLink = if ($next) { New-PagerLink 'next' $next 'Next journal' $tripLabels[$next] }
+                else { New-PagerLink 'next' 'travel' 'Travel' 'All journals' }
     # The breadcrumb leads the strip (17 Nov 2026; it replaced the boxed Travel journals masthead
     # and the "Trip sections" label): "Travel / Japan" pinned at the left on desktop, only the
     # "Travel" link on phones and tablets, where the journal's title sits right under the rail.
@@ -635,15 +641,15 @@ function Add-PageNavigation([string]$Markup, [string]$Slug) {
         if ($current -gt 0) {
             $previous = $sectionOrder[$current - 1]
             $previousHref = if ($previous -eq 'index') { '/#about-me' } else { $previous }
-            $links += '<a class="site-pager__link site-pager__link--previous" href="' + $previousHref + '"><span>Previous section</span><strong>&#8592; ' + $sectionLabels[$previous] + '</strong></a>'
+            $links += New-PagerLink 'previous' $previousHref 'Previous section' $sectionLabels[$previous]
         }
         if ($current -lt ($sectionOrder.Count - 1)) {
             $next = $sectionOrder[$current + 1]
-            $links += '<a class="site-pager__link site-pager__link--next" href="' + $next + '"><span>Next section</span><strong>' + $sectionLabels[$next] + ' &#8594;</strong></a>'
+            $links += New-PagerLink 'next' $next 'Next section' $sectionLabels[$next]
         }
     } elseif ($Slug -in @('house', 'prewed')) {
         # Points back, so it takes the previous slot and arrow (7 Nov 2026).
-        $links += '<a class="site-pager__link site-pager__link--previous" href="personal#personal-year-2024"><span>Back to</span><strong>&#8592; Personal timeline</strong></a>'
+        $links += New-PagerLink 'previous' 'personal#personal-year-2024' 'Back to' 'Personal timeline'
     }
     if ($links.Count -eq 0) { return $Markup }
     $modifier = if ($links.Count -eq 1) { ' site-pager--single' } else { '' }

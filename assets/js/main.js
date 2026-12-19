@@ -2,6 +2,9 @@
 // For text and double-quoted attributes in HTML templates.
 const escapeHtml = value => String(value).replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');
 
+// Let the browser handle modified clicks and alternate mouse buttons.
+const isPlainClick = event => event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey;
+
 (function() {
 	'use strict';
 
@@ -284,10 +287,11 @@ const escapeHtml = value => String(value).replace(/[&<>"]/g, c => '&#' + c.charC
 	navPanel.addEventListener('click', function(event) {
 		var link = event.target.closest('a');
 		if (!link) { previewLink = null; return; }
+		if (!isPlainClick(event)) return;
 		// Only an explicit first tap counts. A second tap follows the anchor
 		// immediately, even before the optional shortcuts module has arrived.
 		var icon = link.querySelector('.nav-icon');
-		if (icon && link !== previewLink && icon.dataset.icon !== 'index' && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+		if (icon && link !== previewLink && icon.dataset.icon !== 'index') {
 			event.preventDefault();
 			previewLink = link;
 			loadShortcuts().then(function(menu) {
@@ -305,8 +309,7 @@ const escapeHtml = value => String(value).replace(/[&<>"]/g, c => '&#' + c.charC
 		}
 		// Follow the link at once (14 Dec 2026). The sheet closes while the next
 		// page arrives; it used to finish its 280ms slide before navigating, which
-		// every phone visit paid. Left to the browser, a modified click also opens
-		// its new tab and the prefetched page is used as it stands.
+		// every phone visit paid.
 		closePanel();
 	});
 

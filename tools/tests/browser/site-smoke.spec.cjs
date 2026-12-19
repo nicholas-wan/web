@@ -944,6 +944,26 @@ test('phone Home stays where the reader stops in both directions', async ({ page
   }
 });
 
+test('the phone header, day strip and full-screen map keep 44px controls at the smallest root size', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  const checkTargets = async (selector, count) => {
+    const targets = page.locator(selector);
+    await expect(targets).toHaveCount(count);
+    for (const target of await targets.all()) {
+      await expect(target).toBeVisible();
+      const box = await target.boundingBox();
+      expect(Math.min(box.width, box.height), selector).toBeGreaterThanOrEqual(44);
+    }
+  };
+  await page.goto('/travel_2026_guangzhou');
+  await checkTargets('.journal-crumb__up, .travel-jump-group a.is-active', 2);
+  await page.goto('/travel');
+  await checkTargets('#header .site-name, #navPanelToggle', 2);
+  await page.locator('[data-portal="map"]').click();
+  await expect(page.locator('.travel-map')).toHaveClass(/is-fullscreen/);
+  await checkTargets('.travel-map__close, .travel-map__zoom-btn, .travel-map__trip-picker select', 5);
+});
+
 test('the section links have separate tap areas, including on narrow phones', async ({ page }) => {
   await page.goto('/personal');
   for (const width of [320, 390, 600, 768, 1440]) {
@@ -958,6 +978,15 @@ test('the section links have separate tap areas, including on narrow phones', as
       await expect(page.locator('#footer')).toBeHidden();
       await expect(page.locator('#nav a[href^="mailto:"]')).toBeVisible();
       continue;
+    }
+    const tabs = await page.locator('#footer .footer-band__tabs a').evaluateAll(links =>
+      links.map(link => link.getBoundingClientRect().toJSON()));
+    expect(tabs).toHaveLength(5);
+    for (const [i, link] of tabs.entries()) {
+      expect(link.width).toBeGreaterThanOrEqual(44);
+      expect(link.height).toBeGreaterThanOrEqual(44);
+      expect(link.left).toBeGreaterThanOrEqual(i ? tabs[i - 1].right : 0);
+      expect(link.right).toBeLessThanOrEqual(width);
     }
     const contacts = await page.locator('#footer .footer-band__social a').evaluateAll(links =>
       links.map(link => link.getBoundingClientRect().toJSON()));

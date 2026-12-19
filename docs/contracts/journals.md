@@ -1,5 +1,7 @@
 # Travel journal contracts
 
+- 19 Dec 2026. Journal and event bars share the gallery Menu button. The Travel link includes its gutter, and the day links and place filters keep a 44px touch target on phones. Tablet route links and their folded row share the same minimum height so the bottom of the links stays tappable.
+
 - 19 Dec 2026. Keep the generic compact gallery selectors alongside the older Guangzhou selectors for the journal template. Share the inset day divider across breakpoints. Pinning the dark day strip adds a shadow and preserves the same background and active link.
 
 ## Journal details · 15 December 2026

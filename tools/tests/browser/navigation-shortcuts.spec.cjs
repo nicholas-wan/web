@@ -118,6 +118,29 @@ test('early phone taps wait for shortcuts and still navigate if loading fails', 
   }
 });
 
+test('modified link clicks leave the phone menu and its preview in place', async ({ page }) => {
+  await page.setViewportSize({width: 390, height: 844});
+  await page.goto('/work');
+  await page.locator('#navPanelToggle').click();
+  const panel = page.locator('#navPanel');
+  const preview = panel.locator('.nav-topic a');
+  await expect(preview).toHaveAttribute('href', /\/work$/);
+  // Observe cancellation after the site's handlers, then suppress real new tabs and downloads.
+  const handled = await panel.locator('.links a[href="projects"]').evaluate(link =>
+    [{ctrlKey:true}, {metaKey:true}, {shiftKey:true}, {altKey:true}, {button:1}].map(options => {
+      let intercepted;
+      window.addEventListener('click', event => {
+        intercepted = event.defaultPrevented;
+        event.preventDefault();
+      }, {once:true});
+      link.dispatchEvent(new MouseEvent('click', {bubbles:true, cancelable:true, ...options}));
+      return intercepted;
+    }));
+  expect(handled).toEqual([false, false, false, false, false]);
+  await expect(page.locator('#navPanelToggle')).toHaveAttribute('aria-expanded', 'true');
+  await expect(preview).toHaveAttribute('href', /\/work$/);
+});
+
 test('phone sections preview in place before choosing a page or a demo', async ({browser}) => {
   const page = await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
   await page.goto('/index');

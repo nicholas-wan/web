@@ -105,7 +105,7 @@ function destination(parent, name, sub, href, art) {
 	add(label, 'strong', name);
 	add(label, 'small', sub);
 	a.onclick = event => {
-		if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+		if (!isPlainClick(event)) return;
 		if (trigger) pop.hidePopover();
 		if (a.href === location.href && a.hash.startsWith('#demo-')) land();
 	};
