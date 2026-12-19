@@ -2,6 +2,7 @@
 
 The Projects page: the dark showcase, the four live demos and their companion devices.
 
+- 19 Dec 2026. All four demo phones reference the same status artwork in the page sprite. Keep that sprite outside the tab panels so hidden demos can still supply icons. Inline and downloaded demos share the visibility observer. Downloaded demos start earlier and can retry after a failed load.
 - 13 Dec 2026. The shortcuts above the demos open the named view on every tap. View courts uses the Courts message even if the current pin is Tab. Check essentials leaves Last call on when pressed twice. Keep both controls inside the demos independent. Clip the SquashBot racket to the round avatar and use a deep brown behind the white Nag-bot reply labels.
 
 - 13 Dec 2026. Match the new Mini Apps in the two bot projects. SquashBot uses a Courts pin, calendar tiles and occupancy dots. Joining and leaving update both screens and provide Undo. Keep the compact board and use the current gallery of court availability, private messages and bookings. Nag-bot leads with a due count. Its half sheet groups the illustrated chores by urgency and shows shared credit in Stats. The preset chores and one sample week keep the demo local.

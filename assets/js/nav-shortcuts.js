@@ -1,9 +1,9 @@
 // Loaded when a menu is requested. Keep the normal section links independent.
 const groups = {
 	work: ['Interactive demos', [
-		['Plan a threat hunt', 'DSTA', 'work#demo-agentic', 'M12 3 20 6v5c0 5-4 8-8 10-4-2-8-5-8-10V6z M14 11a3 3 0 1 1-6 0 3 3 0 1 1 6 0m-1 2 3 3'],
+		['Plan a threat hunt', 'DSTA', 'work#demo-agentic', 'M12 2 21 5v6c0 5-4 9-9 11-5-2-9-6-9-11V5z M14 10.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0m-1 2.5 3 3'],
 		['Classify a listing', 'Shopee', 'work#demo-shopee', 'M3 4h9l9 9-8 8-10-10z M9 9a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0'],
-		['Review a profile', 'The League', 'work#demo-league', 'M13.5 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0 M3 20v-1a7 7 0 0 1 10-6.3M14 17l2.5 2.5L22 14']
+		['Review a profile', 'The League', 'work#demo-league', 'M14 7.5a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M2 21v-1a7 7 0 0 1 10-6.3 M14 18l2.5 2.5L22 15']
 	]],
 	projects: ['Project demos', [
 		['SquashBot', 'Book a court', 'projects#demo-squashbot', 'images/projects/icon-squashbot.webp'],
@@ -16,9 +16,9 @@ const groups = {
 		['Pre-wedding', '25 photos', 'prewed', 'images/personal/prewed/0064-min-480.webp']
 	]],
 	travel: ['Explore', [
-		['Animated journals', '10 trips, newest first', 'travel#demo-timeline', 'M4 4h16v16H4z M10 9l5 3-5 3z'],
-		['Trip map', 'Trips by region', 'travel#demo-map', 'M3 6 9 3l6 3 6-3v15l-6 3-6-3-6 3zm6-3v15m6-12v15'],
-		['Photo search', 'By place or subject', 'travel#demo-find', 'M17.5 10.5a7 7 0 1 1-14 0 7 7 0 1 1 14 0M16 16l5 5']
+		['Animated journals', '10 trips, newest first', 'travel#demo-timeline', 'M6 3h12a2 2 0 0 1 2 2v16H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2 M4 19a2 2 0 0 1 2-2h14 M10 7l5 3-5 3z'],
+		['Trip map', 'Trips by region', 'travel#demo-map', 'M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0z M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0'],
+		['Photo search', 'By place or subject', 'travel#demo-find', 'M14 20H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v3 M2 16l6-6 3 3 M20 15.5a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M19 18.5l3 3']
 	]]
 };
 const captions = {
@@ -146,6 +146,7 @@ export function fill(panel, key) {
 		overview();
 		const grid = add(panel, 'div');
 		grid.className = 'nav-cards';
+		if (key === 'work' || key === 'travel') grid.classList.add('nav-list');
 		entries.forEach(item => destination(grid, ...item));
 		return;
 	}

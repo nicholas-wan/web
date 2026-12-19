@@ -3262,15 +3262,9 @@ header.major .travel-journal__stats {
   font-style: normal;
 }
 
-.guangzhou-route__more {
-  display: none;
-}
-
+.guangzhou-route__more,
 .travel-route-summary,
-.journal-gallery-controls {
-  display: none;
-}
-
+.journal-gallery-controls,
 .guangzhou-route[hidden] {
   display: none;
 }
@@ -3284,14 +3278,7 @@ header.major .travel-journal__stats {
   /* Size, border and type come from the shared .travel-route__more chip. */
   .guangzhou-day__route--collapsible.is-desktop-wrapped .guangzhou-route__more {
     display: inline-flex;
-    align-items: center;
-    justify-content: center;
     margin-top: 0.55rem;
-    border-radius: 999px;
-    background: #fff;
-    color: var(--color-brand-700);
-    font-family: var(--font-display);
-    font-weight: 700;
   }
 }
 
@@ -3476,31 +3463,38 @@ header.major .travel-journal__stats {
   aspect-ratio: auto;
 }
 
-.guangzhou-day--compact img[src$="sacred-heart-cathedral.webp"],
-.guangzhou-day--compact img[src$="guangzhou-ice-cream.webp"],
-.guangzhou-day--compact img[src$="yongqingfang-relief.webp"],
-.guangzhou-day--compact img[src$="yuexiu-zhenhai-tower.webp"],
-.guangzhou-day--compact img[src$="toucan.webp"],
-.guangzhou-day--compact img[src$="circus-globe.webp"] {
+.guangzhou-day--compact :is(
+  img[src$="sacred-heart-cathedral.webp"],
+  img[src$="guangzhou-ice-cream.webp"],
+  img[src$="yongqingfang-relief.webp"],
+  img[src$="yuexiu-zhenhai-tower.webp"],
+  img[src$="toucan.webp"]
+) {
   --focus-y: 43%;
 }
 
-.guangzhou-day--compact img[src$="yuexiu-cat.webp"],
-.guangzhou-day--compact img[src$="chimelong-monkey.webp"],
-.guangzhou-day--compact img[src$="koala.webp"],
-.guangzhou-day--compact img[src$="moxing-summit-couple.webp"],
-.guangzhou-day--compact img[src$="baiyun-cable-car.webp"] {
+.guangzhou-day--compact :is(
+  img[src$="yuexiu-cat.webp"],
+  img[src$="chimelong-monkey.webp"],
+  img[src$="koala.webp"],
+  img[src$="moxing-summit-couple.webp"],
+  img[src$="baiyun-cable-car.webp"]
+) {
   --focus-y: 47%;
 }
 
-.guangzhou-day--compact img[src$="roast-duck-wraps.webp"],
-.guangzhou-day--compact img[src$="meal-collage-four.webp"],
-.guangzhou-day--compact img[src$="meal-collage-five.webp"] {
+.guangzhou-day--compact :is(
+  img[src$="roast-duck-wraps.webp"],
+  img[src$="meal-collage-four.webp"],
+  img[src$="meal-collage-five.webp"]
+) {
   --focus-y: 56%;
 }
 
-.guangzhou-day--compact img[src$="chagee-tea.webp"],
-.guangzhou-day--compact img[src$="hotpot-dinner.webp"] {
+.guangzhou-day--compact :is(
+  img[src$="chagee-tea.webp"],
+  img[src$="hotpot-dinner.webp"]
+) {
   --focus-y: 28%;
 }
 
@@ -3510,17 +3504,19 @@ header.major .travel-journal__stats {
 
 /* The Australia journal uses the same compact, even photo rhythm as
    Guangzhou. Keep faces and full-height subjects inside the 4:3 crops. */
-.australia-journal img[src$="city5.jpg"],
-.australia-journal img[src$="city8.jpg"],
-.australia-journal img[src$="anglesea2.jpg"],
-.australia-journal img[src$="canyon2.jpg"],
-.australia-journal img[src$="mackenzie3.jpg"],
-.australia-journal img[src$="phillip4.jpg"],
-.australia-journal img[src$="phillip6.jpg"],
-.australia-journal img[src$="observatory1.jpg"],
-.australia-journal img[src$="bluemountain3.jpg"],
-.australia-journal img[src*="/sydney_bluemountain/zoo1.jpg"],
-.australia-journal img[src*="/sydney_bluemountain/zoo2.jpg"] {
+.australia-journal :is(
+  img[src$="city5.jpg"],
+  img[src$="city8.jpg"],
+  img[src$="anglesea2.jpg"],
+  img[src$="canyon2.jpg"],
+  img[src$="mackenzie3.jpg"],
+  img[src$="phillip4.jpg"],
+  img[src$="phillip6.jpg"],
+  img[src$="observatory1.jpg"],
+  img[src$="bluemountain3.jpg"],
+  img[src*="/sydney_bluemountain/zoo1.jpg"],
+  img[src*="/sydney_bluemountain/zoo2.jpg"]
+) {
   --focus-y: 38%;
 }
 
@@ -3528,8 +3524,10 @@ header.major .travel-journal__stats {
   --focus-y: 30%;
 }
 
-.australia-journal img[src$="worldsquare2.jpg"],
-.australia-journal img[src$="camy.jpg"] {
+.australia-journal :is(
+  img[src$="worldsquare2.jpg"],
+  img[src$="camy.jpg"]
+) {
   --focus-y: 22%;
 }
 
@@ -3563,7 +3561,6 @@ header.major .travel-journal__stats {
   .page-travel-journal #main > .guangzhou-day {
     margin-top: 2.25rem;
     padding-bottom: 0;
-    border-top: 1px solid var(--color-border-soft);
   }
 
   .page-travel-journal #main > .guangzhou-day:first-of-type {
@@ -3688,39 +3685,20 @@ header.major .travel-journal__stats {
   .guangzhou-day__route--collapsible .guangzhou-route__more,
   .travel-route-summary ~ .guangzhou-route__more {
     display: inline-flex;
-    min-height: 3rem;
-    align-items: center;
-    justify-content: center;
-    margin: 0.45rem 0 0;
-    padding: 0.45rem 0.75rem;
-    border: 1px solid color-mix(in srgb, var(--color-brand-600) 35%, #fff);
-    border-radius: 999px;
-    background: #fff;
-    color: var(--color-brand-700);
-    font-family: var(--font-display);
-    font-size: max(var(--text-floor), 0.68rem);
-    font-weight: 700;
-    letter-spacing: 0.08em;
+    margin-inline: 0;
   }
 
   .travel-gallery--compact,
-  .travel-gallery--compact.mason2,
-  .travel-gallery--compact.mason3,
-  .travel-gallery--compact.mason4,
+  .travel-gallery--compact:is(.mason2, .mason3, .mason4),
   .guangzhou-day--compact .masonry,
-  .guangzhou-day--compact .masonry.mason2,
-  .guangzhou-day--compact .masonry.mason3,
-  .guangzhou-day--compact .masonry.mason4 {
-    display: grid;
+  .guangzhou-day--compact .masonry:is(.mason2, .mason3, .mason4) {
     grid-template-columns: none;
-    grid-auto-rows: auto;
     /* At least 264px: the captions were shortened to fit a 264px card, but the
        theme's smaller root font at 360px and below made 18rem 240px, cutting
        about 12 captions (26 Nov 2026). 100% - 2rem keeps part of the next
        card in view on 320px phones. */
     grid-auto-columns: min(max(18rem, 264px), calc(100% - 2rem));
     grid-auto-flow: column;
-    column-count: initial;
     gap: 0.75rem;
     margin-right: -1.1rem;
     padding: 0 1.1rem 0.65rem 0;
@@ -3920,11 +3898,8 @@ header.major .travel-journal__stats {
     font-size: max(var(--text-floor), 12px);
   }
 
+  .guangzhou-journal .content-details > h3:only-child,
   .guangzhou-journal .content-details p {
-    font-size: max(var(--text-floor), 14.5px);
-  }
-
-  .guangzhou-journal .content-details > h3:only-child {
     font-size: max(var(--text-floor), 14.5px);
   }
 
@@ -5766,7 +5741,7 @@ body:not(.page-home) #wrapper.fade-in::before {
 }
 #navPanel .nav-photo-jump b { background: white; color: #143a39; }
 #navPanel .nav-photo-jump::after { color: white; }
-#navPanel :is([data-section="work"],[data-section="travel"]) .nav-cards a { min-height: 52px; padding-block: 5px; }
+#navPanel .nav-list a { min-height: 52px; padding-block: 5px; }
 #navPanel [data-section="personal"] .nav-cards { grid-template-columns: 1fr; }
 .nav-cards { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
 .nav-shortcuts a {
@@ -5783,14 +5758,16 @@ body:not(.page-home) #wrapper.fade-in::before {
 .nav-shortcuts a:hover { border-color: var(--shortcut-accent); color: var(--shortcut-accent) !important; }
 .nav-shortcuts strong { color: inherit; font: inherit; }
 .nav-shortcuts small { display: block; margin-top: 3px; font: 12px/1.25 Arial,sans-serif; opacity: .83; }
-.nav-shortcuts a svg { flex: none; width: 20px; height: 20px; fill: none; stroke: var(--shortcut-accent); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
-.nav-shortcuts img { width: 23px; height: 23px; border-radius: 6px; object-fit: cover; }
-.nav-shortcuts img[src*="squashbot"] { filter: brightness(1.55); box-shadow: 0 0 0 1px #a7c6c42b; }
+.nav-shortcuts a svg { flex: none; width: 22px; height: 22px; fill: none; stroke: var(--shortcut-accent); stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round; }
+.nav-shortcuts img { border-radius: 6px; object-fit: cover; }
+.nav-cards img { width: 27px; height: 27px; box-shadow: 0 0 0 1px color-mix(in srgb,currentColor 18%,transparent); }
+.nav-cards :is(img[src*="squashbot"], img[src*="nag-bot"]) { border-radius: 50%; }
+.nav-cards img[src*="squashbot"] { filter: brightness(1.55); }
 [data-section="personal"] .nav-cards img { width: 44px; height: 44px; }
 .nav-shortcuts[popover][data-section="personal"] .nav-cards a { padding-inline: 8px; gap: 7px; }
 #navPanel [data-section="personal"] .nav-cards img { width: 80px; height: 54px; }
 #navPanel [data-section="personal"] .nav-cards a { gap: 14px; }
-:is([data-section="work"],[data-section="travel"]) .nav-cards { display: block; }
+.nav-list { display: block; }
 /* A desktop dropdown has no brand or tile row above its list. */
 .nav-entries { overflow-y: auto; overscroll-behavior: contain; }
 .nav-shortcuts[popover] .nav-entries { max-height: max(100px, 100dvh - 156px); }
@@ -5806,7 +5783,7 @@ body:not(.page-home) #wrapper.fade-in::before {
 .nav-entries img { width: 56px; height: 44px; }
 .nav-entries span { display: flex; flex-direction: column-reverse; }
 .nav-entries small { margin: 0 0 3px; font: 700 12px/1.2 var(--font-display); letter-spacing: 1px; color: var(--shortcut-accent); text-transform: uppercase; opacity: 1; }
-.nav-entries a, :is([data-section="work"],[data-section="travel"]) .nav-cards a {
+.nav-entries a, .nav-cards.nav-list a {
   min-height: 48px;
   padding: 7px 0;
   gap: 12px;
@@ -5815,25 +5792,25 @@ body:not(.page-home) #wrapper.fade-in::before {
   border-top: 1px solid var(--shortcut-line);
   border-radius: 0;
 }
-.nav-shortcuts:is([data-section="work"],[data-section="travel"]) .nav-cards {
+.nav-shortcuts .nav-cards.nav-list {
   overflow: hidden;
   background: var(--shortcut-card);
   border: 1px solid var(--shortcut-line);
   border-radius: 10px;
 }
-.nav-shortcuts:is([data-section="work"],[data-section="travel"]) .nav-cards a { min-height: 62px; padding: 9px 13px; }
-.nav-shortcuts:is([data-section="work"],[data-section="travel"]) .nav-cards a:first-child { border: 0; }
-.nav-shortcuts:is([data-section="work"],[data-section="travel"]) .nav-cards svg {
+.nav-shortcuts .nav-cards.nav-list a { min-height: 62px; padding: 9px 13px; }
+.nav-shortcuts .nav-cards.nav-list a:first-child { border: 0; }
+.nav-shortcuts .nav-cards.nav-list svg {
   box-sizing: content-box;
-  padding: 8px;
+  padding: 7px;
   border-radius: 9px;
   background: color-mix(in srgb, var(--shortcut-accent) 9%, transparent);
 }
-.nav-shortcuts:is([data-section="work"],[data-section="travel"]) .nav-cards small { font-size: 13px; }
-.nav-shortcuts:is([data-section="work"],[data-section="travel"]) .nav-cards a:hover {
+.nav-shortcuts .nav-cards.nav-list small { font-size: 13px; }
+.nav-shortcuts .nav-cards.nav-list a:hover {
   background: color-mix(in srgb, var(--shortcut-accent) 6%, transparent);
 }
-.nav-shortcuts > button::after, .nav-entries a::after, :is([data-section="work"],[data-section="travel"]) .nav-cards a::after {
+.nav-shortcuts > button::after, .nav-entries a::after, .nav-cards.nav-list a::after {
   content: "→";
   color: var(--shortcut-accent);
   margin-left: auto;
@@ -5848,7 +5825,7 @@ body:not(.page-home) #wrapper.fade-in::before {
   #navPanel { padding-inline: 10px; }
   .nav-cards strong { letter-spacing: -.2px; }
   .nav-cards a { gap: 6px; padding-inline: 7px; font-size: 15px; }
-  .nav-cards img { width: 19px; height: 19px; }
+  .nav-cards img { width: 22px; height: 22px; }
 }
 /* Reduced motion keeps the scroll-away pill but swaps the slide for an
    instant show/hide. Must follow the 980px block so it wins the tie. */
@@ -6238,7 +6215,7 @@ body:not(.page-home) #wrapper.fade-in::before {
   flex: 1 1 auto;
   align-items: center;
   flex-wrap: nowrap;
-  gap: 0.55rem 0.75rem;
+  gap: 0.5rem;
   /* Keep rounded borders inside the scrollport when the sticky rail repaints.
      This space comes from the nav's padding, preserving its overall height. */
   padding: 0.25rem 0;
@@ -6271,16 +6248,6 @@ body:not(.page-home) #wrapper.fade-in::before {
 .travel-strip-arrow[hidden] { display: none; }
 @media screen and (max-width: 980px) {
   .travel-strip-arrow { display: none; }
-}
-
-.travel-jump-group a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 2.25rem;
-  padding: 0.35rem 0.65rem;
-  border: 1px solid rgba(0, 0, 0, 0.14);
-  border-radius: 999px;
-  white-space: nowrap;
 }
 
 /* Travel groups stay open and use a non-clickable city/country label. */
@@ -6336,12 +6303,6 @@ a.travel-jump-group__label {
 .travel-jump-group + .travel-jump-group {
   padding-left: 0.75rem;
   border-left: 1px solid rgba(0, 0, 0, 0.12);
-}
-
-.travel-section-nav > div {
-  display: flex;
-  gap: 0.5rem;
-  flex-wrap: nowrap;
 }
 
 .travel-section-nav a {
@@ -6412,14 +6373,9 @@ a.travel-jump-group__label {
     transition: background var(--motion-standard) ease;
   }
 
+  /* The dark rail keeps its colour when pinned. */
   .travel-section-nav.is-stuck {
-    background: rgba(25, 30, 35, 0.98);
-    border-bottom-color: rgba(255, 255, 255, 0.14);
     box-shadow: 0 0.3rem 0.8rem rgba(3, 14, 30, 0.22);
-  }
-
-  .travel-section-nav.is-stuck::after {
-    background: linear-gradient(90deg, rgba(25, 30, 35, 0), rgba(25, 30, 35, 0.98) 82%);
   }
 
   /* main.css's `#main > *` 2px pale top line showed over the dark rail. */
@@ -6458,13 +6414,6 @@ a.travel-jump-group__label {
       border-color var(--motion-standard) ease;
   }
 
-  .travel-section-nav--with-menu.is-stuck #navPanelToggle,
-  .travel-section-nav--with-menu.is-stuck #navPanelToggle.alt {
-    border-right-color: rgba(255, 255, 255, 0.16);
-    background: transparent;
-    color: #fff;
-  }
-
   .travel-section-nav--with-menu #navPanelToggle::before {
     margin-right: 0;
     font-size: 1rem;
@@ -6474,34 +6423,10 @@ a.travel-jump-group__label {
     display: none;
   }
 
-  .travel-section-nav > div,
-  .travel-jump-groups {
-    width: max-content;
-    flex: 0 0 auto;
-    flex-wrap: nowrap;
-    gap: 0.45rem;
-  }
-
   .travel-section-nav > .travel-jump-groups {
-    width: auto;
-    min-width: 0;
-    flex: 1 1 auto;
-    align-items: center;
+    gap: 0.45rem;
     align-self: stretch;
-    padding: 0.25rem 0;
-    overflow-x: auto;
-    overflow-y: hidden;
-    overscroll-behavior-inline: contain;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
   }
-
-  .travel-jump-group,
-  .travel-jump-group > div {
-    flex: 0 0 auto;
-    flex-wrap: nowrap;
-  }
-
   .travel-jump-group + .travel-jump-group {
     padding-left: 0.45rem;
   }
@@ -6518,32 +6443,9 @@ a.travel-jump-group__label {
       color var(--motion-standard) ease;
   }
 
-  .travel-section-nav a.is-active {
-    border-color: var(--color-brand-600);
-    background: var(--color-brand-600);
-    color: #fff;
-  }
-
-  .travel-section-nav.is-stuck .travel-jump-group__label,
-  .travel-section-nav.is-stuck a {
-    border-color: rgba(255, 255, 255, 0.28);
-    background: rgba(255, 255, 255, 0.06);
-    color: #fff;
-  }
-
-  .travel-section-nav.is-stuck a.is-active {
-    border-color: var(--color-brand-600);
-    background: var(--color-brand-600);
-    color: #fff;
-  }
-
   .travel-section-nav .travel-jump-group + .travel-jump-group {
     border-left-color: rgba(255, 255, 255, 0.18);
     transition: border-color var(--motion-standard) ease;
-  }
-
-  .travel-section-nav.is-stuck .travel-jump-group + .travel-jump-group {
-    border-left-color: rgba(255, 255, 255, 0.18);
   }
 }
 
@@ -11540,8 +11442,7 @@ html.place-card-open { overflow: hidden; overscroll-behavior: none; }
 .place-card .place-card__map--amap { --pin: #1a73e8; }
 .place-card .place-card__map > :lang(zh-Hans) { font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif; font-weight: 700; }
 @media (hover: hover) {
-  .place-card .place-card__close:hover { background: var(--color-brand-100); }
-  .place-card .place-card__map:hover { background: var(--color-brand-100); }
+  .place-card :is(.place-card__close, .place-card__map):hover { background: var(--color-brand-100); }
   .place-card .place-card__view:hover { background: var(--pressed); }
 }
 @media screen and (max-width: 736px) {
@@ -11569,25 +11470,23 @@ html.place-card-open { overflow: hidden; overscroll-behavior: none; }
 /* One phone gutter. Seoul, Silicon Valley, Europe, Perth, USA & Canada, Germany and Chengdu set
    their days in the theme's 2rem (29px) while the hero above uses 1.1rem (16px); Japan, Guangzhou
    and Australia already use 16px with inset 1px dividers, which every journal now shares. */
-@media screen and (max-width: 600px) {
-  .page-travel-journal #main > .guangzhou-day {
-    padding-left: 1.1rem;
-    padding-right: 1.1rem;
-    border-top: 0;
-    background: linear-gradient(#e5eaeb, #e5eaeb) center top / calc(100% - 2.2rem) 1px no-repeat;
-  }
+.page-travel-journal #main > .guangzhou-day {
+  border-top: 0;
+  background: linear-gradient(#e5eaeb, #e5eaeb) center top / calc(100% - var(--day-inset, 8rem)) 1px no-repeat;
 }
 
-@media screen and (min-width: 601px) {
+@media screen and (max-width: 600px) {
   .page-travel-journal #main > .guangzhou-day {
-    border-top: 0;
-    background: linear-gradient(#e5eaeb, #e5eaeb) center top / calc(100% - 8rem) 1px no-repeat;
+    --day-inset: 2.2rem;
+    padding-inline: 1.1rem;
   }
 }
 
 /* "View all N stops" uses the day-strip chip it sits under (1px teal border, sentence case,
    700) instead of the theme's black 2px uppercase capsule. */
 .page-travel-journal .travel-route__more {
+  align-items: center;
+  justify-content: center;
   height: auto;
   position: relative;
   min-height: 2.4rem;
@@ -11632,8 +11531,7 @@ html.place-card-open { overflow: hidden; overscroll-behavior: none; }
 /* The mark never parts from its price under a long pinyin subtitle (Chimelong Safari Park, 18 Nov 2026). */
 .page-travel-journal .travel-route__price:has(> .travel-route__klook) { white-space: nowrap; }
 /* docs/contracts/journals.md: phone route summary. */
-.travel-route-summary__stop { display: inline-block; max-width: 100%; }
-.travel-route-summary__sub { display: inline-block; max-width: 100%; }
+.travel-route-summary__stop, .travel-route-summary__sub { display: inline-block; max-width: 100%; }
 .travel-route-summary__dot { margin: 0 0.35em 0 0.1em; }
 
 /* Day strip: desktop chips cut mid-word at the strip edge get the right-edge fade phones have. */

@@ -1,5 +1,7 @@
 # Travel journal contracts
 
+- 19 Dec 2026. Keep the generic compact gallery selectors alongside the older Guangzhou selectors for the journal template. Share the inset day divider across breakpoints. Pinning the dark day strip adds a shadow and preserves the same background and active link.
+
 ## Journal details · 15 December 2026
 
 - A theme belongs to one trip. Start with the season and the photograph on that cover. For example, Perth uses sea green on sand with a breaking wave, while the later Australia visit uses copper and pale gold with the Twelve Apostles. Japan uses vermilion on ivory for autumn at Fuji. A return to Japan gets a new scene.

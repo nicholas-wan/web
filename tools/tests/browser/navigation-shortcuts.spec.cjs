@@ -127,7 +127,15 @@ test('phone sections preview in place before choosing a page or a demo', async (
   for (const [key,count] of [['projects',4],['personal',2],['travel',3],['work',3]]) {
     await panel.locator('.links a[href="'+key+'"]').tap();
     await expect(panel.locator('.nav-topic a')).toHaveAttribute('href',new RegExp('/'+key+'$'));
-    await expect(panel.locator('.nav-cards a')).toHaveCount(count);
+    const shortcuts = panel.locator('.nav-cards a');
+    await expect(shortcuts).toHaveCount(count);
+    const artwork = shortcuts.locator(key === 'work' || key === 'travel' ? 'svg[aria-hidden=true]' : 'img[alt=""]');
+    await expect(artwork).toHaveCount(count);
+    await expect.poll(() => artwork.evaluateAll(nodes => nodes.every(node => {
+      const bounds = node.getBoundingClientRect();
+      const loaded = node instanceof HTMLImageElement ? node.naturalWidth > 0 : node.getBBox().width > 0;
+      return loaded && bounds.width >= 22 && bounds.right <= node.nextElementSibling.getBoundingClientRect().left;
+    }))).toBe(true);
     await expect(page).toHaveURL(/\/index$/);
   }
   await panel.locator('.nav-cards a').nth(1).tap();

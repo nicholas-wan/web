@@ -1003,6 +1003,9 @@ test.describe('Phone project navigation', () => {
     await expect(page.locator('.app-phone:visible')).toHaveCount(4);
     await expect(page.locator('.mf-toggle[aria-expanded=false]')).toHaveCount(4);
     for (const card of await page.locator('.app-card').all()) {
+      const indicators = card.locator('.demo-status[aria-hidden=true] use');
+      await expect(indicators).toHaveAttribute('href', '#pj-status');
+      expect(await indicators.evaluate(icon => icon.getBBox().width)).toBeGreaterThan(50);
       const toggle = card.locator('.mf-toggle'), list = card.locator('.app-more ul');
       await expect(toggle).toContainText('3 screenshots');
       await expect(list).toBeHidden();

@@ -1,16 +1,25 @@
 /* Share of a demo on screen; 85% for the carousel to turn. */
 const pjVisible = (d, f = .85) => { const b = d.getBoundingClientRect(); return Math.max(0, Math.min(innerHeight, b.bottom) - Math.max(0,b.top)) / Math.min(b.height, innerHeight) >= f; };
-/* Each sample app boots within 500px of the viewport. */
+/* Inline demos start nearby. Fetched demos need more lead time and may retry. */
+function watchDemo(element, rootMargin, prepare) {
+	const observer = new IntersectionObserver(entries => {
+		if (entries.some(entry => entry.isIntersecting)) prepare();
+	}, {rootMargin});
+	observer.observe(element);
+	return observer;
+}
 function projectsDemo(selector, init) {
 	const root = document.querySelector(selector);
-	const boot = () => { if (!root.dataset.initialized) { root.dataset.initialized='1'; init(root); } };
+	const io = watchDemo(root, '500px', boot);
+	function boot() {
+		if (root.dataset.initialized) return;
+		io.disconnect();
+		root.dataset.initialized = '1';
+		init(root);
+	}
 	const card = root.closest('.app-card');
 	card.addEventListener('focusin', boot, {once:true});
 	card.addEventListener('click', boot, {once:true,capture:true});
-	const io = new IntersectionObserver(entries => entries.forEach(e => {
-		if (e.isIntersecting) { boot(); io.disconnect(); }
-	}), {rootMargin:'500px'});
-	io.observe(root);
 }
 const MO = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' '), WD = 'Sun Mon Tue Wed Thu Fri Sat'.split(' ');
 const pjStill = matchMedia('(prefers-reduced-motion: reduce)'), pjFocus = el => el && el.focus({ preventScroll: true });
@@ -759,10 +768,7 @@ document.querySelectorAll('.app-demo[data-module]').forEach(app => {
   });
   return pending;
  }
- const io = new IntersectionObserver(entries => {
-  if (entries.some(e => e.isIntersecting)) prepare();
- }, {rootMargin:'900px 0px'});
- io.observe(card);
+ const io = watchDemo(card, '900px 0px', prepare);
  tab.addEventListener('pointerenter',prepare,{once:true});
  tab.addEventListener('focus',prepare,{once:true});
  card.addEventListener('focusin',prepare);

@@ -32,10 +32,9 @@ function Get-FileSha256([string]$Path) {
 
 # Published CSS ships without comments (about a third of its gzip size, Nov 2026).
 # The sources keep them; /*! ... */ comments (the icon licence) are kept. Quoted
-# strings are matched first so a "/*" inside one is never treated as a comment.
+# strings and licences are protected while trimming source indentation and comments.
 function Remove-CssComments([string]$Css) {
-    $stripped = [regex]::Replace($Css, '("(?:\\.|[^"\\])*"|''(?:\\.|[^''\\])*'')|/\*(?!!)[\s\S]*?\*/', { param($m) $m.Groups[1].Value })
-    $stripped = [regex]::Replace($stripped, '(?m)^[ \t]+$', '')
+    $stripped = [regex]::Replace($Css, '(?ms)("(?:\\.|[^"\\])*"|''(?:\\.|[^''\\])*''|/\*!.*?\*/)|/\*.*?\*/|^[ \t]+', '$1')
     return ([regex]::Replace($stripped, '(\r?\n){3,}', "`n`n")).Trim() + "`n"
 }
 
