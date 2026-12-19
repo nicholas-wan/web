@@ -409,6 +409,8 @@
       route.querySelectorAll('i').forEach(function (a) { var n = a.nextElementSibling; a.classList.toggle('is-line-end', !!n && n.offsetTop > a.offsetTop + a.offsetHeight); });
     };
 
+    // Toggling the pinned map reflows the story without a window resize.
+    document.getElementById('main').addEventListener('journal-layout', updateDesktopWrap);
     requestAnimationFrame(updateDesktopWrap);
     // WebKit fires resize before the media query flips, so a turned phone kept an expanded
     // route's list hidden at desktop width (full review, 18 Nov 2026).

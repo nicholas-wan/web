@@ -7,6 +7,10 @@ const root = path.resolve(__dirname, '../..');
 const index = JSON.parse(fs.readFileSync(path.join(root, 'dist/assets/data/photo-index.json'), 'utf8'));
 const reviews = JSON.parse(fs.readFileSync(path.join(root, 'journals/explore-covers.json'), 'utf8'));
 
+// Use the same shared HTML helper as the built page. The theme's DOM
+// setup exits early because this fixture only supplies search elements.
+const shell = fs.readFileSync(path.join(root, 'dist/assets/js/main.js'), 'utf8');
+
 function setup(saved = {}) {
   const node = () => ({ value: '', hidden: false, innerHTML: '', textContent: '', dataset: {},
     addEventListener() {}, querySelector() { return node(); }, querySelectorAll() { return []; },
@@ -21,7 +25,7 @@ function setup(saved = {}) {
     URLSearchParams, location: { search: '', pathname: '/travel', hash: '' }, history: { replaceState() {} } };
   let source = fs.readFileSync(path.join(root, 'assets/js/photo-search.js'), 'utf8');
   source = source.replace('\tvar initial =', '\tglobalThis.api = { prepare, search, tokens, highlight, completeTag, sampleExplore: exploreMore, exploreMore: () => saveExplore(exploreMore()), recent, run, tripLabel, getExplore: () => explore, getTags: () => tags }; return;\n\tvar initial =');
-  vm.runInNewContext(source, context);
+  vm.runInNewContext(shell + '\n' + source, context);
   context.api.prepare(structuredClone(index));
   return { ...context.api, input, status: nodes['photo-search-status'], saved };
 }
@@ -155,6 +159,7 @@ test('diacritics, CJK, photo links and numeric highlights retain their meaning',
   assert.ok(api.search(api.tokens('düsseldorf'))[0].length);
   assert.ok(api.search(api.tokens('京都'))[0].length);
   assert.equal(api.highlight('A & B <3>', ['3']), 'A &#38; B &#60;<mark>3</mark>&#62;');
+  assert.equal(api.highlight('"Kyoto" & <Tokyo>', ['kyoto']), '&#34;<mark>Kyoto</mark>&#34; &#38; &#60;Tokyo&#62;');
   assert.equal(api.tripLabel('travel_2023_usacanada'), 'USA & Canada · 2023');
 });
 

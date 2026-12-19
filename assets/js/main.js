@@ -1,3 +1,6 @@
+// Shared by photo search, place cards, the journal map and project demos.
+// For text and double-quoted attributes in HTML templates.
+const escapeHtml = value => String(value).replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');
 
 (function() {
 	'use strict';

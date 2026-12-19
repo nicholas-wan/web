@@ -374,6 +374,9 @@ test('return-to-top steps off the footer band, whose tabs show below 981px with 
   await page.goto('/index');
   const top = page.locator('#return-to-top');
   await page.evaluate(() => scrollTo(0, 320));
+  // The button starts hidden. Wait for the shared scroll frame to record
+  // the downward swipe before reversing direction on a busy browser.
+  await expect(page.locator('#navPanelToggle')).toHaveClass(/is-scrolled-away/);
   await expect(top).toBeHidden();
   await page.evaluate(() => scrollTo(0, 200));
   await expect(top).toHaveClass(/is-visible/);

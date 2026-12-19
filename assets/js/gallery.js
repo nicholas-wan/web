@@ -197,6 +197,19 @@
   var viewerScript = null;
   var viewerQueue = [];
   var waiting = null;
+  var cardTap = null;
+  // The next gesture supersedes a pending open, including a photo link whose
+  // tile has landed but whose viewer is still loading. Leave the download alone.
+  var cancelPendingOpen = function () {
+    waiting = null;
+    if (cardTap) {
+      cardTap.place.stop.classList.remove('is-loading');
+      cardTap = null;
+    }
+  };
+  ['pointerdown', 'touchstart', 'wheel', 'keydown', 'hashchange', 'pagehide'].forEach(function (name) {
+    window.addEventListener(name, cancelPendingOpen, { capture: true, passive: true });
+  });
   var withViewer = function (then) {
     if (viewer) { if (then) then(); return; }
     if (then) viewerQueue.push(then);
@@ -208,13 +221,13 @@
       viewerScript.remove();
       viewerScript = null;
       viewerQueue = [];
-      waiting = null;
-      if (cardTap) { cardTap.place.stop.classList.remove('is-loading'); cardTap = null; }
+      cancelPendingOpen();
     };
     viewerScript.onload = function () {
       viewer = window.galleryViewer({
         galleryMedia: galleryMedia,
         mediaSections: mediaSections,
+        sectionName: sectionName,
         isJournal: isJournal,
         reducedMotion: reducedMotion,
         playQuietly: playQuietly,
@@ -233,6 +246,7 @@
     document.head.appendChild(viewerScript);
   };
   var openViewer = function (index, trigger, onClose) {
+    cancelPendingOpen();
     if (viewer) return viewer.open(index, trigger, onClose);
     waiting = { index: index, trigger: trigger, onClose: onClose, at: Date.now() };
     withViewer(function () {
@@ -259,6 +273,15 @@
   /* Route stops open their photos (18 Nov 2026, a visitor's request), on every journal; which
      photos a stop owns is worked out at placeKey below. A stop with photos or a price opens its
      place card; the others stay plain text. */
+  // A map pin, its filter and its photos share the same route stop. Keep
+  // the original name for map data even when a tab shows a translation.
+  var mapPlaces = new WeakMap();
+  var sectionName = function (heading, short) {
+    if (!heading) return '';
+    var title = heading.textContent.trim().replace(/^#\d+\s*-\s*/, '');
+    var day = /^Day\s+\d+/i.exec(title);
+    return day ? day[0] : (short && heading.dataset.navLabel) || title;
+  };
   var placeGroups = [];
   var placeOf = [];
   var stillOf = function (media) {
@@ -283,7 +306,6 @@
     if (document.readyState === 'complete') loadCard();
     else window.addEventListener('load', function () { loadCard(); }, { once: true });
   }, { rootMargin: '600px 0px' }) : null;
-  var cardTap = null;
   var cardScript = null;
   /* Only the latest tap waiting for the script runs, and only while its stop is still on screen,
      it is under eight seconds old and the lightbox has not opened meanwhile (even if it has
@@ -303,8 +325,8 @@
     else if (tap.place.own.length) openPhotos(tap.place);
   };
   var loadCard = function (place) {
+    if (place) cancelPendingOpen();
     if (cardApi) return place && cardApi.open(place);
-    if (cardTap) cardTap.place.stop.classList.remove('is-loading');
     if (place) { cardTap = { place: place, at: Date.now(), shows: viewerShows() }; place.stop.classList.add('is-loading'); }
     withViewer(startCard);
     if (cardScript) return;
@@ -322,6 +344,7 @@
     cardApi = window.travelPlaceCard({
       stillOf: stillOf,
       photoCount: photoCount,
+      sectionName: sectionName,
       openPhotos: openPhotos,
       focusTarget: focusTarget,
       claimEntry: viewer.claimEntry,
@@ -415,11 +438,17 @@
     stop.addEventListener('keydown', function (event) { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open(); } });
     if (!own.length) return;
     var first = own[0];
+    var preview = { name: place.name, count: own.length, src: first.dataset.thumb || stillOf(first) };
+    mapPlaces.set(stop, preview);
     /* Tabs and the viewer name a Japanese stop by its English subtitle, as its captions do; a
        Chinese stop keeps its name, because its subtitle is pinyin (19 Dec 2026). */
     var group = { name: place.lang == 'ja' && place.sub || place.name, own: own, heading: heading, stop: stop };
     placeGroups.push(group);
-    own.forEach(function (media) { var index = galleryMedia.indexOf(media); if (!placeOf[index]) placeOf[index] = group; });
+    own.forEach(function (media) {
+      placeOf[galleryMedia.indexOf(media)] = group;
+      var tile = media.closest('.brick');
+      if (tile) mapPlaces.set(tile, preview);
+    });
     var thumb = document.createElement('img');
     thumb.className = 'travel-route__thumb';
     thumb.alt = '';
@@ -427,9 +456,9 @@
     thumb.decoding = 'async';
     // A route-only crop can avoid downloading a distant video poster for a tiny square.
     if (routePreview) {
-      thumb.dataset.preview = first.dataset.thumb || stillOf(first);
+      thumb.dataset.preview = preview.src;
       routePreview.observe(thumb);
-    } else thumb.src = first.dataset.thumb || stillOf(first);
+    } else thumb.src = preview.src;
     stop.appendChild(thumb);
     stop.classList.add('has-photos');
   });
@@ -552,7 +581,7 @@
        keeps the whole journal. The place chips sit in their own row after All, which phones
        scroll while All stays put (at 320px a scrolled row hid it; 18 Nov 2026 review). */
     var places = placeGroups.map(function (group) {
-      return { name: group.name, tiles: group.own.filter(function (media) { return gallery.contains(media); }).map(function (media) { return media.closest('.brick'); }) };
+      return { name: group.name, stop: group.stop, tiles: group.own.filter(function (media) { return gallery.contains(media); }).map(function (media) { return media.closest('.brick'); }) };
     }).filter(function (place) { return place.tiles.length; });
     if (places.length > 1) {
       var allTiles = tiles;
@@ -565,6 +594,7 @@
       [{ name: 'All', tiles: allTiles }].concat(places).forEach(function (place, index) {
         var chip = document.createElement('button');
         var count = document.createElement('span');
+        if (index) mapPlaces.set(chip, mapPlaces.get(place.stop));
         chip.type = 'button';
         chip.className = 'journal-place-filter__chip';
         chip.setAttribute('aria-pressed', String(!index));
@@ -609,6 +639,9 @@
   /* #photo=<path under images/travel, no extension>: travel-nav.js lands
      the tile, then opens it here. Match authored paths, not currentSrc. */
   window.travelGallery = {
+    placeFor: function (element) { return mapPlaces.get(element); },
+    sectionName: sectionName,
+    photoCount: photoCount,
     find: function (id) {
       try { id = decodeURIComponent(id); } catch (error) { return null; }
       /* Photo ids drop the extension, animation ids keep `.mp4` (a still and
@@ -628,7 +661,7 @@
       openViewer(galleryMedia.indexOf(media), media.closest('.content') || media, onClose);
     },
     close: function () {
-      waiting = null;
+      cancelPendingOpen();
       return viewer ? viewer.close() : false;
     }
   };

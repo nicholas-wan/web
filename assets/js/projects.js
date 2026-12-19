@@ -32,7 +32,6 @@ const mm = (m) => String(m % 60).padStart(2, '0');
 const ck = (m) => `${Math.floor(m / 60) % 12 || 12}${m % 60 ? `:${mm(m)}` : ''}${ap(m)}`;
 const span = (s, e) => (e - s === 60 ? ck(s) : `${ck(s)}–${ck(e)}`);
 const slots = (n) => `${n} slot${n === 1 ? '' : 's'}`;
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const tag = (n) => `<span class="sq-at">${n}</span>`;
 const free = (b) => b.cap - b.ppl.length;
 const named = (b) => b.ppl.filter(Boolean);
@@ -57,17 +56,33 @@ function pDate(t) {
 const pCourt = (t) => { const m = t.match(new RegExp(COURT)); return m ? String(NUM[m[1]] || +m[1]) : null; };
 function pTime(t) {
 	t = t.replace(new RegExp(COURT, 'g'), ' ').replace(new RegExp(`\\b\\d{1,2}(?:st|nd|rd|th)?\\s+${MW}`, 'g'), ' ');
-	const H = (h, mi, a) => (a ? (h % 12) + (a === 'pm' ? 12 : 0) : +h) * 60 + (+mi || 0);
-	let m = t.match(/\b(\d{1,2})(?:[:.](\d{2}))?\s*([ap]m)?\s*(?:-|–|to)\s*(\d{1,2})(?:[:.](\d{2}))?\s*([ap]m)\b/);
-	if (m) {
-		/* The bot's rule: a range runs at most 6 hours, past midnight if the end is
-		   earlier. A start without am/pm takes the end's, else the other half. */
-		const e = H(m[4], m[5], m[6]), len = (s) => (e - s + 1440) % 1440 || 1440;
-		const s = [m[3] || m[6], m[6] === 'pm' ? 'am' : 'pm'].map((a) => H(m[1], m[2], a)).find((s, i) => len(s) <= 360 && (!i || !m[3]));
+	// Parse first, then infer a missing am/pm in a range such as 8-9:30pm.
+	// A stated 24-hour time must never borrow a meridiem from the other end.
+	function clock(value, inherited) {
+		const m = value.match(/^(\d{1,2})(?:[:.]?(\d{2}))?\s*([ap]m)?$/);
+		if (!m) return NaN;
+		const h = +m[1], minutes = +(m[2] || 0);
+		const suffix = m[3] || (h >= 1 && h <= 12 && inherited);
+		if (minutes > 59 || h > 23 || (suffix && (h < 1 || h > 12))) return NaN;
+		return (suffix ? h % 12 + (suffix === 'pm' ? 12 : 0) : h) * 60 + minutes;
+	}
+	const range = t.match(/\b(\d{1,2}(?:[:.]?\d{2})?(?:\s*[ap]m)?)\s*(?:-|–|to)\s*(\d{1,2}(?:[:.]?\d{2})?(?:\s*[ap]m)?)\b/);
+	if (range) {
+		const [, start, end] = range;
+		const suffix = end.match(/[ap]m$/)?.[0];
+		const e = clock(end);
+		const choices = suffix ? [suffix, suffix === 'pm' ? 'am' : 'pm'] : [null];
+		const s = choices.map(a => clock(start, a)).find(value => {
+			const duration = (e - value + 1440) % 1440;
+			return duration > 0 && duration <= 360;
+		});
 		return s == null ? false : { s, e };
 	}
-	if ((m = t.match(/\b(\d{1,2})(?:[:.](\d{2}))?\s*([ap]m)\b/))) return { s: H(m[1], m[2], m[3]) };
-	if ((m = t.match(/\b([01]?\d|2[0-3])[:.]?([0-5]\d)\b/))) return { s: H(m[1], m[2]) };
+	const single = t.match(/\b(?:\d{1,2}(?:[:.]?\d{2})?\s*[ap]m|\d{1,2}[:.]?\d{2})\b/);
+	if (single) {
+		const s = clock(single[0]);
+		return Number.isFinite(s) ? { s } : false;
+	}
 	return null;
 }
 function draft(text) {
@@ -75,7 +90,7 @@ function draft(text) {
 	if (!intent(t)) return null;
 	const T = pTime(t), tm = T || {}, o = pDate(t);
 	return { src: text, o: o === false ? null : o, c: pCourt(t), s: tm.s ?? null, e: tm.e ?? null, ch: {},
-		is: [o === false && 'That date does not exist.', T === false && 'That time range is invalid or longer than 6 hours.'].filter(Boolean) };
+		is: [o === false && 'That date does not exist.', T === false && 'Check the time. Bookings can last up to 6 hours.'].filter(Boolean) };
 }
 
 function card(d) {
@@ -83,9 +98,9 @@ function card(d) {
 	const ask = '❓ Need your input';
 	const L = ['🎾 <b>Confirm this squash booking</b>', '',
 		`Date: ${d.o == null ? ask : `<b>${cd(d.o)} ${dt(d.o).getUTCFullYear()}</b>`}`,
-		`Court: ${d.c == null ? ask : `<b>Court ${esc(d.c)}</b>`}`,
+		`Court: ${d.c == null ? ask : `<b>Court ${escapeHtml(d.c)}</b>`}`,
 		`Time: ${d.s == null ? ask : `<b>${ck(d.s)}–${d.e == null ? `${ck(d.s + 60)} (1 hour)` : ck(d.e)}</b>`}`,
-		'', `From: <code>${esc(d.src)}</code>`];
+		'', `From: <code>${escapeHtml(d.src)}</code>`];
 	if (d.is.length) L.push('', `⚠️ ${d.is.join(' ')}`);
 	let kb = [];
 	if (f) {
@@ -207,7 +222,7 @@ function init(root) {
 	}
 	function sync(quiet) {
 		const rows = ['📌 <b>Courts</b>', ''].concat(sorted().map((b) =>
-			`${b.o > 1 ? sd(b.o) : b.o ? 'Tomorrow' : 'Today'} · ${span(b.s, b.e)} · C${esc(b.c)} · ${free(b) ? `<b>${slots(free(b))}</b>` : 'full'}`));
+			`${b.o > 1 ? sd(b.o) : b.o ? 'Tomorrow' : 'Today'} · ${span(b.s, b.e)} · C${escapeHtml(b.c)} · ${free(b) ? `<b>${slots(free(b))}</b>` : 'full'}`));
 		const board = rows.join(' ').replace(/<[^>]+>/g, '').replace('  ', ' ');
 		if (board !== S.board) {
 			S.board = board;
@@ -222,7 +237,7 @@ function init(root) {
 			else S.bd = post({ html: rows, time: '9:15', kb: [[{ t: '🎾 Courts', a: 'c' }]], on: (a, m, key) => openMini('courts', key) }, quiet);
 		}
 		const next = sorted().find((b) => free(b) > 0 && (b.o || b.s > NOW));
-		const html = next && [`🙋 <b>${slots(free(next))} left on Court ${esc(next.c)}</b>`,
+		const html = next && [`🙋 <b>${slots(free(next))} left on Court ${escapeHtml(next.c)}</b>`,
 			`${next.o > 1 ? `In ${next.o} days` : next.o ? 'Tomorrow' : 'Today'} · ${sd(next.o)} · ${span(next.s, next.e)}`,
 			`Playing: ${named(next).map(tag).join(', ')}`];
 		if (S.av && S.av.court === next) return S.av.html.join() === html.join() || edit(S.av, { html });
@@ -269,7 +284,7 @@ function init(root) {
 		const err = d.o < 0 || (!d.o && d.s <= NOW) ? 'That booking time has already passed. Change the date or time.'
 			: d.s < 420 ? 'Courts open at 7am. Choose a later start time.'
 				: d.s > 1260 ? 'The last slot starts at 9pm. Choose an earlier start time.'
-						: e > 1320 ? 'Courts close at 10pm. Choose an earlier finish time.' : '';
+						: e <= d.s || e > 1320 ? 'Courts close at 10pm. Choose an earlier finish time.' : '';
 		if (err) { d.is = [err]; return edit(m, card(d)); }
 		const b = { c: d.c, o: d.o, s: d.s, e, cap: 3, ppl: ['Nicholas', U] };
 		S.courts.push(b);
@@ -306,7 +321,7 @@ function init(root) {
 	function say(text, chip) {
 		text = text.trim();
 		if (!text) return;
-		const mine = post({ me: 1, html: [esc(text)] });
+		const mine = post({ me: 1, html: [escapeHtml(text)] });
 		const f = !chip && S.draft && S.pending;
 		input.value = '';
 		sendState();
@@ -347,10 +362,10 @@ function init(root) {
 		const status = mine ? `<em>You’re in</em> · ${room ? room + ' left' : 'full'}` : room ? slots(room) + ' left' : 'No slots left';
 		const pips = `<span class="sq-pips" aria-hidden="true">${'<i></i>'.repeat(b.ppl.length)}${'<i class="free"></i>'.repeat(room)}</span>`;
 		const action = mine || room ? `<button type="button" data-mj="${i}" class="${mine ? 'is-out' : ''}">${mine ? 'Leave' : 'Join'}</button>` : '<i>Full</i>';
-		return `<div class="sq-mr">${tile}<span><b>${span(b.s, b.e)} · Court ${esc(b.c)}</b><span class="sq-seats">${pips}${status}</span><span class="sq-names">${users}${named(b).join(', ')}${guests ? ' + ' + guests : ''}</span></span>${action}</div>`;
+		return `<div class="sq-mr">${tile}<span><b>${span(b.s, b.e)} · Court ${escapeHtml(b.c)}</b><span class="sq-seats">${pips}${status}</span><span class="sq-names">${users}${named(b).join(', ')}${guests ? ' + ' + guests : ''}</span></span>${action}</div>`;
 	}
 	function confirmation({ court: b, undo }) {
-		return `<div class="sq-msec sq-mr sq-confirm" role="status">${icon('M5 12l4 4L19 6')}<span><b>${b.ppl.includes(U) ? 'You are in.' : 'You are out. Your slot is free again.'}</b>Court ${esc(b.c)} · ${sd(b.o)} · ${span(b.s, b.e)}</span>${undo ? '<button type="button" data-mu>↩ Undo</button>' : ''}<button type="button" aria-label="Dismiss confirmation" data-md>×</button></div>`;
+		return `<div class="sq-msec sq-mr sq-confirm" role="status">${icon('M5 12l4 4L19 6')}<span><b>${b.ppl.includes(U) ? 'You are in.' : 'You are out. Your slot is free again.'}</b>Court ${escapeHtml(b.c)} · ${sd(b.o)} · ${span(b.s, b.e)}</span>${undo ? '<button type="button" data-mu>↩ Undo</button>' : ''}<button type="button" aria-label="Dismiss confirmation" data-md>×</button></div>`;
 	}
 	function openMini(kind, opener, again) {
 		if (opener) miniOpener = opener;
@@ -712,7 +727,9 @@ projectsDemo('.app-demo--nag', setup);
 document.querySelectorAll('.app-demo[data-module]').forEach(app => {
  const card = app.closest('.app-card'), tab = document.getElementById('tab-' + card.id);
  const panel = app.querySelector('.f-scroll');
- let pending, styles;
+ let pending, styles, generation = 0;
+ // A reset while the module is in flight supersedes earlier clicks.
+ app.addEventListener('demo:reset', () => { generation++; });
  function stylesheet() {
   if (!app.dataset.style) return;
   return styles ||= new Promise((resolve,reject) => {
@@ -752,7 +769,10 @@ document.querySelectorAll('.app-demo[data-module]').forEach(app => {
  card.addEventListener('click',e => {
   if (app.dataset.initialized) return;
   const action = e.target.closest('.pj-try,.f-tab,[data-act="eye"]');
-  prepare().then(() => { if (action && app.dataset.initialized && !card.hidden) action.click(); });
+  const queued = generation;
+  prepare().then(() => {
+   if (action && queued === generation && app.dataset.initialized && !card.hidden && !card.inert) action.click();
+  });
   if (action) e.stopPropagation();
  },true);
  if (location.hash === '#' + card.id) prepare();
@@ -777,7 +797,12 @@ if (!rail) return;
 const play = document.querySelector('.pj-play'), tabs = [...rail.children], wide = matchMedia('(min-width: 981px)'), still = pjStill;
 tabs.forEach(t => t.querySelector('span').dataset.name=t.textContent);
 const cards = tabs.map(t => document.getElementById(t.getAttribute('aria-controls')));
-const at = () => cards.findIndex(c => '#' + c.id === location.hash);
+// A gallery bookmark belongs to its parent project, including on desktop
+// where the other three cards are hidden.
+const at = () => {
+	const target = document.getElementById(location.hash.slice(1));
+	return cards.indexOf(target?.closest('.app-card'));
+};
 let cur = Math.max(0, at()), stopped = at() >= 0;
 function show(i, focus) {
 	const turn = i !== cur && !still.matches;
@@ -820,7 +845,15 @@ rail.addEventListener('animationend', e => { if (!auto || e.animationName !== 'p
 addEventListener('scroll', hold);
 rail.addEventListener('click', e => { const t = e.target.closest('[role=tab]'); if (t) { quit(); show(tabs.indexOf(t)); } });
 rail.addEventListener('keydown', e => { const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: 3, ArrowUp: 3, Home: 4 - cur, End: 3 - cur || 4 }[e.key]; if (d) { e.preventDefault(); quit(); show((cur + d) % 4, 1); } });
-addEventListener('hashchange', () => { const i = at(); if (i >= 0) { quit(); show(i); if (wide.matches) scrollTo(0, 0); } });
+addEventListener('hashchange', () => {
+	const i = at();
+	if (i < 0) return;
+	quit();
+	show(i);
+	const heading = cards[i].querySelector('.app-more h3');
+	if (location.hash === '#' + heading.id) heading.scrollIntoView({ block:'start' });
+	else if (wide.matches) scrollTo(0, 0);
+});
 const start = () => {
 	play.hidden = !wide.matches || still.matches;
 	rotate(!play.hidden && !stopped);
@@ -901,6 +934,9 @@ document.querySelectorAll('.app-more').forEach(s => {
 		ul.hidden = pjNarrow.matches && !open;
 	}
 	toggle.onclick = () => { open = !open; render(); };
+	addEventListener('hashchange', () => {
+		if (location.hash === '#' + h.id) { open = true; render(); }
+	});
 	function layout() {
 		h.replaceChildren(pjNarrow.matches ? toggle : title);
 		render();

@@ -2,14 +2,13 @@
    sheet on phones and a centred card on desktop with the stop's photos, price, hours and map
    links. gallery.js keeps the history entry and the lightbox, passed in as hooks. */
 window.travelPlaceCard = function (hooks) {
-  var escapeText = function (text) { return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'); };
   /* One or two photos fill the card's width, so they take the 800w file. */
   var largeOf = function (media) {
     var wide = /(\S+)\s+800w/.exec(media.getAttribute('srcset') || '');
     return wide ? wide[1] : hooks.stillOf(media);
   };
   /* "10 am" and "4:30 pm" never break across lines. */
-  var factText = function (text) { return escapeText(text).replace(/(\d) ([ap]m)\b/g, '$1&nbsp;$2'); };
+  var factText = function (text) { return escapeHtml(text).replace(/(\d) ([ap]m)\b/g, '$1&nbsp;$2'); };
   var card = null;
   var cardPlace = null;
   var cardDown = null;
@@ -87,7 +86,7 @@ window.travelPlaceCard = function (hooks) {
     var photos = hooks.photoCount(own.length);
     var shown = own.slice(0, 4);
     /* "Day 2" on day journals; a chapter journal (Japan, Australia, Seoul) names its chapter's pill instead. */
-    var h = place.day, ht = h ? h.textContent.trim() : '', day = h ? (/^Day\s+\d+/i.exec(ht) || [h.dataset.navLabel || ht.replace(/^#\d+\s*-\s*/, '')])[0] : '';
+    var day = hooks.sectionName(place.day, true);
     var map = function (url, query, label, extra) {
       return '<a class="place-card__map' + extra + '" href="' + url + encodeURIComponent(query) + '" target="_blank" rel="noopener">' + label + '</a>';
     };
@@ -96,14 +95,14 @@ window.travelPlaceCard = function (hooks) {
        owner's decisions. Up to four thumbnails, "+N" on the last when there are more. */
     sheet.innerHTML = '<span class="place-card__handle" aria-hidden="true"></span>' +
       '<button class="place-card__close" type="button" data-card="close" aria-label="Close place card">&times;</button>' +
-      '<p class="place-card__eyebrow">' + (day ? escapeText(day) + ' &middot; ' : '') + 'Stop ' + place.at + '</p>' +
-      '<p class="place-card__title" id="place-card-title"' + (place.lang ? ' lang="' + place.lang + '"' : '') + '>' + escapeText(place.name) + '</p>' +
+      '<p class="place-card__eyebrow">' + (day ? escapeHtml(day) + ' &middot; ' : '') + 'Stop ' + place.at + '</p>' +
+      '<p class="place-card__title" id="place-card-title"' + (place.lang ? ' lang="' + place.lang + '"' : '') + '>' + escapeHtml(place.name) + '</p>' +
       /* The price ends the subtitle's line at the right, as the route list writes it. */
-      (place.sub || place.price ? '<p class="place-card__meta"><span' + (place.zh && place.zh === place.sub ? ' lang="zh-Hans">' : '>') + escapeText(place.sub || '') + '</span>' +
+      (place.sub || place.price ? '<p class="place-card__meta"><span' + (place.zh && place.zh === place.sub ? ' lang="zh-Hans">' : '>') + escapeHtml(place.sub || '') + '</span>' +
         (place.price ? '<span class="place-card__price">' + (place.klook ? '<span class="' + place.klook + '"></span>' : '') + factText(place.price) + '</span>' : '') + '</p>' : '') +
       (own.length ? '<button class="place-card__photos' + (shown.length === 1 ? ' is-single' : shown.length === 2 ? ' is-pair' : '') +
         '" type="button" data-card="view" aria-label="View ' + photos + '" style="--cells: ' + shown.length + '">' + shown.map(function (media, i) {
-          return '<img alt="" decoding="async" data-at="' + i + '" src="' + escapeText(shown.length > 2 ? hooks.stillOf(media) : largeOf(media)) + '">';
+          return '<img alt="" decoding="async" data-at="' + i + '" src="' + escapeHtml(shown.length > 2 ? hooks.stillOf(media) : largeOf(media)) + '">';
         }).join('') + (own.length > shown.length ? '<span class="place-card__more" data-at="' + (shown.length - 1) + '">+' + (own.length - shown.length) + '</span>' : '') + '</button>' : '') +
       /* Hours may list sessions split by "|", one a line. */
       (place.hours ? '<dl class="place-card__facts"><dt>Hours</dt><dd>' + place.hours.split('|').map(factText).join('<br>') + '</dd></dl>' : '') +

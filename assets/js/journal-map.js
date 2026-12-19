@@ -26,7 +26,9 @@
   var data = null, days = [], P = {}, headings = [], sections = [], strip = null;
   var wrap = null, aside = null, toggleBtn = null, map = null, ready = false, building = false, libAsked = false;
   var shown = -2, shownView = -2, pinSet = null, extras = [], timer = 0, held = false, heldAt = -2, ticking = false, token = 0;
-  var aliases = [], resizeTimer = 0, fitted = null, lastFrom = null, hidden = false, failed = false;
+  var gallery = window.travelGallery;
+  if (!gallery) return;
+  var resizeTimer = 0, fitted = null, lastFrom = null, hidden = false, failed = false;
   var all = { drive: [], walk: [], ride: [], flight: [] }, areas = [], segs = {}, pend = null, seenIdx = -9, seenAt = 0, fitH = 0;
 
   // ---- Geometry: points are [lat, lon] --------------------------------------
@@ -70,7 +72,6 @@
     });
     return { type: 'FeatureCollection', features: feats };
   }
-  function esc(text) { return String(text).replace(/[&<>"]/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
 
   // ---- The basemap, recoloured to the journal's palette -----------------------
   function recolour() {
@@ -179,7 +180,7 @@
         el.className = 'map-pin' + (quiet ? ' map-pin--quiet' : '') + (canPick ? ' map-pin--pick' : '') + (left ? ' is-left' : '');
         el.innerHTML = '<svg viewBox="0 0 27 43" width="27" height="43" aria-hidden="true"><path d="M13.500 0C6 0 0 6 0 13.400c0 10 13.500 29.600 13.500 29.600S27 23.400 27 13.400C27 6 21 0 13.500 0z" fill="' + P.pin + '" stroke="' + P.pinLine + '" stroke-width="1"/></svg>' +
           '<b class="map-pin__n' + (g.items.length > 1 ? ' is-many' : '') + '">' + numbers(g.items) + '</b><span class="map-pin__label" style="max-width:' + Math.max(90, left ? roomLeft : roomRight) + 'px">' +
-          g.items.map(function (x) { return '<span class="map-pin__name">' + esc(x.s.name) + (x.s.zh ? ' <i>' + esc(x.s.zh) + '</i>' : '') + '</span>'; }).join('') + '</span>';
+          g.items.map(function (x) { return '<span class="map-pin__name">' + escapeHtml(x.s.name) + (x.s.zh ? ' <i>' + escapeHtml(x.s.zh) + '</i>' : '') + '</span>'; }).join('') + '</span>';
         el.dataset.names = names.join('|');
         if (canPick) el.addEventListener('click', function (e) { e.stopPropagation(); pick(g.items.map(function (x) { return x.s; })); });
         made.push(new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(ll(g.items[0].s.at)).addTo(map));
@@ -233,21 +234,8 @@
       wrap.appendChild(s);
     });
   }
-  // travel-nav.js decides whether a long route folds by measuring its box, and
-  // only measures again when the window's width changes (updateDesktopWrap).
-  // The story column changes width without that, so the same measurement is
-  // repeated here; keep the two in step.
-  function nudge() {
-    Array.prototype.forEach.call(main.querySelectorAll('.is-truncated'), function (group) {
-      var route = group.querySelector('.guangzhou-route');
-      if (!route) return;
-      var stops = stopsIn(route);
-      group.classList.remove('is-desktop-wrapped');
-      var firstMiddle = stops.length ? stops[0].offsetTop + stops[0].offsetHeight / 2 : 0;
-      group.classList.toggle('is-desktop-wrapped', Array.prototype.some.call(stops, function (stop) { return stop.offsetTop > firstMiddle; }));
-      Array.prototype.forEach.call(route.querySelectorAll('i'), function (a) { var n = a.nextElementSibling; a.classList.toggle('is-line-end', !!n && n.offsetTop > a.offsetTop + a.offsetHeight); });
-    });
-  }
+  // Only the story column resized. Use the same layout pass as a window resize.
+  function refreshRoutes() { main.dispatchEvent(new Event('journal-layout')); }
   // Showing or hiding the map reflows every gallery; keep the reader on the
   // same day heading, and check again once the photos have settled.
   function keeping(change) {
@@ -275,7 +263,7 @@
     aside.style.gridRow = '1 / span ' + sections.length;
     ['route', 'hot', 'card', 'label', 'pin', 'land'].forEach(function (k) { wrap.style.setProperty('--map-' + k, P[k]); });
     aside.innerHTML = '<div class="journal-map__panel"><div class="journal-map__canvas"></div><div class="journal-map__card"></div>' +
-      (data.seal ? '<span class="journal-map__seal" aria-hidden="true">' + esc(data.seal) + '</span>' : '') +
+      (data.seal ? '<span class="journal-map__seal" aria-hidden="true">' + escapeHtml(data.seal) + '</span>' : '') +
       '<div class="journal-map__leg" hidden></div><button type="button" class="journal-map__reset" hidden>Back to route</button>' +
       '<button type="button" class="journal-map__trip" hidden>Whole trip</button>' +
       '<div class="journal-map__zoom"><button type="button" aria-label="Zoom in">+</button><button type="button" aria-label="Zoom out">&minus;</button></div>' +
@@ -300,17 +288,14 @@
     // then it zooms the map until the pointer leaves it.
     panel().addEventListener('pointerleave', function () { if (map) map.scrollZoom.disable(); });
   }
-  // Number the route stops as the pins are numbered, and note the other titles
-  // a stop's photos carry (data-photos).
+  // Number the route stops as the pins are numbered.
   function numberStops(on) {
     sections.forEach(function (s, i) {
-      var names = days[i].stops.map(function (x) { return x.name; }), also = {};
+      var names = days[i].stops.map(function (x) { return x.name; });
       Array.prototype.forEach.call(stopsIn(s), function (stop) {
         var name = nameOf(stop), n = names.indexOf(name), tag = stop.querySelector('span') || stop;
         if (on && n >= 0) tag.setAttribute('data-pin', n + 1); else tag.removeAttribute('data-pin');
-        (stop.getAttribute('data-photos') || '').split('|').forEach(function (t) { if (t.trim()) also[t.trim()] = name; });
       });
-      aliases[i] = also;
     });
   }
   // On: the days step into the two-column wrapper. Off (hidden, a window under
@@ -335,7 +320,7 @@
         wrap.remove();
       }
       numberStops(on);
-      nudge();
+      refreshRoutes();
     });
     if (!on) return;
     fitHeight();
@@ -391,12 +376,7 @@
     return { top: top, bottom: bottom, left: 52, right: 52 };
   }
 
-  // A section's name: "Day 2" on day journals; a chapter journal names its
-  // chapter's pill, as the place card does.
-  function sectionName(i) {
-    var h = headings[i], t = h.textContent.trim();
-    return (/^Day\s+\d+/i.exec(t) || [h.dataset.navLabel || t])[0];
-  }
+  function sectionName(i) { return gallery.sectionName(headings[i], true); }
   // The card: the day, its stops and how far, in one line.
   function card(index) {
     var bits = ['Whole trip'];
@@ -415,35 +395,24 @@
     trip.hidden = !held && (index < 0 || !days[index].stops.length);
     trip.textContent = held ? (back < 0 ? 'Back to the start' : 'Back to ' + sectionName(back)) : 'Whole trip';
   }
-  // The reader's own photos of a stop: the day's gallery tiles titled with the
-  // stop's name, or with a title the stop lists in data-photos.
-  function photosOf(index, name) {
-    var found = [];
-    if (!sections[index]) return found;
-    Array.prototype.forEach.call(sections[index].querySelectorAll('.brick'), function (brick) {
-      var t = brick.querySelector('.content-title'), img = brick.querySelector('img.content-image');
-      var title = t && t.textContent.trim();
-      if (img && title && (title === name || aliases[index][title] === name)) found.push(img);
-    });
-    return found;
-  }
   // Pointing at a pin shows a photo taken there, above the pin (below it near
   // the top of the map), kept inside the map's edges.
   function photoCard(pin) {
     pin._photo = null;
-    var names = pin.dataset.names.split('|'), name = '', shots = [], total = 0;
-    names.forEach(function (n) { var p = photosOf(shownView, n); total += p.length; if (!shots.length && p.length) { shots = p; name = n; } });
-    if (!shots.length) return;
-    // The route's own thumbnail for the stop is the chosen one; else the first
-    // gallery photo titled with it, at its smallest size.
-    var chosen = stopFor(shownView, name), thumb = chosen && chosen.querySelector('img.travel-route__thumb');
-    var small = (thumb && thumb.getAttribute('src')) || (shots[0].getAttribute('srcset') || '').split(',')[0].trim().split(/\s+/)[0] || shots[0].getAttribute('src');
+    var names = pin.dataset.names.split('|'), first, total = 0;
+    names.forEach(function (name) {
+      var place = gallery.placeFor(stopFor(shownView, name));
+      if (!place) return;
+      total += place.count;
+      if (!first) first = place;
+    });
+    if (!first) return;
     var box = document.createElement('span'), pic = document.createElement('img'), cap = document.createElement('span');
     box.className = 'map-pin__photo';
     pic.alt = '';
-    pic.src = small;
-    cap.innerHTML = '<b></b><small>' + (names.length > 1 ? names.length + ' stops here · ' : '') + total + (total === 1 ? ' photo' : ' photos') + '</small>';
-    cap.firstChild.textContent = names.length > 1 ? names.join(', ') : name;
+    pic.src = first.src;
+    cap.innerHTML = '<b></b><small>' + (names.length > 1 ? names.length + ' stops here · ' : '') + gallery.photoCount(total) + '</small>';
+    cap.firstChild.textContent = names.length > 1 ? names.join(', ') : first.name;
     box.appendChild(pic); box.appendChild(cap);
     pin.appendChild(box);
     pin.classList.add('has-photo');
@@ -488,7 +457,7 @@
       el.type = 'button';
       el.className = 'journal-map__area';
       var sub = a.first === a.last ? sectionName(a.first) : /^Day \d+$/.test(sectionName(a.first)) ? 'Days ' + runs(a.in) : a.in.length + ' chapters';
-      el.innerHTML = (a.name ? '<b>' + esc(a.name) + '</b>' : '') + (sub === a.name ? '' : '<span>' + esc(sub) + '</span>');
+      el.innerHTML = (a.name ? '<b>' + escapeHtml(a.name) + '</b>' : '') + (sub === a.name ? '' : '<span>' + escapeHtml(sub) + '</span>');
       el.addEventListener('click', function (e) { e.stopPropagation(); goDay(a.first); });
       extras.push(new maplibregl.Marker({ element: el, anchor: 'bottom', offset: [0, -12] }).setLngLat([a.lon, a.lat]).addTo(map));
     });
@@ -728,8 +697,10 @@
     for (var i = 0; i < on.length; i++) on[i].classList.remove('is-hot', 'is-photo', 'is-end', 'is-map-on', 'is-map-lit');
     hideLeg();
   }
-  function canon(name) { return (aliases[shownView] && aliases[shownView][name]) || name; }
-  function chipName(chip) { return chip.firstChild ? chip.firstChild.textContent.trim() : ''; }
+  function placeName(element) {
+    var place = gallery.placeFor(element);
+    return place && place.name;
+  }
   // Pointing at a pin, a route stop, a photo or a place tab of the day on the
   // map lights the other three; an arrow between two stops lights that leg.
   function point(e) {
@@ -761,8 +732,11 @@
     }
     if (pin) names = pin.dataset.names.split('|');
     else if (stop) names = [nameOf(stop)];
-    else if (chip) names = [canon(chipName(chip))];
-    else { var title = brick.querySelector('.content-title'); if (title) names = [canon(title.textContent.trim())]; }
+    else {
+      var owner = placeName(chip || brick);
+      if (!owner) return;
+      names = [owner];
+    }
     // A pin or a stop also lights the leg that brought us there.
     if ((pin || stop) && order.indexOf(names[0]) >= 0) showLeg(shownView, order.indexOf(names[0]));
     for (i = 0; i < list.length; i++) {
@@ -775,10 +749,10 @@
     list = stopsIn(day);
     for (i = 0; i < list.length; i++) if (list[i] !== stop && list[i].offsetHeight > 4 && has(nameOf(list[i]))) list[i].classList.add('is-map-on');
     list = day.querySelectorAll('.journal-place-filter__chip');
-    for (i = 0; i < list.length; i++) if (list[i] !== chip && has(canon(chipName(list[i])))) list[i].classList.add('is-map-on');
+    for (i = 0; i < list.length; i++) if (list[i] !== chip && has(placeName(list[i]))) list[i].classList.add('is-map-on');
     if (brick) return;
     list = day.querySelectorAll('.brick');
-    for (i = 0; i < list.length; i++) { var tt = list[i].querySelector('.content-title'); if (tt && has(canon(tt.textContent.trim()))) list[i].classList.add('is-map-lit'); }
+    for (i = 0; i < list.length; i++) if (has(placeName(list[i]))) list[i].classList.add('is-map-lit');
   }
 
   // ---- The map itself -----------------------------------------------------------
@@ -906,7 +880,7 @@
       // sections step out of the wrapper, are read again and step back in.
       resizeTimer = setTimeout(function () {
         if (!isOn()) return;
-        stepOut(); stepIn(); measure(); nudge(); fitHeight();
+        stepOut(); stepIn(); measure(); refreshRoutes(); fitHeight();
         if (map) { map.resize(); if (ready) { var day = shown; shownView = -2; show(day, true); } }
       }, 160);
     });

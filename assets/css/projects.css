@@ -80,7 +80,7 @@
 .app-demo--squash .sq-at{color:var(--ac)}
 .app-demo--squash .sq-sp{display:inline-block;width:30px;height:1px}
 .app-demo--squash .sq-m--me .sq-sp{width:46px}
-.app-demo--squash .sq-tm{position:absolute;right:9px;bottom:4px;display:flex;gap:2px;align-items:center;color:var(--hint);font-size:10.5px;line-height:12px}
+.app-demo--squash .sq-tm{position:absolute;right:9px;bottom:4px;display:flex;gap:2px;align-items:center;color:var(--hint);font-size:max(var(--text-floor),10.5px);line-height:12px}
 .app-demo--squash .sq-m--me .sq-tm{color:#7da8d3}
 .app-demo--squash .sq-av{position:absolute;bottom:0;left:-34px;display:none;width:30px;height:30px;overflow:hidden;border-radius:50%;background:#000}
 .app-demo--squash .sq-m--bot.is-last .sq-av{display:block}
@@ -125,7 +125,7 @@
 .app-demo--nag :is(.n-head,.n-sbar){height:44px;padding:0 10px 0 8px;background:var(--bar);font-size:14.5px}
 .app-demo--nag .n-back{gap:4px;width:70px;color:var(--acc)}
 .app-demo--nag .n-who{flex:1;display:flex;flex-direction:column;align-items:center;line-height:1.2}
-.app-demo--nag .n-who small{color:var(--hint)!important;font-size:11.5px}
+.app-demo--nag .n-who small{color:var(--hint)!important;font-size:max(var(--text-floor),11.5px)}
 .app-demo--nag :is(.n-ava,.n-more){display:grid;place-items:center;width:34px;height:34px;margin-left:36px;border-radius:50%;background:linear-gradient(160deg,#ffb46b,#e8735a);font-size:17px;line-height:1}
 .app-demo--nag .n-pin{gap:8px;height:40px;padding:0 10px 0 12px;background:var(--bar);border-top:1px solid var(--line);box-shadow:0 1px 0 var(--line)}
 .app-demo--nag .nag .n-pintext{flex:1;min-width:0;display:flex;flex-direction:column;align-items:stretch;gap:0;padding-left:8px;border-left:2px solid var(--acc);font-size:12px;line-height:1.3}
@@ -136,7 +136,7 @@
 .app-demo--nag .n-chat::-webkit-scrollbar{display:none}
 .app-demo--nag :is(.n-feed,.n-live,.n-msg,.n-kb){display:flex;flex-direction:column;gap:3px}
 .app-demo--nag .n-feed{flex:none;padding:8px 0}
-.app-demo--nag .n-date{align-self:center;margin-bottom:6px;padding:3px 9px;border-radius:11px;font-size:11.5px}
+.app-demo--nag .n-date{align-self:center;margin-bottom:6px;padding:3px 9px;border-radius:11px;font-size:max(var(--text-floor),11.5px)}
 .app-demo--nag .n-msg{position:relative;margin:0 6px 0 38px}
 .app-demo--nag .n-stk{align-self:flex-start}
 .app-demo--nag .n-stk img{display:block}

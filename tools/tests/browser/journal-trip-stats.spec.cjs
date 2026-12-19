@@ -65,3 +65,14 @@ test('Chengdu notes what we paid on Klook: one-attraction tickets inline on thei
   expect(await tour.evaluate(el => el.previousElementSibling.className)).toBe('travel-route__total');
   await expect(page.locator('#trip-section-6 ~ .guangzhou-day__route .travel-route__tour')).toHaveCount(0);
 });
+
+test('a small phone keeps trip facts and route labels at the text floor', async ({ page }) => {
+  await page.setViewportSize({width:320,height:568});
+  await page.goto('/travel_2017_seoul');
+  const sizes = await page.evaluate(() => {
+    const stop = document.querySelector('.guangzhou-route__stop');
+    return [getComputedStyle(document.querySelector('.travel-journal__stat')),
+      getComputedStyle(stop.querySelector('span')), getComputedStyle(stop, '::before')].map(s => parseFloat(s.fontSize));
+  });
+  expect(Math.min(...sizes)).toBeGreaterThanOrEqual(12);
+});

@@ -49,8 +49,11 @@ function place() {
 	const box = trigger.getBoundingClientRect();
 	if (box.bottom <= 0 || box.top >= innerHeight) return dismiss();
 	const below = box.bottom + 12;
+	// Keep every shortcut reachable even in a short split-screen window.
+	const room = Math.max(box.top - 24, innerHeight - below - 12);
+	pop.style.maxHeight = Math.max(0, room) + 'px';
 	const above = box.top - pop.offsetHeight - 12;
-	pop.style.top = (below + pop.offsetHeight > innerHeight && above >= 0 ? above : below) + 'px';
+	pop.style.top = (below + pop.offsetHeight > innerHeight - 12 && above >= 12 ? above : below) + 'px';
 	pop.style.left = Math.max(12, Math.min(innerWidth - pop.offsetWidth - 12, box.left + (box.width - pop.offsetWidth) / 2)) + 'px';
 }
 pop.addEventListener('beforetoggle', event => {
@@ -123,6 +126,7 @@ export function fill(panel, key) {
 	const list = album ? document.querySelectorAll('#main img.content-image') :
 		key === 'travel' ? document.querySelectorAll('#main h2[id^="trip-section-"]') : [];
 	panel.replaceChildren();
+	panel.scrollTop = 0;
 	panel.dataset.section = key;
 	const title = add(panel, 'div');
 	title.className = 'nav-topic';

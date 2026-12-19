@@ -224,3 +224,40 @@ test.describe('Compact menu repeat taps', () => {
     }
   });
 });
+
+test('short windows keep the menu inside the viewport and the last shortcut reachable', async ({ page }) => {
+  await page.setViewportSize({width:568,height:320});
+  await page.goto('/work');
+  await page.locator('#navPanelToggle').click();
+  const panel = page.locator('#navPanel');
+  for (const key of ['projects','travel','personal','work']) {
+    await panel.locator('.links a[href="' + key + '"]').click();
+    await expect(panel.locator('.nav-shortcuts')).toHaveAttribute('data-section',key);
+    await expect(panel.locator('.nav-cards a').last()).toBeInViewport({ratio:1});
+  }
+  await page.setViewportSize({width:1100,height:280});
+  await page.locator('#nav a[href="travel"] + button').click();
+  const menu = page.locator('.nav-shortcuts:popover-open');
+  await expect(menu).toBeInViewport({ratio:1});
+  const last = menu.locator('.nav-cards a').last();
+  expect(await menu.evaluate(el => el.scrollHeight <= el.clientHeight)).toBe(true);
+  await expect(last).toBeInViewport({ratio:1});
+});
+
+test('a late album viewer cannot open behind the phone menu', async ({ page }) => {
+  await page.setViewportSize({width:390,height:844});
+  let release;
+  const delay = new Promise(resolve => { release = resolve; });
+  await page.route('**/gallery-viewer.js*', async route => { await delay; await route.continue(); });
+  try {
+    await page.goto('/house');
+    await page.locator('img.content-image').first().click();
+    await page.locator('#navPanelToggle').click();
+    await expect(page.locator('#navPanel .nav-topic')).toBeVisible();
+  } finally { release(); }
+  await expect(page.locator('.lightbox')).toHaveCount(1);
+  await expect(page.locator('body')).not.toHaveClass(/lightbox-open/);
+  await page.locator('#navPanel .close').click();
+  await page.locator('img.content-image').first().click();
+  await expect(page.locator('.lightbox')).toHaveClass(/is-visible/);
+});

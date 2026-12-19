@@ -520,11 +520,10 @@ window.galleryViewer = function (g) {
     var heading = mediaSections[current];
     if (heading) {
       var sectionMedia = galleryMedia.filter(function (item, index) { return mediaSections[index] === heading; });
-      var day = /^Day\s+\d+/i.exec(heading.textContent.trim());
       caption.insertAdjacentHTML('beforeend', '<span class="sr-only"> ·</span>');
       var context = document.createElement('span');
       context.className = 'lightbox__context';
-      var dayLabel = day ? day[0] : heading.textContent.trim().replace(/^#\d+\s*-\s*/, '');
+      var dayLabel = g.sectionName(heading);
       /* Neither the place nor the section is named again when the caption above has it (19 Dec 2026). */
       var said = function (name) { return parts.some(function (part) { return placeKey(part) === placeKey(name); }); };
       if (said(dayLabel)) dayLabel = '';

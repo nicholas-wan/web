@@ -557,6 +557,9 @@ if ($sharedCustomCss -notmatch '(?s)body:not\(\.page-home\) #wrapper\.fade-in::b
 # different words never overlap, and page-transitions.js sits them out off-screen.
 if ($sharedCustomCss -notmatch '(?s)@media screen and \(min-width: 981px\)\s*\{\s*#portfolio-title,\s*#personal-timeline-title,\s*#travel-atlas-title\s*\{[^}]*view-transition-name:\s*page-title' -or $sharedCustomCss -notmatch '(?s)@keyframes page-title-out\s*\{\s*50%, 100%\s*\{\s*opacity:\s*0' -or $pageTransitionsJs -notmatch "viewTransitionName === 'page-title'") { throw "Desktop tab-page titles must glide between pages without overlapping, and sit out off-screen." }
 $personalTimelineJs = Get-Content -LiteralPath (Join-Path $dist 'assets\js\personal-timeline.js') -Raw -Encoding UTF8
+# Map labels and previews use the route's own photo assignments, including videos.
+$journalMapJs = Get-Content -LiteralPath (Join-Path $dist 'assets\js\journal-map.js') -Raw -Encoding UTF8
+if ($journalMapJs -notmatch 'gallery\.placeFor\(' -or $journalMapJs -match 'data-photos|\.content-title' -or $journalMapJs -notmatch 'journal-layout') { throw 'Pinned maps must share the gallery place lookup and route layout.' }
 # The viewer moved to gallery-viewer.js (18 Dec 2026); the gallery checks below read both files as one.
 $galleryJs = (Get-Content -LiteralPath (Join-Path $dist 'assets\js\gallery.js') -Raw -Encoding UTF8) + "`n" + (Get-Content -LiteralPath (Join-Path $dist 'assets\js\gallery-viewer.js') -Raw -Encoding UTF8)
 $galleryViewerTag = '<script src="' + (Get-DistAssetRef 'assets/js/gallery.js') + '" data-viewer="' + (Get-DistAssetRef 'assets/js/gallery-viewer.js') + '"></script>'
@@ -566,12 +569,13 @@ foreach ($viewerPage in @($eventPageNames + $journalPageNames)) {
 if ($galleryJs -notmatch "document\.currentScript\.getAttribute\('data-viewer'\)" -or $galleryJs -notmatch "window\.addEventListener\('load', function \(\) \{ withViewer\(\); \}" -or $galleryJs -notmatch 'window\.galleryViewer = function \(g\)') { throw 'gallery.js must fetch gallery-viewer.js after load or at the first press on a photo.' }
 $routeThumb = 'images/travel/2026_chengdu_zhangjiajie/day2/raccoon-feeding-thumb.webp'
 $chengduPage = Read-PageMarkup 'travel_2026_chengdu_zhangjiajie.html'
-if (-not $chengduPage.Contains('data-thumb="' + $routeThumb + '"') -or -not $galleryJs.Contains('thumb.src = first.dataset.thumb || stillOf(first)')) {
+if (-not $chengduPage.Contains('data-thumb="' + $routeThumb + '"') -or -not $galleryJs.Contains('src: first.dataset.thumb || stillOf(first)') -or -not $galleryJs.Contains('thumb.src = preview.src') -or -not $galleryJs.Contains('thumb.dataset.preview = preview.src')) {
     throw 'Route previews must use the small crop where provided and keep the first gallery still as fallback.'
 }
 Assert-FileSizeBudget $routeThumb 10
 if ($galleryJs -notmatch 'zoomImage === image && currentSource === source && zoomLevel > 1' -or $galleryJs -notmatch 'image.decode\(\).then' -or $galleryJs -notmatch 'if \(pointerCaptured\) ignoreClickUntil') { throw "Lightbox zoom must retain its preview until decode, reject stale upgrades, and suppress held-pan release clicks." }
 $travelNavJs = Get-Content -LiteralPath (Join-Path $dist 'assets\js\travel-nav.js') -Raw -Encoding UTF8
+if ($galleryJs -notmatch 'placeFor:\s*function' -or $galleryJs -notmatch 'cancelPendingOpen' -or $travelNavJs -notmatch 'journal-layout') { throw 'Journal hooks must share gallery places, cancel stale opens and refresh the route layout.' }
 # Photo deep links (#photo=<id>, Oct 2026): travel-nav.js lands the tile through its settle-and-stop
 # loop and opens it through gallery.js's travelGallery hook so the lightbox contract stays in one place.
 if ($galleryJs -notmatch 'window\.travelGallery\s*=' -or $galleryJs -notmatch 'afterClose' -or $galleryJs -notmatch "media\.tagName === 'VIDEO'" -or $travelNavJs -notmatch '#photo=' -or $travelNavJs -notmatch "classList\.add\('is-deep-linked'\)" -or $travelNavJs -notmatch 'gallery\.open\(media') { throw "Journal #photo= deep links must land through travel-nav.js and open through gallery.js's travelGallery hook." }
@@ -1445,6 +1449,7 @@ $flatProjectsCss = [regex]::Replace($projectsCss, '(?s)@keyframes\s+[\w-]+\s*\{(
 # @supports wraps the phones' fitted demo scale (10 Nov 2026); like @media it is a conditional group, not selector nesting.
 $flatProjectsCss = [regex]::Replace($flatProjectsCss, '@(?:media|supports)[^{}]*\{', '')
 if ($flatProjectsCss -match '\{[^{}]*\{') { throw 'Projects CSS must stay unnested for iOS 16.' }
+if ($projectsCss -notmatch '\.sq-tm\s*\{[^}]*font-size:\s*max\(var\(--text-floor\)' -or $projectsCss -notmatch '\.n-date\s*\{[^}]*font-size:\s*max\(var\(--text-floor\)') { throw 'Phone chat dates and timestamps must respect the text floor.' }
 # Projects: four equal interactive sample demos, route-only assets and no household source links.
 $projectsHtml = Read-PageMarkup 'projects.html'
 if ($projectsHtml -notmatch 'class="page-opening-eyebrow projects-intro">[^<]*sample data') { throw 'Identify the sample data in the Projects opening.' }

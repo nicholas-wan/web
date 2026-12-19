@@ -43,10 +43,6 @@
 		return list.filter(function(item, index) { return list.indexOf(item) === index; });
 	}
 
-	function escape(value) {
-		return String(value).replace(/[&<>"]/g, function(c) { return '&#' + c.charCodeAt(0) + ';'; });
-	}
-
 	function plural(count, one, many) {
 		return count + ' ' + (count === 1 ? one : many);
 	}
@@ -176,7 +172,7 @@
 
 	// Marks go in before escaping, so an entity's digits are never a segment.
 	function highlight(text, terms) {
-		return escape(String(text).replace(SEGMENT, function(segment) {
+		return escapeHtml(String(text).replace(SEGMENT, function(segment) {
 			return tokens(segment).some(function(word) {
 				return terms.some(function(term) { return kind(word, term, fuzzyTerms.indexOf(term) >= 0); });
 			}) ? '\x01' + segment + '\x02' : segment;
@@ -188,8 +184,8 @@
 		return '<ul class="photo-search__chips' + (title ? ' photo-search__chips--' + title.toLowerCase() : '') +
 			'" aria-label="' + label + '">' + (title ? '<li class="photo-search__label" aria-hidden="true">' + title + '</li>' : '') +
 			list.map(function(tag) {
-				return '<li><button type="button" class="photo-search__chip" data-tag="' + escape(tag.tag) + '"' +
-					(replaceAll ? ' data-replace' : '') + '>' + escape(tag.tag) + (tag.via ? ' <span>' + escape(tag.via) + '</span>' : '') + '</button></li>';
+				return '<li><button type="button" class="photo-search__chip" data-tag="' + escapeHtml(tag.tag) + '"' +
+					(replaceAll ? ' data-replace' : '') + '>' + escapeHtml(tag.tag) + (tag.via ? ' <span>' + escapeHtml(tag.via) + '</span>' : '') + '</button></li>';
 			}).join('') + (extra || '') + '</ul>';
 	}
 
@@ -253,8 +249,8 @@
 		var sources = photo.variants ? photo.thumb + ' 480w, ' + photo.src + ' ' + photo.w + 'w' : '';
 		if (photo.variants === 2) sources += ', ' + photo.thumb.replace('-480.', '-800.') + ' 800w';
 		return '<img loading="lazy" decoding="async"' +
-			(sources ? ' srcset="' + escape(sources) + '" sizes="' + Math.max(1, width || 480) + 'px"' : '') +
-			' src="' + escape(photo.thumb) + '" alt="' + escape(photo.alt) +
+			(sources ? ' srcset="' + escapeHtml(sources) + '" sizes="' + Math.max(1, width || 480) + 'px"' : '') +
+			' src="' + escapeHtml(photo.thumb) + '" alt="' + escapeHtml(photo.alt) +
 			'" width="' + photo.w + '" height="' + photo.h + '" style="object-position:' +
 			(photo.fx == null ? 50 : photo.fx) + '% ' + (photo.fy == null ? 50 : photo.fy) + '%">';
 	}
@@ -266,9 +262,9 @@
 			var place = item.photo.place, trip = trips[item.photo.trip];
 			if (!/[a-z]/i.test(place)) place = trip.label;
 			var context = (fold(place) === fold(title) ? '' : place + ' · ') + trip.year;
-			return '<a class="photo-explore__card" data-cover-id="' + escape(item.photo.id) + '" data-explore-action="tag" data-tag="' + escape(item.tag) +
+			return '<a class="photo-explore__card" data-cover-id="' + escapeHtml(item.photo.id) + '" data-explore-action="tag" data-tag="' + escapeHtml(item.tag) +
 				'" href="travel?q=' + encodeURIComponent(item.tag) + '">' + thumbnail(item.photo) +
-				'<span class="photo-explore__caption"><strong>' + escape(title) + '</strong><span><span>' + escape(context) +
+				'<span class="photo-explore__caption"><strong>' + escapeHtml(title) + '</strong><span><span>' + escapeHtml(context) +
 				'</span></span></span></a>';
 		}).join('');
 	}
@@ -405,15 +401,15 @@
 		var focal = photo.fx == null && photo.fy == null ? '' : 'object-position:' +
 			(photo.fx == null ? 50 : photo.fx) + '% ' + (photo.fy == null ? 50 : photo.fy) + '%;';
 		focal = focal ? ' style="' + focal + '"' : '';
-		return '<li><a class="photo-hit" href="' + escape(photo.trip + '#photo=' + encodeURI(photo.id)) + '">' +
-			'<span class="photo-hit__media"><img loading="lazy" decoding="async" src="' + escape(photo.thumb) +
-			'" alt="' + escape(photo.alt) + '" width="' + photo.w + '" height="' + photo.h + '"' + focal + '>' +
+		return '<li><a class="photo-hit" href="' + escapeHtml(photo.trip + '#photo=' + encodeURI(photo.id)) + '">' +
+			'<span class="photo-hit__media"><img loading="lazy" decoding="async" src="' + escapeHtml(photo.thumb) +
+			'" alt="' + escapeHtml(photo.alt) + '" width="' + photo.w + '" height="' + photo.h + '"' + focal + '>' +
 			(photo.video ? '<span class="photo-hit__video">Animation</span>' : '') +
 			// Phones hide the <i>, so a long double name stays on one line (Chengdu · 2026).
-			'</span><span class="photo-hit__trip">' + escape(tripLabel(photo.trip)).replace(/ &#38; .{9,}(?= \u00b7)/, '<i>$&</i>') + '</span>' +
+			'</span><span class="photo-hit__trip">' + escapeHtml(tripLabel(photo.trip)).replace(/ &#38; .{9,}(?= \u00b7)/, '<i>$&</i>') + '</span>' +
 			'<span class="photo-hit__title"><strong>' + highlight(photo.place, terms) +
 			'</strong>' + caption + '</span>' +
-			(why ? '<span class="photo-hit__why">' + escape(whyText(why)) + '</span>' : '') + '</a></li>';
+			(why ? '<span class="photo-hit__why">' + escapeHtml(whyText(why)) + '</span>' : '') + '</a></li>';
 	}
 
 	var chips = form.querySelector('.photo-search__suggest');
@@ -469,8 +465,8 @@
 			});
 		});
 		if (runs.length > 1) html = '<ul class="photo-search__chips photo-results__trips" aria-label="Journals with matches">' + runs.map(function(trip) {
-			return '<li><button type="button" class="photo-search__chip" data-trip="' + escape(trip) + '" aria-pressed="' + (trip === tripFilter) + '">' +
-				escape(tripLabel(trip)) + ' <span>' + counts[trip] + '</span></button></li>';
+			return '<li><button type="button" class="photo-search__chip" data-trip="' + escapeHtml(trip) + '" aria-pressed="' + (trip === tripFilter) + '">' +
+				escapeHtml(tripLabel(trip)) + ' <span>' + counts[trip] + '</span></button></li>';
 		}).join('') + '</ul>';
 		var visible = displayed.map(function(hits) {
 			return hits.filter(function(hit) { return !tripFilter || hit.photo.trip === tripFilter; });

@@ -2,6 +2,7 @@
 
 Navigation, the bar and footer, page transitions, tokens, fonts and other behaviour every page shares.
 
+- 19 Dec 2026. Photo search, place cards, the journal map and SquashBot share `escapeHtml` in `main.js` for text and double-quoted attributes. Load the shell before the page scripts. Search marks matches before escaping the text.
 - 13 Dec 2026. Keep all four recovery links visible on a 320 × 568 phone at default text size. Each 404 link uses two lines with an arrow centred at the right edge.
 
 Part of the site's behaviour contracts: recorded UX decisions that are intentional constraints. Read the README's [Owner preferences](../../README.md#owner-preferences) and [Dead ends](../../README.md#dead-ends-and-hidden-dependencies) first, and [site-wide.md](site-wide.md) for anything shared. Moved word for word from the README on 26 Nov 2026.
@@ -102,3 +103,5 @@ Part of the site's behaviour contracts: recorded UX decisions that are intention
 - 13 Dec 2026. The temporary `preparing-photos` class also covers the small-screen timeline and Projects feature rows. Keep the DOMContentLoaded fallback so a failed footer script still leaves native lazy images available.
 
 - 16 Dec 2026. Printing shows every photo. The rules that hold a photo back until the reader is near (`preparing-photos`, `awaiting-photo`, `awaiting-art`: journals, House and Pre-wedding on phones, Personal covers and sketches, Projects screenshots) apply to `screen` only, and browsers fetch native lazy photos when printing. `gallery.js` attaches every animation's `data-poster` on `beforeprint`. Before this a printed Chengdu journal had 3 of its photos and grey boxes for the rest, and Personal printed four empty cover slots. A new hold must be screen-only too (`print.spec.cjs`).
+
+- 19 Dec 2026. Short landscape phones put each menu icon beside its label so both rows of shortcuts fit. Desktop popovers scroll within the space on the side of the tab they open on. A new gesture or navigation cancels pending photo and place opens, including a delayed viewer after the menu opens. The scripts can finish warming for the next tap.

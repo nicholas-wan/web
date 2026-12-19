@@ -1023,3 +1023,63 @@ test.describe('Phone project navigation', () => {
     await expect(page.locator('.mf-toggle[aria-expanded=false]')).toHaveCount(4);
   });
 });
+
+test('SquashBot validates clocks, preserves both endpoints and refuses overnight bookings', async ({ page }) => {
+  await page.goto('/projects');
+  const app = page.locator('#squashbot');
+  const send = async text => {
+    await app.locator('.sq-in').fill('court 3 sat ' + text);
+    await app.locator('.sq-snd').click();
+    await expect(app.locator('.sq-bub').last()).toContainText('court 3 sat ' + text);
+  };
+  const draft = app.locator('.sq-bub').last();
+  for (const bad of ['8:75pm', '13pm', '8pm-9:65pm']) {
+    await send(bad);
+    await expect(draft).toContainText('What time?');
+    await expect(app.locator('.sq-key[data-a=y]')).toHaveCount(0);
+  }
+  for (const [range, expected] of [['19:00-20:30','7pm–8:30pm'],['8-9:30pm','8pm–9:30pm'],['11-1pm','11am–1pm']]) {
+    await send(range);
+    await expect(draft).toContainText('Time: ' + expected);
+  }
+  await send('9pm-12am');
+  await app.locator('.sq-key[data-a=y]').click();
+  await expect(draft).toContainText('Courts close at 10pm');
+  await expect(app.locator('[data-pm]')).not.toContainText('12am');
+});
+
+test('bookmarks open the correct project gallery on entry and on a hash change', async ({ page }) => {
+  await page.setViewportSize({ width:1366,height:768 });
+  await page.goto('/projects#finance-more');
+  await expect(page.locator('#finance-more')).toBeInViewport();
+  await expect(page.locator('#tab-finance-tracker')).toHaveAttribute('aria-selected','true');
+  await page.goto('/projects#packing-more');
+  await expect(page.locator('#packing-more')).toBeInViewport();
+  await page.setViewportSize({ width:390,height:844 });
+  await page.goto('/projects#nagbot-more');
+  await expect(page.locator('#nagbot-more button')).toHaveAttribute('aria-expanded','true');
+  await expect(page.locator('#nagbot-more')).toBeInViewport();
+  for (const selector of ['.sq-tm','.n-who small','.n-date']) {
+    const label = page.locator(selector).first();
+    await label.scrollIntoViewIfNeeded();
+    expect(await label.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(12);
+  }
+});
+
+test('Start over clears actions queued before the Finance demo arrives', async ({ page }) => {
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  await page.route('**/projects-finance.js*', async route => { await gate; await route.continue(); });
+  const card = page.locator('#finance-tracker');
+  try {
+    // WebKit waits for the delayed module before firing load.
+    await page.goto('/projects#finance-tracker', { waitUntil: 'domcontentloaded' });
+    await card.locator('.pj-try').click();
+    await card.locator('.app-demo__reset').click();
+  } finally { release(); }
+  await expect(card.locator('.app-demo')).toHaveAttribute('data-initialized','1');
+  const selected = card.locator('.f-tab[aria-pressed=true]');
+  await expect(selected).toHaveText('Overview');
+  await card.locator('.pj-try').click();
+  await expect(selected).toHaveText('Wealth');
+});

@@ -157,3 +157,23 @@ for (const [path, days, second, card] of [
   });
 }
 
+test('map pins and filters use the gallery owner when the place is in the caption', async ({ page }) => {
+  await open(page, { path: '/travel_2024_australia', height: 880 });
+  await ready(page);
+  await toDay(page, 1);
+  const pin = page.locator('.map-pin[data-names="Fitzroy Gardens"]');
+  const tab = page.locator('.journal-place-filter__chip').filter({ hasText: 'Fitzroy Gardens' });
+  await pin.hover();
+  await expect(pin.locator('.map-pin__photo small')).toHaveText('2 photos');
+  await expect(tab).toHaveClass(/is-map-on/);
+  const photos = page.locator('.brick.is-map-lit');
+  await expect(photos.locator('.content-title')).toHaveText(['Melbourne', 'Melbourne']);
+  await expect(photos.locator('.content-text')).toHaveText(['Fitzroy Gardens', 'Fitzroy Gardens']);
+  await tab.hover();
+  await expect(pin).toHaveClass(/is-hot/);
+  await expect(photos).toHaveCount(2);
+  // Highlighting also works in the other direction.
+  await page.locator('.brick').filter({ hasText: 'Fitzroy Gardens' }).first().hover();
+  await expect(pin).toHaveClass(/is-hot/);
+  await expect(tab).toHaveClass(/is-map-on/);
+});
