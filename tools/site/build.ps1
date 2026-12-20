@@ -894,7 +894,7 @@ function Get-BannerPreloadLink([string]$Markup, [string]$Slug) {
 # the AVIF file for the two shapes most visitors have, phones in portrait and 16:9 screens, each
 # under its own media query, so a screen fetches one cover. Other shapes find theirs in the markup.
 function Get-AlbumPreloads([string]$Markup) {
-    $links = foreach ($media in @('(max-width:1024px) and (max-aspect-ratio:1/1)', '(min-aspect-ratio:16/9)')) {
+    $links = foreach ($media in @('(max-width:1440px) and (max-aspect-ratio:1/1)', '(min-aspect-ratio:16/9)')) {
         $source = [regex]::Match($Markup, '<source media="' + [regex]::Escape($media) + '" type="image/avif" srcset="(?<set>[^"]+)" sizes="(?<sizes>[^"]+)"')
         if (-not $source.Success) { throw "House is missing its AVIF cover source for $media." }
         '<link rel="preload" as="image" type="image/avif" fetchpriority="high" media="{0}" imagesrcset="{1}" imagesizes="{2}" />' -f $media, $source.Groups['set'].Value, $source.Groups['sizes'].Value

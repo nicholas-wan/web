@@ -13,7 +13,8 @@ function between(from, to) {
   assert.ok(end > start, `gallery-viewer.js no longer declares "${to.trim()}" after "${from.trim()}"`);
   return source.slice(start, end);
 }
-const code = between('  var responsiveCandidate =', '  var lightboxSource =') +
+const retry = between('  var retryHouseImage =', '  if (isResidence) viewerImage.onerror');
+const code = retry + between('  var responsiveCandidate =', '  var lightboxSource =') +
   between('  var fittedImages =', '  var clamp =');
 
 function setup() {
@@ -32,7 +33,7 @@ function setup() {
   const state = vm.createContext({ Image, Promise, window: { devicePixelRatio: 2,
     setTimeout: fn => { timers.set(++timer, fn); return timer; }, clearTimeout: id => timers.delete(id)
   }, viewport: { clientWidth: 390, clientHeight: 650 }, galleryMedia: media, current: 1,
-  currentSource: media[1], currentIsVideo: false, zoomLevel: 1, navigationDirection: 1,
+  currentSource: media[1], currentIsVideo: false, isResidence: false, zoomLevel: 1, navigationDirection: 1,
   imageRequest: 0, upgradeTimer: undefined, overlay: { classList: { contains: () => true } }, viewerImage: { src: 'thumbnail' }
   });
   vm.runInContext(code, state);
@@ -48,6 +49,29 @@ function setup() {
     for (let i = 0; i < 5; i++) await Promise.resolve();
   } };
 }
+
+test('House fits the turned axis once, without downshifting a loaded photo or rotating neighbours', () => {
+  const { state: s, media } = setup();
+  s.isResidence = true;
+  s.viewport.clientWidth = 375;
+  s.viewport.clientHeight = 712;
+  s.window.devicePixelRatio = 3;
+  for (const format of ['avif', 'webp']) {
+    const m = media[1];
+    m.getAttribute = key => ({ width: '3360', height: '2240', src: 'bed-3360.' + format,
+      srcset: [800, 1149, 1680, 2304, 3360].map(w => `bed-${w}.${format} ${w}w`).join(', ') })[key];
+    m.currentSrc = 'https://example.org/bed-1149.' + format;
+    s.rotation = 0;
+    assert.equal(s.fittedSource(m), 'bed-1149.' + format);
+    s.rotation = 90;
+    assert.equal(s.fittedSource(m), 'bed-1680.' + format);
+    m.currentSrc = 'https://example.org/bed-2304.' + format;
+    assert.equal(s.fittedSource(m), 'bed-2304.' + format);
+    s.window.devicePixelRatio = 2;
+    assert.equal(s.fittedSource(media[0]), '0-800.jpg');
+    s.window.devicePixelRatio = 3;
+  }
+});
 
 test('reuse requests, promote current-image priority, and cap retained images at five', async () => {
   const { state: s, media, requests } = setup();
@@ -140,9 +164,9 @@ test('zoom returning to fit cancels its original and rejects a late decode; fail
     decode() { requests.push(this); return new Promise((resolve, reject) => { this.finish = resolve; this.fail = reject; }); }
   }
   const s = vm.createContext({ Image, currentSource: { src: 'original' }, viewerImage: { src: 'preview' },
-    zoomLevel: 1, imageRequest: 0, isJournal: true, clamp: (n, lo, hi) => Math.min(hi, Math.max(lo, n)),
+    zoomLevel: 1, imageRequest: 0, isJournal: true, isResidence: false, clamp: (n, lo, hi) => Math.min(hi, Math.max(lo, n)),
     fitUpgrade() {}, renderMediaTransform() {} });
-  vm.runInContext(between('  var zoomImage =', '  var resetMediaTransform =') +
+  vm.runInContext(retry + between('  var zoomImage =', '  var resetMediaTransform =') +
     between('  var setZoom =', '  var toggleLandscapeView ='), s);
   s.setZoom(2);
   s.setZoom(2.5);
@@ -158,6 +182,15 @@ test('zoom returning to fit cancels its original and rejects a late decode; fail
   s.setZoom(2.5);
   requests[2].finish(); await Promise.resolve();
   assert.equal(s.viewerImage.src, 'original');
+  s.setZoom(1);
+  s.isResidence = true;
+  s.currentSource = { src: 'bed.avif' };
+  s.setZoom(2);
+  requests[3].fail(new Error('AVIF failed')); await Promise.resolve();
+  assert.equal(requests[4].src, 'bed.webp');
+  assert.equal(s.viewerImage.src, 'original');
+  requests[4].fail(new Error('WebP failed')); await Promise.resolve();
+  assert.equal(requests.length, 5, 'retry a failed AVIF only once');
 });
 
 test('zoom and close invalidate pending display upgrades', async () => {

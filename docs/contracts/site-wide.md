@@ -2,6 +2,8 @@
 
 Navigation, the bar and footer, page transitions, tokens, fonts and other behaviour every page shares.
 
+- 21 Dec 2026. The shared viewer checks `body.album-residence` for House's caption-free fit, 736px portrait rotation limit and restoration of the opening scroll position after Back. A failed House AVIF retries its matching WebP once in the viewer, including during a swipe or zoom. Other galleries keep their 600px rotation limit and existing fit, caption and return rules. Exercise House, Pre-wedding and a travel journal together after touching this branch. See [personal.md](personal.md).
+
 - 19 Dec 2026. The name, Menu and primary touch controls use a 44px floor where 3rem shrinks to 40px. Footer tabs and contacts share their link style. Keep separate tap areas for all five tabs at 320px. Modified clicks leave menu previews and the current page alone. Section, event and journal pagers use the same link builder, with the arrow attached to the destination. Keep the journal row top-aligned and section links centred vertically.
 
 - 19 Dec 2026. The site mark and contact links live in `partials/site-navigation.html`. The footer references the three contact drawings with SVG use elements. Keep the contact groups in the document when the phone menu takes the section links. Only the header icons animate.

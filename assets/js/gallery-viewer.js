@@ -8,6 +8,7 @@ window.galleryViewer = function (g) {
   var galleryMedia = g.galleryMedia;
   var mediaSections = g.mediaSections;
   var isJournal = g.isJournal;
+  var isResidence = document.body.classList.contains('album-residence');
   var reducedMotion = g.reducedMotion;
   var playQuietly = g.playQuietly;
   var revealPoster = g.revealPoster;
@@ -24,19 +25,21 @@ window.galleryViewer = function (g) {
      currentSrc, so the 250-600 KB original). Warm the tiles either side so
      their responsive file is cached. Cold journals and event pages start with
      their smallest preview; other galleries pick by width times pixels. */
-  var responsiveCandidate = function (media, targetWidth) {
+  var responsiveCandidate = function (media, targetWidth, loaded) {
     var fallback = media.getAttribute('src');
     var srcset = media.getAttribute('srcset');
     if (!srcset) return fallback;
     var fit = null;
     var largest = null;
+    var reusable = null;
     srcset.split(',').forEach(function (entry) {
       var parts = entry.trim().split(/\s+/);
       var candidate = { url: parts[0], width: parseInt(parts[1], 10) || 0 };
       if (!largest || candidate.width > largest.width) largest = candidate;
       if (candidate.width >= targetWidth && (!fit || candidate.width < fit.width)) fit = candidate;
+      if (loaded && candidate.width >= targetWidth && loaded.endsWith(candidate.url)) reusable = candidate;
     });
-    return (fit || largest || { url: fallback }).url;
+    return (reusable || fit || largest || { url: fallback }).url;
   };
   var lightboxSource = function (media) {
     if (media.currentSrc) return media.currentSrc;
@@ -75,6 +78,16 @@ window.galleryViewer = function (g) {
   var viewerImage = overlay.querySelector('img.lightbox__image');
   viewerImage.fetchPriority = 'high';
   viewerImage.decoding = 'async';
+  // A swipe can reach a cold House photo before its tile has fallen back.
+  // Every AVIF width in the album has a matching WebP (checked at build).
+  var retryHouseImage = function (image) {
+    if (!isResidence || !image.src.endsWith('.avif')) return false;
+    image.src = image.src.replace(/\.avif$/, '.webp');
+    return true;
+  };
+  if (isResidence) viewerImage.onerror = function () {
+    if (overlay.classList.contains('is-visible')) retryHouseImage(viewerImage);
+  };
   var viewerVideo = overlay.querySelector('.lightbox__video');
   var caption = overlay.querySelector('.lightbox__caption');
   var placeBar = overlay.querySelector('.lightbox__place');
@@ -83,7 +96,8 @@ window.galleryViewer = function (g) {
   var infoButton = overlay.querySelector('.lightbox__info');
   var zoomOutButton = overlay.querySelector('.lightbox__zoom-out');
   var zoomInButton = overlay.querySelector('.lightbox__zoom-in');
-  var phonePortrait = window.matchMedia('(max-width: 600px) and (orientation: portrait)');
+  var phonePortrait = isResidence ? window.matchMedia('(max-width: 736px) and (orientation: portrait)') :
+    window.matchMedia('(max-width: 600px) and (orientation: portrait)');
   var currentSource = null;
   var currentIsVideo = false;
   var rotation = 0;
@@ -101,6 +115,16 @@ window.galleryViewer = function (g) {
   var fittedSource = function (source) {
     var width = Number(source.getAttribute('width')) || source.naturalWidth || 1;
     var height = Number(source.getAttribute('height')) || source.naturalHeight || 1;
+    // House has no caption. Measure the original image's horizontal axis, even
+    // when turned upright, and allow a 2% tolerance (1680 for a 1689px fit).
+    // Neighbours always open unrotated. Both AVIF and WebP use width descriptors.
+    if (isResidence) {
+      var turned = source === currentSource && rotation;
+      var across = turned ? viewport.clientHeight : viewport.clientWidth;
+      var along = turned ? viewport.clientWidth : viewport.clientHeight;
+      var pixels = Math.min(across, along * width / height) * (window.devicePixelRatio || 1);
+      return responsiveCandidate(source, pixels * 0.98, source.currentSrc);
+    }
     var slot = Math.min(viewport.clientWidth, viewport.clientHeight * width / height);
     return responsiveCandidate(source, slot * Math.min(window.devicePixelRatio || 1, 2));
   };
@@ -140,7 +164,7 @@ window.galleryViewer = function (g) {
           resolve(entry);
         }, failed);
       };
-      image.onerror = failed;
+      image.onerror = function () { if (!retryHouseImage(image)) failed(); };
     });
     fittedImages.push(entry);
     while (fittedImages.length > 5) fittedImages.shift().dispose();
@@ -302,9 +326,16 @@ window.galleryViewer = function (g) {
       var image = zoomImage = new Image();
       image.fetchPriority = 'high';
       image.src = source.src;
-      image.decode().then(function () {
-        if (zoomImage === image && currentSource === source && zoomLevel > 1) viewerImage.src = image.src;
-      }, function () { if (zoomImage === image) clearZoomImage(); });
+      var decodeZoom = function () {
+        image.decode().then(function () {
+          if (zoomImage === image && currentSource === source && zoomLevel > 1) viewerImage.src = image.src;
+        }, function () {
+          if (zoomImage !== image) return;
+          if (retryHouseImage(image)) decodeZoom();
+          else clearZoomImage();
+        });
+      };
+      decodeZoom();
     }
     if (zoomLevel === 1) {
       clearZoomImage();
@@ -413,6 +444,11 @@ window.galleryViewer = function (g) {
     } else if (anchor && window.innerWidth !== lockedWidth && anchor.getClientRects().length) {
       /* The old top can sit below a shorter screen: keep the anchor on it. */
       landing = function () { window.scrollBy(0, anchor.getBoundingClientRect().top - Math.max(0, Math.min(top, window.innerHeight - anchor.offsetHeight - 8))); };
+    } else if (isResidence) {
+      // On the first close after an Index jump, Chrome can restore that old
+      // fragment even if the reader has since scrolled to another room.
+      var readingY = lockedScrollY;
+      landing = function () { window.scrollTo(0, readingY); };
     }
     if (landing) landing();
     lockedAnchor = null;
@@ -495,7 +531,8 @@ window.galleryViewer = function (g) {
         requestAnimationFrame(function () { requestAnimationFrame(function () { viewerImage.style.transition = ''; }); });
       };
       var prepared = isJournal && findFitted(fittedSource(source));
-      viewerImage.src = prepared && prepared.ready ? prepared.image.src : lightboxSource(source);
+      viewerImage.src = prepared && prepared.ready ? prepared.image.src :
+        (isResidence && !source.currentSrc ? fittedSource(source) : lightboxSource(source));
     }
     /* Caption = place + detail. `.content-title` is often the city (repeated
        across dozens of photos) and `.content-text` the actual location, so show
@@ -580,7 +617,8 @@ window.galleryViewer = function (g) {
     /* Back restores the scroll it saved at open just after this event: land once more after it. */
     var again = landing;
     landing = null;
-    if (again) requestAnimationFrame(function () { requestAnimationFrame(again); });
+    if (again && isResidence) requestAnimationFrame(again);
+    else if (again) requestAnimationFrame(function () { requestAnimationFrame(again); });
   });
 
   /* At the fitted scale, one-finger horizontal gestures keep circular

@@ -398,7 +398,7 @@ foreach ($page in $pages) {
     $pageImagePreloads = [regex]::Matches($scan, '<link\b[^>]*\brel="preload"[^>]*\bas="image"[^>]*>')
     if ($albumPage) {
         # One AVIF cover preload per common screen shape, each under the media query of its <source> (20 Dec 2026).
-        foreach ($media in @('(max-width:1024px) and (max-aspect-ratio:1/1)', '(min-aspect-ratio:16/9)')) {
+        foreach ($media in @('(max-width:1440px) and (max-aspect-ratio:1/1)', '(min-aspect-ratio:16/9)')) {
             $coverSource = [regex]::Match($scan, '<source media="' + [regex]::Escape($media) + '" type="image/avif" srcset="([^"]+)" sizes="([^"]+)"')
             $coverPreload = '<link rel="preload" as="image" type="image/avif" fetchpriority="high" media="{0}" imagesrcset="{1}" imagesizes="{2}" />' -f $media, $coverSource.Groups[1].Value, $coverSource.Groups[2].Value
             if (-not $coverSource.Success -or -not $scan.Contains($coverPreload)) { throw "House must preload its AVIF cover for $media, mirroring that source." }
@@ -810,6 +810,7 @@ Assert-FileSizeBudget 'images\travel\2025_japan\japan_banner_japan-phone-1200.av
 Assert-FileSizeBudget 'assets\fonts\merriweather-wan.woff2' 2
 # House's signature name, cut by tools/fonts/subset-house.py (20 Dec 2026).
 Assert-FileSizeBudget 'assets\fonts\raleway-400-signature.woff2' 6
+Assert-FileSizeBudget 'assets\fonts\libre-caslon-italic-house.woff2' 4
 $mainCss = Get-Content -LiteralPath (Join-Path $dist 'assets\css\main.css') -Raw -Encoding UTF8
 # Nov 2026: the latin-ext faces hold only the latin-ext letters the site sets
 # (pinyin tones, Japanese long vowels; README.md, "Fonts"). The full ~37 KB
@@ -1376,6 +1377,10 @@ $houseGallery = [regex]::Matches($house, '<div class="brick container" data-fram
 if ($houseGallery.Count -ne 10 -or ($houseGallery | Where-Object { $_.Groups[4].Value -notmatch ([regex]::Escape($_.Groups[2].Value) + ' ' + $_.Groups[3].Value + 'w$') }) -or [regex]::Matches($house, 'class="content-image"').Count -ne 11) { throw "House must show the cover and ten AVIF gallery photos, each listing its largest file last as its src." }
 # Browsers without AVIF switch to the same widths in WebP (the page script reads data-fallback-srcset).
 foreach ($photo in $houseGallery) { if (-not $house.Contains($photo.Value + ' data-fallback-srcset="' + ($photo.Groups[4].Value -replace '\.avif ', '.webp ') + '"')) { throw "House photo $($photo.Groups[1].Value) must list its WebP fallback set." } }
+$houseFrames = $houseGallery | ForEach-Object { $_.Groups[1].Value }
+$houseJumps = [regex]::Matches($house, '<a href="#frame-(\d+)"') | ForEach-Object { $_.Groups[1].Value }
+if (($houseFrames -join ',') -ne ($houseJumps -join ',')) { throw "House Index links must follow the gallery order." }
+if ($house -match '\(max-width:1100px\) (38|58)vw' -or $house -notmatch 'class="menu-shade"') { throw "Check the House gallery slot widths and menu backdrop." }
 if ($house -notmatch 'avifProbe\.onerror') { throw "House must switch browsers without AVIF to the WebP sets." }
 if ([regex]::Matches($personal, '<img src="images/personal/[^"]+"[^>]*\bsizes="' + [regex]::Escape($personalCardSizes) + '"[^>]*\bsrcset="[^"]*-480\.(?:jpg|webp) 480w').Count -ne 20 -or $personal -match 'sizes="\(max-width: 736px\) 250px, 800px"') { throw "Personal timeline cards must publish -480 variants and the measured card image slot." }
 
