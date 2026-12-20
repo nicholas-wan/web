@@ -8361,8 +8361,20 @@ body.page-home #nav {
     border-radius: 50%;
   }
   .personal-timeline-year__events { padding: .85rem 0 1.65rem; gap: 2.25rem; }
-  .personal-timeline-event { padding-left: 2.45rem; }
+  .personal-timeline-event { --event-indent: 2.45rem; padding-left: var(--event-indent); }
   .personal-marker { top: 1.4rem; width: 1.65rem; height: 1.65rem; padding: .15rem; }
+  /* A linked entry's icon sits inside its card link, so a tap on it opens the
+     same page (20 Dec 2026). The card starts after the indent, so the icon
+     steps back onto the rail, and a 44px square centred on it takes the tap. */
+  .personal-event-card > .personal-marker { left: calc(var(--rail) - var(--event-indent)); }
+  a.personal-event-card::before {
+    content: "";
+    position: absolute;
+    top: calc(1.4rem - 22px);
+    left: calc(var(--rail) - var(--event-indent) - 22px);
+    width: 44px;
+    height: 44px;
+  }
   .personal-event-card { grid-template-columns: 1fr; gap: 1rem; }
   .personal-timeline .personal-event-card__image {
     width: 100%;

@@ -106,6 +106,43 @@ test('Personal renders a local icon for every timeline entry', async ({ page }) 
   await expect.poll(() => icons.evaluateAll(els => els.every(el => el.getBBox().width > 0))).toBe(true);
 });
 
+test('a linked entry\'s timeline icon opens its page, at every width', async ({ browser }) => {
+  // Owner, 20 Dec 2026: "clicking the timeline respective icon should bring to
+  // the page too". The icon sits inside its card link; on phones a 44px square
+  // around it takes the tap. Entries without a page keep a plain icon.
+  for (const [width, height] of [[1440, 900], [820, 1180], [390, 844]]) {
+    const touch = width <= 820;
+    const context = await browser.newContext({ viewport: { width, height }, isMobile: touch, hasTouch: touch });
+    const page = await context.newPage();
+    await page.goto(BASE + '/personal');
+    await expect(page.locator('a.personal-event-card > .personal-marker')).toHaveCount(3);
+    const hits = () => page.evaluate(phone => [...document.querySelectorAll('.personal-marker')].map(marker => {
+      marker.scrollIntoView({ block: 'center', behavior: 'instant' });
+      const box = marker.getBoundingClientRect();
+      const x = box.left + box.width / 2, y = box.top + box.height / 2;
+      const offsets = phone ? [[0, 0], [-21, -21], [21, -21], [-21, 21], [21, 21]] : [[0, 0]];
+      return offsets.map(([dx, dy]) => {
+        const link = document.elementFromPoint(x + dx, y + dy)?.closest('a');
+        return link ? link.getAttribute('href') : 'none';
+      }).join(' ');
+    }), width <= 736);
+    const expected = ['https://www.instagram.com/twoshotsofcuteness/', 'house', 'prewed', 'none', 'none', 'none', 'none', 'none']
+      .map(href => Array(width <= 736 ? 5 : 1).fill(href).join(' '));
+    // The page fades in, so poll until hit testing reaches the cards.
+    await expect.poll(hits).toEqual(expected);
+    if (width <= 736) {
+      // A real tap beside the House icon, inside its 44px square, opens House.
+      const marker = page.locator('a[href="house"] > .personal-marker');
+      await marker.scrollIntoViewIfNeeded();
+      const box = await marker.boundingBox();
+      expect(box.width).toBeLessThan(44);
+      await page.touchscreen.tap(box.x + box.width / 2 + 16, box.y + box.height / 2 + 14);
+      await expect(page).toHaveURL(/\/house$/);
+    }
+    await context.close();
+  }
+});
+
 test('Personal reserves the sketches, defers distant art and honours reduced motion', async ({ page }) => {
   await page.setViewportSize({width: 390, height: 844});
   const requested = [];
