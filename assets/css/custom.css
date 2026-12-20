@@ -11972,14 +11972,36 @@ body.album-residence #main .residence .end-links{border-top:1px solid var(--hair
 }
 /* Blind review round 3, 20 Dec 2026. */
 @media(max-width:736px){
- /* The bedroom caption belongs to the photo above it: close under it, well clear of the bed photo below. */
- body.album-residence #main .residence .bedroom figure{margin-bottom:40px}
+ /* The bedroom caption belongs to the photo above it: close under it, clear of the bed photo below, but nearer than a new room (round 4: 40px read as a section break). */
+ body.album-residence #main .residence .bedroom figure{margin-bottom:28px}
  body.album-residence #main .residence .bedroom figcaption{margin-top:10px;font-size:14px;line-height:21px}
  /* The rules above the way back and the footer stop at the text margin, like the menu's and the laptop's. */
  body.album-residence #main .residence :is(.crossing,.end-links){width:auto;margin-inline:var(--inset);padding-inline:0}
 }
 /* The open phone menu is one sheet: the bar takes the panel's colour instead of the page's (or the photo's, over the cover). */
 @media(max-width:980px){body.album-residence #main .opening.menu-open .mast{background:#120c07}}
+/* Blind review round 4, 20 Dec 2026. */
+/* Tablets (737-1100px) take the laptop's text grid: credits in the first photo column and every note from the second photo's edge, instead of a centred stack and two note widths. */
+@media(min-width:737px) and (max-width:1100px){
+ body.album-residence #main .residence .essay{width:min(calc(100% - 2 * var(--inset)),var(--page-width));grid-template-columns:repeat(3,minmax(0,1fr));column-gap:var(--spread-gap);row-gap:0;justify-content:normal}
+ body.album-residence #main .residence .essay .facts{grid-area:1/1;text-align:left;justify-items:start}
+ body.album-residence #main .residence .essay .prose{grid-area:1/2/2/4;justify-self:start;max-width:560px;font-size:17px;line-height:28px;letter-spacing:.2px}
+ body.album-residence #main .residence .prose p+p{margin-top:28px}
+ /* Index: two full-width rows of five, each photo at its own shape (rows were 5, 4 and a lone 10). */
+ body.album-residence #main .residence .minis{flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:0 12px}
+ body.album-residence #main .residence .minis a{flex:9 1 0;min-width:0}
+ body.album-residence #main .residence .minis a:is([href="#frame-2"],[href="#frame-12"],[href="#frame-18"],[href="#frame-22"]){flex-grow:4}
+ body.album-residence #main .residence .minis img{width:100%;height:auto}
+ body.album-residence #main .residence .minis:after{content:"";flex:0 0 100%;order:1}
+ body.album-residence #main .residence .minis a:nth-child(n+6){order:2;margin-top:28px}
+ /* Footer columns on the photo grid, as on laptops. */
+ body.album-residence #main .residence .end-links{grid-template-columns:repeat(6,minmax(0,1fr));column-gap:var(--spread-gap)}
+ body.album-residence #main .residence .end-links .signature{grid-column:1/3}
+}
+/* Laptops and up: the bar's edges sit on the photo grid in both states, also past 1768px where the grid stops widening (it stayed at the screen edge). */
+@media(min-width:1101px){body.album-residence #main .opening .mast{left:0;right:0;padding-inline:max(var(--inset),round(down,calc((100% - var(--page-width)) / 2),1px))}}
+/* Landscape phones: the Index numbers keep the 12px floor too. */
+@media(max-height:500px){body.album-residence #main .residence .minis a{font-size:12px}}
 /* Print: the dark ground does not print, so the album prints in ink on paper. */
 @media print{
  body.album-residence{--paper:#fff;--text:#222;--muted:#555;--band:#fff;--hairline:transparent}
