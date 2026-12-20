@@ -647,7 +647,8 @@ function Add-PageNavigation([string]$Markup, [string]$Slug) {
             $next = $sectionOrder[$current + 1]
             $links += New-PagerLink 'next' $next 'Next section' $sectionLabels[$next]
         }
-    } elseif ($Slug -in @('house', 'prewed')) {
+    } elseif ($Slug -eq 'prewed') {
+        # House ends with its own Personal timeline link (the album page, 20 Dec 2026).
         # Points back, so it takes the previous slot and arrow (7 Nov 2026).
         $links += New-PagerLink 'previous' 'personal#personal-year-2024' 'Back to' 'Personal timeline'
     }
@@ -685,9 +686,8 @@ function Add-SectionIntro([string]$Markup, [string]$Slug) {
 }
 
 function Add-GalleryPageHeading([string]$Markup, [string]$Slug) {
-    $label = if ($Slug -eq 'house') {
-        'House Photoshoot'
-    } elseif ($Slug -eq 'prewed') {
+    # House carries its own visible title (the album page, 20 Dec 2026).
+    $label = if ($Slug -eq 'prewed') {
         'Pre-wedding Photoshoot'
     } elseif ($tripOrder -contains $Slug) {
         [System.Net.WebUtility]::HtmlEncode($tripLabels[$Slug]) + ' travel journal'
@@ -847,7 +847,8 @@ function Convert-MainLandmark([string]$Markup) {
 }
 
 # The Travel overview opens on a photo grid too. Preload only its primary image.
-$leadPhotoPages = @('personal', 'house', 'prewed', 'travel')
+# House preloads its cover per screen shape instead (Get-AlbumPreloads, 20 Dec 2026).
+$leadPhotoPages = @('personal', 'prewed', 'travel')
 function Get-BannerPreloadLink([string]$Markup, [string]$Slug) {
     # The journal banner is the LCP element on every travel journal. The image
     # already carries loading="eager" fetchpriority="high", but the browser
@@ -887,6 +888,18 @@ function Get-BannerPreloadLink([string]$Markup, [string]$Slug) {
     if (-not $media) { return $link }
     $attributes += @('media="(min-width: 737px)"', 'fetchpriority="high"')
     return '    <link ' + ($attributes -join ' ') + ' />' + "`n" + $link
+}
+
+# House (20 Dec 2026) opens on a full-screen cover with a distinct crop per screen shape. Preload
+# the AVIF file for the two shapes most visitors have, phones in portrait and 16:9 screens, each
+# under its own media query, so a screen fetches one cover. Other shapes find theirs in the markup.
+function Get-AlbumPreloads([string]$Markup) {
+    $links = foreach ($media in @('(max-width:1024px) and (max-aspect-ratio:1/1)', '(min-aspect-ratio:16/9)')) {
+        $source = [regex]::Match($Markup, '<source media="' + [regex]::Escape($media) + '" type="image/avif" srcset="(?<set>[^"]+)" sizes="(?<sizes>[^"]+)"')
+        if (-not $source.Success) { throw "House is missing its AVIF cover source for $media." }
+        '<link rel="preload" as="image" type="image/avif" fetchpriority="high" media="{0}" imagesrcset="{1}" imagesizes="{2}" />' -f $media, $source.Groups['set'].Value, $source.Groups['sizes'].Value
+    }
+    return '    <link rel="preload" href="assets/fonts/libre-caslon-400-latin.woff2" as="font" type="font/woff2" crossorigin />' + "`n    " + ($links -join "`n    ")
 }
 
 $webpMap = @{}
@@ -959,6 +972,7 @@ $cssSegments = @(
     [pscustomobject]@{ Bundle = 'travel-journal.css'; Name = 'journal-cover' },
     [pscustomobject]@{ Bundle = 'journal-paper.css'; Name = 'journal-paper' },
     [pscustomobject]@{ Bundle = 'place-tag.css'; Name = 'place-tag' },
+    [pscustomobject]@{ Bundle = 'residence.css'; Name = 'album-residence' },
     [pscustomobject]@{ Bundle = 'personal-page.css'; Name = 'personal-responsive' },
     [pscustomobject]@{ Bundle = 'travel-search.css'; Name = 'travel-search' },
     # Masonry tiles, the lightbox and the event pages' context bar: only the
@@ -1528,6 +1542,8 @@ foreach ($page in $pages) {
     $main = [regex]::Replace($main, '(?s)(<video\b[^>]*\bdata-autoplay\b[^>]*>)(.*?</video>)', { param($m) $m.Groups[1].Value + ($m.Groups[2].Value -replace '<source src="', '<source data-src="') })
 
     $bannerPreload = Get-BannerPreloadLink $main $slug
+    # House is the album page (20 Dec 2026): its own menu, footer and scripts, no shared bar or main.js.
+    $albumPage = $slug -eq 'house'
 
     $main = Convert-MainLandmark $main
 
@@ -1556,7 +1572,10 @@ foreach ($page in $pages) {
         # Journals have no header above the bar: the strip's breadcrumb links back to Travel.
         $navigation = [regex]::Replace($navigation, '(?s)^\s*<header id="header">.*?</header>\s*', '')
     }
-    if ($eventPages -contains $slug) {
+    if ($albumPage) {
+        $navigation = ''
+        $footer = ''
+    } elseif ($eventPages -contains $slug) {
         $navigation = [regex]::Replace($navigation, '(?s)^\s*<header id="header">.*?</header>\s*', '')
         $navigation = '<div class="mobile-context-bar" aria-label="Event navigation"><a class="mobile-context-bar__back" href="personal#personal-year-2024">&#8592; Personal timeline</a></div>' + "`n" + $navigation
     }
@@ -1579,7 +1598,7 @@ foreach ($page in $pages) {
     $canvasScript = if ($slug -eq 'index') { "<script src=`"$(Get-AssetRef 'assets/js/canvas-background.js')`"></script>" } else { "" }
     $travelNavigationScripts = if ($slug -eq 'travel') { "<script src=`"$(Get-AssetRef 'assets/js/travel-shortcuts.js')`"></script>`n    <script src=`"$(Get-AssetRef 'assets/js/travel-rail.js')`"></script>`n    <script data-effects=`"$(Get-AssetRef 'assets/js/travel-effects.js')`" src=`"$(Get-AssetRef 'assets/js/travel-chronology.js')`"></script>" } else { "" }
     $optionalScripts = (@($gameScript, $listingEffectsScript, $journalProgressScript, $canvasScript, $galleryScript, $travelNavScript, $travelDiscoveryScript, $travelNavigationScripts, $personalTimelineScript, $scrambleRevealScript, $anomalyPeekScript, $projectsScript) | Where-Object { $_ }) -join "`n    "
-    $bodyClass = if ($slug -eq 'index') { 'is-preload page-home' } elseif ($eventPages -contains $slug) { 'is-preload page-personal page-event' } elseif ($tripOrder -contains $slug) { 'page-travel-journal' } elseif ($slug -eq 'projects') { 'is-preload page-experience page-projects' } elseif ($slug -eq 'work') { 'is-preload page-experience' } elseif ($activePage -eq 'personal') { 'is-preload page-personal' } else { 'is-preload' }
+    $bodyClass = if ($albumPage) { 'page-personal page-event album-residence' } elseif ($slug -eq 'index') { 'is-preload page-home' } elseif ($eventPages -contains $slug) { 'is-preload page-personal page-event' } elseif ($tripOrder -contains $slug) { 'page-travel-journal' } elseif ($slug -eq 'projects') { 'is-preload page-experience page-projects' } elseif ($slug -eq 'work') { 'is-preload page-experience' } elseif ($activePage -eq 'personal') { 'is-preload page-personal' } else { 'is-preload' }
     $routeStylesheets = @()
     if ($slug -eq 'index') { $routeStylesheets += "    <link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/home.css')`" />" }
     if ($slug -eq 'travel') { $routeStylesheets += "    <link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/travel-map-page.css')`" />" }
@@ -1594,6 +1613,7 @@ foreach ($page in $pages) {
     # Projects speaks the Work page's case-study cards, so it takes Work's bundle and adds its own.
     if ($slug -eq 'projects') { $routeStylesheets += "    <link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/projects.css')`" />" }
     if ($slug -eq 'personal') { $routeStylesheets += "    <link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/personal-page.css')`" />" }
+    if ($albumPage) { $routeStylesheets += "    <link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/residence.css')`" />" }
     $routeStylesheetMarkup = $routeStylesheets -join "`n"
     # Wider screens show the timeline at the first screen's edge, so they fetch its scenes
     # beside the CSS, as when they were inline; phones fetch them later (travel-chronology.js).
@@ -1621,6 +1641,8 @@ foreach ($page in $pages) {
     # main.css keeps the pre-swap lines in step.
     if ($bodyFontPreloadPages -contains $slug) { $preloadMarkup += "`n" + '    <link rel="preload" href="assets/fonts/merriweather-300-latin.woff2" as="font" type="font/woff2" crossorigin />' }
     if ($bannerPreload) { $preloadMarkup += "`n" + $bannerPreload }
+    # House sets its title in Libre Caslon and needs no Source Sans 900 on the first screen.
+    if ($albumPage) { $preloadMarkup = Get-AlbumPreloads $main }
     # The compact menu should be ready with the first screen. Reuse the footer script.
     if ($slug -eq 'travel') { $preloadMarkup += "`n    <link rel=`"preload`" as=`"script`" href=`"$(Get-AssetRef 'assets/js/main.js')`" media=`"(max-width: 980px)`" />" }
     # Apply approved Travel geometry before first paint, not after its runtime downloads.
@@ -1667,9 +1689,14 @@ foreach ($page in $pages) {
             $htmlAttributes = $htmlAttributes.Replace(' style="', ' data-seal="zh" style="')
         }
     }
+    # The album page keeps British spelling for hyphenation, its own return-to-top drawing and no fade-in or main.js.
+    $htmlLang = if ($albumPage) { 'en-GB' } else { 'en' }
+    $returnToTop = if ($albumPage) { '    <a href="#top" id="return-to-top" aria-label="Back to top"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 10.5 8 5.5l5 5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></a>' } else { '    <a href="#" id="return-to-top" aria-label="Return to top"><i class="icon fa-chevron-up"></i></a>' }
+    $wrapperClass = if ($albumPage) { '' } else { ' class="fade-in"' }
+    $mainScript = if ($albumPage) { '' } else { "    <script src=`"$(Get-AssetRef 'assets/js/main.js')`"></script>" }
     $template = @"
 <!DOCTYPE HTML>
-<html lang="en"$htmlAttributes>
+<html lang="$htmlLang"$htmlAttributes>
 <head>
     <title>$title</title>
     <meta charset="utf-8" />
@@ -1698,13 +1725,13 @@ $lateScript
 <body class="$bodyClass">
 $canvasMarkup
 $introLine
-    <a href="#" id="return-to-top" aria-label="Return to top"><i class="icon fa-chevron-up"></i></a>
-    <div id="wrapper" class="fade-in">
+$returnToTop
+    <div id="wrapper"$wrapperClass>
 $navigation
         $main
 $footer
     </div>
-    <script src="$(Get-AssetRef 'assets/js/main.js')"></script>
+$mainScript
 $optionalScripts
 $speculationRules
 </body>

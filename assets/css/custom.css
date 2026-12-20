@@ -11544,3 +11544,329 @@ body.page-home #intro h1 em { font: normal .86em Book,serif; letter-spacing: -.0
   .preparing-photos .personal-event-card__image > img:first-child[loading="lazy"],
   .personal-event-card__image.awaiting-photo > img:first-child { display:none }
 }
+
+
+/* Route bundle: album-residence:start */
+/* House, the one album page (20 Dec 2026): a full-screen entryway cover, Libre Caslon title and photo spreads on warm paper. Selectors sit under .residence or body.album-residence, so nothing here reaches another page. */
+@font-face{font-family:Caslon;src:url(../fonts/libre-caslon-400-latin.woff2) format("woff2");font-style:normal;font-weight:400;font-display:swap}
+@font-face{font-family:AlbumSans;src:url(../fonts/figtree-500-ascii.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:AlbumSans;src:url(../fonts/figtree-700-ascii.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:Signature;src:url(../fonts/raleway-400-latin.woff2) format("woff2");font-weight:400;font-display:swap}
+body.album-residence{--cream:#f6f0de;--paper:#f8f7f3;background:var(--paper);margin:0}
+body.album-residence #wrapper{margin:0;padding:0;max-width:none}
+body.album-residence :is(#main,#footer,.site-pager){background:var(--paper)}
+body.album-residence #main{width:100%;max-width:100%;margin:0;padding:0}
+body.album-residence #main>article.residence{max-width:none;width:100%;padding:0;margin:0;border:0}
+#main .residence .opening{position:relative;width:100%;height:100vh;height:100svh;min-height:480px;isolation:isolate;background:#322a20;color:var(--cream);overflow:hidden;font:500 12px/1.55 AlbumSans,sans-serif;text-align:center}
+#main .residence .brick,#main .residence .content,#main .residence .content-image{display:block;box-shadow:none;border:none;border-radius:0;width:100%;max-width:none;min-width:0;margin:0;padding:0;height:auto;content-visibility:visible;transform:none}
+#main .residence .opening:after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 40% 21% at 50% 59%,#130e093d,transparent),linear-gradient(to bottom,rgba(18,15,10,.46),rgba(20,16,11,.21) 30%,rgba(16,14,10,.39) 58%,rgba(16,14,10,.28) 74%,rgba(15,12,7,.68));z-index:1}
+#main .opening :is(a,button){border:0;background:none;height:auto;min-width:0;box-shadow:none;color:inherit!important;line-height:inherit;text-transform:inherit;letter-spacing:inherit;font:inherit;padding:0;margin:0;text-decoration:none;display:inline-flex;justify-content:center;align-items:center;cursor:pointer;border-radius:0}
+#main .opening :is(a,button):hover{text-decoration:underline;text-underline-offset:5px}
+#main .opening :is(a,button):focus-visible{outline:2px solid var(--cream);outline-offset:5px}
+#main .opening .mast{position:absolute;top:34px;left:2.6%;right:2.6%;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;z-index:4;text-transform:uppercase;color:var(--cream);text-shadow:0 1px 6px #190f0660}
+#main .opening .mast .signature{font:400 16px/1.2 Signature,sans-serif;letter-spacing:3.65px;justify-self:start;white-space:nowrap}
+#main .opening #sections{display:flex;align-items:center;gap:26px;font:700 11px/14px AlbumSans,sans-serif;letter-spacing:2px}
+#main .opening #sections a{min-height:44px}
+#main .opening .mast button{justify-self:end;width:44px;height:44px}
+#main .opening .mast .toggle{display:none}
+#main .opening .inscription{position:absolute;top:calc(50% + 43px);left:5%;width:90%;color:var(--cream);pointer-events:none;z-index:2;text-shadow:0 1px 10px #22150750}
+body.album-residence #main .opening h1{position:static;margin:0;transform:translateY(-5px);padding:0 0 10px;max-width:none;color:var(--cream)!important;font:400 27.5px/40px Caslon,Georgia,serif;letter-spacing:12px;text-align:center;text-transform:uppercase;text-wrap:balance}
+#main .opening .category{font:700 11px/18.7px AlbumSans,sans-serif;letter-spacing:1.5px;display:flex;align-items:center;gap:14px;justify-content:center;text-transform:uppercase;margin-top:10px}
+#main .opening .intro{position:absolute;pointer-events:none;bottom:36px;left:50%;transform:translateX(-50%);z-index:2;width:min(750px,88%);margin:0;font:500 12.5px/18.7px AlbumSans,sans-serif;letter-spacing:.23px;text-align:center;color:var(--cream);text-shadow:0 1px 6px #150c05b0;text-wrap:pretty}
+
+@media(max-width:980px){
+ #main .opening .mast{top:18px;left:5%;right:5%;grid-template-columns:1fr auto auto}
+ #main .opening .mast .signature{font-size:14px;letter-spacing:3px}
+ #main .opening .mast .toggle{display:grid;gap:6px;align-content:center;margin-right:-11px}
+ #main .opening .toggle span{background:currentColor;width:21px;height:1.5px}
+ #main .opening #sections{display:none}
+ #main .opening.menu-open #sections{display:grid;position:absolute;top:50px;right:0;padding:14px 34px;gap:0;background:#231c15f7;box-shadow:0 4px 18px #0002}
+ #main .opening .toggle[aria-expanded="true"] span:first-child{transform:translateY(3.75px) rotate(45deg)}
+ #main .opening .toggle[aria-expanded="true"] span:last-child{transform:translateY(-3.75px) rotate(-45deg)}
+ #main .opening .inscription{top:42%}
+ body.album-residence #main .opening h1{font-size:23px;line-height:30px;letter-spacing:9px}
+ #main .opening .intro{bottom:30px}
+}
+@media(max-width:736px){
+ #main .opening .inscription{top:34.4%}
+ body.album-residence #main .opening h1{font-size:clamp(15px,4.6vw,18px);line-height:24px;letter-spacing:clamp(3px,1.28vw,5px);padding-left:5px}
+ #main .opening .category{font-size:9px;line-height:12px;letter-spacing:1.5px;gap:12px;margin-top:6px}
+ #main .opening .intro{font-size:11.5px;line-height:17px;letter-spacing:.05px;width:88%;bottom:calc(24px + env(safe-area-inset-bottom))}
+ #main .opening .mast{top:12px}
+}
+@media(max-height:600px){
+ #main .opening .mast{top:8px}
+ #main .opening .inscription{top:36%}
+ #main .opening .intro{bottom:18px}
+}
+
+/* Long-form album. */
+body.album-residence{--paper:#f4f0e4;--text:#383839;--inset:2.5vw;--spread-gap:clamp(12px,1.4vw,21px);--page-width:1680px;--type:Caslon,Georgia,serif;--small:AlbumSans,Arial,sans-serif}
+#main .residence{background:var(--paper);color:var(--text);text-align:left}
+#main .residence .cover-photo{display:block;overflow:hidden;position:absolute;inset:0;pointer-events:none;user-select:none}
+#main .residence .cover-photo img.content-image{height:100%;width:100%;object-fit:cover;object-position:50% 100%;filter:saturate(.54);opacity:1;transform:none;cursor:default}
+#main .residence .opening{cursor:default;overflow:visible;z-index:5;isolation:auto}
+#main .residence .opening .mast{position:fixed;z-index:12}
+#main .opening .mast .index-link{height:44px;width:44px;margin-right:-12px;justify-self:end}
+#main .opening .mast .index-link:hover{opacity:.75}
+#main .opening.below .mast{height:74px;top:0;left:0;right:0;padding:0 var(--inset);background:var(--paper);color:var(--text);text-shadow:none}
+#main .opening.below :is(a,button):focus-visible{outline-color:currentColor}
+#main .residence #photographs{width:100%;max-width:none;padding:0;margin:0;color:var(--text)}
+#main .residence :is(#photo-index,.brick){scroll-margin-top:0}
+#main .residence .essay{display:grid;width:min(85%,1360px);grid-template-columns:19% 46% 19%;justify-content:space-between;margin-inline:auto;padding-block:clamp(60px,5.9vw,98px);align-items:start}
+#main .residence .essay.first{padding-block:clamp(92px,8.85vw,142px)}
+#main .residence .facts{margin:0;grid-column:1;display:grid;gap:30px}
+#main .residence :is(.facts dt,.end-links h3){font:700 10px/1 var(--small);text-transform:uppercase;letter-spacing:2px;margin:0 0 10px;color:var(--text)!important}
+#main .residence .facts dd{font:400 13px/18.7px var(--type);margin:0;letter-spacing:0;padding:0;color:inherit}
+#main .residence .prose{grid-area:1/2;font:400 16.4px/28px var(--type);text-align:justify;letter-spacing:.2px;color:inherit}
+#main .residence .prose p{margin:0;letter-spacing:inherit;font:inherit;color:inherit;text-align:inherit}
+#main .residence .prose p+p{margin-top:27px;text-indent:40px}
+#main .residence .spread{display:grid;gap:var(--spread-gap);width:min(calc(100% - 2 * var(--inset)),var(--page-width));margin:0 auto;align-items:start}
+#main .residence .span-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+#main .residence .span-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+#main .residence .span-1{max-width:1600px}
+#main .residence .spread .content-image,#main .residence .essay .content-image{object-fit:contain;transform:none}
+#main .residence .feature figure{grid-area:1/1;margin:0}
+#main .residence .feature picture,#main .residence .minis picture{display:block}
+#main .residence .feature figcaption{margin:22px 0 0;font:500 12px/18px var(--small);color:inherit;letter-spacing:.3px;text-align:left}
+#main .residence .crossing{width:100%;padding:clamp(75px,9vw,140px) var(--inset) clamp(48px,6.5vw,100px);display:grid;grid-template-columns:1fr auto 1fr;align-items:center;text-transform:uppercase;font:700 10px/1.5 var(--small);letter-spacing:2px}
+#main .residence .crossing a:last-child{justify-self:end}
+#main .residence .crossing a:first-child{justify-self:start}
+#main .residence :is(.crossing,.photo-index,.end-links) a{font:inherit;color:inherit!important;border:0;text-decoration:none;letter-spacing:inherit}
+#main .residence :is(.crossing,.photo-index,.end-links) a:hover{text-decoration:underline;text-underline-offset:5px}
+#main .residence .photo-index{background:#e1dbd0;padding:53px var(--inset) clamp(65px,7.3vw,120px);margin:0}
+body.album-residence #main .residence .photo-index h2{color:var(--text)!important;font:400 13px/18px var(--type);letter-spacing:8px;text-align:center;text-transform:uppercase;margin:0 0 38px}
+#main .residence .minis{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:8px;align-items:start}
+#main .residence .minis a{display:grid;gap:10px;font:700 11px/15px var(--small);text-align:center}
+#main .residence .minis img{display:block;width:100%;height:auto;aspect-ratio:3/2;object-fit:cover;margin:0}
+#main .residence .minis a:hover img{opacity:.84}
+#main .residence .end-links{margin:0;display:grid;gap:4%;grid-template-columns:46% 12% 12% 12%;padding:clamp(76px,8vw,134px) 5% clamp(76px,9vw,145px);font:500 13px/2 var(--small);text-align:left}
+#main .residence .end-links a{display:block;width:fit-content}
+#main .residence .end-links .signature{font:400 16px/1 Signature,sans-serif;letter-spacing:3.65px;text-transform:uppercase}
+#main .residence .end-links h3{margin-bottom:18px}
+@media(min-aspect-ratio:9/5){#main .residence .cover-photo img.content-image{object-position:50% 46%}}
+@media(min-aspect-ratio:2/1){#main .residence .cover-photo img.content-image{object-position:50% 26%}}
+@media(max-width:1100px){
+ #main .residence .essay{width:88%;grid-template-columns:20% 55% 15%}
+ #main .residence .prose{font-size:15.5px;line-height:26px;text-align:left}
+}
+@media(max-width:980px){
+ body.album-residence{--inset:4vw}
+ #main .opening .mast .index-link{margin:0}
+ #main .opening.below .mast{height:62px}
+ #main .opening.menu-open #sections{color:var(--cream);text-shadow:none}
+ #main .residence .minis{grid-template-columns:repeat(5,minmax(0,1fr));row-gap:20px}
+ #main .residence .end-links{grid-template-columns:38% 15% 17% 15%}
+}
+@media(max-width:736px){
+ body.album-residence{--inset:5vw;--spread-gap:10px}
+ #main .residence .essay{width:90%;grid-template-columns:1fr;padding:46px 0}
+ #main .residence .essay.first{padding:85px 0 48px;gap:36px}
+ #main .residence .essay .prose{grid-area:auto;font-size:14.6px;line-height:23px;letter-spacing:.13px;text-align:left}
+ #main .residence .prose p+p{margin-top:18px;text-indent:26px}
+ #main .residence .facts{display:flex;justify-content:center;text-align:center;flex-wrap:wrap;gap:18px 24px}
+ #main .residence .facts dt{font-size:9px;letter-spacing:1.2px;margin-bottom:7px}
+ #main .residence .facts dd{font-size:12px}
+ #main .residence .essay.feature{gap:33px}
+ #main .residence .feature figure{grid-area:auto;display:grid;grid-template-columns:1fr 1fr;gap:17px;align-items:center}
+ #main .residence .feature figcaption{margin:0;font-size:11.5px}
+ #main .residence .span-3:first-of-type{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #main .residence .crossing{grid-template-columns:1fr auto;letter-spacing:1.2px;font-size:9px;padding-block:53px}
+ #main .residence .crossing span{display:none}
+ #main .residence .photo-index{padding-block:36px 48px}
+ #main .residence .minis{gap:16px 6px}
+ #main .residence .minis a{gap:6px;font-size:10px}
+ #main .residence .end-links{grid-template-columns:repeat(3,1fr);gap:34px 12px;padding-block:58px;font-size:12px}
+ #main .residence .end-links .signature{grid-column:1/-1}
+ #main .residence .end-links h3{font-size:9px;margin-bottom:10px}
+}
+@media(max-width:520px){
+ #main .residence .span-3:last-child{grid-template-columns:1fr 1fr}
+ #main .residence .span-3:last-child .brick:nth-child(2){grid-column:1/-1;grid-row:1}
+}
+
+@media(min-aspect-ratio:57/50) and (max-aspect-ratio:163/100){
+ #main .residence .cover-photo img.content-image{position:absolute;bottom:0;height:calc(100% + 5.65vw);object-position:center bottom}
+}
+@media(min-aspect-ratio:9/5) and (max-aspect-ratio:183/100){
+ #main .residence .cover-photo img.content-image{object-position:50% 53%}
+}
+@media(max-height:480px){
+ #main .residence .opening{min-height:380px}
+ #main .residence .opening .intro{font-size:11px;line-height:15px;bottom:16px}
+ #main .opening .inscription{top:32%}
+}
+#main .residence .opening .mast{pointer-events:none}
+#main .residence .opening .mast :is(button,a){pointer-events:auto}
+
+
+/* Copy and navigation */
+body.album-residence,body.album-residence :is(nav,button,a){font-family:AlbumSans,Arial,sans-serif}
+#main .residence .feature .prose{align-self:center}
+#main .residence .prose em{font:inherit;font-style:italic}
+#main .residence .interlude,#main .residence .feature{scroll-margin-top:0}
+#main .residence .prose p{text-wrap:pretty}
+
+/* Portrait cover and project credits */
+@media(max-width:1024px) and (max-aspect-ratio:1/1){
+ #main .residence .opening{height:70vh;height:70svh;min-height:340px}
+ #main .residence .opening:after{background:linear-gradient(to bottom,#1a100971,#160c0826 24%,#160c0880 51%,#160c0852 65%,#110805b8)}
+ #main .residence .cover-photo img.content-image{object-position:59% 50%}
+ #main .opening:not(.below) .mast{top:17px;left:3.33%;right:4.1%}
+ #main .opening .mast .signature{font-size:15px;letter-spacing:3.5px}
+ #main .opening .inscription{top:calc(50% - 9px)}
+ body.album-residence #main .opening h1{font-size:clamp(15px,4.65vw,18px);line-height:24px;letter-spacing:clamp(3px,1.28vw,5px);padding-left:5px}
+ #main .opening .category{font-size:9px;line-height:12px;letter-spacing:1.5px;gap:12px;margin-top:6px}
+ #main .residence .opening .intro{font:700 10.5px/16px AlbumSans,sans-serif;letter-spacing:.4px;width:90%;bottom:clamp(26px,6svh,50px);text-wrap:balance}
+ #main .residence .essay.first{grid-template-columns:1fr;gap:60px;padding-top:clamp(100px,16.93vw,130px)}
+ #main .residence .first .prose{grid-area:auto;max-width:620px;justify-self:center}
+ #main .residence .facts{display:grid;grid-template-columns:1fr;gap:30px;text-align:center}
+ #main .residence .facts dt{font-size:10px;line-height:10px;letter-spacing:2px;margin-bottom:10px}
+ #main .residence .facts dd{font-size:14px;line-height:18.7px}
+}
+
+
+
+/* Align the title with the front door and leave the shelving at the left. */
+@media(min-width:1025px), (orientation:landscape){
+ #main .entry-cover .cover-photo img.content-image{position:absolute;bottom:0;right:0;width:114%;height:100%;object-position:100% 70%}
+ #main .entry-cover .opening .inscription{top:calc(50% - 39px)}
+ body.album-residence #main .entry-cover .opening h1{--tracking:clamp(6px,.66vw,12px);font-size:clamp(19px,1.65vw,27.5px);letter-spacing:var(--tracking);padding-left:var(--tracking)}
+ #main .entry-cover .opening .intro{text-wrap:balance}
+ #main .entry-cover .opening:after{background:linear-gradient(#140c06bd,#140c06a6 6%,#120b053b 25%,#130d085c 56%,#140c064a 72%,#100a05b3)}
+}
+/* Wider screens use an export with the right edge and 70% vertical framing baked in. */
+@media(min-aspect-ratio:8/5){
+ #main .entry-cover .cover-photo img.content-image{width:100%}
+}
+@media(min-aspect-ratio:2/1){
+ #main .entry-cover .cover-photo img.content-image{object-position:100% calc(66% + .79vw)}
+}
+@media(max-width:1024px) and (min-aspect-ratio:14/25) and (max-aspect-ratio:1/1){
+ #main .residence .cover-photo img.content-image{object-position:59% 30%}
+}
+
+/* Cover treatment for /originals (20 Dec 2026). The old full-picture haze (a 23-74% dark gradient over the whole photo plus 54% colour) read as blur on the sharp original. Keep 82% colour and darken only where text sits: the menu band, a soft oval behind the title, and the intro at the foot. */
+body.album-residence #main .residence .cover-photo img.content-image{filter:saturate(.82)}
+body.album-residence #main .residence.entry-cover .opening:after{background:linear-gradient(#140c06a0,#140c0600 150px),radial-gradient(ellipse 34% 17% at 50% calc(50% + 4px),#140c0659,#140c0600 100%),linear-gradient(to top,#100a05c8,#100a0580 120px,#100a0500 260px)}
+/* Review round 1, 20 Dec 2026 */
+/* Phones and tablets: a soft dark oval travels with the title so it stays legible over the lit print. */
+@media(max-width:1024px),(max-height:540px){body.album-residence #main .residence .inscription:before{content:"";position:absolute;inset:-46px -6%;z-index:-1;background:radial-gradient(closest-side,#140c06a6,#140c0659 60%,#140c0600)}}
+/* Tablets in portrait: the intro was 10.5px and ran 920px wide on a 1024 iPad. */
+@media(min-width:600px) and (max-width:1024px) and (max-aspect-ratio:1/1){body.album-residence #main .opening .intro{font:500 13px/20px AlbumSans,sans-serif;letter-spacing:.2px;width:min(560px,84%)}}
+/* The open menu is opaque so the title does not ghost through. */
+body.album-residence #main .opening.menu-open #sections{background:#231c15}
+/* Touch targets of at least 44px without changing the look. */
+@media(pointer:coarse){body.album-residence #main .residence .crossing a{min-height:44px;display:inline-flex;align-items:center}body.album-residence #main .residence .end-links a{min-height:44px;display:flex;align-items:center;width:fit-content}body.album-residence #main .opening .mast .signature{padding-block:13px;margin-block:-13px}}
+/* Narrow phones: the title stacks on two lines so it clears the lit print on the shelf. */
+@media(max-width:560px) and (max-aspect-ratio:1/1){body.album-residence #main .residence .inscription h1 .title-line{display:block;margin-top:.12em}}
+/* While the cover scrolls under the fixed menu, a soft shade keeps the cream menu readable over the bright floor. */
+body.album-residence #main .opening .mast:before{content:"";position:fixed;top:0;left:0;right:0;height:150px;z-index:-1;pointer-events:none;background:linear-gradient(#140c06a6,#140c0659 55%,#140c0600);opacity:0;transition:opacity .25s ease}
+body.album-residence #main .opening.scrolled .mast:before{opacity:1}
+body.album-residence #main .opening.below .mast:before{display:none}
+/* Desktop: the text sits on the photo grid, facts on the first column and prose on the middle one. */
+@media(min-width:1101px){
+ body.album-residence #main .residence .essay{width:min(calc(100% - 2 * var(--inset)),var(--page-width));grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--spread-gap);justify-content:stretch}
+}
+/* Justified prose was gapping without hyphenation; one paragraph signal (the gap), not two. */
+body.album-residence #main .residence .prose{hyphens:auto;-webkit-hyphens:auto;text-align:left}
+body.album-residence #main .residence .prose p+p{text-indent:0}
+@media(max-width:736px){body.album-residence #main .residence .essay .prose{font-size:15.5px;line-height:25px}}
+@media(min-width:1101px){body.album-residence #main .residence .feature figure{width:min(100%,16.2vw,300px);justify-self:start}}
+/* Review round 2, 20 Dec 2026 */
+/* Phone text floor: 12px (README). */
+@media(max-width:736px){
+ body.album-residence #main .opening .category,body.album-residence #main .residence .crossing,body.album-residence #main .residence .crossing a{font-size:12px;letter-spacing:1px}
+ body.album-residence #main .residence :is(.facts dt,.end-links h3){font-size:12px;letter-spacing:1.6px}
+ body.album-residence #main .residence .minis span{font-size:12px}
+ body.album-residence #main .opening .intro{font-size:12px;line-height:17px;letter-spacing:.2px}
+ body.album-residence #main .residence .feature figcaption{font-size:12px;line-height:17px}
+}
+/* Index jumps land below the paper bar with breathing room. */
+body.album-residence #main .residence [data-frame]{scroll-margin-top:12px}
+@media(max-width:736px){body.album-residence #main .residence [data-frame]{scroll-margin-top:6px}}
+/* Contrast: a deeper bottom shade behind the phone intro, a deeper top band where the menu crosses the shelf light at 16:10. */
+@media(max-width:1024px) and (max-aspect-ratio:1/1){body.album-residence #main .residence.entry-cover .opening:after{background:linear-gradient(#140c06a0,#140c0600 150px),linear-gradient(to top,#100a05d6,#100a0599 130px,#100a0500 300px)}}
+@media(min-aspect-ratio:8/5) and (max-aspect-ratio:16/9){body.album-residence #main .residence.entry-cover .opening:after{background:linear-gradient(#140c06c4,#140c0600 170px),radial-gradient(ellipse 34% 17% at 50% calc(50% + 4px),#140c0659,#140c0600 100%),linear-gradient(to top,#100a05b0,#100a0500 200px)}}
+/* Back-to-top in the page's own palette (the site's dark-teal disc is off-theme here). */
+body.album-residence #return-to-top{background:#231c15;color:#f4f0e4;box-shadow:0 0 0 1px #f4f0e43d,0 4px 14px #0000004d}
+body.album-residence #return-to-top:hover,body.album-residence #return-to-top:focus-visible{color:#f4f0e4!important;box-shadow:0 0 0 1px #f4f0e4,0 4px 14px #0000004d}
+body.album-residence #return-to-top:focus-visible{outline:2px solid #f4f0e4}
+/* Print: the bar prints once at the top, the cover keeps its photo and the title stays readable. */
+@media print{
+ body.album-residence #main .opening .mast{position:absolute}
+ body.album-residence #main .opening .mast:before,body.album-residence #return-to-top,body.album-residence #main .opening .toggle{display:none!important}
+ body.album-residence #main .residence .opening{height:60vh;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ body.album-residence #main .residence .cover-photo img.content-image{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ body.album-residence #main .residence .brick,body.album-residence #main .residence figure{break-inside:avoid}
+}
+@media(min-width:737px) and (max-width:1100px){body.album-residence #main .opening .category{font-size:11px;line-height:15px}}
+/* Shelf-led cover (20 Dec): the files are pre-cropped on the sharp shelf, so draw them full width (the old 114% trick
+   cut 14% off the left) and keep the top vase to the candlesticks in view. */
+@media(min-width:1025px),(min-aspect-ratio:1/1){
+ body.album-residence #main .residence.entry-cover .cover-photo img.content-image{position:absolute;inset:0;width:100%;height:100%;object-position:30% 28%}
+}
+
+/* Review round 3, 20 Dec 2026 */
+/* Whole-pixel columns from 1768px up: a half-pixel left edge (1905: x 112.5) made one photo of each pair resample. */
+@media(min-width:1768px){
+ body.album-residence #main .residence :is(.spread,.essay){margin-left:round(down,calc((100% - var(--page-width)) / 2),1px);margin-right:0}
+ body.album-residence #main .residence .spread.span-2{column-gap:20px}
+}
+/* Index, crossing and footer share the photo column's edges. */
+@media(min-width:737px){
+ body.album-residence #main .residence :is(.crossing,.minis,.end-links){width:min(calc(100% - 2 * var(--inset)),var(--page-width));margin-inline:auto;padding-inline:0;box-sizing:border-box}
+}
+/* Desktop intro a touch larger over the deeper shade. */
+@media(min-width:1101px){body.album-residence #main .opening .intro{font-size:13.5px;line-height:20px}}
+/* Viewer: as large as the screen allows, on an opaque warm black. */
+body.album-residence .lightbox{background:#14110e}
+@media(min-width:737px){
+ body.album-residence .lightbox{padding:3.25rem 2.5rem 1.5rem}
+ body.album-residence .lightbox__figure{width:min(94vw,2400px);height:calc(100vh - 4.75rem);height:calc(100dvh - 4.75rem)}
+}
+/* Back-to-top: smaller with a hairline; on desktop only where the side margin can hold it, never over photos. */
+body.album-residence #return-to-top{width:40px;height:40px;min-width:40px;min-height:40px;box-shadow:0 0 0 1px #f4f0e44d}
+@media(max-width:1100px){body.album-residence #return-to-top{width:44px;height:44px;right:var(--inset)}}
+@media(min-width:1101px) and (max-width:1799px){body.album-residence #return-to-top{display:none}}
+@media(min-width:1800px){body.album-residence #return-to-top{right:calc((100vw - var(--page-width)) / 4 - 20px)}}
+/* Phones and landscape phones: the header keeps one geometry over the photo and as the paper bar, so nothing jumps. */
+@media(max-width:1100px),(max-height:500px){
+ body.album-residence #main .opening:not(.below) .mast{top:0;left:0;right:0;height:62px;padding:0 var(--inset)}
+ body.album-residence #main .opening.below .mast{height:62px}
+}
+/* 12px floor for the menu, and for landscape phones too. */
+@media(max-width:736px),(max-height:500px){
+ body.album-residence #main .opening #sections a{font-size:12px}
+ body.album-residence #main .opening .category,body.album-residence #main .residence .crossing,body.album-residence #main .residence .crossing a,body.album-residence #main .opening .intro,body.album-residence #main .residence .end-links{font-size:12px}
+ body.album-residence #main .residence :is(.facts dt,.end-links h3){font-size:12px;letter-spacing:1.6px}
+}
+/* Landscape phones: the title stacks too, clear of the lit print. */
+@media(max-height:500px) and (min-aspect-ratio:1/1){body.album-residence #main .residence .inscription h1 .title-line{display:block;margin-top:.12em}}
+@media(min-width:737px){body.album-residence #main .residence .photo-index .minis{width:min(100%,var(--page-width))}}
+@media(min-width:1768px){
+ body.album-residence #main .residence .photo-index{padding-inline:0}
+ body.album-residence #main .residence :is(.crossing,.minis,.end-links){margin-left:round(down,calc((100% - var(--page-width)) / 2),1px);margin-right:0}
+}
+/* Footer on the photo grid: Work on the second column's edge, Personal on the third's, Contact beside it. */
+@media(min-width:1101px){body.album-residence #main .residence .end-links{grid-template-columns:calc((100% - 2 * var(--spread-gap)) / 3) calc((100% - 2 * var(--spread-gap)) / 3) 1fr 1fr;column-gap:var(--spread-gap)}}
+
+/* Every spread shares one width so the living room lines up with the rows around it. */
+#main .residence .spread+.spread{margin-top:var(--spread-gap)}
+#main .residence .span-1{max-width:none}
+/* Review of the built page, 20 Dec 2026. */
+/* Keyboard focus and jumps keep a photo clear of the paper bar (the scroll margins above add to this padding); the focus ring is the page's ink, not the site teal. */
+html:has(body.album-residence){scroll-padding-top:84px}
+@media(max-width:1100px),(max-height:500px){html:has(body.album-residence){scroll-padding-top:72px}}
+body.album-residence #main .residence .content[role="button"]:focus-visible{outline:2px solid #3b2a1c;outline-offset:3px}
+body.album-residence #main .residence #top:focus{outline:0}
+/* One-line notes break evenly rather than leaving a word or two alone. */
+body.album-residence #main .residence .interlude .prose p{text-wrap:balance}
+/* Arrows are drawn, so they look the same everywhere instead of falling back to a system font. */
+body.album-residence #main .residence .crossing .arrow{flex:none;margin:0 .55em;vertical-align:-1px}
+body.album-residence #main .residence .crossing a:first-child .arrow{margin-left:0}
+body.album-residence #main .residence .crossing a:last-child .arrow{margin-right:0}
+/* Small menu links stay legible where the bar crosses the lit shelf (16:10 laptops). */
+@media(min-aspect-ratio:8/5) and (max-aspect-ratio:16/9){body.album-residence #main .opening:not(.below) #sections{text-shadow:0 0 8px #140c06,0 1px 3px #140c06}}
+@media(prefers-reduced-motion:reduce){body.album-residence #main .opening .mast:before{transition:none}}
+/* Route bundle: album-residence:end */

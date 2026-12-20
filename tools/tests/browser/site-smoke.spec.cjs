@@ -845,7 +845,7 @@ test('clicking into Travel from another page keeps the page alive and renders th
 });
 
 // House and Pre-wedding are linked from the Personal timeline but had no spec (26 Nov 2026).
-for (const slug of ['house', 'prewed']) {
+for (const slug of ['prewed']) {
   test(`${slug} opens on phones under the dark strip, its photos load, and the way back is first`, async ({ page }) => {
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
@@ -889,6 +889,49 @@ for (const slug of ['house', 'prewed']) {
     await page.keyboard.press('Escape');
     await expect(viewer).toBeHidden();
     await back.click();
+    await expect(page).toHaveURL(/\/personal#personal-year-2024$/);
+    expect(errors).toEqual([]);
+  });
+}
+
+// House is the album page (20 Dec 2026): a full-screen cover, its own menu and footer, AVIF photos.
+for (const [name, viewport] of [['phone', { width: 390, height: 844 }], ['laptop', { width: 1440, height: 900 }]]) {
+  test(`house opens on one cover with its own menu on a ${name}`, async ({ page, browserName }) => {
+    const errors = [], covers = new Set();
+    page.on('pageerror', error => errors.push(error.message));
+    page.on('response', response => {
+      if (response.status() >= 400) errors.push(response.status() + ' ' + response.url());
+      if (/residence-entry-/.test(response.url())) covers.add(response.url());
+    });
+    await page.setViewportSize(viewport);
+    await page.goto('/house');
+    const cover = page.locator('.cover-photo img');
+    await expect.poll(() => cover.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+    expect((await cover.boundingBox()).width).toBeGreaterThan(viewport.width - 20);
+    expect(covers.size).toBe(1);
+    await expect(page.locator('h1')).toHaveText(/The Wan\s*Residence/);
+    const work = page.locator('#sections a[href="work"]');
+    if (name === 'phone') {
+      const toggle = page.locator('.mast .toggle');
+      await toggle.click();
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      await expect(work).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    } else {
+      await expect(work).toBeVisible();
+    }
+    const photo = page.locator('#frame-1 img');
+    await photo.scrollIntoViewIfNeeded();
+    await expect.poll(() => photo.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+    // WebKit on Windows has no AVIF: the page switches it to each photo's WebP set.
+    expect(await photo.evaluate(img => img.currentSrc)).toMatch(browserName === 'webkit' ? /residence-1-\d+\.webp$/ : /residence-1-\d+\.avif$/);
+    await photo.click();
+    const viewer = page.getByRole('dialog', { name: 'Media viewer' });
+    await expect(viewer).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(viewer).toBeHidden();
+    await page.locator('.crossing a[href="personal#personal-year-2024"]').click();
     await expect(page).toHaveURL(/\/personal#personal-year-2024$/);
     expect(errors).toEqual([]);
   });

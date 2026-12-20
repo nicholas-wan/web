@@ -72,3 +72,9 @@
 /* Work walkthrough: its opening frame is static markup, so without JavaScript it stays a picture of the
    hunt. The playback control would do nothing, so it goes. */
 #agentic-ai .hunt .hn-ctrl{display:none}
+
+/* House without JavaScript: the menu stays at the top of the cover instead of floating over the paper
+   (the script turns it into the paper bar), and the phone toggle, which needs the script, goes; the
+   album's own footer carries the links. */
+body.album-residence #main .residence .opening .mast{position:absolute}
+body.album-residence #main .residence .opening .mast .toggle{display:none!important}

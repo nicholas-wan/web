@@ -33,7 +33,7 @@ test('printing attaches every journal animation still', async ({ page }) => {
 test('printed phone albums and Personal show every held photo', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   const page = await context.newPage();
-  for (const [path, held] of [['/house', '.page-event .masonry .content.awaiting-photo > img'], ['/personal', '.personal-event-card__image.awaiting-photo > img:first-child']]) {
+  for (const [path, held] of [['/prewed', '.page-event .masonry .content.awaiting-photo > img'], ['/personal', '.personal-event-card__image.awaiting-photo > img:first-child']]) {
     await page.emulateMedia({ media: 'screen' });
     await page.goto(path);
     const photo = page.locator(held).last();
