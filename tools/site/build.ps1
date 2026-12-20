@@ -1668,6 +1668,8 @@ foreach ($page in $pages) {
     # data-r5 (15 Dec 2026, research round): the project label, findings under each step, the second card's result under its name.
     $htmlAttributes = if ($slug -eq 'work') { ' data-top="band" data-t2 data-r2 data-r3 data-r4 data-r5 data-head="title"' } else { '' }
     $themeColor = '#11807d'
+    # House is a dark page since 20 Dec 2026 (direction F): the phone browser bar takes its warm black, not the site teal.
+    if ($albumPage) { $themeColor = '#1b140e' }
     if ($page.IsJournalFragment) {
         $theme = $page.Journal.theme
         if ($theme.scene -cnotmatch '^[a-z][a-z0-9-]+$' -or $theme.tone -cnotin @('light','dark') -or $theme.lettering -cnotin @('serif','book','italic','sans')) {
