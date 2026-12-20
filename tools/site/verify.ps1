@@ -305,7 +305,8 @@ foreach ($page in $pages) {
     if ($scan -notmatch '<meta name="viewport" content="width=device-width, initial-scale=1(?:\.0)?') { throw "$($page.Name) is missing the responsive viewport configuration." }
     # House is the album page (20 Dec 2026): its own menu, return-to-top and footer, so no main.js.
     $albumPage = $page.Name -eq 'house.html'
-    $sharedAssets = @('assets/css/icons.css', 'assets/css/main.css', 'assets/css/custom.css', 'assets/css/noscript.css')
+    # House inlines none of the three shared sheets (20 Dec 2026): its base rules open the album-residence bundle.
+    $sharedAssets = if ($albumPage) { @('assets/css/noscript.css') } else { @('assets/css/icons.css', 'assets/css/main.css', 'assets/css/custom.css', 'assets/css/noscript.css') }
     if ($albumPage) { if ($scan -match 'assets/js/main\.js') { throw "House must not load main.js; its page script runs the menu and return-to-top." } } else { $sharedAssets += 'assets/js/main.js' }
     foreach ($sharedAsset in $sharedAssets) {
         if ($scan -notmatch [regex]::Escape((Get-DistAssetRef $sharedAsset))) { throw "$($page.Name) does not reference the current content hash for $sharedAsset." }
@@ -534,7 +535,9 @@ foreach ($page in $pages) {
     $cssPrefix = if ($page.Name -eq '404.html') { '/' } else { '' }
     $inlineStyles = $inlineStylePattern.Matches($html)
     $inlineStyleNames = @(foreach ($inlineStyle in $inlineStyles) { $inlineStyle.Groups[2].Value })
-    if ($inlineStyleNames.Count -lt 3 -or (($inlineStyleNames[0..2]) -join '|') -ne 'assets/css/icons.css|assets/css/main.css|assets/css/custom.css') { throw "$($page.Name) must inline icons.css, main.css and custom.css first, in that order." }
+    if ($page.Name -eq 'house.html') {
+        if (($inlineStyleNames -join '|') -ne 'assets/css/gallery.css|assets/css/residence.css') { throw 'house.html must inline only gallery.css and residence.css, in that order; residence.css opens with its own base.' }
+    } elseif ($inlineStyleNames.Count -lt 3 -or (($inlineStyleNames[0..2]) -join '|') -ne 'assets/css/icons.css|assets/css/main.css|assets/css/custom.css') { throw "$($page.Name) must inline icons.css, main.css and custom.css first, in that order." }
     if (@($inlineStyleNames | Sort-Object -Unique).Count -ne $inlineStyleNames.Count) { throw "$($page.Name) inlines a stylesheet twice." }
     $inlineCssBytes = 0
     foreach ($inlineStyle in $inlineStyles) {
@@ -805,6 +808,8 @@ Assert-FileSizeBudget 'images\travel\2023_perth\day2\porpoise_bay_02-phone-800.a
 Assert-FileSizeBudget 'images\travel\2024_germany\kleve\kleve1-phone-800.avif' 79
 Assert-FileSizeBudget 'images\travel\2025_japan\japan_banner_japan-phone-1200.avif' 83
 Assert-FileSizeBudget 'assets\fonts\merriweather-wan.woff2' 2
+# House's signature name, cut by tools/fonts/subset-house.py (20 Dec 2026).
+Assert-FileSizeBudget 'assets\fonts\raleway-400-signature.woff2' 6
 $mainCss = Get-Content -LiteralPath (Join-Path $dist 'assets\css\main.css') -Raw -Encoding UTF8
 # Nov 2026: the latin-ext faces hold only the latin-ext letters the site sets
 # (pinyin tones, Japanese long vowels; README.md, "Fonts"). The full ~37 KB

@@ -1615,6 +1615,9 @@ foreach ($page in $pages) {
     if ($slug -eq 'personal') { $routeStylesheets += "    <link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/personal-page.css')`" />" }
     if ($albumPage) { $routeStylesheets += "    <link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/residence.css')`" />" }
     $routeStylesheetMarkup = $routeStylesheets -join "`n"
+    # House carries its own small base at the top of the album-residence bundle (20 Dec 2026): of the 81 KB in the
+    # three shared sheets it used about 7 KB, and they were 15 of its 33 KB of gzipped HTML on a cold phone load.
+    $sharedStylesheetMarkup = if ($albumPage) { '' } else { @("    <link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/icons.css')`" />", "    <link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/main.css')`" />", "    <link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/custom.css')`" />") -join "`n" }
     # Wider screens show the timeline at the first screen's edge, so they fetch its scenes
     # beside the CSS, as when they were inline; phones fetch them later (travel-chronology.js).
     # An inline fetch the script reuses, not a preload: WebKit never matched the as=fetch
@@ -1714,9 +1717,7 @@ $earlyScript
     <meta property="og:url" content="__CANONICAL__" />
 $shareImageMeta
 $preloadMarkup
-    <link rel="stylesheet" href="$(Get-AssetRef 'assets/css/icons.css')" />
-    <link rel="stylesheet" href="$(Get-AssetRef 'assets/css/main.css')" />
-    <link rel="stylesheet" href="$(Get-AssetRef 'assets/css/custom.css')" />
+$sharedStylesheetMarkup
 $routeStylesheetMarkup
     <noscript><link rel="stylesheet" href="$(Get-AssetRef 'assets/css/noscript.css')" /></noscript>
     <link rel="shortcut icon" type="image/png" href="images/favicon.png" />

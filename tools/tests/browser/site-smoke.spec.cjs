@@ -897,11 +897,14 @@ for (const slug of ['prewed']) {
 // House is the album page (20 Dec 2026): a full-screen cover, its own menu and footer, AVIF photos.
 for (const [name, viewport] of [['phone', { width: 390, height: 844 }], ['laptop', { width: 1440, height: 900 }]]) {
   test(`house opens on one cover with its own menu on a ${name}`, async ({ page, browserName }) => {
-    const errors = [], covers = new Set();
+    const errors = [], covers = new Set(), fonts = [];
     page.on('pageerror', error => errors.push(error.message));
     page.on('response', response => {
       if (response.status() >= 400) errors.push(response.status() + ' ' + response.url());
       if (/residence-entry-/.test(response.url())) covers.add(response.url());
+    });
+    page.on('request', request => {
+      if (request.resourceType() === 'font') fonts.push(new URL(request.url()).pathname.split('/').pop());
     });
     await page.setViewportSize(viewport);
     await page.goto('/house');
@@ -931,6 +934,11 @@ for (const [name, viewport] of [['phone', { width: 390, height: 844 }], ['laptop
     await expect(viewer).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(viewer).toBeHidden();
+    // Both signatures (the cover's name and the end links' capitals) come from the 4.6 KB cut, never the full Raleway.
+    await page.locator('.end-links .signature').scrollIntoViewIfNeeded();
+    await page.evaluate(() => document.fonts.ready);
+    expect(fonts).toContain('raleway-400-signature.woff2');
+    expect(fonts).not.toContain('raleway-400-latin.woff2');
     await page.locator('.crossing a[href="personal#personal-year-2024"]').click();
     await expect(page).toHaveURL(/\/personal#personal-year-2024$/);
     expect(errors).toEqual([]);

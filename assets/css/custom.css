@@ -11559,11 +11559,49 @@ body.page-home #intro h1 em { font: normal .86em Book,serif; letter-spacing: -.0
 
 
 /* Route bundle: album-residence:start */
-/* House, the one album page (20 Dec 2026): a full-screen entryway cover, Libre Caslon title and photo spreads on warm paper. Selectors sit under .residence or body.album-residence, so nothing here reaches another page. */
+/* House, the one album page (20 Dec 2026): a full-screen entryway cover, Libre Caslon title and photo spreads on warm paper. Only house.html loads this bundle (residence.css), so its base rules below reach no other page. */
 @font-face{font-family:Caslon;src:url(../fonts/libre-caslon-400-latin.woff2) format("woff2");font-style:normal;font-weight:400;font-display:swap}
 @font-face{font-family:AlbumSans;src:url(../fonts/figtree-500-ascii.woff2) format("woff2");font-weight:500;font-display:swap}
 @font-face{font-family:AlbumSans;src:url(../fonts/figtree-700-ascii.woff2) format("woff2");font-weight:700;font-display:swap}
+/* The signature is "Nicholas Wan" in both cases: the cut (tools/fonts/subset-house.py, 4.6 KB) is declared last, so it serves the letters in its range; the full 18 KB face before it is only fetched for a letter outside the cut. */
 @font-face{font-family:Signature;src:url(../fonts/raleway-400-latin.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:Signature;src:url(../fonts/raleway-400-signature.woff2) format("woff2");font-weight:400;font-display:swap;unicode-range:U+0020,U+0041,U+0043,U+0048-0049,U+004C,U+004E-004F,U+0053,U+0057,U+0061,U+0063,U+0068-0069,U+006C,U+006E-006F,U+0073}
+/* House's base (20 Dec 2026). House inlines none of the shared icons, main and custom sheets (build.ps1): it used about 7 KB of their 81 KB, which were 15 of its 33 KB of gzipped HTML. These are the rules from them that change a computed style on House in some state (cover, menu, viewer, back-to-top, 360-2560px), plus the tokens gallery.css reads and the shared page fade. Pixel-compared with the shared sheets at eight widths before it shipped. */
+*,*:before,*:after{margin:0;padding:0;box-sizing:border-box}
+:root{--color-brand-600:#11807d;--color-ink-600:#53656c;--color-surface-subtle:#f8faf9;--font-display:"Source Sans Pro","Source Sans Fallback",Helvetica,sans-serif;--tap-size:max(44px,3rem);--text-floor:0px;--motion-standard:220ms;--motion-slow:320ms;--ease-standard:cubic-bezier(0.2,0.8,0.2,1)}
+@media (max-width:736px){:root{--text-floor:12px}}
+html{font-size:16pt}
+@media (max-width:1680px){html{font-size:12pt}}
+@media (max-width:1280px){html{font-size:11pt}}
+@media (max-width:360px){html{font-size:10pt}}
+@media (max-width:480px){html,body{min-width:320px}}
+html,body{max-width:100%;overflow-x:clip}
+body{-webkit-text-size-adjust:none;color:#212931;font-weight:300;font-size:1rem;line-height:2.375}
+@media (max-width:600px){body{position:relative}}
+a{transition:color .2s ease-in-out,background-color .2s ease-in-out,border-color .2s ease-in-out,box-shadow .2s ease-in-out;border-bottom:dotted 1px;text-decoration:none;color:#212931;border-bottom-color:rgba(33,41,49,.5)}
+a:hover{border-bottom-color:transparent}
+button{appearance:none;transition:background-color .2s ease-in-out,box-shadow .2s ease-in-out,color .2s ease-in-out;border:0;border-radius:0;cursor:pointer;display:inline-block;font-family:"Source Sans Pro","Source Sans Fallback",Helvetica,sans-serif;font-size:.8rem;font-weight:900;letter-spacing:.075em;height:3rem;line-height:3rem;padding:0 2rem;text-align:center;text-decoration:none;text-transform:uppercase;white-space:nowrap;background-color:transparent;box-shadow:inset 0 0 0 2px #212931;color:#212931 !important}
+@media (max-width:980px){button{font-size:.9rem;height:3.25rem;line-height:3.25rem}}
+@media (max-width:600px){button{min-height:3rem;display:inline-flex;align-items:center;justify-content:center}}
+button:disabled{pointer-events:none;opacity:.25}
+#wrapper{position:relative;z-index:1;overflow:clip}
+#main{position:relative;margin:0 auto;width:calc(100% - 4rem);max-width:72rem;z-index:2;background-color:#fff}
+#main>*{margin:0;padding:4rem 4rem 2rem 4rem}
+@media (max-width:736px){#main>*{padding:2rem 2rem .1rem 2rem}}
+#main::before{content:"";position:absolute;top:0;bottom:0;left:-100vmax;right:-100vmax;z-index:-1;background:inherit;pointer-events:none}
+#return-to-top{position:fixed;bottom:20px;right:20px;z-index:3;display:flex;width:3rem;height:3rem;min-width:44px;min-height:44px;align-items:center;justify-content:center;border-radius:50%;background:#11181a;box-shadow:0 0 0 1px rgba(255,255,255,.24),0 .25rem .9rem rgba(0,0,0,.35);color:#28d7c5;text-decoration:none;opacity:0;pointer-events:none;visibility:hidden;transition:box-shadow 150ms ease,opacity var(--motion-standard) ease}
+#return-to-top.is-visible{opacity:1;pointer-events:auto;visibility:visible}
+@media (max-width:980px){#return-to-top{right:11px}}
+@media (prefers-reduced-motion:reduce){#return-to-top{transition:none}}
+/* Focus: the site's teal ring at 55% was 2.1:1 on this paper (WCAG asks 3:1); every House link now takes the cream ring the cover and photos use. The site's teal hover colours never won here and are left out. */
+a:focus-visible,button:focus-visible,[role="button"]:focus-visible{outline:2px solid var(--text,#e6dccb);outline-offset:3px}
+@view-transition{navigation:auto}
+@media (prefers-reduced-motion:reduce){@view-transition{navigation:none}}
+::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation-duration:var(--motion-standard);animation-timing-function:var(--ease-standard)}
+/* Arriving from a desktop tab page, its title is gone by halfway rather than lingering over the cover (custom.css's page-title rules, repeated here). */
+::view-transition-old(page-title),::view-transition-new(page-title){width:auto;height:100%}
+::view-transition-old(page-title){animation-name:page-title-out}
+@keyframes page-title-out{50%,100%{opacity:0}}
 body.album-residence{--cream:#f6f0de;--paper:#1b140e;background:var(--paper);margin:0}
 body.album-residence #wrapper{margin:0;padding:0;max-width:none}
 body.album-residence :is(#main,#footer,.site-pager){background:var(--paper)}
@@ -11645,14 +11683,14 @@ body.album-residence{--paper:#1b140e;--text:#e6dccb;--muted:#c9bba4;--band:#0f0a
 #main .residence :is(.crossing,.photo-index,.end-links) a{font:inherit;color:inherit!important;border:0;text-decoration:none;letter-spacing:inherit}
 #main .residence :is(.crossing,.photo-index,.end-links) a:hover{text-decoration:underline;text-underline-offset:5px}
 #main .residence .photo-index{background:var(--band);color:var(--muted);padding:53px var(--inset) clamp(65px,7.3vw,120px);margin:0}
-body.album-residence #main .residence .photo-index h2{color:var(--muted)!important;font:400 13px/18px var(--type);letter-spacing:8px;text-align:center;text-transform:uppercase;margin:0 0 38px}
+body.album-residence #main .residence .photo-index h2{color:var(--muted)!important;font:400 13px/18px var(--type);letter-spacing:8px;padding-left:8px;text-align:center;text-transform:uppercase;margin:0 0 38px}
 #main .residence .minis{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:8px;align-items:start}
 #main .residence .minis a{display:grid;gap:10px;font:700 11px/15px var(--small);text-align:center}
 #main .residence .minis img{display:block;width:100%;height:auto;aspect-ratio:3/2;object-fit:cover;margin:0}
 #main .residence .minis a:hover img{opacity:.84}
 #main .residence .end-links{margin:0;display:grid;gap:4%;grid-template-columns:46% 12% 12% 12%;padding:clamp(76px,8vw,134px) 5% clamp(76px,9vw,145px);font:500 13px/2 var(--small);text-align:left;color:var(--muted)}
 #main .residence .end-links a{display:block;width:fit-content}
-#main .residence .end-links .signature{font:400 16px/1 Signature,sans-serif;letter-spacing:3.65px;text-transform:uppercase}
+#main .residence .end-links .signature{align-self:start;font:400 16px/1 Signature,sans-serif;letter-spacing:3.65px;text-transform:uppercase}
 #main .residence .end-links h3{margin-bottom:18px}
 @media(min-aspect-ratio:9/5){#main .residence .cover-photo img.content-image{object-position:50% 46%}}
 @media(min-aspect-ratio:2/1){#main .residence .cover-photo img.content-image{object-position:50% 26%}}
@@ -11795,7 +11833,7 @@ body.album-residence #main .residence [data-frame]{scroll-margin-top:12px}
 /* Back-to-top in the page's own palette (the site's dark-teal disc is off-theme here). */
 body.album-residence #return-to-top{background:#231c15;color:#f4f0e4;box-shadow:0 0 0 1px #f4f0e43d,0 4px 14px #0000004d}
 body.album-residence #return-to-top:hover,body.album-residence #return-to-top:focus-visible{color:#f4f0e4!important;box-shadow:0 0 0 1px #f4f0e4,0 4px 14px #0000004d}
-body.album-residence #return-to-top:focus-visible{outline:2px solid #f4f0e4}
+body.album-residence #return-to-top:focus-visible{outline:2px solid #f4f0e4;outline-offset:0}
 /* Print: the bar prints once at the top, the cover keeps its photo and the title stays readable. */
 @media print{
  body.album-residence #main .opening .mast{position:absolute}
