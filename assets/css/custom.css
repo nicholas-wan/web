@@ -12006,15 +12006,64 @@ body{background:none;color:var(--ink)}
 /* The outer edge of each page turns it (as in a printed book's corner); the cursor says so. */
 .stage.edge-r,.stage.edge-r img{cursor:e-resize}.stage.edge-l,.stage.edge-l img{cursor:w-resize}
 .stage.dragging,.stage.dragging img{cursor:grabbing}
-/* Printed borders. The reservoir and blue train fill the entire spread. */
-.wide:not([data-stems="0039"],[data-stems="0201"]) .ph{inset:6% 5.4% 7.5%}
-.pg.l .ph,.pg.r .ph{inset:6% 11.5% 7.5%}
-.pg.mat .ph,.pg.stack .ph{inset:46% 9% auto;aspect-ratio:3/2;transform:translateY(-50%)}
-.pg.stack .ph{top:6%;transform:none}
-.pg.stack .ph + .ph{top:auto;bottom:7.5%}
-.view.single .ph{inset:4.5% 6% 5.5%}
-.pg.s2 .ph{top:7.3%;bottom:auto;height:39.1%}
-.pg.s2 .ph + .ph{top:53.6%}
+/* Shared by the prints, their turning copies and the miniature strip. Each page
+   contains either pictures or lightweight thumbnail backgrounds. */
+.mv .pg{background:none}
+.mv .pg::after{display:none}
+.mv i,.mv i::before{position:absolute;inset:0}
+.mv i::before{content:"";background:var(--lq) var(--pos,50% 50%)/cover no-repeat}
+.strip.live .mv i::before{background-image:var(--t),var(--lq)}
+@media screen{
+ .pg>*{overflow:hidden}
+ .pg img,.mv i::before{scale:var(--zoom,none);transform-origin:var(--anchor,50% 50%)}
+
+ /* Keep the crease between the faces at the reservoir and clear of the rooftop portrait. */
+ .wide .pg>*{inset:6% 5.4% 7.5%}
+ .wide[data-stems="0023"] .pg>*{--zoom:1.08;--anchor:0% 50%}
+ .wide[data-stems="0064"] .pg>*{inset:5.5% 8.9% 7%;--pos:100% 0%}
+ .wide[data-stems="0166"] .pg>*{inset:5.5% 7.5% 7%;--pos:0% 50%;--zoom:1.13;--anchor:0% 95%}
+ .wide:is([data-stems="0039"],[data-stems="0201"]) .pg>*{inset:0;--zoom:1.07;--anchor:100% 60%}
+
+ .pair .pg>*{inset:6% 11.5% 7.5%}
+ .ps .pg>*{inset:5% 7% 6.5%}
+ .ps[data-stems^="0100"] .l>*{inset-inline:9.5%}
+ .ps .stack>*{inset:5% 7% 52.4%}
+ .ps .stack>*+*{inset:51% 7% 6.5%}
+ .ps[data-stems^="0139"] .stack>:first-child{--zoom:1.52;--anchor:61% 48%}
+
+ /* A pair of tall lake portraits, a portrait opposite a wider walk in the
+    city, then two squares on the ridge to echo the cloud line. */
+ .mat .pg>*{inset:5.8% 5.3% 7.6%}
+ .mat[data-stems^="0093"] .l>*{--pos:56% 50%}
+ .mat[data-stems^="0093"] .r>*{--pos:88% 50%}
+ .mat[data-stems^="0146"] .l>*{--pos:51% 50%}
+ .mat[data-stems^="0146"] .r>*{inset:22.5% 5.3% 25.5%;--pos:55% 50%}
+ .mat[data-stems^="0183"] .pg>*{inset:15.5% 5.3% 17.5%}
+ .mat[data-stems^="0183"] .l>*{--zoom:1.44;--anchor:49% 93%}
+ .mat[data-stems^="0183"] .r>*{--pos:87% 50%}
+
+ /* Portrait paper. Give each two-image page a lead print and a smaller
+    companion, keeping the same narrow gap between them. */
+ .single .pg>*{inset:4.5% 6% 5.5%}
+ .single[data-stems="0021"] .pg>*{--zoom:1.15;--anchor:50% 89%}
+ .single[data-stems="0075"] .pg>*{--zoom:1.08;--anchor:50% 90%}
+ .single[data-stems="0100"] .pg>*{--zoom:1.05;--anchor:50% 100%}
+ .s2{--split:43.8%}
+ .s2 .pg>*{inset:3.1% 4.3% calc(100% - var(--split))}
+ .s2 .pg>*+*{inset:calc(var(--split) + 2.6%) 4.3% 3.3%}
+ .s2[data-stems^="0012"] .pg>:last-child{--pos:62% 50%;--zoom:1.15;--anchor:64% 53%}
+ .s2[data-stems^="0039"],.s2[data-stems^="0146"],.s2[data-stems^="0217"]{--split:53.4%}
+ .s2[data-stems^="0093"] .pg>:last-child{--pos:94% 50%;--zoom:1.23;--anchor:76% 42%}
+ .s2[data-stems^="0108"] .pg>:last-child{--zoom:1.12;--anchor:50% 70%}
+ .s2[data-stems^="0118"] .pg>:last-child{--zoom:1.26;--anchor:50% 98%}
+ .s2[data-stems^="0146"] .pg>:first-child{--pos:52% 50%}
+ .s2[data-stems^="0217"] .pg>:first-child{--zoom:1.5;--anchor:73% 44%}
+ .s2[data-stems^="0183"] .pg>:first-child{--zoom:1.81;--anchor:50% 94%}
+ .s2[data-stems^="0183"] .pg>:last-child{--pos:90% 50%}
+ .s2[data-stems^="0201"]{--split:49%}
+ .s2[data-stems^="0201"] .pg>:first-child{--pos:100% 50%}
+ .s2[data-stems^="0201"] .pg>:last-child{--zoom:1.13;--anchor:79% 98%}
+}
 /* Soft reflected light at the join. No line over a panoramic print. */
 .pg{--fold:linear-gradient(90deg,transparent 46%,#44311e12 50%,transparent 54%)}
 .pg.l{--fold:linear-gradient(270deg,#3c2a1917,transparent 7%)}
@@ -12086,16 +12135,6 @@ body{background:none;color:var(--ink)}
 .strip button[aria-current]::after{content:"";position:absolute;left:0;right:0;bottom:-6px;height:2px;border-radius:1px;background:var(--ink)}
 .strip .city{margin-left:12px}
 .mv{position:absolute;inset:0;overflow:hidden;background:var(--page);box-shadow:0 0 0 .5px hsl(var(--sh)/.28)}
-.mv i{position:absolute;inset:0;background:var(--lq) var(--pos,50% 50%)/cover no-repeat}
-.strip.live .mv i{background-image:var(--t),var(--lq)}
-.k-pair i,.k-ps i{right:auto;width:50%}
-.k-pair i + i,.k-ps i + i{left:50%}
-.k-mat i{right:auto;left:2%;width:46%;top:27%;bottom:27%}
-.k-mat i + i{left:52%}
-.k-ps i + i{bottom:50%}
-.k-ps i + i + i{top:50%;bottom:0}
-.k-s2 i{top:3.7%;bottom:auto;height:44.44%}
-.k-s2 i + i{top:51.85%}
 .way-back{border-top:1px solid var(--rule)}
 .foot{border-top:1px solid var(--rule);color:var(--muted)}
 @media (max-width:736px){:root{--bar:56px}.bar.open,.bar.open .sections{background:var(--table)}}

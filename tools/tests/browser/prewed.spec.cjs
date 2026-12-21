@@ -35,6 +35,52 @@ for (const [width, height] of [[390, 844], [1440, 900]]) {
   });
 }
 
+test('the strip mirrors all 24 prints when the book regroups on rotation', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/prewed');
+  for (const [width, height] of [[1280, 800], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    if (width === 390) await settled(page, '0183 0191');
+    const pages = await page.evaluate(() => {
+      const frames = [];
+      for (const button of document.querySelectorAll('#strip button')) {
+        button.click();
+        const spread = document.querySelector('#stage > .view:not([hidden])');
+        const strip = button.querySelector('.mv');
+        function measure(node, root, style) {
+          const rect = node.getBoundingClientRect(), area = root.getBoundingClientRect();
+          return {
+            bounds: [(rect.left - area.left) / area.width, (rect.top - area.top) / area.height,
+              rect.width / area.width, rect.height / area.height],
+            zoom: style.scale
+          };
+        }
+        const prints = [...spread.querySelectorAll('.ph')].map(p =>
+          measure(p, spread, getComputedStyle(p.querySelector('img'))));
+        const thumbs = [...strip.querySelectorAll('i')].map(i =>
+          measure(i, strip, getComputedStyle(i, '::before')));
+        frames.push({ stems: spread.dataset.stems, mini: strip.dataset.stems, prints, thumbs });
+      }
+      return frames;
+    });
+    expect(pages).toHaveLength(15);
+    expect(new Set(pages.flatMap(p => p.stems.split(' '))).size).toBe(24);
+    for (const { stems, mini, prints, thumbs } of pages) {
+      expect(mini).toBe(stems);
+      expect(thumbs).toHaveLength(prints.length);
+      prints.forEach(({ bounds, zoom }, i) => {
+        expect(thumbs[i].zoom).toBe(zoom);
+        bounds.forEach((size, j) => expect(thumbs[i].bounds[j], stems).toBeCloseTo(size, 2));
+      });
+    }
+    const walk = pages.find(p => p.stems === '0146 0162').prints;
+    expect(walk[0].bounds[3]).toBeGreaterThan(width === 390 ? 0.49 : 0.85);
+    expect(walk[0].bounds[3]).toBeGreaterThan(walk[1].bounds[3]);
+    if (width === 1280) await page.locator('#strip button').nth(12).click();
+  }
+});
+
 test('a drag opens the cover and a short pull settles back without opening the viewer', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
