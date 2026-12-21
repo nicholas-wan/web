@@ -871,7 +871,7 @@ function Get-BannerPreloadLink([string]$Markup, [string]$Slug) {
     $sizesMatch = [regex]::Match($tag, '\ssizes="([^"]+)"')
     if ($sizesMatch.Success) { $attributes += ('imagesizes="{0}"' -f $sizesMatch.Groups[1].Value) }
     # Only preload the first format. Split by width only for a distinct phone crop.
-    $preferred = [regex]::Match($Markup, '<picture><source(?<media> media="\(max-width: 736px\)")? type="image/(?<format>avif|webp)" srcset="(?<set>[^"]+)" sizes="(?<sizes>[^"]+)"[^>]*>(?:<source [^>]+>)*' + [regex]::Escape($tag))
+    $preferred = [regex]::Match($Markup, '<picture(?: class="ph cover-photo"[^>]*)?><source(?<media> media="\(max-width: 736px\)")? type="image/(?<format>avif|webp)" srcset="(?<set>[^"]+)" sizes="(?<sizes>[^"]+)"[^>]*>(?:<source [^>]+>)*' + [regex]::Escape($tag))
     if (-not $preferred.Success) {
         $attributes += 'fetchpriority="high"'
         return '    <link ' + ($attributes -join ' ') + ' />'
@@ -895,20 +895,6 @@ function Get-AlbumPreloads([string]$Markup) {
         '<link rel="preload" as="image" type="image/avif" fetchpriority="high" media="{0}" imagesrcset="{1}" imagesizes="{2}" />' -f $media, $source.Groups['set'].Value, $source.Groups['sizes'].Value
     }
     return '    <link rel="preload" href="assets/fonts/libre-caslon-400-latin.woff2" as="font" type="font/woff2" crossorigin />' + "`n    " + ($links -join "`n    ")
-}
-
-# Pre-wedding (21 Dec 2026) opens on the book's cover photo: a 4:5 crop on phones, the cover page's photo on
-# wider screens. Preload the AVIF each shape takes, under its own media query, so a screen fetches one.
-function Get-BookPreloads([string]$Markup) {
-    $cover = [regex]::Match($Markup, '<picture class="ph cover-photo"[^>]*><source media="(?<media>[^"]+)" type="image/avif" srcset="(?<cset>[^"]+)" sizes="(?<csizes>[^"]+)"><source type="image/avif" srcset="(?<set>[^"]+)" sizes="(?<sizes>[^"]+)">')
-    if (-not $cover.Success) { throw "Pre-wedding is missing its AVIF cover sources." }
-    $phone = $cover.Groups['media'].Value
-    if ($phone -ne '(max-width:736px)') { throw "Pre-wedding's phone cover must be for (max-width:736px)." }
-    $links = @(
-        ('<link rel="preload" as="image" type="image/avif" fetchpriority="high" media="{0}" imagesrcset="{1}" imagesizes="{2}" />' -f $phone, $cover.Groups['cset'].Value, $cover.Groups['csizes'].Value),
-        ('<link rel="preload" as="image" type="image/avif" fetchpriority="high" media="(min-width:737px)" imagesrcset="{0}" imagesizes="{1}" />' -f $cover.Groups['set'].Value, $cover.Groups['sizes'].Value)
-    )
-    return '    ' + ($links -join "`n    ")
 }
 
 $webpMap = @{}
@@ -1655,7 +1641,7 @@ foreach ($page in $pages) {
     if ($bodyFontPreloadPages -contains $slug) { $preloadMarkup += "`n" + '    <link rel="preload" href="assets/fonts/merriweather-300-latin.woff2" as="font" type="font/woff2" crossorigin />' }
     if ($bannerPreload) { $preloadMarkup += "`n" + $bannerPreload }
     # House sets its title in Libre Caslon and needs no Source Sans 900 on the first screen.
-    if ($albumPage) { $preloadMarkup = if ($slug -eq 'prewed') { Get-BookPreloads $main } else { Get-AlbumPreloads $main } }
+    if ($albumPage) { $preloadMarkup = if ($slug -eq 'prewed') { $bannerPreload } else { Get-AlbumPreloads $main } }
     # The compact menu should be ready with the first screen. Reuse the footer script.
     if ($slug -eq 'travel') { $preloadMarkup += "`n    <link rel=`"preload`" as=`"script`" href=`"$(Get-AssetRef 'assets/js/main.js')`" media=`"(max-width: 980px)`" />" }
     # Apply approved Travel geometry before first paint, not after its runtime downloads.

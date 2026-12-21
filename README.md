@@ -258,9 +258,15 @@ Each page's contracts live in its own file under `docs/contracts/` (moved word f
 
 ## Fonts
 
-### Pre-wedding names
+### Pre-wedding hardcover and names
 
-The book sets "Nicholas & Yingxian" (title page and colophon) in Merriweather 300 italic from `assets/fonts/merriweather-300-italic-names.woff2` (2.6 KB), cut from `merriweather-300-italic-latin.woff2` by `python -I tools/fonts/subset-prewed.py`, which reads the names from `prewed.html` and prints the `unicode-range` for the cut's `@font-face` in the `album-prewed` bundle. The full face is declared first under the same family, so a letter outside the cut falls back to it. On a cold phone load the 32 KB face had downloaded at the highest priority and swapped the title in after the cover. The Pre-wedding smoke test fails if the full face is fetched.
+On 21 Dec 2026 the album gained a separate hinged front cover. The previous book started open. The navy prototype requested two cover files on phones and lost the original cover photo from the viewer. The new ivory board uses that photograph once, above a botanical N and Y mark. The original 25 photos, names and date are unchanged. See [Personal](docs/contracts/personal.md) for the page grouping and motion rules.
+
+- Run the Windows PowerShell 5.1 clean check above. From `tools/tests/browser`, run `npx playwright test prewed.spec.cjs site-smoke.spec.cjs print.spec.cjs` with a free `PW_PORT`.
+- In Chrome at 390 × 844 and 1440 × 900, reload `/prewed`. Check for one `0053` request and a centred cover with both faces clear of the hinge. Open by tapping or dragging the cover. Go back from the first spread, jump to the last thumbnail and advance to the Personal timeline link. Try the strip and menu at 568 × 320. Closing the viewer should return to the last photograph viewed. Printing from the closed book includes all 25 photos.
+- `prewed.html` owns the board, photo sets and turns. Change presentation only in the `album-prewed` bundle in `assets/css/custom.css`. The shared `Get-BannerPreloadLink` uses the cover's first AVIF source. Keep that source and the fallback on the same landscape composition. The old 4:5 phone files remain in source but no longer ship.
+
+The cover sets "Nicholas & Yingxian" in Merriweather 300 italic from `assets/fonts/merriweather-300-italic-names.woff2` (2.6 KB). Run `python -I tools/fonts/subset-prewed.py` after changing the names and copy the printed range into the matching `@font-face`. The full face is declared first under the same family for letters outside the subset. The smoke test fails if the 32 KB face is fetched.
 
 ### Wordmark (retired)
 

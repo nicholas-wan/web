@@ -863,8 +863,8 @@ for (const [name, viewport] of [['phone', { width: 390, height: 844 }], ['laptop
     const cover = page.locator('.cover-photo img');
     await expect.poll(() => cover.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
     expect(covers.size).toBe(1);
-    // WebKit on Windows has no AVIF: it takes the WebP or JPEG cover from the img, uncropped on phones.
-    expect([...covers][0]).toMatch(browserName === 'webkit' ? /0053-min(?:-\d+)?\.(?:webp|jpg)$/ : name === 'phone' ? /0053-crop45-\d+\.avif$/ : /0053-\d+\.avif$/);
+    // WebKit on Windows has no AVIF: it takes the WebP or JPEG cover from the img.
+    expect([...covers][0]).toMatch(browserName === 'webkit' ? /0053-min(?:-\d+)?\.(?:webp|jpg)$/ : /0053-\d+\.avif$/);
     await expect(page.locator('h1')).toHaveText('Nicholas & Yingxian');
     const work = page.locator('#sections a[href="work"]');
     if (name === 'phone') {
@@ -877,6 +877,12 @@ for (const [name, viewport] of [['phone', { width: 390, height: 844 }], ['laptop
     } else {
       await expect(work).toBeVisible();
     }
+    const book = page.locator('#book');
+    await expect(book).toHaveClass(/shut/);
+    await expect(page.locator('#stage')).toBeHidden();
+    await page.locator('.jacket').click();
+    await expect(page.locator('#stage')).toBeVisible();
+    await expect(book).not.toHaveClass(/shut|swinging/);
     expect(await at()).toBe(0);
     await page.locator('.turn.next').click();
     await expect.poll(at).toBe(1);
@@ -890,7 +896,9 @@ for (const [name, viewport] of [['phone', { width: 390, height: 844 }], ['laptop
     const thumbs = page.locator('#strip > *');
     await thumbs.last().click();
     await expect.poll(at).toBe(await page.locator('#stage > .view').count() - 1);
-    // Both sets of names (the title page and the colophon) come from the 2.6 KB cut, never the full italic.
+    await page.locator('.turn.next').click();
+    await expect(book).toHaveClass(/at-end/);
+    // The cover uses the small names cut. The full italic stays off the network.
     await page.evaluate(() => document.fonts.ready);
     expect(fonts).toContain('merriweather-300-italic-names.woff2');
     expect(fonts).not.toContain('merriweather-300-italic-latin.woff2');

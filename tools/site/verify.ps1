@@ -402,11 +402,10 @@ foreach ($page in $pages) {
     # and delayed it on slow phones. The preload mirrors the <img> exactly.
     $pageImagePreloads = [regex]::Matches($scan, '<link\b[^>]*\brel="preload"[^>]*\bas="image"[^>]*>')
     if ($bookPage) {
-        # The book's cover (21 Dec 2026): the phone crop under (max-width:736px), the cover page's photo above it.
-        $bookCover = [regex]::Match($scan, '<picture class="ph cover-photo"[^>]*><source media="\(max-width:736px\)" type="image/avif" srcset="([^"]+)" sizes="([^"]+)"><source type="image/avif" srcset="([^"]+)" sizes="([^"]+)">')
-        $bookPreloads = @(('<link rel="preload" as="image" type="image/avif" fetchpriority="high" media="(max-width:736px)" imagesrcset="{0}" imagesizes="{1}" />' -f $bookCover.Groups[1].Value, $bookCover.Groups[2].Value),
-            ('<link rel="preload" as="image" type="image/avif" fetchpriority="high" media="(min-width:737px)" imagesrcset="{0}" imagesizes="{1}" />' -f $bookCover.Groups[3].Value, $bookCover.Groups[4].Value))
-        if (-not $bookCover.Success -or $pageImagePreloads.Count -ne 2 -or -not $scan.Contains($bookPreloads[0]) -or -not $scan.Contains($bookPreloads[1])) { throw "Pre-wedding must preload exactly its two AVIF covers, mirroring their sources." }
+        # Pre-wedding uses the same landscape photograph on the printed board at every width.
+        $bookCover = [regex]::Match($scan, '<picture class="ph cover-photo"[^>]*><source type="image/avif" srcset="([^"]+)" sizes="([^"]+)"><img [^>]*loading="eager"[^>]*fetchpriority="high"')
+        $bookLink = '<link rel="preload" as="image" href="images/personal/prewed/0053-1600.avif" imagesrcset="{0}" imagesizes="{1}" type="image/avif" fetchpriority="high" />' -f $bookCover.Groups[1].Value, $bookCover.Groups[2].Value
+        if (-not $bookCover.Success -or $pageImagePreloads.Count -ne 1 -or $pageImagePreloads[0].Value -ne $bookLink) { throw "Pre-wedding must preload the single responsive AVIF cover using its exact sizes." }
     } elseif ($albumPage) {
         # One AVIF cover preload per common screen shape, each under the media query of its <source> (20 Dec 2026).
         foreach ($media in @('(max-width:1440px) and (max-aspect-ratio:1/1)', '(min-aspect-ratio:16/9)')) {
@@ -1389,8 +1388,8 @@ $personalCardSizes = '(max-width: 736px) and (min-resolution: 2.5dppx) 266px, (m
 $journalTileSizes = '(max-width: 736px) 160px, (max-width: 1179px) 20vw, (max-width: 1365px) 224px, (max-width: 1680px) 240px, 325px'
 if ($japan -notmatch ('sizes="' + [regex]::Escape($journalTileSizes) + '"') -or $perth -notmatch '(?s)masonry mason2">(?:(?!<div class="[^"]*\bmasonry\b).)*?sizes="\(max-width: 736px\) 160px, 20vw"' -or $japan -match 'sizes="\(max-width: 736px\) (?:100vw|250px), (?:800px|20vw)"' -or $usaCanada -match 'sizes="\(max-width: 736px\) 250px, (?:800px|20vw)"') { throw "Journal gallery images must use the measured desktop tile slots with 480w phone previews." }
 # Pre-wedding (21 Dec 2026, the turning book): 25 photos, each an AVIF set from 480w with the -480 WebP or JPEG tiers
-# behind it for browsers without AVIF, and a measured width and height. The cover adds its 4:5 phone crop.
-$bookPhotos = [regex]::Matches($prewed, '<picture class="ph[^"]*"[^>]*\bdata-stem="(\d{4})" data-th="images/personal/prewed/th-\1\.avif"(?: data-pos="[\d% ]+")?>(?:<source media="\(max-width:736px\)" type="image/avif" srcset="images/personal/prewed/\1-crop45-600\.avif 600w[^"]*" sizes="[^"]+">)?<source type="image/avif" srcset="images/personal/prewed/\1-480\.avif 480w[^"]*"[^>]*><img src="images/personal/prewed/\1-min\.jpg" srcset="images/personal/prewed/\1-min-480\.(?:jpg|webp) 480w[^"]*"[^>]*\bwidth="\d+" height="\d+" alt="[^"]+"')
+# behind it for browsers without AVIF, and a measured width and height.
+$bookPhotos = [regex]::Matches($prewed, '<picture class="ph[^"]*"[^>]*\bdata-stem="(\d{4})" data-th="images/personal/prewed/th-\1\.avif"(?: data-pos="[\d% ]+")?><source type="image/avif" srcset="images/personal/prewed/\1-480\.avif 480w[^"]*"[^>]*><img src="images/personal/prewed/\1-min\.jpg" srcset="images/personal/prewed/\1-min-480\.(?:jpg|webp) 480w[^"]*"[^>]*\bwidth="\d+" height="\d+" alt="[^"]+"')
 if ($bookPhotos.Count -ne 25 -or @($bookPhotos | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique).Count -ne 25 -or [regex]::Matches($prewed, '<img\b').Count -ne 25) { throw "Pre-wedding must lay out its 25 photos once each, as AVIF sets with -480 WebP or JPEG fallbacks." }
 # House (20 Dec 2026): ten gallery photos, each an AVIF set with a file at the exact width of its slot, src the largest (the viewer's zoom loads src).
 $houseGallery = [regex]::Matches($house, '<div class="brick container" data-frame="(\d+)" id="frame-\1"><div class="content"><img class="content-image" alt="[^"]+" src="(images/personal/house/residence-\1-(\d+)\.avif)" srcset="([^"]+)" sizes="[^"]+" width="\3" height="\d+" loading="lazy" decoding="async"')

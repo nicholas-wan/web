@@ -1,8 +1,7 @@
 """Cut Pre-wedding's names face to the letters of the names.
 
-Pre-wedding sets "Nicholas & Yingxian" in Merriweather 300 italic twice, the
-title page's heading and the closing colophon, and nowhere else. The full
-32 KB Latin italic downloaded at the highest priority on a cold phone load and
+The Pre-wedding cover sets "Nicholas & Yingxian" in Merriweather 300 italic.
+The full 32 KB Latin italic downloaded at the highest priority on a cold phone load and
 swapped the title in after the cover had painted, so the page now gets only
 the letters of the names. prewed.css still declares the full face first under
 the same family, so a character outside the cut falls back to it instead of to
