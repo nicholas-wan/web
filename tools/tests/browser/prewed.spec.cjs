@@ -276,6 +276,67 @@ test('landscape has room for the album, all six menu links and the rail', async 
   await expect(page.locator('.folio')).toBeInViewport({ ratio: 1 });
 });
 
+test('phone prepares the original prints before the gallery and keeps a fast tap', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  let releasePhoto, releaseGallery;
+  const photo = new Promise(resolve => { releasePhoto = resolve; });
+  const gallery = new Promise(resolve => { releaseGallery = resolve; });
+  const requests = [];
+  page.on('request', req => requests.push(req.url()));
+  await page.route(/\/0012-\d+\.avif$/, async route => { await photo; await route.continue(); });
+  await page.route('**/gallery.js*', async route => { await gallery; await route.continue(); });
+  try {
+    await page.goto('/prewed', { waitUntil: 'domcontentloaded' });
+    await expect.poll(() => requests.some(url => url.includes('/0012-'))).toBe(true);
+    expect(requests.filter(url => url.includes('/0053-'))).toHaveLength(1);
+    expect(requests.some(url => /\/gallery(-viewer)?\.js|\/th-/.test(url))).toBe(false);
+    releasePhoto();
+    await expect(page.locator('#strip .primed').first()).toBeAttached();
+    expect(await page.locator('#strip .primed').count()).toBeLessThan(15);
+    await page.locator('#begin').click();
+    await expect(page.locator('#strip')).toHaveClass(/live/);
+    await page.locator(openPage + ' img').first().click();
+    releaseGallery();
+    await expect(page.locator('.lightbox.is-visible')).toBeVisible();
+    await expect.poll(() => page.locator('img.lightbox__image').evaluate(img => img.currentSrc)).toContain('/0012-');
+  } finally {
+    releasePhoto();
+    releaseGallery();
+  }
+});
+
+test('a stalled phone print cannot block navigation or reopen a cancelled tap', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  let releasePhoto, releaseScript;
+  const photo = new Promise(resolve => { releasePhoto = resolve; });
+  const script = new Promise(resolve => { releaseScript = resolve; });
+  await page.route(/\/0012-\d+\.avif$/, async route => { await photo; await route.continue(); });
+  await page.route('**/gallery.js*', async route => { await script; await route.continue(); });
+  try {
+    const request = page.waitForRequest(/\/0012-\d+\.avif$/);
+    await page.goto('/prewed', { waitUntil: 'domcontentloaded' });
+    await request;
+    await page.locator('#begin').click();
+    await expect(page.locator('#strip')).toHaveClass(/live/);
+    await page.locator(openPage + ' img').last().click();
+    await page.keyboard.press('ArrowRight');
+    await settled(page, '0021');
+    releaseScript();
+    await expect(page.locator(openPage + ' img')).toHaveAttribute('role', 'button');
+    releasePhoto();
+    await page.waitForFunction(() => typeof window.galleryViewer === 'function');
+    await expect(page.locator('.lightbox.is-visible')).toHaveCount(0);
+    await page.locator(openPage + ' img').click();
+    await expect(page.locator('.lightbox.is-visible')).toBeVisible();
+    await expect.poll(() => page.locator('img.lightbox__image').evaluate(img => img.currentSrc)).toContain('/0021-');
+  } finally {
+    releasePhoto();
+    releaseScript();
+  }
+});
+
 test('a tap queued before the viewer loads still returns to the last photo viewed', async ({ page }) => {
   let release;
   const ready = new Promise(resolve => { release = resolve; });

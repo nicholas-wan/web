@@ -12055,7 +12055,7 @@ body{background:none;color:var(--ink)}
 .mv .pg::after{display:none}
 .mv i,.mv i::before{position:absolute;inset:0}
 .mv i::before{content:"";background:var(--lq) var(--pos,50% 50%)/cover no-repeat}
-.strip.live .mv i::before{background-image:var(--t),var(--lq)}
+.strip.live .mv i::before,.strip .primed .mv i::before{background-image:var(--t),var(--lq)}
 @media screen{
  .pg>*{overflow:hidden}
  .pg img,.mv i::before{scale:var(--zoom,none);transform-origin:var(--anchor,50% 50%)}

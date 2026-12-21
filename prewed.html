@@ -138,8 +138,54 @@ function view(kind,ss,small){
 
 /* A page about to be turned to: its photos load, and are decoded ahead, so the copy a turn makes of it paints at once
    (round 9: a phone decodes a large AVIF in tens of milliseconds, a stall at the start of the turn). */
-function warm(i){var v=views[i];if(!v)return;[].forEach.call(v.querySelectorAll('img'),function(img){if(img.loading==='lazy'){img.fetchPriority='low';img.loading='eager'}
- if(img.decode)img.decode().catch(function(){})})}
+function warm(i){
+ var v=views[i];if(!v)return;
+ return Promise.all(Array.from(v.querySelectorAll('img'),function(img){
+  if(img.loading==='lazy'){img.fetchPriority='low';img.loading='eager'}
+  if(img.decode)return img.decode().catch(function(){})
+ }))
+}
+/* On phones, reserve the connection for the cover and first spread. Opening
+   early starts the shared gallery immediately, even on a stalled image. */
+var galleryScript=null,earlyPhoto=null;
+var cancelEvents=['pointerdown','wheel','keydown','pagehide'];
+function loadGallery(){
+ if(galleryScript)return;
+ var source=document.getElementById('album-gallery');
+ if(!source){
+  document.addEventListener('DOMContentLoaded',loadGallery,{once:true});
+  return
+ }
+ galleryScript=document.importNode(source.content.querySelector('script'),true);
+ // On a phone the setup and viewer can travel together after the photos.
+ if(phone){
+  var hint=document.createElement('link');
+  hint.rel='preload';hint.as='script';hint.href=galleryScript.dataset.viewer;
+  document.head.appendChild(hint)
+ }
+ galleryScript.onerror=function(){galleryScript.remove();galleryScript=null;earlyPhoto=null};
+ galleryScript.onload=function(){
+  source.remove();
+  stage.removeEventListener('click',queuePhoto);
+  cancelEvents.forEach(function(name){window.removeEventListener(name,cancelPhoto,true)});
+  var tap=earlyPhoto;earlyPhoto=null;
+  if(tap&&tap.view===views[at]&&!busy&&!blocked()&&Date.now()-tap.time<8000)tap.image.click()
+ };
+ source.after(galleryScript)
+}
+/* Hand off an unusually fast tap once the shared viewer triggers exist.
+   A later gesture or a page change cancels it, just as in gallery.js. */
+function queuePhoto(e){
+ if(!e.target.matches('img')||busy||shut(at))return;
+ earlyPhoto={image:e.target,view:views[at],time:Date.now()};
+ loadGallery()
+}
+stage.addEventListener('click',queuePhoto);
+function cancelPhoto(){earlyPhoto=null}
+cancelEvents.forEach(function(name){
+ window.addEventListener(name,cancelPhoto,{capture:true,passive:true})
+});
+document.addEventListener('DOMContentLoaded',function(){if(!phone)loadGallery()});
 function center(m){if(strip.scrollWidth>strip.clientWidth+2)strip.scrollTo({left:m.offsetLeft-(strip.clientWidth-m.offsetWidth)/2,behavior:still.matches||!placed?'auto':'smooth'})}
 /* The strip's mark: set when a turn starts, so it moves with the jump rather than after it. */
 function mark(i){[].forEach.call(strip.children,function(m,j){if(j===i){if(!m.hasAttribute('aria-current')){m.setAttribute('aria-current','true');center(m)}}else m.removeAttribute('aria-current')})}
@@ -148,13 +194,27 @@ function mark(i){[].forEach.call(strip.children,function(m,j){if(j===i){if(!m.ha
    gallery throughout, including when printing and when closing the viewer. */
 function shut(i){return i<0||i>=views.length}
 function warmNear(){
- if(shut(at))warm(0);
- else{warm(at-1);warm(at+1)}
+ if(shut(at))return warm(0);
+ warm(at-1);warm(at+1)
+}
+/* An explicit turn must work even if a cover or first print stalls. */
+function startReading(){
+ loadGallery();
+ strip.classList.add('live')
 }
 function arrive(){
  if(arrived)return;
- arrived=true;warmNear();
- setTimeout(function(){strip.classList.add('live')},700)
+ arrived=true;
+ Promise.resolve(warmNear()).then(function(){
+  if(!phone||busy||at>=0){startReading();return}
+  loadGallery();
+  // Keep the hidden end of the scrollable strip off the mobile connection.
+  var width=strip.clientWidth;
+  for(var b of strip.children){
+   if(b.offsetLeft>=width)break;
+   b.classList.add('primed')
+  }
+ })
 }
 function show(i){
  views.forEach(function(v,j){v.hidden=j!==i});
@@ -197,6 +257,7 @@ function build(){
   b.addEventListener('click',function(){if(!scrubbed)go(j)});
   strip.appendChild(b)
  });
+ if(!phone&&arrived)startReading();
  placed=false;place(wasEnd?views.length:pageOf(keep));
 }
 build();
@@ -496,7 +557,7 @@ function go(i,quick){
  if(i< -1||i>views.length)return;
  if(busy){pending=i;return}
  if(i===at)return;
- warm(i);
+ warm(i);startReading();
  // Leaving the end from the footer must also return wheel control to the book.
  if(at===views.length&&scrollY>0){
   window.scrollTo({top:0,behavior:'instant'});
@@ -523,7 +584,7 @@ function blocked(){
 }
 function browse(open){
  strip.parentNode.classList.toggle('browsing',open);
- if(open)strip.scrollLeft=0
+ if(open){startReading();strip.scrollLeft=0}
 }
 document.getElementById('browse').addEventListener('click',function(){browse(true)});
 document.getElementById('hide-pages').addEventListener('click',function(){browse(false)});
@@ -600,7 +661,7 @@ function begin(g,dir){
  g.dir=dir;
  // Let the release trigger a closed-book flip, a back cover or a reduced-motion turn.
  if(still.matches||!stage.animate||i< -1||at===views.length||i===views.length)return true;
- warm(i);busy=true;aim=i;
+ warm(i);startReading();busy=true;aim=i;
  g.cover=shut(at)||shut(i);
  g.r=(shut(at)?board:stage).getBoundingClientRect();
  if(g.cover&&!phone&&!shut(at))g.r.width/=2;

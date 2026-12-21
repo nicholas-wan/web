@@ -1582,6 +1582,9 @@ foreach ($page in $pages) {
     $galleryPages = @("house", "prewed") + $tripOrder
     # gallery.js fetches its viewer from data-viewer after load (18 Dec 2026), outside the 80 KB ceiling.
     $galleryScript = if ($galleryPages -contains $slug) { "<script src=`"$(Get-AssetRef 'assets/js/gallery.js')`" data-viewer=`"$(Get-AssetRef 'assets/js/gallery-viewer.js')`"></script>" } else { "" }
+    # The closed book can show its cover and prepare the first spread before the
+    # viewer competes for the connection. Keep the versioned script in one place.
+    if ($slug -eq 'prewed') { $galleryScript = '<template id="album-gallery">' + $galleryScript + '</template>' }
     $travelNavScript = if ($tripOrder -contains $slug) { "<script src=`"$(Get-AssetRef 'assets/js/travel-nav.js')`"></script>" } else { "" }
     $travelDiscoveryScript = if ($slug -eq 'travel') { "<script src=`"$(Get-AssetRef 'assets/js/travel-discovery.js')`"></script>" } else { "" }
     $personalTimelineScript = if ($slug -eq 'personal') { "<script src=`"$(Get-AssetRef 'assets/js/personal-timeline.js')`"></script>" } else { "" }
