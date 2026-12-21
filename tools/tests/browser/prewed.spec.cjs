@@ -30,10 +30,44 @@ for (const [width, height] of [[390, 844], [1440, 900]]) {
     await settled(page, last);
     await page.locator('.turn.next').click();
     await expect(page.locator('#onward')).toBeVisible();
+    await expect(page.locator('.back-cover')).toBeVisible();
+    await expect(page.locator('.jacket')).toBeHidden();
+    await expect(page.locator('#again')).toHaveCSS('font-size', '12px');
     await expect(page.locator('.way-back a').first()).toBeHidden();
     await expect(page.locator('.keepsake')).toBeVisible();
     await page.locator(width === 390 ? '.turn.prev' : '#last-page').click();
     await settled(page, last);
+    await page.locator('.turn.next').click();
+    await expect(page.locator('#again')).toBeVisible();
+    await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }));
+    expect(await page.evaluate(() => scrollY)).toBeGreaterThan(0);
+    // Replay turns both covers together, without exposing a spread in between.
+    const flip = await page.evaluate(() => {
+      document.querySelector('#again').click();
+      const board = document.querySelector('.board');
+      const [animation] = board.getAnimations();
+      const frames = animation.effect.getKeyframes();
+      return {
+        open: !!document.querySelector('#stage').offsetHeight,
+        edge: frames.some(frame => frame.transform.includes('rotateY(90deg)')),
+        end: frames.at(-1).transform
+      };
+    });
+    expect(flip.open).toBe(false);
+    expect(flip.edge).toBe(true);
+    expect(flip.end).toContain('rotateY(180deg)');
+    await expect(page.locator('#begin')).toBeVisible();
+    await expect(page.locator('.back-cover')).toBeHidden();
+    await expect(page.locator('.jacket')).toBeVisible();
+    expect(await page.evaluate(() => scrollY)).toBe(0);
+    await page.mouse.move(width / 2, height / 2);
+    // A new upward wheel gesture undoes the flip. Replay once more, then read.
+    await page.mouse.wheel(0, -120);
+    await expect(page.locator('#again')).toBeVisible();
+    await page.locator('#again').click();
+    await expect(page.locator('#begin')).toBeVisible();
+    await page.mouse.wheel(0, 120);
+    await settled(page, width === 390 ? '0012 0023' : '0012');
     await expect(page.locator('#book img')).toHaveCount(25);
     expect(errors).toEqual([]);
   });
@@ -60,6 +94,9 @@ test('album shortcuts, location and replay follow the current page', async ({ pa
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.locator('#last-page')).toBeHidden();
   await page.locator('#again').click();
+  await expect(page.locator('#begin')).toBeVisible();
+  await expect(page.locator('#book')).not.toHaveClass(/rolling/);
+  await page.locator('#begin').click();
   await settled(page, '0012 0023');
   await expect(page.locator('#position')).toHaveText('01 / 15');
   await page.locator('.turn.prev').click();
@@ -168,6 +205,15 @@ for (const reducedMotion of ['reduce', 'no-preference']) {
       await settled(phone, '0012 0023');
       await swipe(true);
       await expect(phone.locator('#book')).toHaveClass(/shut/);
+      await phone.keyboard.press('End');
+      await settled(phone, '0201 0194');
+      await swipe(false);
+      await phone.locator('#again').tap();
+      await expect(phone.locator('#begin')).toBeVisible();
+      await swipe(true);
+      await expect(phone.locator('#again')).toBeVisible();
+      await swipe(true);
+      await settled(phone, '0201 0194');
       await expect(phone.locator('.lightbox.is-visible')).toHaveCount(0);
     } finally {
       await phone.close();

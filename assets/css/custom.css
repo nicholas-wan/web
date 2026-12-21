@@ -12209,7 +12209,7 @@ body{background:none;color:var(--ink)}
 .shut .board{pointer-events:auto;cursor:pointer;touch-action:pan-y pinch-zoom;-webkit-tap-highlight-color:transparent}
 .stage{touch-action:pan-y pinch-zoom}
 .board::after{content:"";position:absolute;left:calc(100% - 2px);top:0;bottom:0;width:4px;background:linear-gradient(90deg,#faf7f1,#ada599);transform:rotateY(90deg)}
-.jacket,.inside{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:3px}
+.jacket,.back-cover,.inside{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:3px}
 .jacket{background:var(--tooth),#faf8f1;overflow:hidden;container-type:size;color:#3b3028}
 .jacket .cover-photo{bottom:41%;--pos:52% 45%;pointer-events:none}
 .imprint{position:absolute;inset:59% 0 0 3%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.8cqw;padding-bottom:1.6cqw}
@@ -12220,10 +12220,36 @@ body{background:none;color:var(--ink)}
 .date::before,.date::after{content:"";height:1px;width:5.4cqw;background:#a5845882}
 /* Continuous light across the print and paper, with a rounded spine,
    recessed joint and narrow highlight where the board rises again. */
-.jacket::before,.jacket::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none}
-.jacket::before{background:linear-gradient(118deg,#fff7e917 8%,transparent 50%,#49341a0b),var(--tooth);
+:is(.jacket,.back-cover)::before,:is(.jacket,.back-cover)::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none}
+:is(.jacket,.back-cover)::before{background:linear-gradient(118deg,#fff7e917 8%,transparent 50%,#49341a0b),var(--tooth);
  box-shadow:inset 1px 1px 1px #ffffffa6,inset -1px 0 1px #33281736,inset 0 -2px 2px #39261335}
-.jacket::after{right:auto;width:10%;background:linear-gradient(90deg,#251c174a,#ffffff4f 6%,#fff2 13%,#fff0 24%,#3321120f 32%,#291b1130 41%,#23170d52 47%,#39271324 51%,#ffffff47 59%,#ffffff12 68%,#fff0 84%)}
+:is(.jacket,.back-cover)::after{right:auto;width:10%;background:linear-gradient(90deg,#251c174a,#ffffff4f 6%,#fff2 13%,#fff0 24%,#3321120f 32%,#291b1130 41%,#23170d52 47%,#39271324 51%,#ffffff47 59%,#ffffff12 68%,#fff0 84%)}
+/* The final board closes over the left-hand stack, leaving the spine on the
+   right. Only the hinge is mirrored. The photograph and the stamp read normally. */
+.rear .stage>.view,.rear .lining>.view,.rear .back-cover,.rear .case-sh,.at-end .case{transform:scaleX(-1)}
+.rear .turn{visibility:hidden}
+.back-cover{display:none;place-items:center;background:var(--weave),var(--tooth),#f2ecdf;overflow:hidden}
+.back-cover .monogram{width:24%;height:auto;margin-right:3%;color:#8b683c;filter:drop-shadow(0 1px 0 #fff9)}
+.back-cover::after{left:auto;right:0;transform:scaleX(-1)}
+.rear .back-cover,.at-end .back-cover,.rolling .back-cover{display:grid}
+.rear .jacket,.at-end:not(.rolling) .jacket{display:none}
+
+/* Turn the entire closed album about its centre. The fore-edge joins both
+   covers through the midpoint. The shadow stays on the table as the book lifts. */
+.rolling{--half:calc(var(--edge) + 2px);--rise:calc(var(--w) * .15)}
+.rolling .binding{perspective-origin:calc(75% + var(--lip) / 2) 50%;perspective:calc(var(--w) * 8)}
+.rolling .case-sh{background:#3b271554}
+.rolling .board{transform-origin:center;pointer-events:none}
+.rolling .back-cover{transform:translateZ(var(--half))}
+.rolling .jacket{transform:rotateY(180deg) translateZ(var(--half))}
+.rolling .board::after{left:calc(-1 * var(--half));width:calc(2 * var(--half));transform:rotateY(-90deg);
+ background:linear-gradient(90deg,#c2b59f,#f7f1e5 8%,#65533e 10%,transparent 18% 82%,#65533e 90%,#f7f1e5 92%,#c2b59f),
+  linear-gradient(175deg,#fff1db33,transparent 50%,#392b1c59),repeating-linear-gradient(90deg,#c4b9a6 0 1px,#d7cdbb 1px 3px)}
+.rolling + .rail,.rolling .turn{visibility:hidden}
+@media (max-width:736px) and (aspect-ratio < 6/5),(max-aspect-ratio:1/1){
+ .rolling{--half:calc(var(--edge) + 5px);--rise:calc(var(--w) * .32)}
+ .rolling .binding{perspective-origin:50% 50%;perspective:calc(var(--w) * 14)}
+}
 /* WebKit's software renderer can paint the reverse over a stationary jacket. */
 .shut .inside{display:none}
 .inside{transform:rotateY(180deg);pointer-events:none}
@@ -12244,6 +12270,7 @@ body{background:none;color:var(--ink)}
  min-height:44px;align-items:center;gap:12px;padding:0;border:0;background:none;color:var(--ink);cursor:pointer;
  font:500 13px/1.35 AlbumSans,system-ui,sans-serif;letter-spacing:.15em;text-transform:uppercase}
 .invitation button,.closing button,.closing a{display:flex}
+.closing button,.closing a{font-size:12px;letter-spacing:.12em;gap:9px;color:#423528}
 .invitation svg,.closing svg,#hide-pages,.invitation #browse{color:#795630}
 .invitation #begin{font-size:14px;gap:16px;letter-spacing:.18em}
 .invitation button+button::before,.closing>*+*::before{content:"";height:16px;width:1px;background:#4e382b54;margin-right:12px}
@@ -12266,7 +12293,7 @@ body{background:none;color:var(--ink)}
 }
 
 @media(min-width:940px) and (aspect-ratio > 1/1) and (min-height:560px){
- .invitation button,.closing button,.closing a{font-size:14px;color:#221e19}
+ .invitation button{font-size:14px;color:#221e19}
  .invitation #begin{font-size:15px}
  .invitation #browse,.invitation svg,.closing svg{color:#593f26}
  .folio{font-size:13px;color:#41311f}
@@ -12329,7 +12356,7 @@ body{background:none;color:var(--ink)}
 }
 @media print, (scripting:none){
  .table{overflow:visible}
- .table::before,.canopy,.bar,.rail,.turn,.book::before,.book::after,.case,.case-sh,.spine,.cover-cast,.turning:not(.binding),.inside,.board::after,.jacket::before,.jacket::after,.shade,.pg::after,.way-back,.foot{display:none!important}
+ .table::before,.canopy,.bar,.rail,.turn,.book::before,.book::after,.case,.case-sh,.spine,.cover-cast,.turning:not(.binding),.inside,.back-cover,.board::after,.jacket::before,.jacket::after,.shade,.pg::after,.way-back,.foot{display:none!important}
  .desk{display:block;min-height:0;padding:0}
  .book,.book .binding,.board,.jacket,.book .stage,.store,.view,.view[hidden],.pg,.imprint{
   display:block!important;position:static;inset:auto;width:auto;height:auto;aspect-ratio:auto;transform:none!important;clip-path:none!important;overflow:visible;background:none;box-shadow:none;container-type:normal;perspective:none}

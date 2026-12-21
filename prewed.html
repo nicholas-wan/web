@@ -98,7 +98,7 @@ var book=document.getElementById('book'),stage=document.getElementById('stage'),
  mq=matchMedia('(max-width:736px) and (aspect-ratio < 6/5), (max-aspect-ratio:1/1)'),still=matchMedia('(prefers-reduced-motion: reduce)'),
  specs={laptop:JSON.parse(book.dataset.laptop),phone:JSON.parse(book.dataset.phone)},city=book.dataset.city,
  pics={},views=[],phone,placed=false,stale=false,busy=false,at=-1,aim=-1,pending=null;
-var cover=board.querySelector('img'),arrived=false;
+var cover=board.querySelector('img'),arrived=false,fromBack=false;
 // A network error on a supported AVIF does not make picture try its fallback.
 function retry(img){
  if(!img.currentSrc.endsWith('.avif'))return false;
@@ -114,6 +114,9 @@ book.querySelectorAll('.ph').forEach(function(p){
  if(img.complete&&!img.naturalWidth)retry(img);
 });
 function el(cls,kids,tag){var d=document.createElement(tag||'div');d.className=cls;(kids||[]).forEach(function(k){d.appendChild(k)});return d}
+/* Stamp the same initials on the back without making another gallery photo. */
+var back=el('back-cover',[board.querySelector('.monogram').cloneNode(true),el('shade')]);
+board.appendChild(back);
 function clamp(x,a,b){return Math.max(a,Math.min(b,x))}
 /* A miniature has the same pages and framing as its full-size print. Only the
    picture changes to a background so the strip never loads another full set. */
@@ -158,9 +161,12 @@ function show(i){
  book.style.setProperty('--done',i/(views.length-1));
 }
 function place(i){
+ // Allow a reverse gesture to undo replay, but don't wrap on a fresh visit.
+ if(i!==at)fromBack=i<0&&at===views.length;
  at=i;aim=i;
  book.classList.toggle('shut',shut(i));
  book.classList.toggle('at-end',i===views.length);
+ book.setAttribute('aria-label',i===views.length?'Photo book, back cover':i<0?'Photo book, front cover':'Photo book');
  browse(false);
  if(!shut(i)){
   document.getElementById('location-name').textContent=i<pageOf(city)?'The reservoir':'Marina Bay';
@@ -252,6 +258,13 @@ var PACE=1.18,LIN=!!(window.CSS&&CSS.supports&&CSS.supports('transition-timing-f
 function rot(a,b){
  return [a,b].map(function(angle){return {transform:'rotateY('+angle+'deg)'}})
 }
+/* All parts of a turn share one clock for dragging, finishing and cleanup. */
+function motion(t,easing,reverse){
+ return function(node,frames,override){
+  var a=node.animate(reverse?revf(frames):frames,{duration:t.ms,easing:override||easing,fill:'both'});
+  t.anims.push(a);return a
+ }
+}
 /* The hand lifts one block, however far the jump. The exposed photos share a hinge
    with the stationary halves. Its edge fans slightly, then comes together on landing. */
 function buildTurn(i,ease){
@@ -260,7 +273,7 @@ function buildTurn(i,ease){
   d=Math.round(((phone?510:660)+Math.min(96,12*(count-1)))/PACE),
   t={i:i,layers:[under,layer],anims:[],ms:d};
  if(ease==='turn')ease=phone?E_SIDE:E_HAND;
- function A(node,frames){var a=node.animate(frames,{duration:d,easing:ease,fill:'both'});t.anims.push(a);return a}
+ var A=motion(t,ease);
  /* The shadow at the hinge is separate from the free edge. Project the edge
     into the page below it. As the distance grows the shadow gets softer.
     The same tracks handle a reversed turn, a paused drag and its release. */
@@ -418,33 +431,57 @@ function fall(g,commit,cb){
 /* Swing the actual board. On a spread the reverse carries the left print
    and page block. The other half stays still under the moving shadow. */
 function swing(i,manual){
- var opening=shut(at),page=opening?i:at,ms=phone?560:700;
+ var opening=shut(at),page=opening?i:at,rear=(opening?at:i)===views.length,ms=phone?560:700;
  var t={i:i,cover:true,layers:[],anims:[],ms:ms};
- function move(node,frames,ease){
-  var a=node.animate(opening?frames:revf(frames),{
-   duration:ms,easing:manual?'linear':ease||(phone?E_SIDE:E_HAND),fill:'both'
-  });
-  t.anims.push(a);return a
- }
+ var move=motion(t,manual?'linear':phone?E_SIDE:E_HAND,!opening);
  show(page);stage.inert=true;board.inert=true;
  book.classList.add('swinging');
  book.classList.remove('shut','at-end');
+ // Mirror the hinge and stack at the far end. CSS counter-reflects the artwork.
+ if(rear){
+  book.classList.add('rear');
+  if(!phone)book.style.setProperty('--done',1-page/(views.length-1))
+ }
  if(!phone){
   var block=el('block');
   block.style.background=getComputedStyle(book,'::before').background;
   inside.append(block,part('lining',views[page]),el('shade'));
-  move(book,[{transform:'translateX(var(--shift))'},{transform:'translateX(0px)'}],'cubic-bezier(.47,.03,.3,1)');
   move(inside.querySelector('.shade'),B_FALL);
  }else move(inside,S_AWAY);
+ if(!phone||rear){
+  var mirror=rear?'scaleX(-1) ':'';
+  move(book,[{transform:mirror+'translateX(var(--shift))'},{transform:mirror+'translateX(0px)'}],manual?'linear':'cubic-bezier(.47,.03,.3,1)')
+ }
  t.last=move(board,phone?sRot():rot(0,-180));
- move(board.querySelector('.jacket .shade'),phone?S_RISE:F_RISE);
+ move(board.querySelector(rear?'.back-cover .shade':'.jacket .shade'),phone?S_RISE:F_RISE);
  move(book.querySelector('.cover-cast'),sc(phone?S_SHRINK:SHRINK));
+ return t
+}
+/* Lift both boards and all the pages together. The two covers stay a fixed
+   distance apart as the cut edge faces the reader, then settle on the desk. */
+function turnOver(i){
+ var t={i:i,cover:true,layers:[],anims:[],ms:phone?760:880};
+ var move=motion(t,'cubic-bezier(.4,.02,.38,1)',i>=0);
+ board.inert=true;
+ book.classList.add('rolling');
+ var pose=[],shade=[];
+ for(var j=0;j<=12;j++){
+  var lift=j===12?0:Math.sin(j*Math.PI/12),angle=j*15;
+  pose.push({transform:'translateY('+(-.8*lift)+'%) rotateZ('+(-1.8*lift)+'deg) translateZ(calc('+lift+' * var(--rise) - var(--half))) rotateY('+angle+'deg)'});
+  shade.push({transform:'translate('+10*lift+'%,'+3*lift+'%) scaleX('+(1-.68*lift*lift)+')',
+   filter:'blur('+lift*(phone?17:28)+'px)',opacity:1-.59*lift})
+ }
+ move(book.querySelector('.case-sh'),shade);
+ move(book.querySelector('.case'),[{opacity:1},{opacity:0,offset:.06},{opacity:0,offset:.94},{opacity:1}]);
+ move(back.querySelector('.shade'),F_RISE);
+ move(board.querySelector('.jacket .shade'),B_FALL);
+ t.last=move(board,pose);
  return t
 }
 function finish(t,commit){
  t.layers.forEach(function(l){l.remove()});
  t.anims.forEach(function(a){a.cancel()});
- if(t.cover){book.classList.remove('swinging');inside.replaceChildren()}
+ if(t.cover){book.classList.remove('swinging','rear','rolling');inside.replaceChildren()}
  busy=false;
  var delta=t.i-at;
  place(commit?t.i:at);
@@ -460,18 +497,26 @@ function go(i,quick){
  if(busy){pending=i;return}
  if(i===at)return;
  warm(i);
- var hadFocus=stage.contains(document.activeElement)||board.contains(document.activeElement);
- if(quick||!stage.animate||still.matches||(shut(i)&&shut(at))){
+ // Leaving the end from the footer must also return wheel control to the book.
+ if(at===views.length&&scrollY>0){
+  window.scrollTo({top:0,behavior:'instant'});
+  scrolling=false
+ }
+ var hadFocus=stage.contains(document.activeElement)||board.contains(document.activeElement)||
+  document.activeElement.matches('.closing button');
+ if(quick||!stage.animate||still.matches){
   place(i);if(hadFocus)book.focus({preventScroll:true});return
  }
  busy=true;aim=i;mark(i);
- var t=shut(i)||shut(at)?swing(i,false):buildTurn(i,'turn');
+ var t=shut(i)&&shut(at)?turnOver(i):shut(i)||shut(at)?swing(i,false):buildTurn(i,'turn');
  t.focus=hadFocus;end(t.last,t.ms,function(){finish(t,true)})
 }
 /* A run of quick presses queues a single destination, including either cover. */
 function step(d){
  var base=busy?(pending===null?aim:pending):at;
- go(base===views.length&&d>0?0:clamp(base+d,-1,views.length))
+ if(base===views.length&&d>0)go(-1);
+ else if(base<0&&d<0&&fromBack)go(views.length);
+ else go(clamp(base+d,-1,views.length))
 }
 function blocked(){
  return document.documentElement.matches('.lightbox-open,.menu-open')
@@ -507,7 +552,7 @@ addEventListener('wheel',function(e){
  if(scrolling||scrollY>2)return;
  var d=Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY;
  if(e.deltaMode===1)d*=33;else if(e.deltaMode===2)d*=innerHeight;
- if(!turned&&at===views.length&&d>0)return;
+ if(!turned&&!busy&&at===views.length&&d>0)return;
  e.preventDefault();
  sum+=d;
  if(Math.abs(sum)>40&&!turned){turned=true;step(sum>0?1:-1)}
@@ -551,10 +596,10 @@ function progress(g,u){
  return o/Math.PI}
 function begin(g,dir){
  var i=at+dir;
- if(i< -1||busy)return false;
+ if(busy||i< -1&&!fromBack)return false;
  g.dir=dir;
- // A reduced-motion swipe or a swipe past the last page just needs the release.
- if(still.matches||!stage.animate||at===views.length||i===views.length)return true;
+ // Let the release trigger a closed-book flip, a back cover or a reduced-motion turn.
+ if(still.matches||!stage.animate||i< -1||at===views.length||i===views.length)return true;
  warm(i);busy=true;aim=i;
  g.cover=shut(at)||shut(i);
  g.r=(shut(at)?board:stage).getBoundingClientRect();
@@ -605,6 +650,11 @@ book.addEventListener('pointermove',function(e){
  }
  if(g.t)follow(g,e.clientX)
 });
+/* Chrome can treat a fast turn as a native fling and swallow the next tap.
+   Only claim horizontal drags already captured by the book. */
+book.addEventListener('touchmove',function(e){
+ if(drag&&drag.dir&&e.touches.length===1&&e.cancelable)e.preventDefault()
+},{passive:false});
 book.addEventListener('pointerup',function(e){release(e,false)});
 book.addEventListener('pointercancel',function(e){release(e,true)});
 /* Touch initially captures the jacket or photo. Moving capture to the book
