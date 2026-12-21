@@ -196,6 +196,23 @@ test('printing from the cover loads every room and omits screen controls', async
   await expect(page.locator('.lightbox')).toBeVisible();
 });
 
+test('the House cover note follows the doorway only on portrait phones from 360 through 736px', async ({ page }) => {
+  await page.goto('/house');
+  for (const [width, height, title, note] of [
+    [320, 568, .5, .5], [359, 780, .5, .5], [360, 800, .58, .58], [390, 844, .58, .58],
+    [736, 900, .58, .58], [737, 900, .58, .5], [667, 375, .5, .5], [1440, 900, .5, .5]
+  ]) {
+    await page.setViewportSize({ width, height });
+    const centres = await page.locator('.opening .inscription, .opening .intro').evaluateAll(elements =>
+      elements.map(element => {
+        const rect = element.getBoundingClientRect();
+        return rect.left + rect.width / 2;
+      }));
+    expect(centres[0], 'title at ' + width).toBeCloseTo(width * title, 1);
+    expect(centres[1], 'note at ' + width).toBeCloseTo(width * note, 1);
+  }
+});
+
 test('the phone introduction fits two lines, and the desktop Index reuses an already loaded photograph', async ({ page }) => {
   await page.goto('/house');
   await expect(page.locator('.minis a')).toHaveCount(10);

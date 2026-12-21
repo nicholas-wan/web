@@ -11689,6 +11689,10 @@ body.album-residence{
  .opening .category{margin-top:6px;line-height:12px}
  .opening .intro{width:90%;font-size:12px;line-height:17px}
 }
+/* Centre the short note on the doorway, in line with the title above. */
+@media(min-width:360px) and (max-width:736px) and (max-aspect-ratio:1/1){
+ .opening .intro{left:58%;width:80%}
+}
 @media(max-width:1024px),(max-height:540px){
  .inscription:before{content:"";position:absolute;inset:-46px -6%;z-index:-1;background:radial-gradient(closest-side,#140c06a6,#140c0659 60%,#140c0600)}
 }
