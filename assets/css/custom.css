@@ -11725,7 +11725,8 @@ body.album-residence{
 .facts{grid-area:1/1;display:grid;gap:30px}
 .facts dt,.end-links h3{font:500 12px/1 var(--small);text-transform:uppercase;letter-spacing:1.55px;margin-bottom:10px;color:var(--muted)}
 .facts dd{font:400 15px/20px var(--type)}
-.prose{grid-area:1/2/2/4;max-width:560px;font:400 18px/30px var(--type);letter-spacing:.25px;text-align:left;hyphens:auto;-webkit-hyphens:auto}
+/* No automatic hyphens (21 Dec 2026): they split the notes' plain words, "out-side" in italics on laptops and "dish-washer" on tablets. */
+.prose{grid-area:1/2/2/4;max-width:560px;font:400 18px/30px var(--type);letter-spacing:.25px;text-align:left;hyphens:manual;-webkit-hyphens:manual}
 .prose p{text-wrap:pretty}
 .prose p+p{margin-top:30px}
 @supports (hanging-punctuation:first){.prose p{text-wrap:wrap}}
@@ -11842,6 +11843,9 @@ body.album-residence{
 body.album-residence .lightbox{background:#14110e}
 body.album-residence .lightbox__image{border-radius:0}
 body.album-residence .lightbox button:enabled{opacity:1}
+/* The photo's Index number, centred between the zoom tools and Close (21 Dec 2026). */
+body.album-residence .lightbox__count{position:absolute;z-index:2;top:1.25rem;left:50%;transform:translateX(-50%);height:3rem;display:flex;align-items:center;font:500 12px/1 var(--small);letter-spacing:1.6px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none}
+@media(max-width:600px){body.album-residence .lightbox__count{top:calc(.75rem + env(safe-area-inset-top));left:auto;right:calc(.75rem + 3rem + 14px);transform:none}}
 @media(min-width:601px) and (max-width:736px){
  body.album-residence .lightbox{padding:calc(4.25rem + env(safe-area-inset-top)) .5rem calc(4.75rem + env(safe-area-inset-bottom))}
  body.album-residence .lightbox__figure{width:100%;height:100%}
@@ -11858,6 +11862,7 @@ body.album-residence .lightbox button:enabled{opacity:1}
  body.album-residence .lightbox__figure{display:flex;width:100%;height:100%;max-height:none;max-width:none}
  body.album-residence .lightbox__tools{left:var(--rail);right:auto;top:12px;flex-direction:column}
  body.album-residence .lightbox__close{right:var(--rail);top:12px}
+ body.album-residence .lightbox__count{top:64px;left:auto;right:var(--rail);width:44px;justify-content:center;transform:none}
  body.album-residence .lightbox__previous{left:var(--rail)}
  body.album-residence .lightbox__next{right:var(--rail)}
  body.album-residence :is(.lightbox__previous,.lightbox__next){top:auto;bottom:max(12px,env(safe-area-inset-bottom))}

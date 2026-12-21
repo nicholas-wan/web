@@ -72,6 +72,10 @@ window.galleryViewer = function (g) {
     '<figure class="lightbox__figure"><div class="lightbox__viewport"><img class="lightbox__image" alt="" draggable="false"><video class="lightbox__image lightbox__video" role="button" tabindex="0" aria-label="Pause animation" loop muted playsinline hidden></video></div><figcaption id="lightbox-caption" class="lightbox__caption" aria-live="polite" aria-atomic="true"></figcaption><div class="lightbox__place" hidden></div></figure>' +
     '<button class="lightbox__next" type="button" aria-label="Next media">&#8594;</button>';
   document.body.appendChild(overlay);
+  // House numbers each photo as its Index does (07 / 10).
+  var count = isResidence && overlay.appendChild(document.createElement('div'));
+  if (count) { count.className = 'lightbox__count'; count.setAttribute('aria-hidden', 'true'); }
+  var pad = function (n) { return (n < 10 ? '0' : '') + n; };
 
   var current = 0;
   var viewport = overlay.querySelector('.lightbox__viewport');
@@ -485,6 +489,7 @@ window.galleryViewer = function (g) {
     if (opening) resetDismiss();
     navigationDirection = opening || index > current ? 1 : -1;
     current = (index + galleryMedia.length) % galleryMedia.length;
+    if (count) count.textContent = pad(current + 1) + ' / ' + pad(galleryMedia.length);
     var source = galleryMedia[current];
     var isVideo = source.tagName === 'VIDEO';
     var accessibleName = source.alt || source.getAttribute('aria-label') || 'Gallery media';
