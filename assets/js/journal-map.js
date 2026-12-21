@@ -777,10 +777,15 @@
     }
     building = true;
     // The wheel scrolls the page; the buttons and a double click zoom.
-    map = new maplibregl.Map({
-      container: aside.querySelector('.journal-map__canvas'), style: data.style, attributionControl: false, scrollZoom: false,
-      center: ll(areas[0] ? [areas[0].lat, areas[0].lon] : days[0].stops[0].at), zoom: 5, dragRotate: false, pitchWithRotate: false, touchPitch: false, fadeDuration: 0
-    });
+    try {
+      map = new maplibregl.Map({
+        container: aside.querySelector('.journal-map__canvas'), style: data.style, attributionControl: false, scrollZoom: false,
+        center: ll(areas[0] ? [areas[0].lat, areas[0].lon] : days[0].stops[0].at), zoom: 5, dragRotate: false, pitchWithRotate: false, touchPitch: false, fadeDuration: 0
+      });
+    } catch (e) {
+      // WebGL can be unavailable before the map has an error listener.
+      return fail();
+    }
     // The basemap stays out of sight until it is drawn in the journal's colours at the first view.
     var veil = aside.querySelector('.journal-map__canvas');
     veil.style.visibility = 'hidden';

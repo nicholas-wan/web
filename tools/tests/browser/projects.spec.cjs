@@ -561,6 +561,8 @@ test('Desktop tabs keep their positions and underline the chosen project', async
     await expect(page.locator('.app-rail video')).toHaveCount(0);
     await expect(page.locator('.app-rail svg')).toHaveCount(4);
     expect(await page.locator('.app-rail svg').evaluateAll(icons => icons.every(i => i.getBBox().width > 0 && i.getBBox().height > 0))).toBe(true);
+    // The page suppresses all animations while the initial styles settle.
+    await expect(page.locator('body')).not.toHaveClass(/is-preload/);
     let rows = await look();
     expect(rows[0].on).toBe(true);
     const spacing = await page.locator('.app-rail__tab').evaluateAll(tabs => {
@@ -1062,10 +1064,31 @@ test('bookmarks open the correct project gallery on entry and on a hash change',
   await page.goto('/projects#nagbot-more');
   await expect(page.locator('#nagbot-more button')).toHaveAttribute('aria-expanded','true');
   await expect(page.locator('#nagbot-more')).toBeInViewport();
+  // SquashBot mounts near the viewport. A jump straight to Nag-bot can skip it.
+  await page.locator('#squashbot .app-demo').scrollIntoViewIfNeeded();
   for (const selector of ['.sq-tm','.n-who small','.n-date']) {
     const label = page.locator(selector).first();
     await label.scrollIntoViewIfNeeded();
     expect(await label.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(12);
+  }
+});
+
+test('Finance tabs keep 12px phone labels after scaling and fit the active label', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('/projects#finance-tracker');
+  const finance = page.locator('#finance-tracker .app-demo');
+  await expect(finance).toHaveAttribute('data-initialized', '1');
+  const tabs = finance.locator('.f-tab');
+  await expect(tabs).toHaveCount(5);
+  for (const [width, height] of [[320, 568], [390, 844], [568, 320]]) {
+    await page.setViewportSize({ width, height });
+    await tabs.first().scrollIntoViewIfNeeded();
+    await tabs.filter({ hasText: 'Insurance' }).click();
+    await expect.poll(() => tabs.evaluateAll(buttons => buttons.every(button => {
+      const size = parseFloat(getComputedStyle(button).fontSize);
+      const scale = button.getBoundingClientRect().height / button.offsetHeight;
+      return size >= 12 && size * scale >= 11.99 && button.scrollWidth <= button.clientWidth;
+    }))).toBe(true);
   }
 });
 

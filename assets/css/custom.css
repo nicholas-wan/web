@@ -5902,6 +5902,15 @@ img[src$="/icon-squashbot.webp"] { padding: 3px; background: #000; }
     margin-top: -5rem;
   }
 }
+@media screen and (min-width:568px) and (max-width:736px) and (max-height:500px) and (orientation:landscape) {
+  #intro .portfolio-hero__actions {
+    grid-template-columns: repeat(2, 14.2rem);
+    justify-content: center;
+    width: min(90vw, 32rem);
+    gap: 12px;
+    margin-top: 1.15rem;
+  }
+}
 /* Route bundle: home-phone:end */
 
 @media screen and (max-width: 736px) {
@@ -7100,6 +7109,22 @@ body.lightbox-open {
   gap: 0.5rem;
 }
 
+body:is(.album-residence,.page-travel-journal) .lightbox__rotate:enabled[aria-pressed="true"] {
+  color: #211a12 !important;
+  background: #ffe4a9 !important;
+}
+@supports (mask: url("")) {
+  :is(.album-residence,.page-travel-journal) .lightbox__rotate { font-size: 0 !important; }
+  :is(.album-residence,.page-travel-journal) .lightbox__rotate::before {
+    content: "";
+    display: block;
+    margin: auto;
+    width: 22px;
+    height: 22px;
+    background: currentColor;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.45' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='9.5' height='16' x='7' y='4' rx='1.4' transform='rotate(40 12 12)'/%3E%3Cpath d='M8 3a9 9 0 0 0-6 8m0 0 3-2.2M2 11 .8 7.5M16 21a9 9 0 0 0 6-8m0 0-3 2.2m3-2.2 1.2 3.5'/%3E%3C/svg%3E") center / contain no-repeat;
+  }
+}
 .lightbox__tools[hidden],
 .lightbox__rotate[hidden],
 .lightbox__info[hidden] {
@@ -11624,6 +11649,14 @@ body.album-residence{
 .inscription{position:absolute;top:calc(50% - 39px);left:5%;width:90%;pointer-events:none;z-index:2;text-shadow:0 1px 10px #22150750}
 .opening h1{--tracking:clamp(6px,.66vw,12px);padding:0 0 10px var(--tracking);transform:translateY(-5px);font:400 clamp(19px,2.08vw,30px)/40px var(--type);letter-spacing:var(--tracking);text-align:center;text-transform:uppercase;text-wrap:balance}
 .opening .category{font:500 12px/18.7px var(--small);letter-spacing:1.5px;display:flex;align-items:center;gap:14px;justify-content:center;text-transform:uppercase;margin-top:10px}
+.opening .intro-phone{display:none}
+@media(max-width:736px){
+ .opening .intro span:first-child{display:none}
+ .opening .intro-phone{display:inline}
+}
+@media(max-width:359px) and (max-aspect-ratio:1/1){
+ .residence .opening .inscription{left:5%;width:90%}
+}
 .opening .intro{position:absolute;pointer-events:none;bottom:36px;left:50%;transform:translateX(-50%);z-index:2;width:min(750px,88%);font:500 15px/22px var(--small);letter-spacing:.23px;text-shadow:0 1px 6px #150c05b0;text-wrap:balance}
 @media(max-width:1100px){.opening .intro{font-size:12.5px;line-height:18.7px}}
 @media(max-width:980px){
@@ -11651,7 +11684,7 @@ body.album-residence{
  .opening .intro{width:min(560px,84%);font-size:13px;line-height:20px;bottom:clamp(26px,6svh,50px)}
 }
 @media(max-width:736px) and (max-aspect-ratio:1/1){
- .opening .inscription{top:calc(50% - 9px);left:5%;width:90%}
+ .opening .inscription{top:calc(50% - 9px)}
  .opening h1{--tracking:clamp(3px,1.28vw,5px);font-size:clamp(15px,4.65vw,18px);line-height:24px}
  .opening .category{margin-top:6px;line-height:12px}
  .opening .intro{width:90%;font-size:12px;line-height:17px}
@@ -11769,10 +11802,10 @@ body.album-residence{
  .arrival :is(.first,.first .prose,.spread){display:contents}
  .arrival .facts{padding:56px 0 36px}
  .arrival #frame-2{order:1}
- .arrival .first p:first-child{order:2;padding:38px 0}
+ .arrival .first p:first-child{order:2;padding:54px 0 22px}
  .arrival #frame-12{order:3}
- .arrival #living-room{order:4;width:100%;padding:38px 0 0}
- .arrival .first p+p{order:5;margin:26px 0 38px}
+ .arrival #living-room{order:4;width:100%;padding:22px 0 0}
+ .arrival .first p+p{order:5;margin:58px 0 22px}
  .arrival #frame-18{order:6;margin-bottom:64px}
 }
 @media(max-width:319px){
@@ -11795,6 +11828,7 @@ body.album-residence{
 .minis picture{display:block}
 .minis img{display:block;width:100%;height:auto;aspect-ratio:3/2;object-fit:cover}
 .minis a:hover img{opacity:.84}
+.minis a.last-viewed span{text-decoration:underline 2px #ffe4a9;text-underline-offset:5px}
 @media(min-width:737px){
  .minis a:is([href="#frame-2"],[href="#frame-12"],[href="#frame-18"],[href="#frame-22"]){flex-grow:4}
  .minis a:is([href="#frame-2"],[href="#frame-12"],[href="#frame-18"],[href="#frame-22"]) img{aspect-ratio:2/3}
@@ -11842,7 +11876,7 @@ body.album-residence{
 /* Unlike journals, House has no side caption. Keep both rails equal. */
 body.album-residence .lightbox{background:#14110e}
 body.album-residence .lightbox__image{border-radius:0}
-body.album-residence .lightbox button:enabled{opacity:1}
+body.album-residence .lightbox button:enabled{opacity:1;box-shadow:inset 0 0 0 1px #e9d8bb66!important;color:#f3e7d3!important}
 /* The photo's Index number, centred between the zoom tools and Close (21 Dec 2026). */
 body.album-residence .lightbox__count{position:absolute;z-index:2;top:1.25rem;left:50%;transform:translateX(-50%);height:3rem;display:flex;align-items:center;font:500 12px/1 var(--small);letter-spacing:1.6px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none}
 @media(max-width:600px){body.album-residence .lightbox__count{top:calc(.75rem + env(safe-area-inset-top));left:auto;right:calc(.75rem + 3rem + 14px);transform:none}}

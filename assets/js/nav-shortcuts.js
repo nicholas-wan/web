@@ -12,7 +12,7 @@ const groups = {
 		['Travel Packing', 'Packing checklist', 'projects#demo-travel-packing', 'images/projects/icon-packing.svg']
 	]],
 	personal: ['Photo albums', [
-		['Our home', '11 photos', 'house', 'images/personal/house/house_12-480.webp'],
+		['Our home', '10 photos', 'house', 'images/personal/house/house_12-480.webp'],
 		['Pre-wedding', '25 photos', 'prewed', 'images/personal/prewed/0064-min-480.webp']
 	]],
 	travel: ['Explore', [

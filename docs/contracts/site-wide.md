@@ -2,6 +2,8 @@
 
 Navigation, the bar and footer, page transitions, tokens, fonts and other behaviour every page shares.
 
+- 21 Dec 2026. House and travel journals share the rotate symbol, visible pressed state and gesture handling in gallery-viewer.js and gallery.css. A new primary press ends swipe-click suppression. Preserve the separate place-card handoff delay. A supported AVIF that fails to load gets one retry via its picture sources in gallery.js. Keep album-specific layout and sizing rules local.
+
 - 21 Dec 2026. The shared viewer checks `body.album-residence` for House's caption-free fit, 736px portrait rotation limit and restoration of the opening scroll position after Back. A failed House AVIF retries its matching WebP once in the viewer, including during a swipe or zoom. Other galleries keep their 600px rotation limit and existing fit, caption and return rules. Exercise House, Pre-wedding and a travel journal together after touching this branch. See [personal.md](personal.md).
 
 - 19 Dec 2026. The name, Menu and primary touch controls use a 44px floor where 3rem shrinks to 40px. Footer tabs and contacts share their link style. Keep separate tap areas for all five tabs at 320px. Modified clicks leave menu previews and the current page alone. Section, event and journal pagers use the same link builder, with the arrow attached to the destination. Keep the journal row top-aligned and section links centred vertically.

@@ -294,3 +294,9 @@ test('a late album viewer cannot open behind the phone menu', async ({ page }) =
   await page.locator('img.content-image').first().click();
   await expect(page.locator('.lightbox')).toHaveClass(/is-visible/);
 });
+
+test('Personal counts the ten selectable House photographs', async ({ page }) => {
+  await page.goto('/personal');
+  await page.locator('#nav a[href^="personal"]').first().hover();
+  await expect(page.locator('.nav-shortcuts:popover-open a[href$="/house"]')).toContainText('10 photos');
+});

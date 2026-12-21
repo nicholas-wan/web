@@ -112,12 +112,34 @@ for (const width of [390, 1100]) {
   });
 }
 
-test('a map that cannot load steps aside: the built layout, and no chip', async ({ page }) => {
-  await open(page, { tiles: 'down' });
+async function expectPlainStory(page) {
+  // An absent chip also passes toBeHidden before the loader has run.
+  await expect(page.locator('.journal-map-toggle')).toHaveCount(1);
   await expect(page.locator('.journal-map-toggle')).toBeHidden();
   await expect(page.locator('.journal-map-days')).toHaveCount(0);
   expect(await page.evaluate(() => document.querySelectorAll('#main > section.travel-journal__day').length)).toBe(7);
   expect(await page.evaluate(() => localStorage.getItem('journal-map-hidden'))).toBeNull();
+}
+
+test('a map that cannot load steps aside: the built layout, and no chip', async ({ page }) => {
+  await open(page, { tiles: 'down' });
+  await expectPlainStory(page);
+});
+
+test('when WebGL is unavailable the journal immediately restores the story without saving a preference', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.addInitScript(() => {
+    const getContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+      if (type.includes('webgl')) return null;
+      return getContext.call(this, type, ...args);
+    };
+  });
+  await open(page);
+  await expectPlainStory(page);
+  await expect(page.locator('[data-pin]')).toHaveCount(0);
+  expect(errors).toEqual([]);
 });
 
 test('journals without route data name no map', async ({ page }) => {

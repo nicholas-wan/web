@@ -109,3 +109,13 @@ test('horizontal swipes still page, and zoomed or mouse drags never close', asyn
   await expect(page.locator('.lightbox')).toHaveAttribute('aria-hidden', 'false');
   await context.close();
 });
+
+test('a new double tap immediately after a swipe zooms the next image', async ({ browser }) => {
+  const { context, page, drag, line, start } = await openPhone(browser);
+  try {
+    await drag(line(-160, 0, 6), 10);
+    await page.touchscreen.tap(start.x, start.y);
+    await page.touchscreen.tap(start.x, start.y);
+    await expect(page.locator('.lightbox__zoom-out')).toBeEnabled();
+  } finally { await context.close(); }
+});

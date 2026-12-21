@@ -315,7 +315,9 @@ to{box-shadow:0 0 0 9px #6ab2f200}
 .fd .f-tn span+span::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--dot)}
 .fd .f-ta{font-weight:600}
 .fd .f-tabs{flex:none;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:1px;padding:4px 3px 0;background:var(--s);border-top:.5px solid var(--b)}
-.fd .f-tab{--bc:var(--t2);min-width:0;white-space:nowrap!important;flex-direction:column;justify-content:center;gap:3px;min-height:50px;padding:5px 1px 4px;border-radius:10px;font-size:11.5px;font-weight:500;line-height:1.1;letter-spacing:-.01em}
+/* Undo both the Finance scale and the phone fit for the text floor. Allow room for bold Overview and Insurance. */
+.fd .f-tab{--bc:var(--t2);min-width:0;white-space:nowrap!important;flex-direction:column;justify-content:center;gap:3px;min-height:50px;padding:5px 1px 4px;border-radius:10px;font-size:max(var(--text-floor),var(--text-floor) / .9 / var(--pf,1),11.5px);font-weight:500;line-height:1.1;letter-spacing:-.01em}
+@media (max-width:736px){.fd .f-tabs{grid-template-columns:1.3fr 1fr 1.3fr 1fr 1.1fr}}
 .fd .f-tab svg{opacity:.75}
 .fd .f-tab[aria-pressed=true]{--bc:var(--br);position:relative;font-weight:650}
 .fd .f-tab[aria-pressed=true]:before{content:"";position:absolute;top:-4px;width:26px;height:3px;border-radius:3px;background:currentColor}
@@ -369,16 +371,15 @@ to{box-shadow:0 0 0 9px #6ab2f200}
 .page-projects .n-app .n-note,.page-projects .n-app .n-label{font-size:12px}
 .page-projects .pk-top{top:34px}
 .page-projects .pk-scroll{top:78px;padding-bottom:48px;-webkit-mask-image:linear-gradient(#000 calc(100% - 40px),transparent calc(100% - 18px));mask-image:linear-gradient(#000 calc(100% - 40px),transparent calc(100% - 18px))}
-@media (max-width: 480px){.page-projects .app-stage{height:536px;padding:0;align-items:center}
-.page-projects .app-phone{transform:scale(.88)}
+@media (max-width: 480px){.page-projects .app-stage{--pf:.88;height:536px;padding:0;align-items:center}
+.page-projects .app-phone{transform:scale(var(--pf))}
 .page-projects .app-demo__reset{font-size:13px!important}
 }
 /* Phones: the demo fits the handset's width and its small viewport's height (.88 where that maths is missing), with room for the caption.
    --pw and --ph are registered lengths so both sides of each atan2() are px: older engines got mixed units wrong. */
 @property --pw{syntax:"<length>";inherits:false;initial-value:0px}
 @property --ph{syntax:"<length>";inherits:false;initial-value:0px}
-@supports (width:calc(1svh*tan(atan2(1px,1px)))){@media (max-width:480px){.page-projects .app-stage{--pw:calc(100vw - 32px);--ph:calc(100svh - 110px);--pf:clamp(.88,min(tan(atan2(var(--pw),318px)),tan(atan2(var(--ph),578px))),1.2);height:calc(578px*var(--pf) + 27px)}
-.page-projects .app-phone{transform:scale(var(--pf))}}}
+@supports (width:calc(1svh*tan(atan2(1px,1px)))){@media (max-width:480px){.page-projects .app-stage{--pw:calc(100vw - 32px);--ph:calc(100svh - 110px);--pf:clamp(.88,min(tan(atan2(var(--pw),318px)),tan(atan2(var(--ph),578px))),1.2);height:calc(578px*var(--pf) + 27px)}}}
 /* Touch: a swipe on a demo scrolls the page until the demo has been tapped. */
 @media (pointer:coarse){.page-projects .app-demo:not([data-user]) :is(.sq-chat,.n-chat,.f-scroll,.pk-scroll){overflow:hidden}}
 .sq-mini{--s:#17212b;--h:#a0afbe;--a:#5288c1;--fill:#7878803d;position:absolute;inset:80px 0 0;z-index:4;overflow:auto;scrollbar-width:none;padding:4px 12px 22px;border-radius:14px 14px 0 0;background:#0e1621;color:#f5f5f5;font:14px/1.35 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;text-align:left;box-shadow:0 -8px 24px #0009}

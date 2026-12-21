@@ -1,5 +1,7 @@
 # Home contracts
 
+- 21 Dec 2026. Keep both hero actions in one centred row at 568–736px in landscape through 500px high. The two 14.2rem links have a 12px gap. Both labels must fit at 568 × 320.
+
 - 19 Dec 2026. The build renders the Work and Projects button icons from the navigation SVGs. Keep the two copies independent for hover and press motion and available before the shell loads.
 
 - On phones, once 90% of the three links are visible, animate the target, brackets and heart in order. Each gesture lasts 1.5 seconds with a 350ms pause. Replay only after the links have fully left the viewport. Leave the text still, honour reduced motion and retain desktop hover.
