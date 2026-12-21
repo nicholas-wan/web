@@ -258,11 +258,14 @@ Each page's contracts live in its own file under `docs/contracts/` (moved word f
 
 ## Fonts
 
-### Pre-wedding hardcover and names
+### Pre-wedding hardcover and page turns
 
 On 21 Dec 2026 the album gained a separate hinged front cover. The previous book started open. The navy prototype requested two cover files on phones and lost the original cover photo from the viewer. The new ivory board uses that photograph once, above a botanical N and Y mark. The original 25 photos, names and date are unchanged. See [Personal](docs/contracts/personal.md) for the page grouping and motion rules.
 
+The 21 Dec 2026 turn revision fixes the delayed change in stack thickness and the pale flash through a panorama. The stack now thins during lift and grows on landing, including when a drag reverses. A thumbnail jump turns a block of pages with a ridged edge on desktop. On a phone, the neighbouring print fans out slightly underneath. Both layouts use one moving shadow and leave the strip clear.
+
 - Run the Windows PowerShell 5.1 clean check above. From `tools/tests/browser`, run `npx playwright test prewed.spec.cjs site-smoke.spec.cjs print.spec.cjs` with a free `PW_PORT`.
+- With motion enabled, jump from the fifth thumbnail to the fourteenth and back. The departing edge should thin near the start, with no change after landing. Pull a page partway and let it return. The stack should regain its original thickness. At 1511 × 983, turn through the reservoir and blue train spreads in both directions and check the fold for flashes. In the local review worktree, `/lab/edges.html` on port 4521 has matched playback and a time slider.
 - In Chrome at 390 × 844 and 1440 × 900, reload `/prewed`. Check for one `0053` request and a centred cover with both faces clear of the hinge. Open by tapping or dragging the cover. Go back from the first spread, jump to the last thumbnail and advance to the Personal timeline link. Try the strip and menu at 568 × 320. Closing the viewer should return to the last photograph viewed. Printing from the closed book includes all 25 photos.
 - `prewed.html` owns the board, photo sets and turns. Change presentation only in the `album-prewed` bundle in `assets/css/custom.css`. The shared `Get-BannerPreloadLink` uses the cover's first AVIF source. Keep that source and the fallback on the same landscape composition. The old 4:5 phone files remain in source but no longer ship.
 

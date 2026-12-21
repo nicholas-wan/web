@@ -170,17 +170,12 @@ mq.addEventListener('change',function(){if(busy)stale=true;else build()});
 function printPhotos(){views.forEach(function(v,i){warm(i)})}
 addEventListener('beforeprint',printPhotos);
 if(matchMedia('print').matches)printPhotos();
-/* A copy of a spread for the turning layers. "lite": a spread passed on the way in a riffle. A photo of it that has
-   not loaded yet asks only for its smallest file (480px), over its strip thumbnail (already fetched), rather than
-   the full photo for a glimpse. */
-function clone(v,lite){var c=v.cloneNode(true),src=v.querySelectorAll('img');c.hidden=false;
- [].forEach.call(c.querySelectorAll('img'),function(m,j){m.dataset.lightboxIgnore='';m.removeAttribute('tabindex');m.removeAttribute('fetchpriority');
-  if(lite&&!(src[j].complete&&src[j].naturalWidth)){var p=m.parentNode,s=p.dataset.stem;[].slice.call(p.querySelectorAll('source')).forEach(function(x){x.remove()});
-   p.style.backgroundImage='url('+thumb(s)+'),'+p.style.getPropertyValue('--lq');
-   m.removeAttribute('srcset');m.removeAttribute('sizes');m.loading='eager';m.decoding='async';m.src=src[j].srcset.split(' ')[0]}
-  else{m.loading='eager';m.decoding='sync'}});
+/* Copy a visible page for a turn, keeping the originals in the viewer. */
+function clone(v){var c=v.cloneNode(true);c.hidden=false;
+ [].forEach.call(c.querySelectorAll('img'),function(m){m.dataset.lightboxIgnore='';m.removeAttribute('tabindex');m.removeAttribute('fetchpriority');
+  m.loading='eager';m.decoding='sync'});
  return c}
-function part(cls,v,extra,lite){var d=el(cls,[clone(v,lite)]);if(extra)d.appendChild(el(extra));return d}
+function part(cls,v,extra){var d=el(cls,[clone(v)]);if(extra)d.appendChild(el(extra));return d}
 /* Ends once, on finish or shortly after its time, so a dropped animation can never leave the book stuck. */
 function end(a,ms,fn){var did=0;function f(){if(!did){did=1;fn()}}a.onfinish=f;setTimeout(f,ms+250)}
 function sc(fr){return fr.map(function(f){var o={offset:f[0]};if(f[1]!=null)o.opacity=f[1];if(f[2]!=null)o.transform='scaleX('+f[2]+')';return o})}
@@ -201,11 +196,11 @@ var F_RISE=[0,1,2,3,4].map(function(j){return tint(j/8,.14*(1-Math.cos(22.5*j*RA
     (SPINE), then the leaf goes 20 degrees past upright, out of sight. The shadow and the shade follow the edge. */
  SPINE=.85,
  /* Bound on the left the same light, by the edge's place: 1 - cos is e / SPINE, so the front darkens evenly with it. */
- S_SHRINK=castOut(function(j){return SPINE*j/8},function(j){return 1-j/8}).concat([[1,0,.12]]),S_GROW=revc(S_SHRINK),
- S_RISE=[tint(0,0),tint(SPINE,.14),tint(1,.14)],S_FALL=revf(S_RISE),
+ S_SHRINK=castOut(function(j){return SPINE*j/8},function(j){return 1-j/8}).slice(0,8).concat([[.87,0,.12],[1,0,.12]]),S_GROW=revc(S_SHRINK),
+ S_RISE=[tint(0,0),tint(SPINE,.14),tint(1,.14)],
  S_AWAY=[{opacity:1},{opacity:1,offset:SPINE},{opacity:0,offset:.97},{opacity:0}],S_BACK=[{opacity:0},{opacity:0,offset:.03},{opacity:1,offset:1-SPINE},{opacity:1}];
-function sRot(z){var f=[],k,e,a,t=z?' translateZ('+z+'px)':'';
- for(k=0;k<=12;k++){e=k<=10?SPINE*k/10:SPINE+(1-SPINE)*(k-10)/2;a=e<=SPINE?Math.acos(1-e/SPINE)*180/Math.PI:90+20*(e-SPINE)/(1-SPINE);f.push({offset:e,transform:'rotateY('+(-a).toFixed(2)+'deg)'+t})}
+function sRot(){var f=[],k,e,a;
+ for(k=0;k<=12;k++){e=k<=10?SPINE*k/10:SPINE+(1-SPINE)*(k-10)/2;a=e<=SPINE?Math.acos(1-e/SPINE)*180/Math.PI:90+20*(e-SPINE)/(1-SPINE);f.push({offset:e,transform:'rotateY('+(-a).toFixed(2)+'deg)'})}
  return f}
 function revf(f){return f.slice().reverse().map(function(x){
  var o=Object.assign({},x);if(x.offset!=null)o.offset=1-x.offset;return o
@@ -222,48 +217,74 @@ function revf(f){return f.slice().reverse().map(function(x){
 var PACE=1.18,LIN=!!(window.CSS&&CSS.supports&&CSS.supports('transition-timing-function','linear(0, 1)')),
  E_HAND=LIN?'linear(0, 0.010 4%, 0.040 8%, 0.086 12%, 0.134 17%, 0.180 21%, 0.224 25%, 0.266 29%, 0.306 33%, 0.344 38%, 0.379 42%, 0.413 46%, 0.446 50%, 0.476 54%, 0.506 58%, 0.534 62%, 0.562 67%, 0.593 71%, 0.628 75%, 0.669 79%, 0.716 83%, 0.771 88%, 0.835 92%, 0.911 96%, 1)':'cubic-bezier(.45,.05,.25,1)',
  E_SIDE=LIN?'linear(0, 0.000 4%, 0.003 8%, 0.013 12%, 0.035 17%, 0.066 21%, 0.106 25%, 0.152 29%, 0.204 33%, 0.259 38%, 0.318 42%, 0.377 46%, 0.439 50%, 0.501 54%, 0.563 58%, 0.623 62%, 0.684 67%, 0.741 71%, 0.798 75%, 0.851 79%, 0.879 83%, 0.906 88%, 0.936 92%, 0.966 96%, 1)':'cubic-bezier(.3,0,.55,1)';
-function rot(a,b,z){
- var t=z?' translateZ('+z+'px)':'';
- return [a,b].map(function(angle){return {transform:'rotateY('+angle+'deg)'+t}})
+function rot(a,b){
+ return [a,b].map(function(angle){return {transform:'rotateY('+angle+'deg)'}})
 }
-/* A turn from the open spread to spread i. One leaf for a step or a drag; for a jump, n leaves that turn one after
-   another (a riffle), carrying spreads picked evenly from those in between. The pages that lie still go in a flat
-   layer; the leaves in a 3D layer above it, each lifted a fraction of a pixel off the next so they stack in order
-   (the order reverses as they land, since the lift turns with the leaf). With a linear ease and one leaf it can
-   be paused and moved by hand (seek). Progress always runs 0 to 1 in time. */
-function buildTurn(i,ease,n){
- n=n||1;if(ease==='turn')ease=phone?E_SIDE:E_HAND;
- var fwd=i>at,s=[at],k,under=el('turning flat'),layer=el('turning'),
-  d=Math.round((phone?(n>1?440:510):(n>1?540:660))/PACE),gap=Math.round((n>1?(phone?90:100):0)/PACE),t={i:i,layers:[under,layer],anims:[],ms:d+gap*(n-1)};
- for(k=1;k<n;k++)s.push(Math.round(at+(i-at)*k/n));s.push(i);
- /* The lift that keeps riffled leaves in order. A single leaf has none: lifted, it would draw a hair larger than the
-    page it copies, and the browser would log the arrival hint as the page's largest paint (round 8: phone LCP 2.3 s). */
- function lift(m){return n>1?m*.4:0}
- function A(node,frames,j){var a=node.animate(frames,{duration:d,delay:(j||0)*gap,easing:ease,fill:'both'});t.anims.push(a);return a}
+/* The hand lifts one block, however far the jump. The exposed photos share a hinge
+   with the stationary halves. Its edge fans slightly, then comes together on landing. */
+function buildTurn(i,ease){
+ var fwd=i>at,count=Math.abs(i-at),span=count/(views.length-1),
+  under=el('turning flat'),layer=el('turning'),leaf=el('leaf '+(phone||fwd?'fwd':'bwd')),
+  d=Math.round(((phone?510:660)+Math.min(96,12*(count-1)))/PACE),
+  t={i:i,layers:[under,layer],anims:[],ms:d};
+ if(ease==='turn')ease=phone?E_SIDE:E_HAND;
+ function A(node,frames){var a=node.animate(frames,{duration:d,easing:ease,fill:'both'});t.anims.push(a);return a}
+ /* Move a page at a time off the departing stack during lift and onto the other
+    as it lands. The leaf's clock also runs backwards on a cancelled drag. */
+ function stack(side,leaving){
+  var frames=[],start=phone ? .008 : .04,range=phone ? .07 : .14;
+  function frame(offset,j){
+   var f={offset:offset,easing:'step-end'};
+   f[side]=String((at+(fwd?j:-j))/(views.length-1));frames.push(f)
+  }
+  frame(0,0);
+  for(var j=1;j<=count;j++){
+   var x=(j-.5)/count;
+   frame(leaving?start+range*x:1-start-range*(1-x),j)
+  }
+  frame(1,count);A(book,frames)
+ }
+ stack('--right-stack',fwd);
+ if(!phone)stack('--left-stack',!fwd);
  [under,layer].forEach(function(l){l.setAttribute('aria-hidden','true');l.inert=true});
  if(phone){
   var base=part('under',views[fwd?i:at],'cast');under.appendChild(base);
-  for(k=0;k<n;k++){
-   var pv=views[fwd?s[k]:s[k+1]],lf=el('leaf fwd',[part('face',pv,'shade',fwd?k>0:k<n-1),el('face b',[el('shade')])]);
-   layer.appendChild(lf);
-   /* Bound on the left (side), the page swings over the spine to the left, drawn by its edge (sRot). */
-   t.last=A(lf,fwd?sRot(lift(n-k)):revf(sRot(lift(k+1))),k);A(lf.querySelector('.shade'),fwd?S_RISE:S_FALL,k);A(lf.querySelector('.face.b'),fwd?S_AWAY:S_BACK,k)
+  /* With only one page in sight, let the neighbouring print fan out under the
+     block. Both leave and land together. Reverse the same motion on the way back. */
+  var fan=count>1 ? Math.min(.135,.06+span*.12) : 0;
+  function side(node,page,lag){
+   node.appendChild(part('face',page,'shade'));
+   if(!lag)node.appendChild(el('face b'));
+   function timed(frames){
+    if(lag)frames=frames.map(function(f){
+     var x=f.offset;return Object.assign({},f,{offset:x+lag*4*x*(1-x)})
+    });
+    return fwd?frames:revf(frames)
+   }
+   A(node.querySelector('.shade'),timed(S_RISE));
+   return A(node,timed(sRot()))
   }
-  A(base.querySelector('.cast'),sc(fwd?S_SHRINK:S_GROW),fwd?n-1:0);
+  if(fan){
+   var inner=el('leaf fwd inner');layer.appendChild(inner);
+   side(inner,views[at+(fwd?1:-1)],fan)
+  }
+  t.last=side(leaf,views[fwd?at:i],0);
+  A(leaf.querySelector('.face.b'),fwd?S_AWAY:S_BACK);
+  A(base.querySelector('.cast'),sc(fwd?S_SHRINK:S_GROW));
  }else{
-  /* Two pages: the half that stays and the half underneath lie still; each leaf carries the right page of one
-     spread on its front and the left page of the next on its back (mirrored going back). */
   var hl=part('half l',views[fwd?at:i],'cast'),hr=part('half r',views[fwd?i:at],'cast');
-  under.appendChild(hl);under.appendChild(hr);
-  for(k=0;k<n;k++){
-   var lv=el('leaf '+(fwd?'fwd':'bwd'),[part('face '+(fwd?'r':'l'),views[s[k]],'shade',k>0),part('face b '+(fwd?'l':'r'),views[s[k+1]],'shade',k<n-1)]);
-   layer.appendChild(lv);
-   t.last=A(lv,rot(0,fwd?-180:180,lift(n-k)),k);
-   A(lv.children[0].querySelector('.shade'),F_RISE,k);A(lv.children[1].querySelector('.shade'),B_FALL,k);
-  }
-  A((fwd?hr:hl).querySelector('.cast'),sc(SHRINK),n-1);A((fwd?hl:hr).querySelector('.cast'),sc(GROW),0);
+  under.append(hl,hr);
+  leaf.append(part('face '+(fwd?'r':'l'),views[at],'shade'),part('face b '+(fwd?'l':'r'),views[i],'shade'));
+  t.last=A(leaf,rot(0,fwd?-180:180));
+  A(leaf.children[0].querySelector('.shade'),F_RISE);A(leaf.children[1].querySelector('.shade'),B_FALL);
+  A((fwd?hr:hl).querySelector('.cast'),sc(SHRINK));A((fwd?hl:hr).querySelector('.cast'),sc(GROW));
  }
- stage.appendChild(under);stage.appendChild(layer);
+ if(count>1&&!phone){
+  var edge=el('cut');
+  edge.style.setProperty('--span',span);leaf.appendChild(edge);
+  A(edge,[.1,1,1.16,1,.1].map(function(k){return {transform:'rotateY(90deg) scaleX('+k+')'}}))
+ }
+ layer.appendChild(leaf);stage.append(under,layer);
  return t}
 function seek(t,p){var x=Math.max(0,Math.min(1,p))*t.ms;t.anims.forEach(function(a){a.currentTime=x})}
 function hold(t){t.anims.forEach(function(a){a.pause()});return t}
@@ -309,7 +330,7 @@ function swing(i,manual){
   move(book,[{transform:'translateX(var(--shift))'},{transform:'translateX(0px)'}],'cubic-bezier(.47,.03,.3,1)');
   move(inside.querySelector('.shade'),B_FALL);
  }else move(inside,S_AWAY);
- t.last=move(board,phone?sRot(0):rot(0,-180,0));
+ t.last=move(board,phone?sRot():rot(0,-180));
  move(board.querySelector('.jacket .shade'),phone?S_RISE:F_RISE);
  move(book.querySelector('.cover-cast'),sc(phone?S_SHRINK:SHRINK));
  return t
@@ -338,7 +359,7 @@ function go(i,quick){
   place(i);if(hadFocus)book.focus({preventScroll:true});return
  }
  busy=true;aim=i;mark(i);
- var t=shut(i)||shut(at)?swing(i,false):buildTurn(i,'turn',Math.min(Math.abs(i-at),phone?3:5));
+ var t=shut(i)||shut(at)?swing(i,false):buildTurn(i,'turn');
  t.focus=hadFocus;end(t.last,t.ms,function(){finish(t,true)})
 }
 /* A run of quick presses queues a single destination, including either cover. */
@@ -422,7 +443,7 @@ function begin(g,dir){
  g.cover=shut(at)||shut(i);
  g.r=(shut(at)?board:stage).getBoundingClientRect();
  if(g.cover&&!phone&&!shut(at))g.r.width/=2;
- g.t=hold(g.cover?swing(i,true):buildTurn(i,'linear',1));
+ g.t=hold(g.cover?swing(i,true):buildTurn(i,'linear'));
  g.t.focus=views[at]&&views[at].contains(document.activeElement);
  g.P=phone||g.cover?0:parseFloat(getComputedStyle(g.t.layers[1]).perspective)||0;
  g.p=g.p0=progress(g,g.u);g.h=[[g.lt,angOf(g,g.p)]];

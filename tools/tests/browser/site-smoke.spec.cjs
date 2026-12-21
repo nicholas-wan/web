@@ -847,6 +847,51 @@ test('clicking into Travel from another page keeps the page alive and renders th
 // Pre-wedding is the turning book (21 Dec 2026): an album page with its own bar, one cover file per screen,
 // a page turn by key, the viewer on a photo, the strip and its own way back to the Personal timeline.
 for (const [name, viewport] of [['phone', { width: 390, height: 844 }], ['laptop', { width: 1440, height: 900 }]]) {
+  test(`prewed transfers thickness with the moving pages on a ${name}`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto('/prewed');
+    await page.locator('.jacket').click();
+    await expect(page.locator('#book')).not.toHaveClass(/shut|swinging/);
+    // Sample the animation clock directly so the assertions don't depend on frame rate.
+    for (const step of ['next', 'last', 'first']) {
+      const result = await page.evaluate(step => {
+        const book = document.querySelector('#book');
+        const right = () => -parseFloat(getComputedStyle(book, '::after').right);
+        const before = right();
+        document.querySelector(step === 'next' ? '.turn.next' : '#strip button:' + step + '-child').click();
+        const leaves = [...book.querySelectorAll('.leaf')];
+        const animations = book.getAnimations({ subtree: true }).filter(a => a.constructor === Animation);
+        function sample(t) {
+          for (const a of animations) {
+            a.pause();
+            a.currentTime = t * a.effect.getComputedTiming().endTime;
+          }
+          return right();
+        }
+        const lifted = sample(.32);
+        sample(.57);
+        const bottom = Math.max(...leaves.map(el => el.getBoundingClientRect().bottom));
+        const rail = document.querySelector('#strip').getBoundingClientRect().top;
+        const landed = sample(.999);
+        for (const a of animations) a.finish();
+        return { before, lifted, landed, bottom, rail, count: leaves.length };
+      }, step);
+      expect(result.count).toBe(name === 'phone' && step !== 'next' ? 2 : 1);
+      expect(result.bottom).toBeLessThan(result.rail);
+      if (step === 'first') {
+        expect(result.lifted).toBeCloseTo(result.before);
+        expect(result.landed).toBeGreaterThan(result.before);
+      } else {
+        expect(result.lifted).toBeLessThan(result.before);
+        expect(result.lifted).toBeCloseTo(result.landed);
+      }
+      await expect(page.locator('#stage > .turning')).toHaveCount(0);
+      const after = await page.locator('#book').evaluate(el => -parseFloat(getComputedStyle(el, '::after').right));
+      expect(after).toBeCloseTo(result.landed);
+    }
+  });
+
   test(`prewed opens on its book with its own menu on a ${name}`, async ({ page, browserName }) => {
     const errors = [], covers = new Set(), fonts = [];
     page.on('pageerror', error => errors.push(error.message));

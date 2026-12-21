@@ -46,12 +46,16 @@ test('a drag opens the cover and a short pull settles back without opening the v
   await expect(page.locator('#book')).toHaveClass(/swinging/);
   await mouse.up();
   await settled(page, '0012');
+  const right = () => page.locator('#book').evaluate(el => getComputedStyle(el, '::after').right);
+  const before = await right();
   await mouse.move(970, 380);
   await mouse.down();
   await mouse.move(940, 380, { steps: 4 });
   await page.waitForTimeout(150);
+  expect(await right()).not.toBe(before);
   await mouse.up();
   await settled(page, '0012');
+  expect(await right()).toBe(before);
   await expect(page.locator('.lightbox.is-visible')).toHaveCount(0);
 });
 
@@ -92,6 +96,40 @@ for (const reducedMotion of ['reduce', 'no-preference']) {
     }
   });
 }
+
+test('a spread on an odd viewport has no hairline through the photo during a drag', async ({ page }) => {
+  await page.setViewportSize({ width: 1511, height: 983 });
+  await page.goto('/prewed');
+  // Replace the two prints with solid ink to expose even one pixel of the other page.
+  await page.addStyleTag({ content: `
+    .pg .ph { visibility: hidden }
+    .view[data-stems="0039"] .pg { background: black }
+    .view[data-stems="0064"] .pg { background: white }
+  ` });
+  await page.locator('#strip button').nth(5).click();
+  await settled(page, '0064');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.mouse.move(355, 450);
+  await page.mouse.down();
+  // Hold the leaf on each side of upright. Only the fold is sampled.
+  for (const x of [570, 950]) {
+    await page.mouse.move(x, 450, { steps: 5 });
+    await expect(page.locator('.leaf')).toHaveCount(1);
+    const image = await page.screenshot({ clip: { x: 749, y: 449, width: 12, height: 2 } });
+    const red = await page.evaluate(async data => {
+      const img = new Image();
+      img.src = 'data:image/png;base64,' + data;
+      await img.decode();
+      const ctx = document.createElement('canvas').getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      return [...ctx.getImageData(0, 0, img.width, 1).data].filter((_, i) => i % 4 === 0);
+    }, image.toString('base64'));
+    if (x < 755) expect(Math.min(...red)).toBeGreaterThan(160);
+    else expect(Math.max(...red)).toBeLessThan(65);
+  }
+  await page.mouse.up();
+  await settled(page, '0039');
+});
 
 test('landscape has room for the album, all six menu links and the rail', async ({ page }) => {
   await page.setViewportSize({ width: 568, height: 320 });
