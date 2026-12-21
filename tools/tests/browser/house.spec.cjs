@@ -221,6 +221,9 @@ test('the phone introduction fits two lines, and the desktop Index reuses an alr
     await page.setViewportSize({ width, height: 844 });
     await page.evaluate(() => document.fonts.ready);
     await expect(page.locator('.intro-phone')).toBeVisible();
+    await expect(page.locator('.opening .intro')).toHaveCSS('font-size', '13px');
+    await expect(page.locator('.index-link svg')).toBeVisible();
+    await expect(page.locator('.index-link span')).toBeHidden();
     expect(await page.locator('.intro').evaluate(p => p.offsetHeight / parseFloat(getComputedStyle(p).lineHeight))).toBe(2);
   }
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -230,6 +233,32 @@ test('the phone introduction fits two lines, and the desktop Index reuses an alr
   await expect.poll(() => loaded(image)).toBeTruthy();
   await page.locator('.index-link').click();
   await expect.poll(() => loaded(page.locator('.minis img').first())).toBe(await loaded(image));
+});
+
+test('House room headings sit above phone notes and beside desktop notes, keeping the numbered Index', async ({ page }) => {
+  await page.goto('/house');
+  const numbers = Array.from({ length: 10 }, (_, i) => String(i + 1).padStart(2, '0'));
+  await expect(page.locator('.minis a')).toHaveText(numbers);
+  await expect(page.locator('.room-title')).toHaveText(['Kitchen 06 – 08', 'Bedroom 09 – 10']);
+  for (const width of [320, 390, 736, 737, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.evaluate(() => document.fonts.ready);
+    for (const id of ['kitchen', 'bedroom']) {
+      const room = page.locator('#' + id);
+      const title = await room.locator('.room-title').boundingBox();
+      const prose = await room.locator('.prose').boundingBox();
+      if (width <= 736) {
+        expect(prose.y - title.y - title.height).toBeCloseTo(13, 0);
+        const bounds = await room.boundingBox();
+        expect(bounds.y + bounds.height - prose.y - prose.height).toBeCloseTo(30, 0);
+      } else {
+        expect(title.x + title.width).toBeLessThan(prose.x);
+        expect(title.y).toBeCloseTo(prose.y, 0);
+      }
+    }
+  }
+  await page.emulateMedia({ media: 'print' });
+  await expect(page.locator('.room-title:visible')).toHaveCount(0);
 });
 
 test('turning with the viewer open keeps the selected photograph below the mast', async ({ browser, baseURL }) => {

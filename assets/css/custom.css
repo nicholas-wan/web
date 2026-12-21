@@ -11687,7 +11687,7 @@ body.album-residence{
  .opening .inscription{top:calc(50% - 9px)}
  .opening h1{--tracking:clamp(3px,1.28vw,5px);font-size:clamp(15px,4.65vw,18px);line-height:24px}
  .opening .category{margin-top:6px;line-height:12px}
- .opening .intro{width:90%;font-size:12px;line-height:17px}
+ .opening .intro{width:90%;font-size:13px;line-height:19px}
 }
 /* Centre the short note on the doorway, in line with the title above. */
 @media(min-width:360px) and (max-width:736px) and (max-aspect-ratio:1/1){
@@ -11759,6 +11759,14 @@ body.album-residence{
 .essay,.spread{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--spread-gap);align-items:start}
 .essay{padding-block:clamp(60px,5.9vw,98px)}
 .essay.first{padding-block:clamp(92px,8.85vw,142px)}
+.room-title{margin:0;display:flex;align-items:center;gap:14px;width:min(86%,274px);white-space:nowrap;
+ color:var(--muted);font:600 12px/30px var(--small);letter-spacing:1.65px;text-transform:uppercase}
+.room-title::after{content:"";flex:1;height:1px;background:currentColor;opacity:.36}
+.room-title span{order:1;font-weight:500;letter-spacing:.85px;font-variant-numeric:tabular-nums}
+@media screen{
+ /* Align the top of each room with the mast on direct links. */
+ #kitchen,#bedroom{scroll-margin-top:-12px}
+}
 .facts{grid-area:1/1;display:grid;gap:30px}
 .facts dt,.end-links h3{font:500 12px/1 var(--small);text-transform:uppercase;letter-spacing:1.55px;margin-bottom:10px;color:var(--muted)}
 .facts dd{font:400 15px/20px var(--type)}
@@ -11790,6 +11798,9 @@ body.album-residence{
 @media screen and (max-width:736px){
  .essay{grid-template-columns:1fr;padding:64px 0}
  .essay.first{padding:56px 0 48px;gap:32px}
+ .essay:has(.room-title){padding:40px 0 30px;gap:13px}
+ .room-title{width:100%;line-height:18px}
+ .room-title + .prose p{text-wrap:balance}
  .prose{grid-area:auto;font-size:15.5px;line-height:25px;letter-spacing:.13px;max-width:none}
  .prose p+p{margin-top:18px}
  .facts{gap:8px;width:100%}
@@ -11917,6 +11928,7 @@ body.album-residence .lightbox__count{position:absolute;z-index:2;top:1.25rem;le
  .residence :is(.essay,.spread,.brick,figure){break-inside:avoid}
  .residence .essay{padding-block:24px}
  .residence .essay.interlude{break-after:avoid}
+ .room-title{display:none}
  .residence .prose{font-size:11pt;line-height:1.45}
  .residence .prose p+p{margin-top:12px}
  .residence .spread .brick.selected .content{outline:none}
