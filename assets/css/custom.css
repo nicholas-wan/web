@@ -12043,6 +12043,7 @@ body{background:none;color:var(--ink)}
 .face.l > .view,.face.r > .view{width:calc(200% - 4px);right:auto}
 .face.r > .view{left:auto;right:0}
 .leaf{position:absolute;top:0;bottom:0;width:50%;transform-style:preserve-3d}
+.leaf .panel{position:absolute;inset:0;transform-style:preserve-3d}
 .leaf.fwd{left:50%;transform-origin:0 50%}
 .leaf.bwd{left:0;transform-origin:100% 50%}
 /* A group has a ridged paper edge that opens slightly as it rises. A single
@@ -12130,7 +12131,7 @@ body{background:none;color:var(--ink)}
   background:linear-gradient(90deg,#0000 0 calc(100% - 2px),#00000059 calc(100% - 2px) calc(100% - 1px),#ffffff1f calc(100% - 1px))}
  .leaf{width:100%}
  .leaf.fwd,.leaf.bwd{left:0;transform-origin:0 50%}
- .face.b{background:var(--tooth),#f1ede6}
+ .leaf .face.b{background:var(--tooth),linear-gradient(90deg,#e1dbd0,#bcb1a1 54%,#d9cebd)}
 
 }
 /* On tall tablets the full page rises above the same 29px gap as on phones. */

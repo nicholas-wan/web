@@ -234,8 +234,14 @@ function buildTurn(i,ease){
     The same tracks handle a reversed turn, a paused drag and its release. */
  var eye=parseFloat(getComputedStyle(book).getPropertyValue('--eye'))*(phone?1:2);
  function fanTime(x,lag){return x+lag*4*x*(1-x)}
+ function timed(frames,lag){
+  if(lag)frames=frames.map(function(f){
+   return Object.assign({},f,{offset:fanTime(f.offset,lag)})
+  });
+  return fwd?frames:revf(frames)
+ }
  function shadow(target,back,lag,between){
-  var left=target.classList.contains('l'),band=el('edge-shadow'),frames=[];
+  var left=target.classList.contains('l'),frames=[];
   for(var j=0;j<=16;j++){
    var u=j/16,t=phone?SPINE*u:u/2,c=phone?1-u:Math.cos(t*Math.PI),
     h=Math.sqrt(1-c*c),x=(c-(phone ? .5 : 0)*h/eye)/(1-h/eye),
@@ -255,26 +261,54 @@ function buildTurn(i,ease){
     transform:'translateX('+((left?1-x:x)*100).toFixed(2)+'%) scaleX('+((left?-1:1)*width).toFixed(4)+')'})
   }
   frames.push(Object.assign({},frames[frames.length-1],{offset:1}));
-  target.appendChild(band);A(band,back?revf(frames):frames)
+  if(back)frames=revf(frames);
+  // All sections receiving the same shadow share its projection and timing.
+  var surfaces=between?target.querySelectorAll('.face'):[target];
+  surfaces.forEach(function(s){
+   var band=el('edge-shadow');s.appendChild(band);A(band,frames)
+  })
  }
- /* Mounted prints flex only a little. The middle of the span rises less
-    than the free corner, so its top and bottom edges bow inward in perspective.
-    Keep both tips fixed and ease the bend away as the page turns edge-on. */
- function flex(face,back,lag){
-  var depth=count===1 ? .64 : phone ? .42 : .22;
-  function profile(bend){
-   var top=[],bottom=[];
-   for(var j=0;j<=8;j++){
-    var x=j/8,y=4*x*(1-x)*bend;
-    top.push(100*x+'% '+y.toFixed(3)+'%');
-    bottom.unshift(100*x+'% '+(100-y).toFixed(3)+'%')
+ /* The mounted print bows behind the corner that is lifting it. Sample
+    z = -4 * depth * x * (1-x) at quarters of the span. Four short planes
+    share the same hinge and meet along slightly diagonal joins, so the
+    lower tip can reach the crest a fraction before the upper one. */
+ function bend(node,front,reverse,lag){
+  /* A desktop jump lifts the whole block. A phone fans just two prints.
+     Keep the bow of a large block inside its exposed paper edge. */
+  var sign=phone||fwd?1:-1,ratio=phone?2/3:3/4,lean=.06,
+   depth=phone ? (count>1 ? .0085 : .012) : .0175/count;
+  /* Bleed the print through each join to cover subpixel rounding. The
+     back is viewed from the other side, so its cuts run in reverse. */
+  function surface(original,side,j){
+   var face=j===3?original:original.cloneNode(true),index=side===1?j:3-j;
+   function x(k,end,y){
+    if(k===0||k===4)return 25*k+'%';
+    return 'calc('+(25*k+side*lean*50*y)+'% '+(end?'+':'-')+' 2px)'
    }
-   return 'polygon('+top.concat(bottom).join(',')+')'
+   face.style.clipPath='polygon('+x(index,false,1)+' 0,'+x(index+1,true,1)+' 0,'+
+    x(index+1,true,-1)+' 100%,'+x(index,false,-1)+' 100%)';
+   return face
   }
-  var flat=profile(0),limit=phone?SPINE:.5;
-  var arc=[{offset:0,clipPath:flat},{offset:fanTime(limit*.52,lag),clipPath:profile(depth)},
-    {offset:fanTime(limit,lag),clipPath:flat},{offset:1,clipPath:flat}];
-  A(face,back?revf(arc):arc)
+  var shade=phone?timed(S_RISE,lag):F_RISE;
+  for(var j=0;j<4;j++){
+   var face=surface(front,sign,j),back=reverse&&surface(reverse,-sign,j),
+    panel=el('panel',[face]),frames=[],pivot=[0,-50,150,100][j];
+   if(back)panel.appendChild(back);
+   /* Each pivot is where this chord crosses the original plane. Shear
+      only in depth, leaving the hinge and the printed layout in place. */
+   panel.style.transformOrigin=(sign===1?pivot:100-pivot)+'% 50%';
+   for(var k=0;k<=10;k++){
+    var u=k/10,t=phone?SPINE*u:u,c=phone?1-u:Math.cos(t*Math.PI),
+     bow=(1-c*c)*depth,slope=(2*j-3)*sign*bow,tilt=2*j*lean*bow*ratio;
+    frames.push({offset:fanTime(t,lag),transform:'matrix3d(1,0,'+slope+',0,0,1,'+tilt+',0,0,0,1,0,0,0,0,1)'})
+   }
+   if(phone)frames.push({offset:1,transform:'none'});
+   A(panel,phone&&!fwd?revf(frames):frames);
+   A(face.querySelector('.shade'),shade);
+   if(!phone)A(back.querySelector('.shade'),B_FALL);
+   else if(back)A(back,fwd?S_AWAY:S_BACK);
+   node.appendChild(panel)
+  }
  }
  /* Move a page at a time off the departing stack during lift and onto the other
     as it lands. The leaf's clock also runs backwards on a cancelled drag. */
@@ -300,40 +334,28 @@ function buildTurn(i,ease){
      block. Both leave and land together. Reverse the same motion on the way back. */
   var fan=count>1 ? Math.min(.135,.06+span*.12) : 0;
   function side(node,page,lag){
-   node.appendChild(part('face',page,'shade'));
-   if(!lag)node.appendChild(el('face b'));
-   function timed(frames){
-    if(lag)frames=frames.map(function(f){
-     return Object.assign({},f,{offset:fanTime(f.offset,lag)})
-    });
-    return fwd?frames:revf(frames)
-   }
-   flex(node.firstChild,!fwd,lag);
-   A(node.querySelector('.shade'),timed(S_RISE));
-   return A(node,timed(sRot()))
+   bend(node,part('face',page,'shade'),lag?null:el('face b'),lag);
+   return A(node,timed(sRot(),lag))
   }
   if(fan){
    var inner=el('leaf fwd inner');layer.appendChild(inner);
    side(inner,views[at+(fwd?1:-1)],fan);
-   shadow(inner.firstChild,!fwd,fan,true)
+   shadow(inner,!fwd,fan,true)
   }
   t.last=side(leaf,views[fwd?at:i],0);
-  A(leaf.querySelector('.face.b'),fwd?S_AWAY:S_BACK);
   A(base.querySelector('.cast'),sc(fwd?S_SHRINK:S_GROW));
   shadow(base,!fwd,fan);
  }else{
   var hl=part('half l',views[fwd?at:i],'cast'),hr=part('half r',views[fwd?i:at],'cast');
   under.append(hl,hr);
-  leaf.append(part('face '+(fwd?'r':'l'),views[at],'shade'),part('face b '+(fwd?'l':'r'),views[i],'shade'));
+  bend(leaf,part('face '+(fwd?'r':'l'),views[at],'shade'),part('face b '+(fwd?'l':'r'),views[i],'shade'),0);
   t.last=A(leaf,rot(0,fwd?-180:180));
-  flex(leaf.children[0],false,0);flex(leaf.children[1],true,0);
-  A(leaf.children[0].querySelector('.shade'),F_RISE);A(leaf.children[1].querySelector('.shade'),B_FALL);
   A((fwd?hr:hl).querySelector('.cast'),sc(SHRINK));A((fwd?hl:hr).querySelector('.cast'),sc(GROW));
   shadow(hl,fwd,0);shadow(hr,!fwd,0);
  }
  if(count>1&&!phone){
   var edge=el('cut');
-  edge.style.setProperty('--span',span);leaf.appendChild(edge);
+  edge.style.setProperty('--span',span);leaf.lastChild.appendChild(edge);
   A(edge,[.1,.51,.55,.51,.1].map(function(k){return {transform:'rotateY(90deg) scaleX('+k+')'}}))
  }
  layer.appendChild(leaf);stage.append(under,layer);

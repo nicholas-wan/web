@@ -872,21 +872,36 @@ for (const [name, viewport] of [['phone', { width: 390, height: 844 }], ['laptop
         const lifted = sample(.32);
         // A jump has a second moving edge on phones. Check the shadow under
         // each raised print and that all of them disappear at rest.
-        const shadows = () => [...book.querySelectorAll('.edge-shadow')].map(el =>
-          parseFloat(getComputedStyle(el).opacity));
+        const shadows = () => [...book.querySelectorAll('.edge-shadow')];
+        const opacity = el => parseFloat(getComputedStyle(el).opacity);
+        // Measure the change in slope from the spine to the free edge.
+        // Only a shallow bend should remain as stiff prints cross upright.
+        const bend = () => {
+          const panels = book.querySelectorAll('.leaf:not(.inner) .panel');
+          const slope = el => new DOMMatrix(getComputedStyle(el).transform).m13;
+          return Math.abs(slope(panels[0]) - slope(panels[panels.length - 1]));
+        };
         sample(step === 'first' ? .67 : .36);
-        const moving = shadows().filter(value => value > .1).length;
+        const moving = new Set(shadows().filter(el => opacity(el) > .1)
+          .map(el => el.closest('.leaf,.half,.under'))).size;
+        sample(innerWidth > innerHeight ? .57 : step === 'first' ? .24 : .76);
+        const crest = bend();
         sample(.57);
         const bottom = Math.max(...leaves.map(el => el.getBoundingClientRect().bottom));
         const rail = document.querySelector('#strip').getBoundingClientRect().top;
         const landed = sample(.999);
         sample(1);
-        const residual = Math.max(...shadows());
+        const residual = Math.max(...shadows().map(opacity));
+        const rest = bend();
         for (const a of animations) a.finish();
-        return { before, lifted, landed, bottom, rail, moving, residual, count: leaves.length };
+        return { before, lifted, landed, bottom, rail, moving, residual, crest, rest, count: leaves.length };
       }, step);
       expect(result.count).toBe(name === 'phone' && step !== 'next' ? 2 : 1);
       expect(result.moving).toBe(result.count);
+      const jump = step !== 'next';
+      expect(result.crest).toBeGreaterThan(jump ? .005 : .06);
+      expect(result.crest).toBeLessThan(jump ? (name === 'phone' ? .06 : .012) : .12);
+      expect(result.rest).toBeLessThan(.001);
       expect(result.residual).toBeLessThan(.02);
       expect(result.bottom).toBeLessThan(result.rail);
       if (step === 'first') {
