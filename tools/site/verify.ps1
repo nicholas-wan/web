@@ -325,7 +325,7 @@ foreach ($page in $pages) {
         # The book's first screen is its cover photo; its lettering swaps in (21 Dec 2026).
         if ($scan -match '<link\b[^>]*\bas="font"') { throw "Pre-wedding must not preload a font." }
     } elseif ($albumPage) {
-        if (!$scan.Contains('<link rel="preload" href="assets/fonts/libre-caslon-400-latin.woff2" as="font" type="font/woff2" crossorigin />') -or $scan -match 'source-sans-pro-\d+-latin\.woff2" as="font"') { throw "House must preload only its Libre Caslon title font." }
+        if (!$scan.Contains('<link rel="preload" href="assets/fonts/libre-caslon-400-house.woff2" as="font" type="font/woff2" crossorigin />') -or [regex]::Matches($scan, '<link\b[^>]*\bas="font"').Count -ne 1) { throw "House must preload only its Libre Caslon title font." }
     } elseif (!$scan.Contains(('<link rel="preload" href="assets/fonts/source-sans-pro-{0}-latin.woff2" as="font" type="font/woff2" crossorigin />' -f $weight))) { throw "$($page.Name) is missing the display-font preload." }
     if ($journalPage -and $scan -match '<link rel="preload" href="assets/fonts/(?:raleway-|source-sans-pro-900)') { throw "$($page.Name) must only preload the font used by the chapter strip." }
     if ($scan -match 'assets/js/(?:jquery(?:\.scrollex|\.scrolly)?\.min|browser\.min|breakpoints\.min|util|arrow)\.js') { throw "$($page.Name) still loads a retired shared JavaScript dependency." }
@@ -826,6 +826,8 @@ Assert-FileSizeBudget 'assets\fonts\merriweather-wan.woff2' 2
 Assert-FileSizeBudget 'assets\fonts\raleway-400-signature.woff2' 6
 # Pre-wedding's names, cut by tools/fonts/subset-prewed.py (21 Dec 2026).
 Assert-FileSizeBudget 'assets\fonts\merriweather-300-italic-names.woff2' 4
+Assert-FileSizeBudget 'assets\fonts\libre-caslon-400-house.woff2' 8
+Assert-FileSizeBudget 'assets\fonts\figtree-700-house.woff2' 2
 Assert-FileSizeBudget 'assets\fonts\libre-caslon-italic-house.woff2' 4
 $mainCss = Get-Content -LiteralPath (Join-Path $dist 'assets\css\main.css') -Raw -Encoding UTF8
 # Nov 2026: the latin-ext faces hold only the latin-ext letters the site sets

@@ -1018,9 +1018,14 @@ for (const [name, viewport] of [['phone', { width: 390, height: 844 }], ['laptop
     await expect(viewer).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(viewer).toBeHidden();
-    // Both signatures (the cover's name and the end links' capitals) come from the 4.6 KB cut, never the full Raleway.
+    // Exercise both heading weights, the prose and both signatures before checking font traffic.
+    await page.locator('.room-title').first().scrollIntoViewIfNeeded();
     await page.locator('.end-links .signature').scrollIntoViewIfNeeded();
     await page.evaluate(() => document.fonts.ready);
+    expect(fonts).toContain('libre-caslon-400-house.woff2');
+    expect(fonts).not.toContain('libre-caslon-400-latin.woff2');
+    expect(fonts).toContain('figtree-700-house.woff2');
+    expect(fonts).not.toContain('figtree-700-ascii.woff2');
     expect(fonts).toContain('raleway-400-signature.woff2');
     expect(fonts).not.toContain('raleway-400-latin.woff2');
     await page.locator('.crossing a[href="personal#personal-year-2024"]').click();

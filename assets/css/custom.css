@@ -11575,8 +11575,10 @@ body.page-home #intro h1 em { font: normal .86em Book,serif; letter-spacing: -.0
 /* Route bundle: album-residence:start */
 /* House, the one album page (20 Dec 2026): a full-screen entryway cover, Libre Caslon title and photo spreads on warm paper. Only house.html loads this bundle (residence.css), so its base rules below reach no other page. */
 @font-face{font-family:Caslon;src:url(../fonts/libre-caslon-400-latin.woff2) format("woff2");font-style:normal;font-weight:400;font-display:swap}
+@font-face{font-family:Caslon;src:url(../fonts/libre-caslon-400-house.woff2) format("woff2");font-style:normal;font-weight:400;font-display:swap;unicode-range:U+0020,U+002C,U+002E,U+0030,U+0032,U+0034,U+0039,U+003F,U+0041,U+0043-0045,U+0048-0049,U+004E-004F,U+0052-0054,U+0057-0058,U+0061-0069,U+006B-0070,U+0072-0079,U+00A0,U+2019}
 @font-face{font-family:AlbumSans;src:url(../fonts/figtree-500-ascii.woff2) format("woff2");font-weight:500;font-display:swap}
 @font-face{font-family:AlbumSans;src:url(../fonts/figtree-700-ascii.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:AlbumSans;src:url(../fonts/figtree-700-house.woff2) format("woff2");font-weight:700;font-display:swap;unicode-range:U+0020,U+0042-0045,U+0048-0049,U+004B,U+004D-004F,U+0052,U+0054}
 /* The signature is "Nicholas Wan" in both cases: the cut (tools/fonts/subset-house.py, 4.6 KB) is declared last, so it serves the letters in its range; the full 18 KB face before it is only fetched for a letter outside the cut. */
 @font-face{font-family:Signature;src:url(../fonts/raleway-400-latin.woff2) format("woff2");font-weight:400;font-display:swap}
 @font-face{font-family:Signature;src:url(../fonts/raleway-400-signature.woff2) format("woff2");font-weight:400;font-display:swap;unicode-range:U+0020,U+0041,U+0043,U+0048-0049,U+004C,U+004E-004F,U+0053,U+0057,U+0061,U+0063,U+0068-0069,U+006C,U+006E-006F,U+0073}

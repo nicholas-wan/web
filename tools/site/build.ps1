@@ -894,7 +894,8 @@ function Get-AlbumPreloads([string]$Markup) {
         if (-not $source.Success) { throw "House is missing its AVIF cover source for $media." }
         '<link rel="preload" as="image" type="image/avif" fetchpriority="high" media="{0}" imagesrcset="{1}" imagesizes="{2}" />' -f $media, $source.Groups['set'].Value, $source.Groups['sizes'].Value
     }
-    return '    <link rel="preload" href="assets/fonts/libre-caslon-400-latin.woff2" as="font" type="font/woff2" crossorigin />' + "`n    " + ($links -join "`n    ")
+    $links += '<link rel="preload" href="assets/fonts/libre-caslon-400-house.woff2" as="font" type="font/woff2" crossorigin />'
+    return '    ' + ($links -join "`n    ")
 }
 
 $webpMap = @{}
