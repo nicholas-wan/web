@@ -258,6 +258,10 @@ Each page's contracts live in its own file under `docs/contracts/` (moved word f
 
 ## Fonts
 
+### Pre-wedding names
+
+The book sets "Nicholas & Yingxian" (title page and colophon) in Merriweather 300 italic from `assets/fonts/merriweather-300-italic-names.woff2` (2.6 KB), cut from `merriweather-300-italic-latin.woff2` by `python -I tools/fonts/subset-prewed.py`, which reads the names from `prewed.html` and prints the `unicode-range` for the cut's `@font-face` in the `album-prewed` bundle. The full face is declared first under the same family, so a letter outside the cut falls back to it. On a cold phone load the 32 KB face had downloaded at the highest priority and swapped the title in after the cover. The Pre-wedding smoke test fails if the full face is fetched.
+
 ### Wordmark (retired)
 
 The Joseph Sophia wordmark (`tools/fonts/josephsophia.otf`, private-use swash glyphs) named the couple on the old Pre-wedding page. It retired on 21 Dec 2026, when the book set the names in Merriweather italic, and its 12 KB subset no longer ships. To cut it again (`pip install fonttools brotli`):

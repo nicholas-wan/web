@@ -825,6 +825,8 @@ Assert-FileSizeBudget 'images\travel\2025_japan\japan_banner_japan-phone-1200.av
 Assert-FileSizeBudget 'assets\fonts\merriweather-wan.woff2' 2
 # House's signature name, cut by tools/fonts/subset-house.py (20 Dec 2026).
 Assert-FileSizeBudget 'assets\fonts\raleway-400-signature.woff2' 6
+# Pre-wedding's names, cut by tools/fonts/subset-prewed.py (21 Dec 2026).
+Assert-FileSizeBudget 'assets\fonts\merriweather-300-italic-names.woff2' 4
 Assert-FileSizeBudget 'assets\fonts\libre-caslon-italic-house.woff2' 4
 $mainCss = Get-Content -LiteralPath (Join-Path $dist 'assets\css\main.css') -Raw -Encoding UTF8
 # Nov 2026: the latin-ext faces hold only the latin-ext letters the site sets

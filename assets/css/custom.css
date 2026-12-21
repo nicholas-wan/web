@@ -11884,7 +11884,6 @@ body.album-residence .lightbox button:enabled{opacity:1}
 /* Pre-wedding, the turning book (21 Dec 2026): an album page like House, loading only gallery.css and this bundle
    (prewed.css). Its own bar, table, book, strip and footer; see docs/contracts/personal.md. */
 @font-face{font-family:AlbumSans;src:url("../fonts/figtree-500-ascii.woff2") format("woff2");font-weight:500;font-display:swap}
-@font-face{font-family:Caslon;src:url("../fonts/libre-caslon-400-latin.woff2") format("woff2");font-weight:400;font-display:swap}
 *,*::before,*::after{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;scroll-padding-top:72px}
 body{margin:0;-webkit-font-smoothing:antialiased}
@@ -11896,7 +11895,10 @@ img{display:block;max-width:100%}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 :focus-visible{outline:2px solid currentColor;outline-offset:3px}
 @media screen{.preparing .ph img[loading=lazy],.ph.wait img{display:none}
-.preparing .ph:has(img[loading=lazy]),.ph.wait{aspect-ratio:var(--box,var(--r))}}
+.preparing .ph:has(img[loading=lazy]),.ph.wait{aspect-ratio:var(--box,var(--r))}
+/* Until the script lays out the first page, a slow phone painted the holding store (two blurred photos stacked) for a
+   frame or two, then the dark page block; it now sees blank paper, then the title page (21 Dec 2026). */
+.preparing .store{display:none}.preparing .stage{background:var(--page)}}
 /* Album chrome: name, the five sections and Contact, a Menu toggle on phones. */
 .bar{position:relative;display:flex;align-items:center;justify-content:space-between;gap:24px;height:64px;padding:0 var(--side);font:500 11.5px/1 AlbumSans,system-ui,sans-serif;letter-spacing:.16em;text-transform:uppercase;z-index:10}
 .bar .name{font-size:12.5px;letter-spacing:.2em;white-space:nowrap;padding:14px 0}
@@ -12157,6 +12159,11 @@ body{background:none;color:var(--ink)}
  .book .ph img{height:auto;aspect-ratio:var(--r);object-fit:contain}
  .title,.view .title{display:block;position:static;color:var(--ink)}
 }
-.ph[data-stem="0021"]{--pos:50% 30%}.ph[data-stem="0037"]{--pos:50% 30%}.ph[data-stem="0073"]{--pos:50% 30%}.ph[data-stem="0075"]{--pos:50% 25%}.ph[data-stem="0100"]{--pos:50% 35%}.ph[data-stem="0139"]{--pos:50% 30%}@font-face{font-family:MerriI;src:url("../fonts/merriweather-300-italic-latin.woff2") format("woff2");font-weight:300;font-style:italic;font-display:swap}.names{font-family:MerriI,Georgia,serif;font-style:italic;font-weight:300}.view .title{font-size:clamp(27px,min(2.9vw,4.6vh),46px)}.colophon .names{font-size:clamp(26px,min(2.5vw,4vh),38px)}@media (max-width:736px),(max-aspect-ratio:4/5){.view .title{font-size:min(27px,6.9vw)}.colophon .names{font-size:min(29px,7.4vw)}}
+.ph[data-stem="0021"]{--pos:50% 30%}.ph[data-stem="0037"]{--pos:50% 30%}.ph[data-stem="0073"]{--pos:50% 30%}.ph[data-stem="0075"]{--pos:50% 25%}.ph[data-stem="0100"]{--pos:50% 35%}.ph[data-stem="0139"]{--pos:50% 30%}
+/* The names come from a 2.6 KB cut of the italic (tools/fonts/subset-prewed.py, 21 Dec 2026); the full face, declared first,
+   holds any other letter. The 32 KB face loaded at the highest priority and swapped the title in after the cover. */
+@font-face{font-family:MerriI;src:url("../fonts/merriweather-300-italic-latin.woff2") format("woff2");font-weight:300;font-style:italic;font-display:swap}
+@font-face{font-family:MerriI;src:url("../fonts/merriweather-300-italic-names.woff2") format("woff2");font-weight:300;font-style:italic;font-display:swap;unicode-range:U+0020,U+0026,U+004E,U+0059,U+0061,U+0063,U+0067-0069,U+006C,U+006E-006F,U+0073,U+0078}
+.names{font-family:MerriI,Georgia,serif;font-style:italic;font-weight:300}.view .title{font-size:clamp(27px,min(2.9vw,4.6vh),46px)}.colophon .names{font-size:clamp(26px,min(2.5vw,4vh),38px)}@media (max-width:736px),(max-aspect-ratio:4/5){.view .title{font-size:min(27px,6.9vw)}.colophon .names{font-size:min(29px,7.4vw)}}
 .way-back svg{width:.95em;height:.95em;margin-left:.45em;vertical-align:-.12em}
 /* Route bundle: album-prewed:end */

@@ -408,10 +408,13 @@ function watch(lb){var was=false;new MutationObserver(function(){var vis=lb.clas
  was=vis}).observe(lb,{attributes:true,attributeFilter:['class']})}
 new MutationObserver(function(ms,o){var lb=document.querySelector('.lightbox');if(lb){o.disconnect();watch(lb)}}).observe(document.body,{childList:true});
 /* Once, on arrival: the page lifts a little and settles, to show that it turns (on a phone bound at the top, its
-   bottom edge lifts). */
+   bottom edge lifts). Its copy of the page paints flat for two frames before it moves: tilted even slightly, the copy
+   draws a hair larger than the page (perspective), and a slow phone whose first frame of it came late logged the
+   hint as the page's largest paint, 2.2 s rather than the cover's 0.6 s (21 Dec 2026, one load in three). */
 function hint(){if(stack||!stage.animate||touched||at!==0||busy||drag||still.matches||scrollY>2)return;
- busy=true;aim=at;var t=hold(buildTurn(1,'linear',1)),t0=performance.now(),ms=1200;hintT=t;
- (function f(){if(hintT!==t)return;var k=Math.min(1,(performance.now()-t0)/ms);seek(t,(flip?.16:side?.1:phone?.15:.12)*(1-Math.cos(2*Math.PI*k))/2);if(k<1)requestAnimationFrame(f);else finish(t,false)})()}
+ busy=true;aim=at;var t=hold(buildTurn(1,'linear',1)),t0=0,ms=1200;hintT=t;
+ function f(){if(hintT!==t)return;var now=performance.now();if(!t0)t0=now;var k=Math.min(1,(now-t0)/ms);seek(t,(flip?.16:side?.1:phone?.15:.12)*(1-Math.cos(2*Math.PI*k))/2);if(k<1)requestAnimationFrame(f);else finish(t,false)}
+ Promise.all([].map.call(t.layers[1].querySelectorAll('img'),function(m){return m.decode?m.decode().catch(function(){}):0})).then(function(){requestAnimationFrame(function(){requestAnimationFrame(f)})})}
 function arm(){setTimeout(hint,1400)}
 addEventListener('load',function(){if(ready())arm();else{cover().addEventListener('load',arm,{once:true})}});
 ['pointerdown','keydown','wheel','touchstart'].forEach(function(n){addEventListener(n,function(){touched=true},{passive:true,capture:true,once:true})});

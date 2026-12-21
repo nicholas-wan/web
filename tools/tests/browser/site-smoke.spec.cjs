@@ -848,11 +848,14 @@ test('clicking into Travel from another page keeps the page alive and renders th
 // a page turn by key, the viewer on a photo, the strip and its own way back to the Personal timeline.
 for (const [name, viewport] of [['phone', { width: 390, height: 844 }], ['laptop', { width: 1440, height: 900 }]]) {
   test(`prewed opens on its book with its own menu on a ${name}`, async ({ page, browserName }) => {
-    const errors = [], covers = new Set();
+    const errors = [], covers = new Set(), fonts = [];
     page.on('pageerror', error => errors.push(error.message));
     page.on('response', response => {
       if (response.status() >= 400) errors.push(response.status() + ' ' + response.url());
       if (/prewed\/0053-/.test(response.url())) covers.add(response.url());
+    });
+    page.on('request', request => {
+      if (request.resourceType() === 'font') fonts.push(new URL(request.url()).pathname.split('/').pop());
     });
     await page.setViewportSize(viewport);
     await page.goto('/prewed');
@@ -887,6 +890,10 @@ for (const [name, viewport] of [['phone', { width: 390, height: 844 }], ['laptop
     const thumbs = page.locator('#strip > *');
     await thumbs.last().click();
     await expect.poll(at).toBe(await page.locator('#stage > .view').count() - 1);
+    // Both sets of names (the title page and the colophon) come from the 2.6 KB cut, never the full italic.
+    await page.evaluate(() => document.fonts.ready);
+    expect(fonts).toContain('merriweather-300-italic-names.woff2');
+    expect(fonts).not.toContain('merriweather-300-italic-latin.woff2');
     await page.locator('#onward').click();
     await expect(page).toHaveURL(/\/personal#personal-year-2024$/);
     expect(errors).toEqual([]);
