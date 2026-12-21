@@ -164,10 +164,17 @@ test('a swipe to a cold photo recovers if its AVIF fails after the viewer opens'
     await page.route('**/residence-21-*.avif', async route => { await gate; await route.abort(); });
     await page.goto('/house#frame-2');
     await page.locator('#frame-2 .content').tap();
+    const count = page.locator('.lightbox__count');
+    await expect(count).toHaveText('01 / 10');
     await page.locator('.lightbox__previous').tap();
     const image = page.locator('img.lightbox__image');
     await expect(image).toHaveAttribute('src', /residence-21-\d+\.avif$/);
+    await expect(count).toHaveText('01 / 10');
+    await expect(page.locator('.lightbox__rotate')).toBeHidden();
+    await expect(page.locator('.minis .last-viewed')).toHaveText('01');
     release();
+    await expect(count).toHaveText('10 / 10');
+    await expect(page.locator('.minis .last-viewed')).toHaveText('10');
     await expect.poll(() => loaded(image)).toMatch(/residence-21-\d+\.webp$/);
     await page.locator('.lightbox__zoom-in').tap();
     await expect.poll(() => loaded(image)).toMatch(/residence-21-3360\.webp$/);
@@ -187,4 +194,54 @@ test('printing from the cover loads every room and omits screen controls', async
   await expect(page.locator('.lightbox')).toBeHidden();
   await page.emulateMedia({ media: 'screen' });
   await expect(page.locator('.lightbox')).toBeVisible();
+});
+
+test('the House cover note follows the doorway only on portrait phones from 360 through 736px', async ({ page }) => {
+  await page.goto('/house');
+  for (const [width, height, title, note] of [
+    [320, 568, .5, .5], [359, 780, .5, .5], [360, 800, .58, .58], [390, 844, .58, .58],
+    [736, 900, .58, .58], [737, 900, .58, .5], [667, 375, .5, .5], [1440, 900, .5, .5]
+  ]) {
+    await page.setViewportSize({ width, height });
+    const centres = await page.locator('.opening .inscription, .opening .intro').evaluateAll(elements =>
+      elements.map(element => {
+        const rect = element.getBoundingClientRect();
+        return rect.left + rect.width / 2;
+      }));
+    expect(centres[0], 'title at ' + width).toBeCloseTo(width * title, 1);
+    expect(centres[1], 'note at ' + width).toBeCloseTo(width * note, 1);
+  }
+});
+
+test('the phone introduction fits two lines, and the desktop Index reuses an already loaded photograph', async ({ page }) => {
+  await page.goto('/house');
+  await expect(page.locator('.minis a')).toHaveCount(10);
+  await expect(page.locator('.minis .last-viewed')).toHaveCount(0);
+  for (const width of [320, 360, 375, 390, 430]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.evaluate(() => document.fonts.ready);
+    await expect(page.locator('.intro-phone')).toBeVisible();
+    expect(await page.locator('.intro').evaluate(p => p.offsetHeight / parseFloat(getComputedStyle(p).lineHeight))).toBe(2);
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(page.locator('.intro-phone')).toBeHidden();
+  await page.locator('#frame-2 img').scrollIntoViewIfNeeded();
+  const image = page.locator('#frame-2 img');
+  await expect.poll(() => loaded(image)).toBeTruthy();
+  await page.locator('.index-link').click();
+  await expect.poll(() => loaded(page.locator('.minis img').first())).toBe(await loaded(image));
+});
+
+test('turning with the viewer open keeps the selected photograph below the mast', async ({ browser, baseURL }) => {
+  const page = await touchPage(browser, baseURL, 390, 844);
+  try {
+    await page.goto('/house#frame-7');
+    await page.locator('#frame-7 .content').tap();
+    await expect(page.locator('.lightbox__count')).toHaveText('07 / 10');
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.locator('.lightbox__close').tap();
+    await expect(page.locator('#frame-7.selected')).toBeInViewport();
+    await expect.poll(() => page.evaluate(() => document.querySelector('#frame-7').getBoundingClientRect().top -
+      document.querySelector('.mast').getBoundingClientRect().bottom)).toBeGreaterThanOrEqual(0);
+  } finally { await page.close(); }
 });

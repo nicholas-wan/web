@@ -158,3 +158,16 @@ test('Japan retains the Tokyo chapter link without the photo viewer', async ({ p
   await link.click();
   await expect(page.locator('#trip-section-5')).toBeInViewport();
 });
+
+test('an AVIF load error preserves the journal banner and its phone crop', async ({ page }) => {
+  await page.route('**/*-phone-*.avif', route => route.abort());
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const slug of ['travel_2023_perth', 'travel_2024_germany', 'travel_2025_japan']) {
+      await page.goto('/' + slug);
+      const image = page.locator('.travel-journal__hero picture img').first();
+      await expect.poll(() => image.evaluate(i => i.complete && i.naturalWidth > 0 && i.currentSrc)).toMatch(
+        slug === 'travel_2025_japan' && width === 390 ? /-phone-\d+\.webp$/ : /\.(webp|jpg)$/);
+    }
+  }
+});

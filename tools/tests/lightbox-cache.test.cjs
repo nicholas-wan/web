@@ -33,7 +33,7 @@ function setup() {
   const state = vm.createContext({ Image, Promise, window: { devicePixelRatio: 2,
     setTimeout: fn => { timers.set(++timer, fn); return timer; }, clearTimeout: id => timers.delete(id)
   }, viewport: { clientWidth: 390, clientHeight: 650 }, galleryMedia: media, current: 1,
-  currentSource: media[1], currentIsVideo: false, isResidence: false, zoomLevel: 1, navigationDirection: 1,
+  currentSource: media[1], currentIsVideo: false, isResidence: false, travel: true, zoomLevel: 1, navigationDirection: 1,
   imageRequest: 0, upgradeTimer: undefined, overlay: { classList: { contains: () => true } }, viewerImage: { src: 'thumbnail' }
   });
   vm.runInContext(code, state);
@@ -164,7 +164,7 @@ test('zoom returning to fit cancels its original and rejects a late decode; fail
     decode() { requests.push(this); return new Promise((resolve, reject) => { this.finish = resolve; this.fail = reject; }); }
   }
   const s = vm.createContext({ Image, currentSource: { src: 'original' }, viewerImage: { src: 'preview' },
-    zoomLevel: 1, imageRequest: 0, isJournal: true, isResidence: false, clamp: (n, lo, hi) => Math.min(hi, Math.max(lo, n)),
+    zoomLevel: 1, imageRequest: 0, isJournal: true, isResidence: false, count: null, clamp: (n, lo, hi) => Math.min(hi, Math.max(lo, n)),
     fitUpgrade() {}, renderMediaTransform() {} });
   vm.runInContext(retry + between('  var zoomImage =', '  var resetMediaTransform =') +
     between('  var setZoom =', '  var toggleLandscapeView ='), s);
@@ -238,4 +238,20 @@ test('a fast swipe can show the next decoded image before the old current image 
   await t.finish('1-800.jpg');
   assert.equal(s.viewerImage.src, '2-800.jpg');
   assert.ok(s.fittedImages.length <= 5);
+});
+
+test('journals reuse sufficient loaded sources, and House defers a second neighbour with a ready preview', async () => {
+  const t = setup(), { state: s, media } = t;
+  media[1].currentSrc = 'https://example.org/1-1600.jpg';
+  assert.equal(s.fittedSource(media[1]), '1-800.jpg');
+  media[1].naturalWidth = 1600;
+  assert.equal(s.fittedSource(media[1]), '1-1600.jpg');
+  s.isResidence = true;
+  s.travel = false;
+  s.rotation = 0;
+  media[3].naturalWidth = 480;
+  s.fitUpgrade();
+  await t.finish('1-1600.jpg');
+  assert.ok(s.findFitted('2-800.jpg'));
+  assert.equal(s.findFitted('3-800.jpg'), undefined);
 });

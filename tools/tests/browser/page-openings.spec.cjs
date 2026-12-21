@@ -152,6 +152,7 @@ test('Earlier projects expands and closes without a backwards jump on phones', a
   await page.goto('/work#earlier-projects');
   await page.evaluate(() => document.fonts.ready);
   const details = page.locator('details.earlier-work');
+  await expect(page.locator('body')).not.toHaveClass(/is-preload/);
   await expect(details.locator('.project-samples')).toBeVisible();
   await details.evaluate(el => Promise.all([...el.querySelectorAll('img')].map(img => {
     img.loading = 'eager';
@@ -165,7 +166,10 @@ test('Earlier projects expands and closes without a backwards jump on phones', a
       do {
         await new Promise(requestAnimationFrame);
         samples.push(el.offsetHeight);
-      } while (performance.now() - start < 460);
+      // Chrome may start the fold late on a busy page. Record the whole
+      // transition so the close does not start during the opening frame.
+      } while (performance.now() - start < 460 || (performance.now() - start < 1500 &&
+        el.getAnimations({ subtree: true }).some(a => a.transitionProperty && a.playState === 'running')));
       return samples;
     });
     const sign = opening ? 1 : -1;
@@ -209,5 +213,19 @@ test.describe('Travel opening photos', () => {
         expect(via).toBe('link');
       });
     });
+  }
+});
+
+test('both Home actions fit on short landscape phones', async ({ page }) => {
+  for (const [width, height] of [[568, 320], [667, 375], [736, 414], [737, 414]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto('/');
+    await page.evaluate(() => document.fonts.ready);
+    const buttons = page.locator('.portfolio-hero__actions .portfolio-hero__cta');
+    await expect(buttons).toHaveCount(2);
+    for (const button of await buttons.all()) {
+      await expect(button).toBeInViewport({ ratio: .99 });
+      expect(await button.evaluate(b => b.scrollWidth - b.clientWidth)).toBeLessThanOrEqual(1);
+    }
   }
 });

@@ -3,6 +3,17 @@
   var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   // Event pages (House, Pre-wedding) fit a large source to the window too.
   var isJournal = document.body.matches('.page-travel-journal,.page-event');
+  // A supported AVIF that fails to load does not automatically fall back.
+  // Let the original picture select the correct crop and format exactly once.
+  document.querySelectorAll('.album-residence .cover-photo img, .album-residence .minis picture img, .page-travel-journal picture img').forEach(function (img) {
+    var sources = img.parentElement.querySelectorAll('source[type="image/avif"]');
+    if (!sources.length) return;
+    function retryPicture() {
+      if (img.currentSrc.endsWith('.avif')) sources.forEach(function (source) { source.remove(); });
+    }
+    img.addEventListener('error', retryPicture, { once: true });
+    if (img.complete && !img.naturalWidth) retryPicture();
+  });
   /* Phones flick through several screens a second, so they start photos and
      posters about two screens ahead; desktop keeps its margins (Nov 2026). */
   var onPhone = window.matchMedia('(max-width: 736px)').matches;

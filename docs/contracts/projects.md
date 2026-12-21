@@ -2,6 +2,8 @@
 
 The Projects page: the dark showcase, the four live demos and their companion devices.
 
+- 21 Dec 2026. The five Finance tabs keep a 12px rendered minimum through 736px after both phone scale factors. Allow extra space for Overview and Insurance. Check the active label as well as inactive tabs at 320px. Keep the 11.5px desktop design.
+
 - 19 Dec 2026. The SquashBot heading and compact menu brighten the racket. The sample chat keeps the original exposure. Leave 3px of black space inside the menu and chat circles and 6px in the larger heading so the rim and grip both fit. Round the outer edge only. A radius on the padded image cuts the top of the racket off again. Keep the animated tab artwork independent.
 - 19 Dec 2026. All four demo phones reference the same status artwork in the page sprite. Keep that sprite outside the tab panels so hidden demos can still supply icons. Inline and downloaded demos share the visibility observer. Downloaded demos start earlier and can retry after a failed load.
 - 13 Dec 2026. The shortcuts above the demos open the named view on every tap. View courts uses the Courts message even if the current pin is Tab. Check essentials leaves Last call on when pressed twice. Keep both controls inside the demos independent. Clip the SquashBot racket to the round avatar and use a deep brown behind the white Nag-bot reply labels.

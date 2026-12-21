@@ -9,6 +9,7 @@ window.galleryViewer = function (g) {
   var mediaSections = g.mediaSections;
   var isJournal = g.isJournal;
   var isResidence = document.body.classList.contains('album-residence');
+  var travel = document.body.classList.contains('page-travel-journal');
   var reducedMotion = g.reducedMotion;
   var playQuietly = g.playQuietly;
   var revealPoster = g.revealPoster;
@@ -72,6 +73,10 @@ window.galleryViewer = function (g) {
     '<figure class="lightbox__figure"><div class="lightbox__viewport"><img class="lightbox__image" alt="" draggable="false"><video class="lightbox__image lightbox__video" role="button" tabindex="0" aria-label="Pause animation" loop muted playsinline hidden></video></div><figcaption id="lightbox-caption" class="lightbox__caption" aria-live="polite" aria-atomic="true"></figcaption><div class="lightbox__place" hidden></div></figure>' +
     '<button class="lightbox__next" type="button" aria-label="Next media">&#8594;</button>';
   document.body.appendChild(overlay);
+  // House numbers each photo as its Index does (07 / 10).
+  var count = isResidence && overlay.appendChild(document.createElement('div'));
+  if (count) { count.className = 'lightbox__count'; count.setAttribute('aria-hidden', 'true'); }
+  var pad = function (n) { return (n < 10 ? '0' : '') + n; };
 
   var current = 0;
   var viewport = overlay.querySelector('.lightbox__viewport');
@@ -98,6 +103,7 @@ window.galleryViewer = function (g) {
   var zoomInButton = overlay.querySelector('.lightbox__zoom-in');
   var phonePortrait = isResidence ? window.matchMedia('(max-width: 736px) and (orientation: portrait)') :
     window.matchMedia('(max-width: 600px) and (orientation: portrait)');
+  var shownPhoto = null;
   var currentSource = null;
   var currentIsVideo = false;
   var rotation = 0;
@@ -126,7 +132,7 @@ window.galleryViewer = function (g) {
       return responsiveCandidate(source, pixels * 0.98, source.currentSrc);
     }
     var slot = Math.min(viewport.clientWidth, viewport.clientHeight * width / height);
-    return responsiveCandidate(source, slot * Math.min(window.devicePixelRatio || 1, 2));
+    return responsiveCandidate(source, slot * Math.min(window.devicePixelRatio || 1, 2), travel && source.naturalWidth && source.currentSrc);
   };
   var findFitted = function (url) {
     return fittedImages.filter(function (entry) { return entry.url === url; })[0];
@@ -191,6 +197,8 @@ window.galleryViewer = function (g) {
     var neighbours = function () {
       [navigationDirection, 2 * navigationDirection, -navigationDirection].forEach(function (offset) {
         var media = galleryMedia[(current + offset + galleryMedia.length) % galleryMedia.length];
+        // A loaded tile two steps ahead is already a usable preview.
+        if (isResidence && Math.abs(offset) === 2 && media.naturalWidth) return;
         if (media !== source && media.tagName !== 'VIDEO') prepareFitted(media, 'low');
       });
     };
@@ -223,6 +231,7 @@ window.galleryViewer = function (g) {
     };
   };
   var canUseLandscapeView = function () {
+    if (count && shownPhoto !== currentSource) return !rotateButton.hidden;
     var dimensions = sourceDimensions();
     return !currentIsVideo && phonePortrait.matches && dimensions.width > dimensions.height * 1.12;
   };
@@ -319,6 +328,7 @@ window.galleryViewer = function (g) {
     renderMediaTransform();
   };
   var setZoom = function (nextZoom) {
+    if (count && shownPhoto !== currentSource) return;
     zoomLevel = clamp(nextZoom, 1, 3);
     if (zoomLevel > 1) ++imageRequest;
     if (zoomLevel > 1 && currentSource && currentSource.src && viewerImage.src !== currentSource.src && !zoomImage) {
@@ -346,6 +356,7 @@ window.galleryViewer = function (g) {
     renderMediaTransform();
   };
   var toggleLandscapeView = function () {
+    if (count && shownPhoto !== currentSource) return;
     clearZoomImage();
     rotation = rotation ? 0 : 90;
     zoomLevel = 1;
@@ -443,7 +454,8 @@ window.galleryViewer = function (g) {
       landing = function () { shown.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' }); };
     } else if (anchor && window.innerWidth !== lockedWidth && anchor.getClientRects().length) {
       /* The old top can sit below a shorter screen: keep the anchor on it. */
-      landing = function () { window.scrollBy(0, anchor.getBoundingClientRect().top - Math.max(0, Math.min(top, window.innerHeight - anchor.offsetHeight - 8))); };
+      var floor = isResidence ? parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0 : 0;
+      landing = function () { window.scrollBy(0, anchor.getBoundingClientRect().top - Math.max(floor, Math.min(top, window.innerHeight - anchor.offsetHeight - 8))); };
     } else if (isResidence) {
       // On the first close after an Index jump, Chrome can restore that old
       // fragment even if the reader has since scrolled to another room.
@@ -463,6 +475,7 @@ window.galleryViewer = function (g) {
        suppression window made the reopened viewer ignore its first click. */
     cancelGesture();
     ignoreClickUntil = 0;
+    holdUntil = 0;
     pointerDownTarget = null;
     overlay.classList.remove('is-visible');
     overlay.setAttribute('aria-hidden', 'true');
@@ -485,6 +498,7 @@ window.galleryViewer = function (g) {
     if (opening) resetDismiss();
     navigationDirection = opening || index > current ? 1 : -1;
     current = (index + galleryMedia.length) % galleryMedia.length;
+    if (count && opening) { shownPhoto = null; count.textContent = ''; }
     var source = galleryMedia[current];
     var isVideo = source.tagName === 'VIDEO';
     var accessibleName = source.alt || source.getAttribute('aria-label') || 'Gallery media';
@@ -522,8 +536,17 @@ window.galleryViewer = function (g) {
       viewerVideo.hidden = true;
       viewerImage.hidden = false;
       warmImage(source);
-      viewerImage.alt = accessibleName;
+      if (!count) viewerImage.alt = accessibleName;
       viewerImage.onload = function () {
+        // On a slow swipe the previous photo stays painted. Only commit the
+        // number, controls and Index marker once its replacement is available.
+        if (count) {
+          if (source !== currentSource || !viewerImage.complete || !viewerImage.naturalWidth || !overlay.classList.contains('is-visible')) return;
+          shownPhoto = source;
+          viewerImage.alt = accessibleName;
+          count.textContent = pad(current + 1) + ' / ' + pad(galleryMedia.length);
+          source.dispatchEvent(new Event('galleryview', { bubbles: true }));
+        }
         viewerImage.style.transition = 'none';
         syncMediaTools();
         calculateFitScale();
@@ -579,7 +602,8 @@ window.galleryViewer = function (g) {
       }, function () { /* Keep the readable caption offline. */ });
     }
     renderPlace(placeOf[current], source);
-    syncMediaTools();
+    if (!count) syncMediaTools();
+    else if (opening) rotateButton.hidden = true;
     warmNeighbours(current);
     overlay.setAttribute('aria-hidden', 'false');
     overlay.classList.add('is-visible');
@@ -641,6 +665,7 @@ window.galleryViewer = function (g) {
   var pinchStartDistance = 0;
   var pinchStartZoom = 1;
   var ignoreClickUntil = 0;
+  var holdUntil = 0;
   var touchDistance = function (first, second) {
     var deltaX = second.clientX - first.clientX;
     var deltaY = second.clientY - first.clientY;
@@ -857,6 +882,9 @@ window.galleryViewer = function (g) {
        just below: the backdrop-close test needs to know where the interaction
        began, not only where its click landed. */
     pointerDownTarget = event.target;
+    // A fresh primary press cannot be the click synthesized by the previous
+    // swipe. Preserve the independent delay when a place hands off to us.
+    if ((isResidence || travel) && event.isPrimary) ignoreClickUntil = holdUntil;
     if (!overlay.classList.contains('is-visible') || startsOnControl(event.target)) return;
     if (event.pointerType === 'touch') return;
     var canPan = !currentIsVideo && zoomLevel > 1 && viewport.contains(event.target);
@@ -1071,7 +1099,7 @@ window.galleryViewer = function (g) {
     },
     shows: function () { return shows; },
     /* A second quick tap on View photos would land on the viewer's Next button where it was. */
-    hold: function (ms) { ignoreClickUntil = Date.now() + ms; },
+    hold: function (ms) { holdUntil = ignoreClickUntil = Date.now() + ms; },
     claimEntry: takeEntry,
     releaseEntry: function () { wantEntry = false; if (historyEntry) { historyEntry = false; pendingBack = true; history.back(); } },
     cardBack: function (back) { placeCardBack = back; }
