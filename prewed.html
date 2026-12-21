@@ -9,7 +9,18 @@
 <body>
 <div id="main">
 <script>document.documentElement.classList.add('preparing')</script>
-<div class="table"><header class="bar " id="bar"><a class="name" href="/">Nicholas Wan</a><nav class="sections" id="sections" aria-label="Main navigation"><a href="/#about-me">About</a><a href="work">Work</a><a href="projects">Projects</a><a href="personal#personal-year-2024" aria-current="true">Personal</a><a href="travel">Travel</a><a href="mailto:nicholaswan@live.com.sg">Contact</a></nav><button class="menu-toggle" type="button" aria-expanded="false" aria-controls="sections" aria-label="Menu"><span></span><span></span></button></header><button class="menu-shade" type="button" aria-label="Close menu" tabindex="-1"></button><div class="desk" id="top">
+<div class="table">
+<svg class="canopy" viewBox="0 0 480 550" aria-hidden="true" focusable="false">
+ <g id="spray">
+  <path d="M-30 91Q85 155 268 91Q123 149 -30 100ZM51 121Q145 87 168 15Q146 93 69 123ZM138 118Q211 168 241 164Q207 172 126 118ZM180 114Q195 117 251 59L244 70L191 115Z"/>
+  <path d="M113 90Q151 61 123 -8Q95 52 113 90ZM91 107Q131 93 174 112Q149 125 91 107ZM78 113Q92 54 51 12Q45 63 78 113ZM146 52Q180 36 223 47Q179 75 146 52ZM160 33Q215 -8 201 -61Q164 -44 160 33Z"/>
+  <path d="M153 131Q205 115 244 139Q202 157 153 131ZM180 146Q214 171 199 229Q167 181 180 146ZM211 158Q259 155 288 196Q246 193 211 158ZM115 122Q107 182 163 206Q150 155 115 122ZM53 124Q53 196 89 218Q98 140 53 124Z"/>
+  <path d="M222 94Q209 42 252 12Q240 68 222 94ZM230 84Q242 39 313 26Q294 60 230 84ZM225 90Q267 61 307 77Q268 98 225 90ZM246 99Q285 82 339 110Q286 127 246 99Z"/>
+ </g>
+ <use href="#spray" transform="translate(-78 52) rotate(38) scale(1.45 1.2)"/>
+ <use href="#spray" transform="translate(204 -209) rotate(36) scale(1.25 .95)"/>
+</svg>
+<header class="bar " id="bar"><a class="name" href="/">Nicholas Wan</a><nav class="sections" id="sections" aria-label="Main navigation"><a href="/#about-me">About</a><a href="work">Work</a><a href="projects">Projects</a><a href="personal#personal-year-2024" aria-current="true">Personal</a><a href="travel">Travel</a><a href="mailto:nicholaswan@live.com.sg">Contact</a></nav><button class="menu-toggle" type="button" aria-expanded="false" aria-controls="sections" aria-label="Menu"><span></span><span></span></button></header><button class="menu-shade" type="button" aria-label="Close menu" tabindex="-1"></button><div class="desk" id="top">
 <div class="book shut" id="book" role="region" aria-roledescription="book" aria-label="Photo book" tabindex="-1" data-laptop='[["wide",["0012"]],["pair",["0021","0037"]],["wide",["0023"]],["pair",["0073","0075"]],["wide",["0039"]],["wide",["0064"]],["mat",["0093","0098"]],["ps",["0100","0108","0116"]],["wide",["0118"]],["mat",["0146","0162"]],["wide",["0166"]],["ps",["0139","0217","0223"]],["mat",["0183","0191"]],["wide",["0201"]],["wide",["0194"]]]' data-phone='[["s2",["0012","0023"]],["p",["0021"]],["p",["0037"]],["s2",["0039","0064"]],["p",["0073"]],["p",["0075"]],["s2",["0093","0098"]],["p",["0100"]],["s2",["0108","0116"]],["s2",["0118","0166"]],["s2",["0146","0162"]],["p",["0139"]],["s2",["0217","0223"]],["s2",["0183","0191"]],["s2",["0201","0194"]]]' data-city="0100">
 <div class="case-sh" aria-hidden="true"></div><div class="case" aria-hidden="true"></div><div class="spine" aria-hidden="true"></div>
 <div class="turning binding">
@@ -64,7 +75,20 @@
 </div></div>
 <button class="turn prev" type="button" aria-label="Previous page" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 5.5 16 12l-6.5 6.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="turn next" type="button" aria-label="Next page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 5.5 16 12l-6.5 6.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 </div>
-<div class="rail"><div class="strip" id="strip" aria-hidden="true"></div><a class="onward" id="onward" href="personal#personal-year-2024">&larr;&nbsp; Personal timeline</a></div>
+<div class="rail">
+ <div class="strip" id="strip" aria-hidden="true"></div>
+ <button type="button" id="hide-pages" aria-label="Close pages"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2 2l12 12M14 2L2 14"/></svg></button>
+ <div class="invitation">
+  <button type="button" id="begin"><span>Open album</span><svg width="36" height="14" viewBox="0 0 36 14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.2" d="M0 7H34M27 1L34 7L27 13"/></svg></button>
+  <button type="button" id="browse"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><path d="M1 1h5.5v5.5H1zM9.5 1H15v5.5H9.5zM1 9.5h5.5V15H1zM9.5 9.5H15V15H9.5z"/></svg>Pages</button>
+ </div>
+ <div class="folio" aria-hidden="true"><span id="location-name"></span><span id="position"></span></div>
+ <div class="closing">
+  <button id="last-page" type="button"><svg width="24" height="14" viewBox="0 0 24 14" aria-hidden="true"><path d="M23 7H1M7 1L1 7L7 13" stroke="currentColor" fill="none" stroke-width="1.2"/></svg><span>Last page</span></button>
+  <button type="button" id="again"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 8a7.3 7.3 0 1 1 .9 6M3 2v6h6"/></svg>View again</button>
+  <a class="onward" id="onward" href="personal#personal-year-2024">Personal timeline</a>
+ </div>
+</div>
 </div></div>
 <script>
 (function(){
@@ -137,6 +161,11 @@ function place(i){
  at=i;aim=i;
  book.classList.toggle('shut',shut(i));
  book.classList.toggle('at-end',i===views.length);
+ browse(false);
+ if(!shut(i)){
+  document.getElementById('location-name').textContent=i<pageOf(city)?'The reservoir':'Marina Bay';
+  document.getElementById('position').textContent=String(i+1).padStart(2,'0')+' / '+views.length
+ }
  stage.inert=shut(i);board.inert=!shut(i);
  show(shut(i)?0:i);
  if(i<0&&document.activeElement===prevB)book.focus({preventScroll:true});
@@ -447,11 +476,21 @@ function step(d){
 function blocked(){
  return document.documentElement.matches('.lightbox-open,.menu-open')
 }
+function browse(open){
+ strip.parentNode.classList.toggle('browsing',open);
+ if(open)strip.scrollLeft=0
+}
+document.getElementById('browse').addEventListener('click',function(){browse(true)});
+document.getElementById('hide-pages').addEventListener('click',function(){browse(false)});
+document.getElementById('begin').addEventListener('click',function(){step(1)});
+document.getElementById('again').addEventListener('click',function(){step(1)});
+document.getElementById('last-page').addEventListener('click',function(){step(-1)});
 prevB.addEventListener('click',function(){step(-1)});
 nextB.addEventListener('click',function(){step(1)});
 document.addEventListener('keydown',function(e){
  if(blocked()||e.altKey||e.ctrlKey||e.metaKey||/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))return;
  var k=e.key;
+ if(k==='Escape')browse(false);
  if((k==='Home'||k==='End')&&scrollY<2){e.preventDefault();go(k==='Home'?-1:views.length-1);return}
  var dir=k==='ArrowRight'||k==='PageDown'?1:k==='ArrowLeft'||k==='PageUp'?-1:0;
  if(!dir||(k.startsWith('Page')&&(scrollY>2||at===views.length&&dir>0)))return;
@@ -616,7 +655,7 @@ new MutationObserver(function(ms,o){
 })();
 
 </script>
-<nav class="way-back" aria-label="Album navigation"><a href="personal#personal-year-2024">&larr;&nbsp; Personal timeline</a><a href="#top">Back to top<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13.5V3M3.5 7.5 8 3l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></a></nav><footer class="foot"><a class="sig" href="/">Nicholas Wan</a><nav aria-label="Sections"><a href="/#about-me">About</a><a href="work">Work</a><a href="projects">Projects</a><a href="personal#personal-year-2024">Personal</a><a href="travel">Travel</a></nav><nav aria-label="Contact"><a href="mailto:nicholaswan@live.com.sg">Email</a><a href="https://github.com/nicholas-wan" target="_blank" rel="noopener noreferrer">GitHub</a><a href="https://www.linkedin.com/in/nicholas-wan/" target="_blank" rel="noopener noreferrer">LinkedIn</a></nav></footer>
+<nav class="way-back" aria-label="Album navigation"><span class="keepsake">Singapore</span><a href="personal#personal-year-2024">&larr;&nbsp; Personal timeline</a><a href="#top">Back to top<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13.5V3M3.5 7.5 8 3l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></a></nav><footer class="foot"><a class="sig" href="/">Nicholas Wan</a><nav aria-label="Sections"><a href="/#about-me">About</a><a href="work">Work</a><a href="projects">Projects</a><a href="personal#personal-year-2024">Personal</a><a href="travel">Travel</a></nav><nav aria-label="Contact"><a href="mailto:nicholaswan@live.com.sg">Email</a><a href="https://github.com/nicholas-wan" target="_blank" rel="noopener noreferrer">GitHub</a><a href="https://www.linkedin.com/in/nicholas-wan/" target="_blank" rel="noopener noreferrer">LinkedIn</a></nav></footer>
 <script>
 (function(){var bar=document.getElementById('bar'),t=bar.querySelector('.menu-toggle');
 function set(o){bar.classList.toggle('open',o);t.setAttribute('aria-expanded',o?'true':'false');document.documentElement.classList.toggle('menu-open',o)}

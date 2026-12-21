@@ -23,17 +23,49 @@ for (const [width, height] of [[390, 844], [1440, 900]]) {
     await settled(page, width === 390 ? '0012 0023' : '0012');
     await page.locator('.turn.prev').click();
     await expect(page.locator('#book')).toHaveClass(/shut/);
+    await expect(page.locator('#strip')).toBeHidden();
+    await page.locator(width === 390 ? '#begin' : '#browse').click();
     await page.locator('#strip button').last().click();
     const last = width === 390 ? '0201 0194' : '0194';
     await settled(page, last);
     await page.locator('.turn.next').click();
     await expect(page.locator('#onward')).toBeVisible();
-    await page.locator('.turn.prev').click();
+    await expect(page.locator('.way-back a').first()).toBeHidden();
+    await expect(page.locator('.keepsake')).toBeVisible();
+    await page.locator(width === 390 ? '.turn.prev' : '#last-page').click();
     await settled(page, last);
     await expect(page.locator('#book img')).toHaveCount(25);
     expect(errors).toEqual([]);
   });
 }
+
+test('album shortcuts, location and replay follow the current page', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/prewed');
+  await page.locator('#browse').click();
+  await expect(page.locator('#strip')).toBeVisible();
+  await page.locator('#hide-pages').click();
+  await expect(page.locator('#begin')).toBeVisible();
+  await page.locator('#browse').click();
+  await page.locator('#strip button').nth(6).click();
+  await settled(page, '0093 0098');
+  await expect(page.locator('#location-name')).toHaveText('The reservoir');
+  await expect(page.locator('#position')).toHaveText('07 / 15');
+  await page.locator('.turn.next').click();
+  await expect(page.locator('#location-name')).toHaveText('Marina Bay');
+  await expect(page.locator('#position')).toHaveText('08 / 15');
+  await page.locator('#strip button').last().click();
+  await page.locator('.turn.next').click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator('#last-page')).toBeHidden();
+  await page.locator('#again').click();
+  await settled(page, '0012 0023');
+  await expect(page.locator('#position')).toHaveText('01 / 15');
+  await page.locator('.turn.prev').click();
+  await expect(page.locator('#begin')).toBeVisible();
+  await expect(page.locator('#browse')).toBeHidden();
+});
 
 test('the strip mirrors all 24 prints when the book regroups on rotation', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -152,6 +184,7 @@ test('a spread on an odd viewport has no hairline through the photo during a dra
     .view[data-stems="0039"] .pg { background: black }
     .view[data-stems="0064"] .pg { background: white }
   ` });
+  await page.locator('#browse').click();
   await page.locator('#strip button').nth(5).click();
   await settled(page, '0064');
   await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -180,6 +213,7 @@ test('a spread on an odd viewport has no hairline through the photo during a dra
 test('landscape has room for the album, all six menu links and the rail', async ({ page }) => {
   await page.setViewportSize({ width: 568, height: 320 });
   await page.goto('/prewed');
+  await page.locator('#browse').click();
   const strip = await page.locator('#strip').boundingBox();
   expect(strip.width).toBeGreaterThan(400);
   expect(strip.y + strip.height).toBeLessThanOrEqual(320);
@@ -193,6 +227,7 @@ test('landscape has room for the album, all six menu links and the rail', async 
   await settled(page, '0021 0037');
   await page.setViewportSize({ width: 320, height: 568 });
   await settled(page, '0021');
+  await expect(page.locator('.folio')).toBeInViewport({ ratio: 1 });
 });
 
 test('a tap queued before the viewer loads still returns to the last photo viewed', async ({ page }) => {
@@ -220,7 +255,7 @@ test('failed cover and spread AVIFs retry their own fallback', async ({ page }) 
   const loaded = photo => page.locator(photo + ' img').evaluate(img =>
     img.naturalWidth > 0 && /-min.*\.(webp|jpg)$/.test(img.currentSrc));
   await expect.poll(() => loaded('.cover-photo')).toBe(true);
-  await page.locator('.turn.next').click();
+  await page.locator('#begin').click();
   await expect.poll(() => loaded('.ph[data-stem="0012"]')).toBe(true);
 });
 
