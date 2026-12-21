@@ -11965,21 +11965,34 @@ body{background:none;color:var(--ink)}
 /* The spine between the boards, seen in the squares at head and tail: a joint either side (a dark groove with a lit
    edge) and the rounded spine a shade darker between them. */
 .spine{position:absolute;z-index:-2;left:calc(50% - 15px);width:30px;top:calc(-1 * var(--sq));bottom:calc(-1 * (var(--tail) + 1px + var(--sq)));
- background:linear-gradient(90deg,#00000059 0 1px,#ffffff1f 1px 2px,#00000014 2px,#0000001f 50%,#00000014 calc(100% - 2px),#ffffff1f calc(100% - 2px) calc(100% - 1px),#00000059 calc(100% - 1px))}
+ background:linear-gradient(90deg,transparent,#452b1721 16%,#faf0dc25 30%,#462b193b 50%,#fff6dd25 72%,#492e1824 84%,transparent)}
 
 
-/* The page block: the leaves still to come on the right, those read on the left, seen at the fore-edge and along
-   the tail. At the start the left side is one leaf thick, so the spread steps down at the spine. */
-/* Under the pages (z -1), over the boards (z -2). */
-.book::before,.book::after{content:"";position:absolute;z-index:-1;top:0;pointer-events:none}
-.book::before{left:calc(-1 * var(--lo));right:50%;bottom:calc(-1 * var(--lt));border-radius:2px 0 0 2px;
- background:linear-gradient(270deg,#ffffffa6 0 1px,#0000 1px) 0 0/var(--lo) 100% no-repeat,linear-gradient(#ffffff2e,#0000 40%,#00000021) 0 0/var(--lo) 100% no-repeat,linear-gradient(90deg,#00000026,#0000 70%) 0 0/var(--lo) 100% no-repeat,repeating-linear-gradient(90deg,#efeae0 0 2px,#00000017 2px 3px) 0 0/var(--lo) 100% no-repeat,
-  linear-gradient(#ffffff99 0 1px,#0000 1px) 100% 100%/calc(100% - var(--lo)) var(--lt) no-repeat,repeating-linear-gradient(180deg,#dcd5c8 0 2px,#00000024 2px 3px) 100% 100%/calc(100% - var(--lo)) var(--lt) no-repeat,#e4ded2;
- box-shadow:-1px 0px 0 rgb(0 0 0 / calc(.08 + var(--done) * .27)),-3px 1px 4px -1px rgb(0 0 0 / calc(.06 + var(--done) * .22))}
-.book::after{left:50%;right:calc(-1 * var(--ro));bottom:calc(-1 * var(--rt));border-radius:0 2px 2px 0;
- background:linear-gradient(90deg,#ffffffa6 0 1px,#0000 1px) 100% 0/var(--ro) 100% no-repeat,linear-gradient(#ffffff2e,#0000 40%,#00000021) 100% 0/var(--ro) 100% no-repeat,linear-gradient(270deg,#00000026,#0000 70%) 100% 0/var(--ro) 100% no-repeat,repeating-linear-gradient(90deg,#efeae0 0 2px,#00000017 2px 3px) 100% 0/var(--ro) 100% no-repeat,
-  linear-gradient(#ffffff99 0 1px,#0000 1px) 0 100%/calc(100% - var(--ro)) var(--rt) no-repeat,repeating-linear-gradient(180deg,#dcd5c8 0 2px,#00000024 2px 3px) 0 100%/calc(100% - var(--ro)) var(--rt) no-repeat,#e4ded2;
- box-shadow:1px 0px 0 rgb(0 0 0 / calc(.08 + (1 - var(--done)) * .27)),3px 1px 4px -1px rgb(0 0 0 / calc(.06 + (1 - var(--done)) * .22))}
+/* A light cut edge over a warmer cloth board. The fine layers sit in shadow
+   beneath the print, with a little reflected light from the table. Keep
+   these ramps short to avoid an expensive first raster on a cold turn. */
+.book{
+ --paper-edge:linear-gradient(#35271968,transparent 30%,#fff5e21c 54%,#4c39232b);
+ --leaves:repeating-linear-gradient(#eee8db 0 1px,#c9bdab 1px 2px,#ece6dd 2px 4px)
+}
+.case::after{content:"";position:absolute;inset:auto 0 0;height:3px;border-radius:0 0 3px 3px;
+ background:linear-gradient(#fffbec73,#927f6954 40%,#4836268c),var(--weave),var(--cloth)}
+.book::before,.book::after{content:"";position:absolute;z-index:-1;top:0;pointer-events:none;
+ --rim:var(--ro);--drop:var(--rt);--outer:100%;--inner:0%;--toward:90deg;--corner:to bottom left;
+ bottom:calc(-1 * var(--drop));
+ background:
+  linear-gradient(var(--corner),transparent 39%,#c9bfafcc 52%,#e8dfce 67%,#cbbfac) var(--outer) bottom/var(--rim) var(--drop) no-repeat,
+  linear-gradient(transparent 48%,#7158392a) var(--outer) 0/var(--rim) 100% no-repeat,
+  linear-gradient(var(--toward),#fff9edab,transparent 2px,#68544510 62%,#42322230) var(--outer) 0/var(--rim) 100% no-repeat,
+  repeating-linear-gradient(var(--toward),#f2ede4 0 2px,#e1dace 2px 3px) var(--outer) 0/var(--rim) 100% no-repeat,
+  linear-gradient(var(--toward),#3c2c205e,transparent 6%,#fff2 40%,transparent 90%,#6b56371c) var(--inner) bottom/100% var(--drop) no-repeat,
+  var(--paper-edge) 0 bottom/100% var(--drop) no-repeat,var(--leaves) 0 bottom/100% var(--drop) no-repeat,#ece7df;
+ box-shadow:0 1px 1px #38281557,0 3px 4px -2px #3e291f57}
+.book::before{--rim:var(--lo);--drop:var(--lt);--outer:0%;--inner:100%;--toward:270deg;--corner:to bottom right;
+ left:calc(-1 * var(--lo));right:50%;border-radius:2px 0 0 3px;
+ border-bottom-right-radius:24px max(0px,var(--lt) - var(--rt))}
+.book::after{left:50%;right:calc(-1 * var(--ro));border-radius:0 2px 3px 0;
+ border-bottom-left-radius:24px max(0px,var(--rt) - var(--lt))}
 
 .stage{position:absolute;inset:0;box-shadow:0 0 0 .5px #0000000f;user-select:none;-webkit-user-select:none}
 .store,.view{position:absolute;inset:0}
@@ -12035,16 +12048,23 @@ body{background:none;color:var(--ink)}
 /* A group has a ridged paper edge that opens slightly as it rises. A single
    print needs no pale strip crossing a full photograph when it stands upright. */
 .cut{--depth:calc(var(--edge) * var(--span));position:absolute;inset-block:0;width:var(--depth);left:calc(100% - var(--depth) / 2);
- background:linear-gradient(90deg,#48392657,transparent 40%,#48392633),repeating-linear-gradient(90deg,#aa9e8c 0 1px,#c8beac 1px 2px)}
+ clip-path:polygon(2% 0,84% 0,95% 23%,100% 51%,96% 76%,86% 100%,2% 100%,10% 76%,14% 51%,10% 23%);
+ background:linear-gradient(165deg,#fff8e93b,transparent 48%,#33241324),linear-gradient(90deg,#432c1a47,transparent 30%,#fffaec22 64%,#46302157),var(--tooth),#bcb1a0}
 .bwd .cut{left:calc(var(--depth) / -2)}
 .face{left:0;width:100%;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:var(--page)}
 .face.b{transform:rotateY(180deg)}
 /* A board darkens evenly as it tilts. Its shadow uses opacity and scale. */
 .shade,.cast{position:absolute;top:0;bottom:0;opacity:0;pointer-events:none}
 .shade{left:0;right:0;background:#2c2119}
+/* A grazing highlight runs along the short flex near the binding. Light
+   and shade turn with the printed face, leaving the jacket untouched. */
+.leaf .shade{background:linear-gradient(90deg,#211910 0%,#382e21 12%,#735f47 30%,#251b12 75%,#100e0a 97%,#ba9d76)}
+.leaf .face.l .shade{transform:scaleX(-1)}
+.edge-shadow{position:absolute;inset:0;opacity:0;pointer-events:none;transform-origin:0 50%;
+ background:linear-gradient(85deg,#231a12b0 5%,#30201173 24%,#432c1729 56%,transparent 94%)}
 /* One smooth shadow reaches just past the moving edge and narrows toward
    the hinge. A second dark peak would read as another fold when upright. */
-.cast{width:146%;--falloff:#24170f55,#291b102b 44%,#291c1024 68%,transparent}
+.cast{width:133%;--falloff:#24170f57,#291b1027 45%,#291c101a 68%,transparent}
 .half.r .cast,.under .cast{left:0;transform-origin:0 50%;background:linear-gradient(90deg,var(--falloff))}
 .half.l .cast{right:0;transform-origin:100% 50%;background:linear-gradient(270deg,var(--falloff))}
 /* The turn buttons sit on the table beside the book. */
@@ -12097,12 +12117,12 @@ body{background:none;color:var(--ink)}
  @supports (height:100svh){:root{--w:min(100vw - 2 * var(--side) - 14px,(100svh - var(--bar) - 120px) / 1.5)}}
  .desk{gap:calc(26px + var(--tail));padding:14px 0}
  .book{--eye:13}
- .inner .shade{background:#140e09}
+ .inner .face .shade{background:#170f09}
  .turn{top:calc(100% + 26px + var(--tail) + 7px);opacity:1;pointer-events:auto}
  .turn.prev{left:min(-6px,50% - min(150px,44vw) - 6px)}.turn.next{right:min(-6px,50% - min(150px,44vw) - 6px)}
  .turn:disabled{opacity:.3}
  .book::before{display:none}
- .book::after{left:0}
+ .book::after{left:0;border-bottom-left-radius:0}
  .case,.case-sh{top:calc(-1 * var(--sq));bottom:calc(-1 * (var(--rt) + var(--sq)));left:calc(-1 * var(--bind));right:calc(-1 * (var(--ro) + var(--fe)));border-radius:3px}
  .case{clip-path:none}
  /* The joint along the spine: a groove with a lit edge where the board meets the page. */
@@ -12128,9 +12148,14 @@ body{background:none;color:var(--ink)}
 .shut .case,.shut .case-sh{right:calc(-1 * var(--lip))}
 .shut .case-sh{bottom:calc(-1 * (var(--sq) + var(--depth) + 3px))}
 .shut .case{
- background:linear-gradient(#453e34,#b6ad9d 20%,#d4ccbf 38%,#9b9081 50%,#e8e2d7 76%,#817869);
+ /* Only the cut paper and the board below the closed cover are visible. */
+ background:var(--weave),var(--cloth);
  top:calc(100% + var(--sq) + 1px);bottom:calc(-1 * (var(--sq) + var(--depth) + 3px));margin:0 1px 0 2px;
  border-radius:0 0 3px 3px;box-shadow:0 1px 1px #33271c57}
+.shut .case::before{content:"";position:absolute;inset:0 calc(var(--fe) * .75) 2px 0;border-radius:0 0 4px 2px;
+ background:linear-gradient(90deg,#615340 0,#8e806b 1%,transparent 6%,#fffaf02b 56%,#5c49311c 96%,#a1937f78),
+  var(--paper-edge),var(--leaves);
+ box-shadow:0 2px 3px -2px #3a2b1c80}
 .swinging .stage{clip-path:inset(-2px -40px -40px 50%)}
 .shut .binding,.swinging .binding{display:block;z-index:6;perspective:calc(var(--w) * var(--eye))}
 .swinging .cover-cast{display:block;position:absolute;inset:0 0 0 50%;z-index:5;background:linear-gradient(90deg,#35281873,#3f301f24 32%,transparent 68%);transform-origin:left;pointer-events:none}

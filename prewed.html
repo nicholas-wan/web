@@ -229,6 +229,53 @@ function buildTurn(i,ease){
   t={i:i,layers:[under,layer],anims:[],ms:d};
  if(ease==='turn')ease=phone?E_SIDE:E_HAND;
  function A(node,frames){var a=node.animate(frames,{duration:d,easing:ease,fill:'both'});t.anims.push(a);return a}
+ /* The shadow at the hinge is separate from the free edge. Project the edge
+    into the page below it. As the distance grows the shadow gets softer.
+    The same tracks handle a reversed turn, a paused drag and its release. */
+ var eye=parseFloat(getComputedStyle(book).getPropertyValue('--eye'))*(phone?1:2);
+ function fanTime(x,lag){return x+lag*4*x*(1-x)}
+ function shadow(target,back,lag,between){
+  var left=target.classList.contains('l'),band=el('edge-shadow'),frames=[];
+  for(var j=0;j<=16;j++){
+   var u=j/16,t=phone?SPINE*u:u/2,c=phone?1-u:Math.cos(t*Math.PI),
+    h=Math.sqrt(1-c*c),x=(c-(phone ? .5 : 0)*h/eye)/(1-h/eye),
+    width=.017+.28*h,alpha=Math.min(1,h*6,c*4)*(1-.35*h);
+   if(between){
+    /* Two prints fan out on the same hinge. Map the top edge into the
+       following print's local coordinates, allowing for its own tilt. */
+    var lead=fanTime(t,lag)/SPINE,z=Math.max(0,1-lead),lift=Math.sqrt(1-z*z)/eye;
+    var front=(z-.5*lift)/(1-lift);
+    x=front/Math.max(.01,c+(front-.5)*h/eye);
+    width=.035+.36*Math.max(0,1-x);
+    alpha=Math.min(1,h*5,Math.max(0,1-lead)*8)
+   }
+   if(phone&&!between)alpha*=.84;
+   x-=width*.12;
+   frames.push({offset:fanTime(t,lag),opacity:+alpha.toFixed(3),
+    transform:'translateX('+((left?1-x:x)*100).toFixed(2)+'%) scaleX('+((left?-1:1)*width).toFixed(4)+')'})
+  }
+  frames.push(Object.assign({},frames[frames.length-1],{offset:1}));
+  target.appendChild(band);A(band,back?revf(frames):frames)
+ }
+ /* Mounted prints flex only a little. The middle of the span rises less
+    than the free corner, so its top and bottom edges bow inward in perspective.
+    Keep both tips fixed and ease the bend away as the page turns edge-on. */
+ function flex(face,back,lag){
+  var depth=count===1 ? .64 : phone ? .42 : .22;
+  function profile(bend){
+   var top=[],bottom=[];
+   for(var j=0;j<=8;j++){
+    var x=j/8,y=4*x*(1-x)*bend;
+    top.push(100*x+'% '+y.toFixed(3)+'%');
+    bottom.unshift(100*x+'% '+(100-y).toFixed(3)+'%')
+   }
+   return 'polygon('+top.concat(bottom).join(',')+')'
+  }
+  var flat=profile(0),limit=phone?SPINE:.5;
+  var arc=[{offset:0,clipPath:flat},{offset:fanTime(limit*.52,lag),clipPath:profile(depth)},
+    {offset:fanTime(limit,lag),clipPath:flat},{offset:1,clipPath:flat}];
+  A(face,back?revf(arc):arc)
+ }
  /* Move a page at a time off the departing stack during lift and onto the other
     as it lands. The leaf's clock also runs backwards on a cancelled drag. */
  function stack(side,leaving){
@@ -257,32 +304,37 @@ function buildTurn(i,ease){
    if(!lag)node.appendChild(el('face b'));
    function timed(frames){
     if(lag)frames=frames.map(function(f){
-     var x=f.offset;return Object.assign({},f,{offset:x+lag*4*x*(1-x)})
+     return Object.assign({},f,{offset:fanTime(f.offset,lag)})
     });
     return fwd?frames:revf(frames)
    }
+   flex(node.firstChild,!fwd,lag);
    A(node.querySelector('.shade'),timed(S_RISE));
    return A(node,timed(sRot()))
   }
   if(fan){
    var inner=el('leaf fwd inner');layer.appendChild(inner);
-   side(inner,views[at+(fwd?1:-1)],fan)
+   side(inner,views[at+(fwd?1:-1)],fan);
+   shadow(inner.firstChild,!fwd,fan,true)
   }
   t.last=side(leaf,views[fwd?at:i],0);
   A(leaf.querySelector('.face.b'),fwd?S_AWAY:S_BACK);
   A(base.querySelector('.cast'),sc(fwd?S_SHRINK:S_GROW));
+  shadow(base,!fwd,fan);
  }else{
   var hl=part('half l',views[fwd?at:i],'cast'),hr=part('half r',views[fwd?i:at],'cast');
   under.append(hl,hr);
   leaf.append(part('face '+(fwd?'r':'l'),views[at],'shade'),part('face b '+(fwd?'l':'r'),views[i],'shade'));
   t.last=A(leaf,rot(0,fwd?-180:180));
+  flex(leaf.children[0],false,0);flex(leaf.children[1],true,0);
   A(leaf.children[0].querySelector('.shade'),F_RISE);A(leaf.children[1].querySelector('.shade'),B_FALL);
   A((fwd?hr:hl).querySelector('.cast'),sc(SHRINK));A((fwd?hl:hr).querySelector('.cast'),sc(GROW));
+  shadow(hl,fwd,0);shadow(hr,!fwd,0);
  }
  if(count>1&&!phone){
   var edge=el('cut');
   edge.style.setProperty('--span',span);leaf.appendChild(edge);
-  A(edge,[.1,1,1.16,1,.1].map(function(k){return {transform:'rotateY(90deg) scaleX('+k+')'}}))
+  A(edge,[.1,.51,.55,.51,.1].map(function(k){return {transform:'rotateY(90deg) scaleX('+k+')'}}))
  }
  layer.appendChild(leaf);stage.append(under,layer);
  return t}

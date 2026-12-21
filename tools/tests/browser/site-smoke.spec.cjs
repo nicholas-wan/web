@@ -870,14 +870,24 @@ for (const [name, viewport] of [['phone', { width: 390, height: 844 }], ['laptop
           return right();
         }
         const lifted = sample(.32);
+        // A jump has a second moving edge on phones. Check the shadow under
+        // each raised print and that all of them disappear at rest.
+        const shadows = () => [...book.querySelectorAll('.edge-shadow')].map(el =>
+          parseFloat(getComputedStyle(el).opacity));
+        sample(step === 'first' ? .67 : .36);
+        const moving = shadows().filter(value => value > .1).length;
         sample(.57);
         const bottom = Math.max(...leaves.map(el => el.getBoundingClientRect().bottom));
         const rail = document.querySelector('#strip').getBoundingClientRect().top;
         const landed = sample(.999);
+        sample(1);
+        const residual = Math.max(...shadows());
         for (const a of animations) a.finish();
-        return { before, lifted, landed, bottom, rail, count: leaves.length };
+        return { before, lifted, landed, bottom, rail, moving, residual, count: leaves.length };
       }, step);
       expect(result.count).toBe(name === 'phone' && step !== 'next' ? 2 : 1);
+      expect(result.moving).toBe(result.count);
+      expect(result.residual).toBeLessThan(.02);
       expect(result.bottom).toBeLessThan(result.rail);
       if (step === 'first') {
         expect(result.lifted).toBeCloseTo(result.before);
