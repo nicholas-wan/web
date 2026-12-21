@@ -647,11 +647,8 @@ function Add-PageNavigation([string]$Markup, [string]$Slug) {
             $next = $sectionOrder[$current + 1]
             $links += New-PagerLink 'next' $next 'Next section' $sectionLabels[$next]
         }
-    } elseif ($Slug -eq 'prewed') {
-        # House ends with its own Personal timeline link (the album page, 20 Dec 2026).
-        # Points back, so it takes the previous slot and arrow (7 Nov 2026).
-        $links += New-PagerLink 'previous' 'personal#personal-year-2024' 'Back to' 'Personal timeline'
     }
+    # House and Pre-wedding end with their own Personal timeline link (album pages, 20 and 21 Dec 2026).
     if ($links.Count -eq 0) { return $Markup }
     $modifier = if ($links.Count -eq 1) { ' site-pager--single' } else { '' }
     $navigation = '<nav class="site-pager' + $modifier + '" aria-label="Page navigation">' + ($links -join '') + '</nav>'
@@ -686,10 +683,8 @@ function Add-SectionIntro([string]$Markup, [string]$Slug) {
 }
 
 function Add-GalleryPageHeading([string]$Markup, [string]$Slug) {
-    # House carries its own visible title (the album page, 20 Dec 2026).
-    $label = if ($Slug -eq 'prewed') {
-        'Pre-wedding Photoshoot'
-    } elseif ($tripOrder -contains $Slug) {
+    # House and Pre-wedding carry their own visible titles (album pages, 20 and 21 Dec 2026).
+    $label = if ($tripOrder -contains $Slug) {
         [System.Net.WebUtility]::HtmlEncode($tripLabels[$Slug]) + ' travel journal'
     } else {
         $null
@@ -902,6 +897,20 @@ function Get-AlbumPreloads([string]$Markup) {
     return '    <link rel="preload" href="assets/fonts/libre-caslon-400-latin.woff2" as="font" type="font/woff2" crossorigin />' + "`n    " + ($links -join "`n    ")
 }
 
+# Pre-wedding (21 Dec 2026) opens on the book's cover photo: a 4:5 crop on phones, the cover page's photo on
+# wider screens. Preload the AVIF each shape takes, under its own media query, so a screen fetches one.
+function Get-BookPreloads([string]$Markup) {
+    $cover = [regex]::Match($Markup, '<picture class="ph cover-photo"[^>]*><source media="(?<media>[^"]+)" type="image/avif" srcset="(?<cset>[^"]+)" sizes="(?<csizes>[^"]+)"><source type="image/avif" srcset="(?<set>[^"]+)" sizes="(?<sizes>[^"]+)">')
+    if (-not $cover.Success) { throw "Pre-wedding is missing its AVIF cover sources." }
+    $phone = $cover.Groups['media'].Value
+    if ($phone -ne '(max-width:736px)') { throw "Pre-wedding's phone cover must be for (max-width:736px)." }
+    $links = @(
+        ('<link rel="preload" as="image" type="image/avif" fetchpriority="high" media="{0}" imagesrcset="{1}" imagesizes="{2}" />' -f $phone, $cover.Groups['cset'].Value, $cover.Groups['csizes'].Value),
+        ('<link rel="preload" as="image" type="image/avif" fetchpriority="high" media="(min-width:737px)" imagesrcset="{0}" imagesizes="{1}" />' -f $cover.Groups['set'].Value, $cover.Groups['sizes'].Value)
+    )
+    return '    ' + ($links -join "`n    ")
+}
+
 $webpMap = @{}
 $webpSource = Join-Path $root "images-webp"
 if (Test-Path -LiteralPath $webpSource) {
@@ -973,6 +982,7 @@ $cssSegments = @(
     [pscustomobject]@{ Bundle = 'journal-paper.css'; Name = 'journal-paper' },
     [pscustomobject]@{ Bundle = 'place-tag.css'; Name = 'place-tag' },
     [pscustomobject]@{ Bundle = 'residence.css'; Name = 'album-residence' },
+    [pscustomobject]@{ Bundle = 'prewed.css'; Name = 'album-prewed' },
     [pscustomobject]@{ Bundle = 'personal-page.css'; Name = 'personal-responsive' },
     [pscustomobject]@{ Bundle = 'travel-search.css'; Name = 'travel-search' },
     # Masonry tiles, the lightbox and the event pages' context bar: only the
@@ -1542,8 +1552,8 @@ foreach ($page in $pages) {
     $main = [regex]::Replace($main, '(?s)(<video\b[^>]*\bdata-autoplay\b[^>]*>)(.*?</video>)', { param($m) $m.Groups[1].Value + ($m.Groups[2].Value -replace '<source src="', '<source data-src="') })
 
     $bannerPreload = Get-BannerPreloadLink $main $slug
-    # House is the album page (20 Dec 2026): its own menu, footer and scripts, no shared bar or main.js.
-    $albumPage = $slug -eq 'house'
+    # House and Pre-wedding are album pages (20 and 21 Dec 2026): their own menu, footer and scripts, no shared bar or main.js.
+    $albumPage = @('house', 'prewed') -contains $slug
 
     $main = Convert-MainLandmark $main
 
@@ -1598,7 +1608,7 @@ foreach ($page in $pages) {
     $canvasScript = if ($slug -eq 'index') { "<script src=`"$(Get-AssetRef 'assets/js/canvas-background.js')`"></script>" } else { "" }
     $travelNavigationScripts = if ($slug -eq 'travel') { "<script src=`"$(Get-AssetRef 'assets/js/travel-shortcuts.js')`"></script>`n    <script src=`"$(Get-AssetRef 'assets/js/travel-rail.js')`"></script>`n    <script data-effects=`"$(Get-AssetRef 'assets/js/travel-effects.js')`" src=`"$(Get-AssetRef 'assets/js/travel-chronology.js')`"></script>" } else { "" }
     $optionalScripts = (@($gameScript, $listingEffectsScript, $journalProgressScript, $canvasScript, $galleryScript, $travelNavScript, $travelDiscoveryScript, $travelNavigationScripts, $personalTimelineScript, $scrambleRevealScript, $anomalyPeekScript, $projectsScript) | Where-Object { $_ }) -join "`n    "
-    $bodyClass = if ($albumPage) { 'page-personal page-event album-residence' } elseif ($slug -eq 'index') { 'is-preload page-home' } elseif ($eventPages -contains $slug) { 'is-preload page-personal page-event' } elseif ($tripOrder -contains $slug) { 'page-travel-journal' } elseif ($slug -eq 'projects') { 'is-preload page-experience page-projects' } elseif ($slug -eq 'work') { 'is-preload page-experience' } elseif ($activePage -eq 'personal') { 'is-preload page-personal' } else { 'is-preload' }
+    $bodyClass = if ($slug -eq 'prewed') { 'page-personal page-event album-prewed' } elseif ($albumPage) { 'page-personal page-event album-residence' } elseif ($slug -eq 'index') { 'is-preload page-home' } elseif ($eventPages -contains $slug) { 'is-preload page-personal page-event' } elseif ($tripOrder -contains $slug) { 'page-travel-journal' } elseif ($slug -eq 'projects') { 'is-preload page-experience page-projects' } elseif ($slug -eq 'work') { 'is-preload page-experience' } elseif ($activePage -eq 'personal') { 'is-preload page-personal' } else { 'is-preload' }
     $routeStylesheets = @()
     if ($slug -eq 'index') { $routeStylesheets += "    <link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/home.css')`" />" }
     if ($slug -eq 'travel') { $routeStylesheets += "    <link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/travel-map-page.css')`" />" }
@@ -1613,7 +1623,7 @@ foreach ($page in $pages) {
     # Projects speaks the Work page's case-study cards, so it takes Work's bundle and adds its own.
     if ($slug -eq 'projects') { $routeStylesheets += "    <link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/projects.css')`" />" }
     if ($slug -eq 'personal') { $routeStylesheets += "    <link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/personal-page.css')`" />" }
-    if ($albumPage) { $routeStylesheets += "    <link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/residence.css')`" />" }
+    if ($albumPage) { $routeStylesheets += "    <link rel=`"stylesheet`" href=`"$(Get-AssetRef $(if ($slug -eq 'prewed') { 'assets/css/prewed.css' } else { 'assets/css/residence.css' }))`" />" }
     $routeStylesheetMarkup = $routeStylesheets -join "`n"
     # House carries its own small base at the top of the album-residence bundle (20 Dec 2026): of the 81 KB in the
     # three shared sheets it used about 7 KB, and they were 15 of its 33 KB of gzipped HTML on a cold phone load.
@@ -1645,7 +1655,7 @@ foreach ($page in $pages) {
     if ($bodyFontPreloadPages -contains $slug) { $preloadMarkup += "`n" + '    <link rel="preload" href="assets/fonts/merriweather-300-latin.woff2" as="font" type="font/woff2" crossorigin />' }
     if ($bannerPreload) { $preloadMarkup += "`n" + $bannerPreload }
     # House sets its title in Libre Caslon and needs no Source Sans 900 on the first screen.
-    if ($albumPage) { $preloadMarkup = Get-AlbumPreloads $main }
+    if ($albumPage) { $preloadMarkup = if ($slug -eq 'prewed') { Get-BookPreloads $main } else { Get-AlbumPreloads $main } }
     # The compact menu should be ready with the first screen. Reuse the footer script.
     if ($slug -eq 'travel') { $preloadMarkup += "`n    <link rel=`"preload`" as=`"script`" href=`"$(Get-AssetRef 'assets/js/main.js')`" media=`"(max-width: 980px)`" />" }
     # Apply approved Travel geometry before first paint, not after its runtime downloads.
@@ -1673,6 +1683,8 @@ foreach ($page in $pages) {
     $themeColor = '#11807d'
     # House is a dark page since 20 Dec 2026 (direction F): the phone browser bar takes its warm black, not the site teal.
     if ($albumPage) { $themeColor = '#1b140e' }
+    # Pre-wedding (21 Dec 2026, the turning book): the table's warm grey.
+    if ($slug -eq 'prewed') { $themeColor = '#e7e3dc' }
     if ($page.IsJournalFragment) {
         $theme = $page.Journal.theme
         if ($theme.scene -cnotmatch '^[a-z][a-z0-9-]+$' -or $theme.tone -cnotin @('light','dark') -or $theme.lettering -cnotin @('serif','book','italic','sans')) {
@@ -1695,8 +1707,9 @@ foreach ($page in $pages) {
         }
     }
     # The album page keeps British spelling for hyphenation, its own return-to-top drawing and no fade-in or main.js.
-    $htmlLang = if ($albumPage) { 'en-GB' } else { 'en' }
-    $returnToTop = if ($albumPage) { '    <a href="#top" id="return-to-top" aria-label="Back to top"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 10.5 8 5.5l5 5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></a>' } else { '    <a href="#" id="return-to-top" aria-label="Return to top"><i class="icon fa-chevron-up"></i></a>' }
+    $htmlLang = if ($slug -eq 'house') { 'en-GB' } else { 'en' }
+    # The book's page ends with its own way back and "Back to top" (no floating button).
+    $returnToTop = if ($slug -eq 'prewed') { '' } elseif ($albumPage) { '    <a href="#top" id="return-to-top" aria-label="Back to top"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 10.5 8 5.5l5 5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></a>' } else { '    <a href="#" id="return-to-top" aria-label="Return to top"><i class="icon fa-chevron-up"></i></a>' }
     $wrapperClass = if ($albumPage) { '' } else { ' class="fade-in"' }
     $mainScript = if ($albumPage) { '' } else { "    <script src=`"$(Get-AssetRef 'assets/js/main.js')`"></script>" }
     $template = @"

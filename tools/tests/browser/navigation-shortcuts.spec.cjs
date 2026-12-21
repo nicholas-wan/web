@@ -181,8 +181,8 @@ test('phone shortcuts open demos, albums and chapter lists on demand', async ({b
       await expect(page.locator('#shopee-demo-card')).toBeInViewport();
     }
   }
-  // House is the album page with its own menu (20 Dec 2026); Pre-wedding keeps the shared one.
-  for (const [path,count] of [['prewed',25],['travel_2025_japan',5]]) {
+  // House and Pre-wedding are album pages with their own menus (20 and 21 Dec 2026).
+  for (const [path,count] of [['travel_2025_japan',5]]) {
     await page.goto('/'+path);
     await page.locator('#navPanelToggle').tap();
     await panel.locator('.nav-shortcuts > button').tap();
@@ -199,7 +199,7 @@ test.describe('Compact menu repeat taps', () => {
 
   test('a first tap previews and a second tap at the same spot opens the page', async ({ page }) => {
     const panel = page.locator('#navPanel');
-    for (const [from, key] of [['index','work'], ['travel_2025_japan','projects'], ['work','personal'], ['prewed','travel'], ['travel_2026_chengdu_zhangjiajie','work']]) {
+    for (const [from, key] of [['index','work'], ['travel_2025_japan','projects'], ['work','personal'], ['personal','travel'], ['travel_2026_chengdu_zhangjiajie','work']]) {
       if (from.includes('chengdu')) await page.setViewportSize({ width: 320, height: 568 });
       await page.goto('/' + from);
       await page.locator('#navPanelToggle').tap();
@@ -282,7 +282,8 @@ test('a late album viewer cannot open behind the phone menu', async ({ page }) =
   const delay = new Promise(resolve => { release = resolve; });
   await page.route('**/gallery-viewer.js*', async route => { await delay; await route.continue(); });
   try {
-    await page.goto('/prewed');
+    // Pre-wedding became the book with its own menu (21 Dec 2026); a journal still pairs the viewer with the shared one.
+    await page.goto('/travel_2025_japan');
     await page.locator('img.content-image').first().click();
     await page.locator('#navPanelToggle').click();
     await expect(page.locator('#navPanel .nav-topic')).toBeVisible();

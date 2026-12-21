@@ -269,6 +269,7 @@ $routeCssOwners = @{
     'projects.css' = @('projects.html')
     'personal-page.css' = @('personal.html')
     'residence.css' = @('house.html')
+    'prewed.css' = @('prewed.html')
     'gallery.css' = @($eventPageNames + $journalPageNames)
 }
 $navSignatures = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
@@ -303,11 +304,12 @@ foreach ($page in $pages) {
     if ([regex]::Matches($scan, '<main\b', 'IgnoreCase').Count -ne 1) { throw "$($page.Name) must contain exactly one <main> landmark." }
     if ([regex]::Matches($scan, '<h1\b', 'IgnoreCase').Count -ne 1) { throw "$($page.Name) must contain exactly one <h1> heading." }
     if ($scan -notmatch '<meta name="viewport" content="width=device-width, initial-scale=1(?:\.0)?') { throw "$($page.Name) is missing the responsive viewport configuration." }
-    # House is the album page (20 Dec 2026): its own menu, return-to-top and footer, so no main.js.
-    $albumPage = $page.Name -eq 'house.html'
-    # House inlines none of the three shared sheets (20 Dec 2026): its base rules open the album-residence bundle.
+    # House and Pre-wedding are album pages (20 and 21 Dec 2026): their own menu and footer, so no main.js.
+    $albumPage = @('house.html', 'prewed.html') -contains $page.Name
+    $bookPage = $page.Name -eq 'prewed.html'
+    # Album pages inline none of the three shared sheets: their base rules open their own bundle.
     $sharedAssets = if ($albumPage) { @('assets/css/noscript.css') } else { @('assets/css/icons.css', 'assets/css/main.css', 'assets/css/custom.css', 'assets/css/noscript.css') }
-    if ($albumPage) { if ($scan -match 'assets/js/main\.js') { throw "House must not load main.js; its page script runs the menu and return-to-top." } } else { $sharedAssets += 'assets/js/main.js' }
+    if ($albumPage) { if ($scan -match 'assets/js/main\.js') { throw "$($page.Name) must not load main.js; its page script runs the menu." } } else { $sharedAssets += 'assets/js/main.js' }
     foreach ($sharedAsset in $sharedAssets) {
         if ($scan -notmatch [regex]::Escape((Get-DistAssetRef $sharedAsset))) { throw "$($page.Name) does not reference the current content hash for $sharedAsset." }
     }
@@ -319,7 +321,10 @@ foreach ($page in $pages) {
     if ($textFirstPage -and -not $bodyFontPreload) { throw "$($page.Name) is missing the body-font preload." }
     $journalPage = $journalPageNames -contains $page.Name
     $weight = if ($journalPage) { '700' } else { '900' }
-    if ($albumPage) {
+    if ($bookPage) {
+        # The book's first screen is its cover photo; its lettering swaps in (21 Dec 2026).
+        if ($scan -match '<link\b[^>]*\bas="font"') { throw "Pre-wedding must not preload a font." }
+    } elseif ($albumPage) {
         if (!$scan.Contains('<link rel="preload" href="assets/fonts/libre-caslon-400-latin.woff2" as="font" type="font/woff2" crossorigin />') -or $scan -match 'source-sans-pro-\d+-latin\.woff2" as="font"') { throw "House must preload only its Libre Caslon title font." }
     } elseif (!$scan.Contains(('<link rel="preload" href="assets/fonts/source-sans-pro-{0}-latin.woff2" as="font" type="font/woff2" crossorigin />' -f $weight))) { throw "$($page.Name) is missing the display-font preload." }
     if ($journalPage -and $scan -match '<link rel="preload" href="assets/fonts/(?:raleway-|source-sans-pro-900)') { throw "$($page.Name) must only preload the font used by the chapter strip." }
@@ -396,7 +401,13 @@ foreach ($page in $pages) {
     # with inline styles the body fonts were requested as early as that photo
     # and delayed it on slow phones. The preload mirrors the <img> exactly.
     $pageImagePreloads = [regex]::Matches($scan, '<link\b[^>]*\brel="preload"[^>]*\bas="image"[^>]*>')
-    if ($albumPage) {
+    if ($bookPage) {
+        # The book's cover (21 Dec 2026): the phone crop under (max-width:736px), the cover page's photo above it.
+        $bookCover = [regex]::Match($scan, '<picture class="ph cover-photo"[^>]*><source media="\(max-width:736px\)" type="image/avif" srcset="([^"]+)" sizes="([^"]+)"><source type="image/avif" srcset="([^"]+)" sizes="([^"]+)">')
+        $bookPreloads = @(('<link rel="preload" as="image" type="image/avif" fetchpriority="high" media="(max-width:736px)" imagesrcset="{0}" imagesizes="{1}" />' -f $bookCover.Groups[1].Value, $bookCover.Groups[2].Value),
+            ('<link rel="preload" as="image" type="image/avif" fetchpriority="high" media="(min-width:737px)" imagesrcset="{0}" imagesizes="{1}" />' -f $bookCover.Groups[3].Value, $bookCover.Groups[4].Value))
+        if (-not $bookCover.Success -or $pageImagePreloads.Count -ne 2 -or -not $scan.Contains($bookPreloads[0]) -or -not $scan.Contains($bookPreloads[1])) { throw "Pre-wedding must preload exactly its two AVIF covers, mirroring their sources." }
+    } elseif ($albumPage) {
         # One AVIF cover preload per common screen shape, each under the media query of its <source> (20 Dec 2026).
         foreach ($media in @('(max-width:1024px) and (max-aspect-ratio:1/1)', '(min-aspect-ratio:16/9)')) {
             $coverSource = [regex]::Match($scan, '<source media="' + [regex]::Escape($media) + '" type="image/avif" srcset="([^"]+)" sizes="([^"]+)"')
@@ -404,7 +415,7 @@ foreach ($page in $pages) {
             if (-not $coverSource.Success -or -not $scan.Contains($coverPreload)) { throw "House must preload its AVIF cover for $media, mirroring that source." }
         }
         if ($pageImagePreloads.Count -ne 2) { throw "House must preload exactly two cover files, one per media query." }
-    } elseif (@('personal.html', 'prewed.html', 'travel.html') -contains $page.Name) {
+    } elseif (@('personal.html', 'travel.html') -contains $page.Name) {
         $leadPhoto = [regex]::Match($scan, '<img\b[^>]*\bfetchpriority="high"[^>]*>')
         $leadMirror = '<link rel="preload" as="image" href="{0}" imagesrcset="{1}" imagesizes="{2}" fetchpriority="high" />' -f [regex]::Match($leadPhoto.Value, '\ssrc="([^"]+)"').Groups[1].Value, [regex]::Match($leadPhoto.Value, '\ssrcset="([^"]+)"').Groups[1].Value, [regex]::Match($leadPhoto.Value, '\ssizes="([^"]+)"').Groups[1].Value
         if (-not $leadPhoto.Success -or $leadPhoto.Value -notmatch '\bloading="eager"' -or $pageImagePreloads.Count -ne 1 -or $pageImagePreloads[0].Value -ne $leadMirror) { throw "$($page.Name) must preload exactly its eager opening photo, mirroring its src, srcset and sizes." }
@@ -419,9 +430,11 @@ foreach ($page in $pages) {
     if ($scan -match 'class="row rowpad"|\bworkbutton\b') { throw "$($page.Name) still contains retired or inconsistent bottom navigation." }
     if ($albumPage) {
         # The album keeps the five sections and the Contact link in its own menu, and ends with its own footer.
-        $albumNav = [regex]::Match($scan, '(?s)<nav id="sections" aria-label="Main navigation">(.*?)</nav>')
+        $albumNavOpen = if ($bookPage) { '<nav class="sections" id="sections" aria-label="Main navigation">' } else { '<nav id="sections" aria-label="Main navigation">' }
+        $albumFooter = if ($bookPage) { '<footer class="foot">' } else { '<footer class="end-links">' }
+        $albumNav = [regex]::Match($scan, '(?s)' + [regex]::Escape($albumNavOpen) + '(.*?)</nav>')
         $albumLabels = foreach ($navLink in [regex]::Matches($albumNav.Groups[1].Value, '<a\b[^>]*>(.*?)</a>')) { $navLink.Groups[1].Value }
-        if (($albumLabels -join '|') -ne 'About|Work|Projects|Personal|Travel|Contact' -or $scan -match '<nav id="nav">|<footer id="footer">|id="navPanelToggle"' -or $scan -notmatch '<footer class="end-links">') { throw "House must carry its own menu (the five sections and Contact) and footer instead of the shared bar." }
+        if (($albumLabels -join '|') -ne 'About|Work|Projects|Personal|Travel|Contact' -or $scan -match '<nav id="nav">|<footer id="footer">|id="navPanelToggle"' -or -not $scan.Contains($albumFooter)) { throw "$($page.Name) must carry its own menu (the five sections and Contact) and footer instead of the shared bar." }
     }
     if (-not $albumPage) {
     $primaryNav = [regex]::Match($scan, '(?s)<nav id="nav">.*?<ul class="links">(.*?)</ul>', 'IgnoreCase')
@@ -535,7 +548,9 @@ foreach ($page in $pages) {
     $cssPrefix = if ($page.Name -eq '404.html') { '/' } else { '' }
     $inlineStyles = $inlineStylePattern.Matches($html)
     $inlineStyleNames = @(foreach ($inlineStyle in $inlineStyles) { $inlineStyle.Groups[2].Value })
-    if ($page.Name -eq 'house.html') {
+    if ($page.Name -eq 'prewed.html') {
+        if (($inlineStyleNames -join '|') -ne 'assets/css/gallery.css|assets/css/prewed.css') { throw 'prewed.html must inline only gallery.css and prewed.css, in that order; prewed.css opens with its own base.' }
+    } elseif ($page.Name -eq 'house.html') {
         if (($inlineStyleNames -join '|') -ne 'assets/css/gallery.css|assets/css/residence.css') { throw 'house.html must inline only gallery.css and residence.css, in that order; residence.css opens with its own base.' }
     } elseif ($inlineStyleNames.Count -lt 3 -or (($inlineStyleNames[0..2]) -join '|') -ne 'assets/css/icons.css|assets/css/main.css|assets/css/custom.css') { throw "$($page.Name) must inline icons.css, main.css and custom.css first, in that order." }
     if (@($inlineStyleNames | Sort-Object -Unique).Count -ne $inlineStyleNames.Count) { throw "$($page.Name) inlines a stylesheet twice." }
@@ -1370,7 +1385,10 @@ $personalCardSizes = '(max-width: 736px) and (min-resolution: 2.5dppx) 266px, (m
 # Two-up sparse days (328px tiles) keep 20vw.
 $journalTileSizes = '(max-width: 736px) 160px, (max-width: 1179px) 20vw, (max-width: 1365px) 224px, (max-width: 1680px) 240px, 325px'
 if ($japan -notmatch ('sizes="' + [regex]::Escape($journalTileSizes) + '"') -or $perth -notmatch '(?s)masonry mason2">(?:(?!<div class="[^"]*\bmasonry\b).)*?sizes="\(max-width: 736px\) 160px, 20vw"' -or $japan -match 'sizes="\(max-width: 736px\) (?:100vw|250px), (?:800px|20vw)"' -or $usaCanada -match 'sizes="\(max-width: 736px\) 250px, (?:800px|20vw)"') { throw "Journal gallery images must use the measured desktop tile slots with 480w phone previews." }
-if ([regex]::Matches($prewed, '<img class="content-image"[^>]*\bsizes="' + [regex]::Escape($tileSizes) + '"[^>]*\bsrcset="[^"]*-480\.(?:jpg|webp) 480w').Count -ne 25 -or $prewed -match 'sizes="\(max-width: 736px\) 250px, 800px"') { throw "Pre-wedding tiles must publish -480 variants and the measured masonry sizes slot." }
+# Pre-wedding (21 Dec 2026, the turning book): 25 photos, each an AVIF set from 480w with the -480 WebP or JPEG tiers
+# behind it for browsers without AVIF, and a measured width and height. The cover adds its 4:5 phone crop.
+$bookPhotos = [regex]::Matches($prewed, '<picture class="ph[^"]*"[^>]*\bdata-stem="(\d{4})" data-th="images/personal/prewed/th-\1\.avif"(?: data-pos="[\d% ]+")?>(?:<source media="\(max-width:736px\)" type="image/avif" srcset="images/personal/prewed/\1-crop45-600\.avif 600w[^"]*" sizes="[^"]+">)?<source type="image/avif" srcset="images/personal/prewed/\1-480\.avif 480w[^"]*"[^>]*><img src="images/personal/prewed/\1-min\.jpg" srcset="images/personal/prewed/\1-min-480\.(?:jpg|webp) 480w[^"]*"[^>]*\bwidth="\d+" height="\d+" alt="[^"]+"')
+if ($bookPhotos.Count -ne 25 -or @($bookPhotos | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique).Count -ne 25 -or [regex]::Matches($prewed, '<img\b').Count -ne 25) { throw "Pre-wedding must lay out its 25 photos once each, as AVIF sets with -480 WebP or JPEG fallbacks." }
 # House (20 Dec 2026): ten gallery photos, each an AVIF set with a file at the exact width of its slot, src the largest (the viewer's zoom loads src).
 $houseGallery = [regex]::Matches($house, '<div class="brick container" data-frame="(\d+)" id="frame-\1"><div class="content"><img class="content-image" alt="[^"]+" src="(images/personal/house/residence-\1-(\d+)\.avif)" srcset="([^"]+)" sizes="[^"]+" width="\3" height="\d+" loading="lazy" decoding="async"')
 if ($houseGallery.Count -ne 10 -or ($houseGallery | Where-Object { $_.Groups[4].Value -notmatch ([regex]::Escape($_.Groups[2].Value) + ' ' + $_.Groups[3].Value + 'w$') }) -or [regex]::Matches($house, 'class="content-image"').Count -ne 11) { throw "House must show the cover and ten AVIF gallery photos, each listing its largest file last as its src." }
@@ -1493,7 +1511,7 @@ if ($customCss -notmatch '(?s)\.lightbox button\s*\{[^}]*border:\s*1px solid rgb
 if ($customCss -notmatch '\.journal-lightbox-trigger\[role="button"\]:focus-visible' -or $customCss -notmatch '--tap-size:\s*max\(44px, 3rem\)' -or $customCss -notmatch '#intro \.portfolio-hero__actions \.portfolio-hero__cta\s*\{[^}]*min-height:\s*48px' -or $travelMapPageCss -notmatch '(?s)@media screen and \(max-width: 980px\).*?\.travel-map__close,\s*\.travel-map__zoom-btn,[^}]*height:\s*var\(--tap-size\).*?\.travel-map__close,\s*\.travel-map__zoom-btn\s*\{[^}]*width:\s*var\(--tap-size\)') { throw "Touch-first controls and keyboard gallery triggers must retain their accessible target and focus treatments." }
 if ($customCss -notmatch '(?s)body\.page-home #intro\s*\{[^}]*min-height:\s*100vh[^}]*min-height:\s*100lvh' -or $homeHtml -notmatch '<div id="intro">\s*<h1>Nicholas <em>Wan</em>' -or $customCss -notmatch '(?s)@media screen and \(max-width: 736px\)\s*\{\s*body\.page-home #intro\s*\{[^}]*padding-bottom:\s*calc\(100lvh - 100svh \+ 4rem\)' -or $customCss -match 'scroll-snap-type:\s*y mandatory') { throw "Homepage opening must occupy a complete black viewport, centre the phone hero in the visible svh window, use native scrolling at every width and avoid mandatory snap." }
 if ($customCss -notmatch '(?s)@media screen and \(max-width: 520px\).*?\.travel-map\s*\{[^}]*display:\s*none' -or $customCss -notmatch '(?s)\.travel-map\.is-fullscreen\s*\{[^}]*position:\s*fixed[^}]*inset:\s*0' -or $customCss -notmatch '(?s)\.travel-map__region-btn\s*\{[^}]*min-height:\s*var\(--tap-size\)' -or $travelMapJs -notmatch 'fitHeightScale' -or $travelMapJs -notmatch [regex]::Escape("matchMedia('(max-width: 520px)')")) { throw "Phones must open the full-screen map overlay at its fit-to-height floor with touch-sized region chips, never the miniature world strip." }
-if ($personalTimelineJs -notmatch 'rootMargin: .560px 0px.' -or $personalTimelineJs -notmatch 'awaiting-art' -or $mainJs -notmatch 'var alt = !header \|\| header\.getBoundingClientRect\(\)' -or $prewed -notmatch 'class="mobile-context-bar"') { throw "Timeline sketch loading and headerless mobile pages must remain immediately understandable and navigable." }
+if ($personalTimelineJs -notmatch 'rootMargin: .560px 0px.' -or $personalTimelineJs -notmatch 'awaiting-art' -or $mainJs -notmatch 'var alt = !header \|\| header\.getBoundingClientRect\(\)' -or $prewed -notmatch '<header class="bar\b[^"]*" id="bar"><a class="name" href="/">') { throw "Timeline sketch loading and headerless mobile pages must remain immediately understandable and navigable." }
 if ($experience -match 'data-scramble|scramble-reveal\.js') { throw "Keep the Work results readable on load and the text animation on Home." }
 if ($experience -match 'og:image' -or $experience -match 'twitter:card') { throw "The experience page opts out of a share-preview image." }
 # 40 -> 46 (9 Nov 2026): a More features row of three cards on each app.
@@ -1634,11 +1652,8 @@ foreach ($timelineDate in @('27 November 2025', '9 November 2024', '26 February 
 if ($personal -notmatch 'I taught underprivileged children basic coding skills using Scratch\.' -or $personal -notmatch 'I served on the CAPTs_Lock committee' -or $personal -notmatch 'I facilitated the Lightsabering with the Deaf trail') { throw "Personal page writeups are missing their past-tense community descriptions." }
 if ($personal -match 'I am excited to volunteer|we will be teaching|I am part of a committee|It was an amazing experience that taught me many things|Life &amp; Service|Check out our') { throw "Personal page still contains present-tense or retired writeup copy." }
 if ($house -notmatch '<body class="page-personal page-event album-residence">' -or $house -notmatch '<nav class="crossing" aria-label="Album navigation"><a href="personal#personal-year-2024">' -or $house -match 'site-pager') { throw "House must open on its cover and end with its own way back to the Personal timeline." }
-foreach ($eventMarkup in @($prewed)) {
-    if ($eventMarkup -match '<header id="header">|section-intro--gallery' -or $eventMarkup -notmatch '<body class="is-preload page-personal page-event">') { throw "Personal event pages must open directly without top banners." }
-    # The return link points back, so it sits in the previous slot with a left arrow (7 Nov 2026).
-    if ($eventMarkup -notmatch '(?s)<nav class="site-pager site-pager--single".*?site-pager__link site-pager__link--previous" href="personal#personal-year-2024".*?<span>Back to</span><strong>&#8592;&nbsp;Personal timeline</strong>' -or $eventMarkup -match 'site-pager__link--next" href="personal"') { throw "Personal event pages must use the left-aligned previous-slot return link." }
-}
+# Pre-wedding is an album page too (21 Dec 2026): it opens on the book and ends with its own way back.
+if ($prewed -notmatch '<body class="page-personal page-event album-prewed">' -or $prewed -notmatch '<a class="onward" id="onward" href="personal#personal-year-2024">' -or $prewed -match 'site-pager|<header id="header">|section-intro--gallery') { throw "Pre-wedding must open on its book and end with its own way back to the Personal timeline." }
 # Site polish (7 Nov 2026): About, 404 and House open like the tab pages and journals; journals
 # share one phone gutter, the day-strip chip and eyebrow; Travel's headings match.
 if ([regex]::Matches($homeHtml, '<span class="page-opening-eyebrow">About me</span>').Count -ne 2 -or $homeHtml -notmatch '<h2 class="intro-swipe__title">Hi, I''m Nicholas\.</h2>' -or $homeHtml -match '<h2>About me</h2>') { throw "About must open with the teal eyebrow and serif title (head for phones, text column for desktop)." }
@@ -1724,8 +1739,8 @@ foreach ($bannerJournal in $expectedBannerTiers.Keys) {
 }
 # Keep the summit-framed phone sources and their original dimensions.
 if ($japan -notmatch '<source media="\(max-width: 736px\)" type="image/webp" srcset="images/travel/2025_japan/japan_banner_japan-phone-480\.webp 480w, [^"]*japan_banner_japan-phone-1600\.webp 1600w" sizes="100vw" width="1600" height="808" /><img class="journal-banner"') { throw "Japan's banner must keep its phone crop source." }
-if ($prewed -match '<style>' -or $house -match '<style>' -or $sharedCustomCss -notmatch '(?s)@font-face\s*\{\s*font-family:\s*Wedding;\s*src:\s*url\("\.\./fonts/josephsophia-wordmark\.woff2"\)' -or (Test-Path -LiteralPath (Join-Path $dist 'assets\fonts\josephsophia.otf'))) { throw "The pre-wedding wordmark must use the subset WOFF2 from shared CSS, not the 82 KB OTF or an inline style block." }
-Assert-FileSizeBudget 'assets\fonts\josephsophia-wordmark.woff2' 16
+# The Joseph Sophia wordmark retired with the old Pre-wedding page (21 Dec 2026): the book sets the names in Merriweather italic.
+if ($prewed -match '<style>' -or $house -match '<style>' -or $sharedCustomCss -match 'font-family:\s*Wedding' -or (Test-Path -LiteralPath (Join-Path $dist 'assets\fonts\josephsophia-wordmark.woff2')) -or (Test-Path -LiteralPath (Join-Path $dist 'assets\fonts\josephsophia.otf'))) { throw "The retired Pre-wedding wordmark font must not ship, and album pages take no inline style block." }
 if ($personalPageCss -notmatch '(?s)@media \(hover: none\).*?\.personal-timeline-event:not\(\.is-gallery-active\):not\(\[data-gallery-warm="true"\]\) \.personal-event-card__image--slideshow img:not\(:first-child\)\s*\{\s*display:\s*none') { throw "Touch galleries must keep later frames out of layout until their card activates." }
 if ($canvasJs -notmatch 'new IntersectionObserver' -or $canvasJs -notmatch 'canvasOnScreen && !canvasRunning') { throw "The homepage canvas must stop drawing once it leaves the viewport." }
 if ($journalProgressJs -notmatch "fill\.style\.transform = 'scaleX\('" -or $galleryCss -notmatch '(?s)\.read-progress__fill\s*\{[^}]*transform-origin:\s*left') { throw "Journal progress must animate a transform, not width." }

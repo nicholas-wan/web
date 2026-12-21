@@ -754,17 +754,6 @@ canvas#nokey {
     display: block;
   }
 }
-/* Pre-wedding wordmark: Joseph Sophia subset to the wordmark's letters and its
-   private-use swash glyphs (82 KB OTF to 12 KB WOFF2; source and command in
-   README.md, "Fonts"). block keeps fallback glyphs from flashing in place of
-   the private-use characters. Declared here instead of an inline <style> in
-   the page body; it downloads only on the page that renders it. */
-@font-face {
-  font-family: Wedding;
-  src: url("../fonts/josephsophia-wordmark.woff2") format("woff2");
-  font-display: block;
-}
-
 html,
 body {
   max-width: 100%;
@@ -12058,3 +12047,284 @@ body.album-residence #main .residence .end-links{border-top:1px solid var(--hair
  html:has(body.album-residence){background:#fff;color-scheme:light}
 }
 /* Route bundle: album-residence:end */
+
+/* Route bundle: album-prewed:start */
+/* Pre-wedding, the turning book (21 Dec 2026): an album page like House, loading only gallery.css and this bundle
+   (prewed.css). Its own bar, table, book, strip and footer; see docs/contracts/personal.md. */
+@font-face{font-family:AlbumSans;src:url("../fonts/figtree-500-ascii.woff2") format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:Caslon;src:url("../fonts/libre-caslon-400-latin.woff2") format("woff2");font-weight:400;font-display:swap}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-padding-top:72px}
+body{margin:0;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+img{display:block;max-width:100%}
+.ph{display:block;position:relative;background:var(--lq) center/cover no-repeat}
+.ph img{width:100%;height:auto;aspect-ratio:var(--r)}
+.names{font-weight:400;font-style:normal;margin:0;line-height:1.15;white-space:nowrap}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+@media screen{.preparing .ph img[loading=lazy],.ph.wait img{display:none}
+.preparing .ph:has(img[loading=lazy]),.ph.wait{aspect-ratio:var(--box,var(--r))}}
+/* Album chrome: name, the five sections and Contact, a Menu toggle on phones. */
+.bar{position:relative;display:flex;align-items:center;justify-content:space-between;gap:24px;height:64px;padding:0 var(--side);font:500 11.5px/1 AlbumSans,system-ui,sans-serif;letter-spacing:.16em;text-transform:uppercase;z-index:10}
+.bar .name{font-size:12.5px;letter-spacing:.2em;white-space:nowrap;padding:14px 0}
+.bar .sections{display:flex;gap:clamp(16px,2.2vw,30px)}
+.bar .sections a{padding:14px 0;opacity:.82}
+.bar .sections a:hover{opacity:1}
+.bar .sections a[aria-current]{opacity:1}
+.bar .menu-toggle{display:none;position:relative;width:44px;height:44px;margin-right:-11px;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+.bar .menu-toggle span{position:absolute;left:11px;right:11px;height:1.5px;background:currentColor;transition:transform .25s ease}
+.bar .menu-toggle span:first-child{top:17px}
+.bar .menu-toggle span:last-child{top:25px}
+.bar.open .menu-toggle span:first-child{transform:translateY(4px) rotate(45deg)}
+.bar.open .menu-toggle span:last-child{transform:translateY(-4px) rotate(-45deg)}
+/* The viewer: opaque, with controls that read on black (all three round-1 reviewers). */
+.lightbox{background:#0b0c0e!important}
+.lightbox button{border-color:#ffffff73!important;color:#fff!important}
+.lightbox button:disabled{opacity:.5!important}
+.way-back{display:flex;justify-content:space-between;gap:16px;padding:28px var(--side);font:500 12px/1.4 AlbumSans,system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase}
+.way-back a{padding:12px 0}
+.foot{display:flex;flex-wrap:wrap;gap:16px 40px;justify-content:space-between;align-items:baseline;padding:28px var(--side) 40px;font:500 12px/1.4 AlbumSans,system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase}
+.foot nav{display:flex;flex-wrap:wrap;gap:6px 22px}
+.foot a{padding:8px 0;opacity:.82}
+.foot .sig{font-size:12.5px;letter-spacing:.2em;opacity:1}
+@media (max-width:736px){
+ .bar{height:56px}
+ .bar .menu-toggle{display:block}
+ .bar .sections{display:none;position:absolute;left:0;right:0;top:100%;flex-direction:column;gap:0;padding:6px var(--side) 18px;font-size:13px}
+ .bar .sections a{padding:13px 0;border-top:1px solid var(--rule)}
+ .bar.open .sections{display:flex}
+ .bar .sections a[aria-current]{text-decoration:underline;text-underline-offset:6px;text-decoration-thickness:1px}
+ html.menu-open body::after{content:"";position:fixed;inset:0;z-index:9;background:#0000004d}
+ .foot nav{gap:4px 16px;letter-spacing:.08em}
+ .way-back{font-size:12px}
+ .foot{flex-direction:column;gap:10px}
+}
+
+:root{--table:#e7e3dc;--page:#fbfaf7;--ink:#2a2622;--muted:#5a5248;--rule:#2a26221f;--cloth:#26304a;--end:#d9ddd3;--edgec:#3a3733;--side:clamp(16px,3vw,48px);
+ --bar:64px;--sq:6px;--fe:8px;--edge:18px;--tail:7px;--w:min(100vw - 248px,(100vh - var(--bar) - 116px) * 1.5);--ratio:3/2;
+ --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.2 0 0 0 0 0.14 0 0 0 0 0.08 0 0 0 0.2 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");--tooth:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.3 0 0 0 0 0.22 0 0 0 0 0.1 0 0 0 0.05 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");--weave:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.7 1.1' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.2 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");--sh:32 26% 20%}
+html{background:var(--table)}
+body{background:none;color:var(--ink)}
+/* The table: the site's flat ground with a fine tooth (round 6: a vignette and a light took the bar off the site's
+   ground). It runs under the bar too, so there is no seam where the bar ends. */
+.table{position:relative;overflow:clip}
+.table::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:var(--grain)}
+.bar{background:none}
+/* The desk: the book centred in the screen under the bar, the strip of spreads beneath. */
+.desk{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:34px;min-height:calc(100vh - var(--bar));min-height:calc(100svh - var(--bar));padding:12px 0}
+/* --lo/--ro: the leaves at the left and right fore-edges; --lt/--rt: the same leaves along the tail. */
+.book{position:relative;isolation:isolate;width:var(--w);aspect-ratio:var(--ratio);--done:0;
+ --lo:calc(var(--done) * var(--edge) + 1px);--ro:calc((1 - var(--done)) * var(--edge) + 1px);
+ --lt:calc(var(--done) * var(--tail) + 1px);--rt:calc((1 - var(--done)) * var(--tail) + 1px)}
+
+/* The boards: they show past the page block (the binder's "squares"), more below than above, as a book on a table
+   seen from just in front. Two boards meet at a spine. (Round 8: a dip in the outline at the spine was tried; at
+   6px it read as a pale tab cut out of the cloth.) */
+.case,.case-sh{position:absolute;z-index:-2;top:calc(-1 * var(--sq));bottom:calc(-1 * (var(--tail) + 1px + var(--sq)));
+ left:calc(-1 * (var(--lo) + var(--fe)));right:calc(-1 * (var(--ro) + var(--fe)));border-radius:3px}
+.case-sh{box-shadow:0 1px 1px hsl(var(--sh)/.2),0 2px 3px hsl(var(--sh)/.16),0 4px 7px -1px hsl(var(--sh)/.14),0 9px 14px -4px hsl(var(--sh)/.16),0 18px 26px -12px hsl(var(--sh)/.24)}
+.case{background:var(--weave),var(--cloth);
+ box-shadow:inset 0 1px 0 #ffffff1c,inset 0 -1.5px 0 #0000004d,inset 1px 0 0 #ffffff12,inset -1px 0 0 #00000033}
+/* The spine between the boards, seen in the squares at head and tail: a joint either side (a dark groove with a lit
+   edge) and the rounded spine a shade darker between them. */
+.spine{position:absolute;z-index:-2;left:calc(50% - 15px);width:30px;top:calc(-1 * var(--sq));bottom:calc(-1 * (var(--tail) + 1px + var(--sq)));
+ background:linear-gradient(90deg,#00000059 0 1px,#ffffff1f 1px 2px,#00000014 2px,#0000001f 50%,#00000014 calc(100% - 2px),#ffffff1f calc(100% - 2px) calc(100% - 1px),#00000059 calc(100% - 1px))}
+
+
+/* The page block: the leaves still to come on the right, those read on the left, seen at the fore-edge and along
+   the tail. At the start the left side is one leaf thick, so the spread steps down at the spine. */
+/* Under the pages (z -1), over the boards (z -2). */
+.book::before,.book::after{content:"";position:absolute;z-index:-1;top:0;pointer-events:none}
+.book::before{left:calc(-1 * var(--lo));right:50%;bottom:calc(-1 * var(--lt));border-radius:2px 0 0 2px;
+ background:linear-gradient(270deg,#ffffff8c 0 1px,#0000 1px) 0 0/var(--lo) 100% no-repeat,linear-gradient(90deg,#00000040,#0000 75%) 0 0/var(--lo) 100% no-repeat,repeating-linear-gradient(90deg,#ebe7de 0 1px,#2d2b28 1px 2px) 0 0/var(--lo) 100% no-repeat,
+  linear-gradient(#ffffff8c 0 1px,#ffffff1f 1px) 100% 100%/calc(100% - var(--lo)) var(--lt) no-repeat,repeating-linear-gradient(180deg,#ebe7de 0 1px,#2d2b28 1px 2px) 100% 100%/calc(100% - var(--lo)) var(--lt) no-repeat,var(--edgec);
+ box-shadow:-1px 0px 0 rgb(0 0 0 / calc(.08 + var(--done) * .27)),-3px 1px 4px -1px rgb(0 0 0 / calc(.06 + var(--done) * .22))}
+.book::after{left:50%;right:calc(-1 * var(--ro));bottom:calc(-1 * var(--rt));border-radius:0 2px 2px 0;
+ background:linear-gradient(90deg,#ffffff8c 0 1px,#0000 1px) 100% 0/var(--ro) 100% no-repeat,linear-gradient(270deg,#00000040,#0000 75%) 100% 0/var(--ro) 100% no-repeat,repeating-linear-gradient(90deg,#ebe7de 0 1px,#2d2b28 1px 2px) 100% 0/var(--ro) 100% no-repeat,
+  linear-gradient(#ffffff8c 0 1px,#ffffff1f 1px) 0 100%/calc(100% - var(--ro)) var(--rt) no-repeat,repeating-linear-gradient(180deg,#ebe7de 0 1px,#2d2b28 1px 2px) 0 100%/calc(100% - var(--ro)) var(--rt) no-repeat,var(--edgec);
+ box-shadow:1px 0px 0 rgb(0 0 0 / calc(.08 + (1 - var(--done)) * .27)),3px 1px 4px -1px rgb(0 0 0 / calc(.06 + (1 - var(--done)) * .22))}
+
+.stage{position:absolute;inset:0;box-shadow:0 0 0 .5px #00000026,0 1px 3px #0000004d;user-select:none;-webkit-user-select:none}
+.store,.view{position:absolute;inset:0}
+.view[hidden]{display:none}
+.pg{position:absolute;top:0;bottom:0;overflow:hidden;background:var(--tooth),var(--page)}
+.pg.full{left:0;width:100%}
+.pg.l{left:0;width:50%}
+.pg.r{left:50%;width:50%}
+.book .ph{position:absolute;inset:0;background-position:var(--pos,50% 50%)}
+.book .ph img{width:100%;height:100%;aspect-ratio:auto;object-fit:cover;object-position:var(--pos,50% 50%);cursor:zoom-in;-webkit-user-drag:none}
+/* The outer edge of each page turns it (as in a printed book's corner); the cursor says so. */
+.stage.edge-r,.stage.edge-r img{cursor:e-resize}.stage.edge-l,.stage.edge-l img{cursor:w-resize}
+.stage.dragging,.stage.dragging img{cursor:grabbing}
+.pg.stack .ph{bottom:auto;height:calc(50% - 2px)}
+.pg.stack .ph + .ph{top:auto;bottom:0}
+/* Two landscapes facing, each inset on its own page with the same margins (the old F's pairs). */
+.pg.mat .ph{inset:auto;left:4%;right:4%;top:50%;aspect-ratio:3/2;transform:translateY(-50%)}
+/* The fold between two facing pages: a lay-flat album's spread is one print creased at the centre, "an almost
+   invisible crease" (round 9 real-album review; the round-8 5% valley was a sewn paper book's, from StPageFlip). */
+.view::after{content:"";position:absolute;top:0;bottom:0;left:calc(50% - 1px);width:2px;pointer-events:none;
+ background:linear-gradient(90deg,#00000014 0 1px,#ffffff1f 1px 2px)}
+/* Lay-flat: a photo across both pages shows no crease at rest (round 5: a drawn spine read as damage); the fold shows only while turning. */
+.view.wide::after,.view.opening::after{content:none}
+.view.single::after{content:none}
+/* The closing spread: cream meets the sage endpaper, so the fold is only a soft shade (round 7: the highlight drew a hard line). */
+.view.closing::after{left:calc(50% - 2.6%);width:5.2%;background:linear-gradient(90deg,#0000,#0000000a 40%,#00000017 50%,#0000000a 60%,#0000)}
+/* The title spread: the names over the dark grass, left of the couple, as in A. */
+.title,.colophon,.onward{display:none}
+.view .title{display:block;position:absolute;left:6%;bottom:9%;z-index:2;color:#fff;font-size:clamp(34px,min(3.8vw,6vh),60px);pointer-events:none}
+.view .title::before{content:"";position:absolute;inset:-45% -22% -40% -30%;z-index:-1;background:radial-gradient(closest-side,#0000004d,#0000)}
+.title .date{font:500 12px/1 AlbumSans,system-ui,sans-serif;letter-spacing:.26em;text-transform:uppercase;margin:0 0 8px;text-shadow:0 1px 12px #0006}
+.title .names{font-size:1em;text-shadow:0 2px 24px #0005}
+/* The last spread: a colophon page (the names and the date) facing the endpaper, which carries the way back. */
+.pg.endpaper{background:var(--tooth),var(--end)}
+.view .colophon{display:flex;position:absolute;inset:0;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;color:var(--ink)}
+.colophon .names{font-size:clamp(26px,min(2.7vw,4.4vh),42px);opacity:.92}
+.colophon .date{font:500 11px/1 AlbumSans,system-ui,sans-serif;letter-spacing:.26em;text-transform:uppercase;margin:0;color:var(--muted)}
+.view .onward{display:block;position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);padding:16px 0;text-align:center;font:500 12px/1.4 AlbumSans,system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#4c5346}
+.view .onward:hover{color:var(--ink)}
+/* Keyboard focus is drawn inside the photo. */
+.book .ph img:focus-visible{outline:none}
+.book .ph:has(> img:focus-visible)::after{content:"";position:absolute;inset:8px;border:3px solid #fff;box-shadow:0 0 0 2px #000000b3,inset 0 0 0 1px #00000073;pointer-events:none}
+/* Turning: a flat layer with the pages that lie still (the half that stays and the half underneath), and above it a
+   3D layer of leaves, each carrying one page on its front and the next on its back. A jump turns several leaves,
+   one after another. */
+/* The eye: on the turning layer itself (round 8: set on the book, it never reached the leaves through the stage, so
+   every turn was drawn flat, a squash rather than a page lifting). */
+.turning{position:absolute;inset:0;z-index:3;transform-style:preserve-3d;perspective:calc(var(--w) * 3);pointer-events:none}
+.turning.flat{z-index:2;transform-style:flat}
+.half,.face,.under{position:absolute;top:0;bottom:0;width:50%;overflow:hidden}
+.under{left:0;width:100%}
+.half.l{left:0}.half.r{left:50%}
+.half > .view,.face > .view{width:200%;right:auto}
+.half.r > .view,.face.r > .view{left:-100%}
+.leaf{position:absolute;top:0;bottom:0;width:50%;transform-style:preserve-3d}
+.leaf.fwd{left:50%;transform-origin:0 50%}
+.leaf.bwd{left:0;transform-origin:100% 50%}
+/* The leaf's own edge (round 9: album leaves are 1-3 mm boards): a strip square to the leaf at its free edge, seen
+   only as the leaf stands upright. The faces carry no translateZ (the round-8 LCP trap). */
+.leaf::after{content:"";position:absolute;top:0;bottom:0;width:3px;pointer-events:none;background:linear-gradient(90deg,#ebe7de 0 .5px,#2d2b28 .5px calc(100% - .5px),#ebe7de calc(100% - .5px));transform:rotateY(90deg)}
+.leaf.fwd::after{left:calc(100% - 1.5px)}
+.leaf.bwd::after{left:-1.5px}
+.face{left:0;width:100%;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:var(--page)}
+.face.b{transform:rotateY(180deg)}
+/* Light (round 10, real albums stepped frame by frame): a leaf is a flat board, so it darkens evenly as it tilts,
+   not in a band from the spine (that is how curled paper shades); under it, the page darkens only at the hinge,
+   around upright (the cast). Only opacity and transform move. */
+.shade,.cast{position:absolute;top:0;bottom:0;opacity:0;pointer-events:none}
+.shade{left:0;right:0;background:#000}
+.cast{width:100%}
+.half.r .cast,.under .cast{left:0;transform-origin:0 50%;background:linear-gradient(90deg,#00000052 0,#0000001f 30%,#0000 60%)}
+.half.l .cast{right:0;transform-origin:100% 50%;background:linear-gradient(270deg,#00000052 0,#0000001f 30%,#0000 60%)}
+/* The turn buttons sit on the table beside the book. */
+.turn{position:absolute;top:50%;width:48px;height:48px;margin-top:-24px;display:grid;place-items:center;padding:0;border:1px solid #2a262233;border-radius:50%;background:#fbfaf7b3;color:var(--ink);cursor:pointer;transition:opacity .2s,background-color .2s}
+.turn svg{width:22px;height:22px}
+.turn.prev svg{transform:scaleX(-1)}
+.turn.prev{right:calc(100% + 56px)}
+.turn.next{left:calc(100% + 56px)}
+.turn:hover{background:#fff}
+.turn:disabled{opacity:0;pointer-events:none}
+/* The strip: every spread in small, in order, as a printer's flat plan, set clear of the book's shadow. The open one
+   is underlined; a wider gap falls between the reservoir and the city. Click one to go there, or press and drag along
+   the strip to leaf through. */
+.rail{display:flex;align-items:center;justify-content:center;width:var(--w)}
+.strip{position:relative;display:flex;align-items:center;justify-content:center;gap:5px;width:100%;padding:0 4px 7px;touch-action:pan-y}
+.strip button{position:relative;flex:0 1 45px;min-width:0;aspect-ratio:var(--ratio);padding:0;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.stage,.turn{-webkit-tap-highlight-color:transparent}
+.strip button[aria-current]::after{content:"";position:absolute;left:0;right:0;bottom:-6px;height:2px;border-radius:1px;background:var(--ink)}
+.strip .city{margin-left:12px}
+.mv{position:absolute;inset:0;overflow:hidden;background:var(--page);box-shadow:0 0 0 .5px hsl(var(--sh)/.28)}
+.mv i{position:absolute;inset:0;background:var(--lq) var(--pos,50% 50%)/cover no-repeat}
+.strip.live .mv i{background-image:var(--t),var(--lq)}
+.k-pair i,.k-ps i{right:auto;width:50%}
+.k-pair i + i,.k-ps i + i{left:50%}
+.k-mat i{right:auto;left:2%;width:46%;top:27%;bottom:27%}
+.k-mat i + i{left:52%}
+.k-ps i + i{bottom:50%}
+.k-ps i + i + i{top:50%;bottom:0}
+.k-s2 i{top:3.7%;bottom:auto;height:44.44%}
+.k-s2 i + i{top:51.85%}
+/* The closing spread in small: the names as a short line of ink, facing the endpaper (round 7: a blank tile read as
+   a photo that failed to load). */
+.k-end{background:linear-gradient(90deg,var(--page) 50%,var(--end) 50%)}
+.k-end::after{content:"";position:absolute;left:15%;width:20%;top:calc(50% - 1px);height:2px;background:var(--ink);opacity:.5}
+.on-phone.k-end{background:var(--page)}
+.on-phone.k-end::after{left:28%;width:44%}
+.way-back{border-top:1px solid var(--rule)}
+.foot{border-top:1px solid var(--rule);color:var(--muted)}
+@media (max-width:736px){:root{--bar:56px}.bar.open,.bar.open .sections{background:var(--table)}}
+/* One page at a time on phones and on any portrait screen (tablets held upright). */
+@media (max-width:736px),(max-aspect-ratio:4/5){
+ :root{--ratio:2/3}
+ .view::after{content:none}
+ /* Two landscapes stacked full width with three equal paper bands. */
+ .pg.s2 .ph{bottom:auto;top:3.7%;height:44.44%}
+ .pg.s2 .ph + .ph{top:51.85%}
+ /* The title page: the 4:5 cover crop, then the date and names in ink on the page. */
+ /* A whole-pixel height (round 9): at 83.33% the cover photo drew 429.98px, rounded to 429 on the page but to 430 in
+    the copy the arrival hint lifts, so the browser logged the hint as the page's largest paint (phone LCP 1.47 s). */
+ .pg.titled .ph{bottom:auto;height:83.33%;height:round(down,83.33%,1px)}
+ .view .title{left:0;right:0;bottom:0;height:16.67%;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--ink);font-size:min(36px,9.4vw);text-align:center}
+ .view .title::before{content:none}
+ .title .date,.title .names{text-shadow:none}
+ .title .date{margin-bottom:6px;font-size:12px}
+ .colophon .names{font-size:min(34px,8.8vw)}
+ .colophon .date{font-size:12px}
+ .view .onward{top:auto;bottom:7%;transform:none;color:var(--muted)}
+ /* The strip: thumbnails 36px wide (round 8: 17 in one row were 19px, a texture rather than a control), a row that
+    scrolls under the finger and keeps the open page in view. */
+ .rail{width:var(--w);padding:0}
+ .strip{gap:3px;padding:0 0 8px;justify-content:flex-start;overflow-x:auto;touch-action:pan-x;scrollbar-width:none;overscroll-behavior-x:contain}
+ .strip::-webkit-scrollbar{display:none}
+ .strip button{flex:0 0 36px;aspect-ratio:2/3}
+ .strip .city{margin-left:9px}
+ .strip button[aria-current]::after{bottom:-6px}
+ /* The turn buttons give way to the page itself and the strip; they show only when reached with the keyboard. */
+ .turn{top:calc(100% + var(--edge) + 20px);width:40px;height:40px;margin:0;opacity:0;pointer-events:none}
+ .turn.prev{right:auto;left:-8px}
+ .turn.next{left:auto;right:-8px}
+ .turn:focus-visible{opacity:1;pointer-events:auto}
+ .turn:disabled{opacity:0}
+
+ :root{--sq:3px;--fe:4px;--edge:8px;--tail:3px;--bind:6px;
+  --w:min(100vw - 2 * var(--side) - 14px,(100vh - var(--bar) - 108px) / 1.5)}
+ @supports (height:100svh){:root{--w:min(100vw - 2 * var(--side) - 14px,(100svh - var(--bar) - 108px) / 1.5)}}
+ .desk{gap:calc(18px + var(--tail));padding:14px 0}
+ /* The leaf is the page's width: the eye at about six leaf-widths, as on the laptop. */
+ .turning{perspective:calc(var(--w) * 6)}
+ .rail{padding:0 46px}
+ .turn{top:calc(100% + 18px + var(--tail) + 7px);opacity:1;pointer-events:auto}
+ .turn.prev{left:-6px}.turn.next{right:-6px}
+ .turn:disabled{opacity:.3}
+ .book::before{display:none}
+ .book::after{left:0}
+ .case,.case-sh{top:calc(-1 * var(--sq));bottom:calc(-1 * (var(--rt) + var(--sq)));left:calc(-1 * var(--bind));right:calc(-1 * (var(--ro) + var(--fe)));border-radius:3px}
+ .case{clip-path:none}
+ /* The joint along the spine: a groove with a lit edge where the board meets the page. */
+ .spine{left:calc(-1 * var(--bind));width:var(--bind);top:calc(-1 * var(--sq));bottom:calc(-1 * (var(--rt) + var(--sq)));
+  background:linear-gradient(90deg,#0000 0 calc(100% - 2px),#00000059 calc(100% - 2px) calc(100% - 1px),#ffffff1f calc(100% - 1px))}
+ .leaf{width:100%}
+ .leaf.fwd,.leaf.bwd{left:0;transform-origin:0 50%}
+ .face > .view{width:100%;left:0}
+ .face.b{background:var(--tooth),#f1ede6}
+ .leaf::after{width:2px}
+ .leaf.fwd::after,.leaf.bwd::after{left:calc(100% - 1px)}
+
+}
+@media print{
+ html{scroll-snap-type:none}
+ .table{overflow:visible}.table::before{display:none}
+ .desk{display:block;min-height:0;padding:0}
+ .book{width:auto;aspect-ratio:auto}
+ .book::before,.book::after,.rail,.turn,.turning,.case,.case-sh,.spine,.closing,.dim,.snap{display:none!important}
+ .stage{position:static;box-shadow:none}
+ .stage > .view{opacity:1!important;visibility:visible!important}
+ .store,.view,.view[hidden],.stage > .view,.pg{position:static;display:block!important;width:auto;height:auto;margin:0;background:none;box-shadow:none}
+ .view::after{content:none!important}
+ .book .ph,.pg.mat .ph{position:relative;inset:auto;transform:none;height:auto;margin:0 0 12px;break-inside:avoid}
+ .book .ph img{height:auto;aspect-ratio:var(--r);object-fit:contain}
+ .title,.view .title{display:block;position:static;color:var(--ink)}
+}
+.ph[data-stem="0021"]{--pos:50% 30%}.ph[data-stem="0037"]{--pos:50% 30%}.ph[data-stem="0073"]{--pos:50% 30%}.ph[data-stem="0075"]{--pos:50% 25%}.ph[data-stem="0100"]{--pos:50% 35%}.ph[data-stem="0139"]{--pos:50% 30%}@font-face{font-family:MerriI;src:url("../fonts/merriweather-300-italic-latin.woff2") format("woff2");font-weight:300;font-style:italic;font-display:swap}.names{font-family:MerriI,Georgia,serif;font-style:italic;font-weight:300}.view .title{font-size:clamp(27px,min(2.9vw,4.6vh),46px)}.colophon .names{font-size:clamp(26px,min(2.5vw,4vh),38px)}@media (max-width:736px),(max-aspect-ratio:4/5){.view .title{font-size:min(27px,6.9vw)}.colophon .names{font-size:min(29px,7.4vw)}}
+.way-back svg{width:.95em;height:.95em;margin-left:.45em;vertical-align:-.12em}
+/* Route bundle: album-prewed:end */

@@ -844,51 +844,50 @@ test('clicking into Travel from another page keeps the page alive and renders th
   expect(await page.evaluate(() => document.readyState)).toBe('complete');
 });
 
-// House and Pre-wedding are linked from the Personal timeline but had no spec (26 Nov 2026).
-for (const slug of ['prewed']) {
-  test(`${slug} opens on phones under the dark strip, its photos load, and the way back is first`, async ({ page }) => {
-    const errors = [];
+// Pre-wedding is the turning book (21 Dec 2026): an album page with its own bar, one cover file per screen,
+// a page turn by key, the viewer on a photo, the strip and its own way back to the Personal timeline.
+for (const [name, viewport] of [['phone', { width: 390, height: 844 }], ['laptop', { width: 1440, height: 900 }]]) {
+  test(`prewed opens on its book with its own menu on a ${name}`, async ({ page, browserName }) => {
+    const errors = [], covers = new Set();
     page.on('pageerror', error => errors.push(error.message));
-    page.on('response', response => { if (response.status() >= 400) errors.push(response.status() + ' ' + response.url()); });
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/' + slug);
-    const bar = page.locator('.mobile-context-bar');
-    await expect(bar).toBeVisible();
-    const back = bar.locator('.mobile-context-bar__back');
-    await expect(back).toHaveAttribute('href', 'personal#personal-year-2024');
-    const layout = await page.evaluate(() => {
-      const bar = document.querySelector('.mobile-context-bar');
-      const toggle = bar.querySelector('#navPanelToggle');
-      const back = bar.querySelector('.mobile-context-bar__back');
-      const tile = document.querySelector('#main .masonry .brick');
-      return {
-        background: getComputedStyle(bar).backgroundColor,
-        menuFirst: toggle && toggle.getBoundingClientRect().right <= back.getBoundingClientRect().left,
-        gutter: Math.round(tile.getBoundingClientRect().left),
-        right: Math.round(innerWidth - tile.getBoundingClientRect().right)
-      };
+    page.on('response', response => {
+      if (response.status() >= 400) errors.push(response.status() + ' ' + response.url());
+      if (/prewed\/0053-/.test(response.url())) covers.add(response.url());
     });
-    expect(layout.background).toBe('rgba(25, 30, 35, 0.98)');
-    expect(layout.menuFirst).toBe(true);
-    expect(layout).toMatchObject({ gutter: 16, right: 16 });
-    const photos = page.locator('#main .masonry img');
-    for (const index of [0, 1]) {
-      await expect.poll(() => photos.nth(index).evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+    await page.setViewportSize(viewport);
+    await page.goto('/prewed');
+    const at = () => page.evaluate(() => [...document.querySelectorAll('#stage > .view')].findIndex(view => !view.hidden));
+    const cover = page.locator('.cover-photo img');
+    await expect.poll(() => cover.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+    expect(covers.size).toBe(1);
+    // WebKit on Windows has no AVIF: it takes the WebP or JPEG cover from the img, uncropped on phones.
+    expect([...covers][0]).toMatch(browserName === 'webkit' ? /0053-min(?:-\d+)?\.(?:webp|jpg)$/ : name === 'phone' ? /0053-crop45-\d+\.avif$/ : /0053-\d+\.avif$/);
+    await expect(page.locator('h1')).toHaveText('Nicholas & Yingxian');
+    const work = page.locator('#sections a[href="work"]');
+    if (name === 'phone') {
+      const toggle = page.locator('#bar .menu-toggle');
+      await toggle.click();
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      await expect(work).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    } else {
+      await expect(work).toBeVisible();
     }
-    const later = photos.nth(5), frame = later.locator('..');
-    await expect(frame).toHaveClass(/awaiting-photo/);
-    expect(await later.evaluate(img => img.naturalWidth)).toBe(0);
-    const height = await frame.evaluate(el => el.offsetHeight);
-    expect(height).toBeGreaterThan(100);
-    await frame.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
-    await expect.poll(() => later.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
-    expect(await frame.evaluate(el => el.offsetHeight)).toBe(height);
-    await frame.click();
+    expect(await at()).toBe(0);
+    await page.locator('.turn.next').click();
+    await expect.poll(at).toBe(1);
+    const photo = page.locator('#stage > .view:not([hidden]) .ph img').first();
+    await expect.poll(() => photo.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+    await photo.click();
     const viewer = page.getByRole('dialog', { name: 'Media viewer' });
     await expect(viewer).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(viewer).toBeHidden();
-    await back.click();
+    const thumbs = page.locator('#strip > *');
+    await thumbs.last().click();
+    await expect.poll(at).toBe(await page.locator('#stage > .view').count() - 1);
+    await page.locator('#onward').click();
     await expect(page).toHaveURL(/\/personal#personal-year-2024$/);
     expect(errors).toEqual([]);
   });
