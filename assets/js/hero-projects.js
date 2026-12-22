@@ -368,6 +368,7 @@ window.heroPictures.projects = function (HERO) {
       }
       if (!down) return;
       if (s.away) {
+        full.resume?.();
         if (!s.audio) s.audio = sound();
         s.audio.mute(s.silent);
         if (s.waiting && s.game?.shot) s.audio.hit('racket');

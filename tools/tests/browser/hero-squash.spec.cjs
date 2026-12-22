@@ -1,5 +1,5 @@
 // Desktop squash is loaded on demand. Touch and reduced motion use the plain serve.
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures.cjs');
 
 test.use({ reducedMotion: 'no-preference', viewport: { width: 1440, height: 900 } });
 
@@ -52,6 +52,38 @@ test('the squash link reveals Play without fetching the match', async ({ page })
   await play.click();
   await expect(page.getByRole('dialog').locator('canvas')).toBeFocused();
   expect(downloads).toHaveLength(1);
+});
+
+test('the hidden homepage and paused match stop drawing and resume on demand', async ({ page }) => {
+  await page.addInitScript(() => {
+    const clear = CanvasRenderingContext2D.prototype.clearRect;
+    window.paints = { background: 0, court: 0 };
+    CanvasRenderingContext2D.prototype.clearRect = function (...args) {
+      if (this.canvas.id === 'nokey') window.paints.background++;
+      if (this.canvas.closest('dialog.court-focus')) window.paints.court++;
+      return clear.apply(this, args);
+    };
+  });
+  await page.goto('/index#squash');
+  await page.getByRole('button', { name: 'Play game' }).click();
+  const dialog = page.getByRole('dialog'), tag = dialog.locator('.is-playing');
+  await expect(tag).toHaveAttribute('data-call', /Press J/);
+  const count = () => page.evaluate(() => window.paints);
+  const before = await count();
+  await page.keyboard.press('j');
+  await expect(tag).toHaveAttribute('data-call', 'You · Drive');
+  await page.keyboard.press('Tab');
+  await expect(tag).toHaveAttribute('data-call', /Paused/);
+  const paused = await count();
+  expect(paused.background).toBe(before.background);
+  expect(paused.court).toBeGreaterThan(before.court);
+  await page.waitForTimeout(250);
+  expect(await count()).toEqual(paused);
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('w');
+  await expect.poll(async () => (await count()).court).toBeGreaterThan(paused.court);
+  await page.keyboard.press('Escape');
+  await expect.poll(async () => (await count()).background).toBeGreaterThan(paused.background);
 });
 
 test('the path over the back corner to Play game stays clickable', async ({ page }) => {

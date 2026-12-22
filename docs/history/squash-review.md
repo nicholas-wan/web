@@ -4,7 +4,25 @@
 
 [Open Play game in Chrome](http://localhost:4682/index#squash). The paired replays use the local review server on port 4682. Hover the lower-right amber point on a normal homepage visit or use the direct link and choose **Play game**.
 
-## Follow-up after 28be1729
+## Loading and idle work
+
+[Compare the reveal](http://localhost:4682/compare#speedup). Both previews start together. The control fades in as the desktop court forms. Clicking Play game is still the only way to fetch the game script.
+
+Five fresh, isolated desktop Chrome contexts per revision at 1440 × 900. Three used the localhost connection. Two used simulated 80 ms latency and 8 Mbit/s download. These are local measurements. Production caching and network conditions can change the times.
+
+| Check | Before | After |
+| --- | --- | --- |
+| Median from initiating hover to Play appearing, all five | 1,277 ms | 762 ms |
+| Click to first court draw, three local runs | 56–57 ms | 54–59 ms |
+| Click to first court draw, two slower connections | 161–179 ms | 164–184 ms |
+| Game script requests before click, then after click | 0, then 1 | 0, then 1 |
+| Waiting pose redraws in 780 ms | 47–48 | 9 |
+| Hidden homepage redraws during 900 ms of play | 55 | 0 |
+| Combined redraws in 600 ms paused | 72–74 | 0 |
+
+The bottlenecks were the wait for the control and the work behind the dialog. Download times were similar. The first cold run still took 1.43 s to reveal Play. The remaining four took 0.74–0.81 s. First court draw excludes the 340 ms zoom. The game script is 30,596 bytes before compression, within 124 bytes of its budget. Keep it on demand. Tab to pause, resume with a game key after returning focus, and Escape to restore the homepage. The browser test counts actual canvas clears.
+
+## Follow-up after d57ca67b
 
 | Replay | What to inspect |
 | --- | --- |
@@ -74,7 +92,7 @@ The drawing uses thin strokes for legibility, so pixel stroke widths vary from a
 ## Verification and handoff
 
 1. Run `powershell.exe -NoProfile -File tools/site.ps1 check` on Windows. The clean verification covered 18 generated pages. Keep the existing budgets. The game is near its 30 KiB limit and the common hero script is near 60 KiB.
-2. From `tools/tests/browser`, run `npm run test:unit`. The local equivalent passed 54 tests. Start a server serving the built site, then run the desktop cases in `hero-squash.spec.cjs` and `hero-finds.spec.cjs`. The desktop suite covers 16 Chrome checks, including the direct link, slow load, back corner, keyboard rows and actual front-wall pixels at three window sizes. The final review is desktop only. Touch retains the illustration and link.
+2. From `tools/tests/browser`, run `npm run test:unit`. The local equivalent passed 54 tests. Start a server serving the built site, then run the desktop cases in `hero-squash.spec.cjs` and `hero-finds.spec.cjs`. The desktop hero and squash suites cover 16 Chrome checks, including the direct link, slow load, back corner, keyboard rows and actual front-wall pixels at three window sizes. The final review is desktop only. Touch retains the illustration and link.
 3. In Chrome Network, hover the court, tab to the button, then activate it. Check for one request for `hero-projects.js` only at activation. Re-enter without another request. Force a failed download and verify Retry game. The original dark cover was reproducible. Four solid black circles were not independently reproduced.
 4. Test all ten shot and side combinations with direction selected both before and after the shot. Before the latest direction changes, 20 opening-return trials at 1440 × 900 put the predicted bounce within four screen pixels of the unreturned trajectory. Treat this as an opening-feed check. A moving or stretched receiver can change the forecast.
 5. Try the speaker at rest, during a rally, while paused and after re-entry. In desktop Chrome a tab-local Web Audio analyser confirmed racket, wall, floor, glass and tin output, silence on mute and pause, and context closure on exit. The sounds are synthesized. No device volume changes are required.

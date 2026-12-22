@@ -303,9 +303,14 @@
     canvas.setAttribute('aria-label', 'Squash court. Choose a shot to play. Escape exits.');
     canvas.setAttribute('aria-describedby', help.id);
     intro.append(d);
-    full = { s, d, keys: new Set(), start: performance.now() };
+    // Restore the shot clock from the input event, excluding time spent paused.
+    full = { s, d, keys: new Set(), start: performance.now(), resume() {
+      if (s.game) s.game.t = performance.now();
+      wake();
+    } };
     d.append(canvas, s.tag, help);
     d.showModal();
+    net?.cover(true);
     // The game reads its difficulty once, before the first serve.
     const levels = document.createElement('div'), hint = document.createElement('div');
     levels.className = 'court-level';
@@ -369,6 +374,7 @@
       s.status.textContent = '';
       help.innerHTML = scene.help;
       canvas.focus({ preventScroll: true });
+      wake();
     }
     again.onclick = startGame;
     startGame();
@@ -376,7 +382,6 @@
     d.oncancel = e => { e.preventDefault(); exitCourt(); };
     scene.keyboard(full, canvas);
     canvas.onblur = pauseCourt;
-    wake();
   }
   function sizeCourt() {
     const { s, d } = full, w = d.clientWidth, h = d.clientHeight;
@@ -386,6 +391,7 @@
     full.scale = Math.max(35, Math.min(Math.max(w * .54, w - 426) / 2.1, (h - 154) / 1.8, 570)) / s.r;
     canvas.width = w * DPR;
     canvas.height = h * DPR;
+    wake();
   }
 
   function pauseCourt() {
@@ -425,6 +431,7 @@
     drawing.after(canvas);
     s.link.after(s.tag);
     d.remove();
+    net?.cover(false);
     canvas.width = W * DPR;
     canvas.height = H * DPR;
     s.link.style.cursor = '';
@@ -535,13 +542,15 @@
       const on = s === focus, was = s.k;
       if (still) s.k = +on;
       else {
-        const to = on ? (was || hasRoom(s) ? 1 / 1400 : 0) : -1 / (focus ? 420 : 800);
+        const duration = s.play ? 900 : 1400;
+        const to = on ? (was || hasRoom(s) ? 1 / duration : 0) : -1 / (focus ? 420 : 800);
         s.v += (to - s.v) * (1 - Math.exp(-dt / 110));
         s.k = clamp(s.k + s.v * dt);
         if (!s.k || s.k === 1) s.v = 0;
       }
-      // The caption arrives once the shape can be read.
-      if (on && s.k > (s.id === 'personal' || s.id === 'projects' ? 0.72 : 0.64)) s.tag.classList.add('is-on');
+      // Fade Play in during the fold so it is ready when the court settles.
+      const reveal = s.play ? .55 : s.id === 'personal' || s.id === 'projects' ? .72 : .64;
+      if (on && s.k > reveal) s.tag.classList.add('is-on');
       if (on && was === 0) s.t0 = now;
     });
   }
@@ -1179,7 +1188,7 @@
 
   /* ---------- running ---------- */
 
-  let raf = 0, last = 0, drawnAt = 0, onScreen = true, stale = true;
+  let raf = 0, rest = 0, last = 0, drawnAt = 0, onScreen = true, stale = true;
   function tick(t) {
     raf = 0;
     if ((!full && !onScreen) || document.hidden) { last = 0; return; }
@@ -1187,7 +1196,11 @@
     last = t;
     if (full) {
       drawCourt(t);
-      raf = requestAnimationFrame(tick);
+      // Keep the zoom and rallies at display speed. The pre-serve breathing
+      // needs only occasional frames. Paused and finished games can sleep.
+      const { s, start } = full;
+      if (t - start < 340 || (!s.away && !s.game?.over)) raf = requestAnimationFrame(tick);
+      else if (s.waiting) rest = setTimeout(wake, 80);
       return;
     }
     step(dt, t);
@@ -1200,6 +1213,7 @@
     if (!still) raf = requestAnimationFrame(tick);
   }
   function wake() {
+    if (rest) { clearTimeout(rest); rest = 0; }
     stale = true;
     if (!raf && base.length) raf = requestAnimationFrame(tick);
   }

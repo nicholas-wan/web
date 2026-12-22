@@ -220,6 +220,8 @@ Each page's contracts live in its own file under `docs/contracts/` (moved word f
 
 ### Homepage squash
 
+**Desktop performance, 23 Dec 2026.** The Play game control used to wait for most of a 1.4-second animation. The [matched reveal](http://localhost:4682/compare#speed) shows it fading in during the shorter fold. To check loading in Chrome, start on the homepage with cache disabled, hover the court and look for `hero-projects.js` in Network. Expect zero requests until activation and one across two launches in that tab. Check the Performance panel during a rally, after Tab and after Escape. The underlying canvas stops under the dialog. The waiting pose draws occasionally, active rallies run at display speed and a paused match stops drawing. The homepage resumes when you exit.
+
 **23 Dec 2026.** Open [the desktop squash preview](http://localhost:4682/index#squash) and click **Play game**, or hover the lower-right point on the homepage. The preview draws nine lines and a serve. Clicking the court focuses Play game. Only that button downloads the match. A failed request offers a retry. Only the separate SquashBot link opens Projects. Touch and reduced motion keep the plain court.
 
 The [Play button replay](http://localhost:4682/launch) shows the former dead area. Cross the back-left corner slowly, pause, then click the taller button. Moving away or resizing during a slow download should still open the game. Use [the control comparison](http://localhost:4682/compare#controls) to check the space above the front wall and compare the two sets of keys with a keyboard.
