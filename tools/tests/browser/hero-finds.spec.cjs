@@ -33,9 +33,45 @@ test('a mouse finds four pictures in the hero, and each closes when it leaves', 
   await expect(page).toHaveURL(/\/work#agentic-ai$/);
 });
 
+test('each picture for a mouse is fetched at its first hover, and the plain one opens if it is missing', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const asked = [], settled = [], errors = [], note = list => r => { const m = r.url().match(/hero-(work|travel|personal|projects)\.js/); if (m) list.push(m[1]); };
+  page.on('request', note(asked));
+  page.on('requestfinished', note(settled));
+  page.on('requestfailed', note(settled));
+  page.on('pageerror', e => errors.push(e.message));
+  await page.route('**/hero-travel.js*', route => route.abort());
+  await home(page);
+  expect(asked).toEqual([]);
+  for (const [i, id] of ['work', 'travel', 'personal', 'projects'].entries()) {
+    const [x, y] = await point(page, i);
+    await page.mouse.move(x, y, { steps: 4 });
+    await expect(open(page, i)).toHaveClass(/is-on/);
+    expect(asked[i]).toBe(id);
+    // On a busy computer the file can come too late for this hover, so look at the next one.
+    await expect.poll(() => settled).toContain(id);
+    await page.mouse.move(720, 60, { steps: 4 });
+    await expect(page.locator('.hero-find__caption.is-on')).toHaveCount(0);
+    await page.waitForTimeout(1200);
+    await page.mouse.move(x, y, { steps: 4 });
+    await expect(open(page, i)).toHaveClass(/is-on/);
+    await page.mouse.move(x + 30, y + 20, { steps: 8 });
+    // The mouse is the amber point, so its arrow hides. The plain picture keeps it.
+    if (id === 'travel') await expect(page.locator('.hero-find').nth(i)).not.toHaveCSS('cursor', 'none');
+    else if (id !== 'projects') await expect(page.locator('.hero-find').nth(i)).toHaveCSS('cursor', 'none');
+    await page.mouse.move(720, 60, { steps: 4 });
+    await expect(page.locator('.hero-find__caption.is-on')).toHaveCount(0);
+  }
+  expect(asked).toHaveLength(4);
+  expect(errors).toEqual([]);
+});
+
 test('a first tap opens a picture and a second follows it', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'no-preference' });
   const page = await context.newPage();
+  const asked = [];
+  page.on('request', r => { if (/hero-(work|travel|personal|projects)\.js/.test(r.url())) asked.push(r.url()); });
   await home(page);
   await page.touchscreen.tap(...await point(page, 3));
   await expect(open(page, 3)).toHaveCSS('opacity', '1');
@@ -47,6 +83,8 @@ test('a first tap opens a picture and a second follows it', async ({ browser }) 
   await expect(open(page, 1)).toHaveCSS('opacity', '1');
   await page.touchscreen.tap(...await point(page, 1));
   await expect(page).toHaveURL(/\/travel$/);
+  // The pictures for a mouse are never fetched on a phone.
+  expect(asked).toEqual([]);
   await context.close();
 });
 

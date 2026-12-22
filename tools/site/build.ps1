@@ -1049,6 +1049,8 @@ $runtimeJs += 'nav-shortcuts.js'
 $runtimeJs += 'journal-map.js'
 # The homepage's hidden pictures (22 Dec 2026), fetched after load by canvas-background.js.
 $runtimeJs += 'hero-finds.js'
+# With a mouse, hero-finds.js fetches each picture's own file at its first hover.
+$runtimeJs += 'hero-work.js', 'hero-travel.js', 'hero-personal.js', 'hero-projects.js'
 # Pre-wedding leans in to its book instead of opening the photo viewer (22 Dec 2026).
 $runtimeJs += 'prewed-lean.js'
 $runtimeJsText = @{}
@@ -1601,7 +1603,7 @@ foreach ($page in $pages) {
     $gameScript = if ($slug -eq 'index') { "<script src=`"$(Get-AssetRef 'assets/js/game.js')`"></script>" } else { "" }
     $listingEffectsScript = if ($slug -eq 'travel') { "<script src=`"$(Get-AssetRef 'assets/js/listing-effects.js')`"></script>" } else { "" }
     $journalProgressScript = if ($tripOrder -contains $slug) { "<script src=`"$(Get-AssetRef 'assets/js/journal-progress.js')`"></script>" } else { "" }
-    $canvasScript = if ($slug -eq 'index') { "<script src=`"$(Get-AssetRef 'assets/js/canvas-background.js')`" data-finds=`"$(Get-AssetRef 'assets/js/hero-finds.js')`"></script>" } else { "" }
+    $canvasScript = if ($slug -eq 'index') { "<script src=`"$(Get-AssetRef 'assets/js/canvas-background.js')`" data-finds=`"$(Get-AssetRef 'assets/js/hero-finds.js')`" data-work=`"$(Get-AssetRef 'assets/js/hero-work.js')`" data-travel=`"$(Get-AssetRef 'assets/js/hero-travel.js')`" data-personal=`"$(Get-AssetRef 'assets/js/hero-personal.js')`" data-projects=`"$(Get-AssetRef 'assets/js/hero-projects.js')`"></script>" } else { "" }
     $travelNavigationScripts = if ($slug -eq 'travel') { "<script src=`"$(Get-AssetRef 'assets/js/travel-shortcuts.js')`"></script>`n    <script src=`"$(Get-AssetRef 'assets/js/travel-rail.js')`"></script>`n    <script data-effects=`"$(Get-AssetRef 'assets/js/travel-effects.js')`" src=`"$(Get-AssetRef 'assets/js/travel-chronology.js')`"></script>" } else { "" }
     $optionalScripts = (@($gameScript, $listingEffectsScript, $journalProgressScript, $canvasScript, $galleryScript, $travelNavScript, $travelDiscoveryScript, $travelNavigationScripts, $personalTimelineScript, $scrambleRevealScript, $anomalyPeekScript, $projectsScript) | Where-Object { $_ }) -join "`n    "
     $bodyClass = if ($slug -eq 'prewed') { 'page-personal page-event album-prewed' } elseif ($albumPage) { 'page-personal page-event album-residence' } elseif ($slug -eq 'index') { 'is-preload page-home' } elseif ($eventPages -contains $slug) { 'is-preload page-personal page-event' } elseif ($tripOrder -contains $slug) { 'page-travel-journal' } elseif ($slug -eq 'projects') { 'is-preload page-experience page-projects' } elseif ($slug -eq 'work') { 'is-preload page-experience' } elseif ($activePage -eq 'personal') { 'is-preload page-personal' } else { 'is-preload' }

@@ -1,5 +1,12 @@
 # Home contracts
 
+- 22 Dec 2026, later. **The mouse leads the hidden pictures** (owner chose each from scored options, then "push first"; study in `lab/hidden-icons/v8`). With a mouse, each picture below is replaced by a livelier one: Threat hunting is a control room of screens, Travel the globe of dots, Outside work the cats Mocha and Latte in lines, and SquashBot a court whose ball never stops.
+  - One rule for all four: the mouse is the amber point. In the squash court it holds the racket, and the ball is the amber point. Moving keeps the lights on and the picture playing for as long as the hover lasts. Still for 1.3s, the lights go out (the cats sleep) and one thing keeps glowing. Moving brings them back.
+  - Nothing is drawn on the squash court's front wall. No readable log lines or queries in Threat hunting. It must look digital, not like server racks.
+  - Each picture has its own file (`hero-work.js`, `hero-travel.js`, `hero-personal.js`, `hero-projects.js`), fetched at its first hover. If it is slow or missing, the plain picture opens. Touch screens and reduced motion keep the plain pictures and never fetch these files.
+  - `hero-personal.js` is squeezed; its readable source is `cats-line.src.js` in the study.
+  - Declined: a cat that pounces, a furry or realistic cat, words or log text as the picture, a photo-like Earth, numbers on the squash wall, and a paw that bends the wrong way.
+
 - 22 Dec 2026. **Hidden pictures** (owner: "looks amazing", then "Yes, build it in"; study in `lab/hidden-icons`, version v7). Four small amber points wait in the contour lines. A hover opens one: some of the field's own lines leave it and become a picture with a caption, and both link to a page. Threat hunting (the hunt dial) opens `work#agentic-ai`, Travel (a globe with the ten trips) opens `travel`, Outside work (a house, a lit window and a cat) opens `personal`, and SquashBot (a court and one serve) opens `projects#squashbot`.
   - Keep them hidden: no icon row, labels or instructions at rest. The only clue is a faint wave from a waiting point, after 4.5s idle and at most six times.
   - Phones have them too (owner, 22 Dec 2026, choosing it over mouse only). The first tap opens a picture, the second follows it, and a tap elsewhere closes it. Phones held sideways (500px high or less) have room for two.
