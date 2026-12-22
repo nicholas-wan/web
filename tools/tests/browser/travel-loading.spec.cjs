@@ -1,6 +1,8 @@
 const {test,expect}=require('@playwright/test');
 const BASE = 'http://127.0.0.1:' + (process.env.PW_PORT || '4321'); // matches playwright.config.cjs
-test('opening layout and four postcards exist before external scripts arrive',async({page})=>{
+// Tests tagged @chromium-only do not depend on the engine, or measure what only Chromium reports, so the
+// webkit-smoke project leaves them out (23 Dec 2026). Before, WebKit still opened a page for each skipped one.
+test('opening layout and four postcards exist before external scripts arrive',{tag:'@chromium-only'},async({page})=>{
  await page.route('**/*.js*',route=>route.abort());
  await page.goto('/travel');
  await expect(page.locator('html')).toHaveClass(/travel-timeline/);
@@ -9,7 +11,7 @@ test('opening layout and four postcards exist before external scripts arrive',as
  await expect(page.locator('.photo-explore__cards > a').first()).toBeVisible();
 });
 // 13 Dec 2026: the journal cards painted until the chronology script hid them, so Browse photos jumped 950px (CLS 0.25-0.57).
-for(const [width,height] of [[1024,768],[1440,900],[1920,1080],[390,844]])test(`Travel opens without a layout jump at ${width}`,async({page,browserName})=>{
+for(const [width,height] of [[1024,768],[1440,900],[1920,1080],[390,844]])test(`Travel opens without a layout jump at ${width}`,{tag:'@chromium-only'},async({page,browserName})=>{
  test.skip(browserName!=='chromium','Only Chromium reports layout shifts.');
  await page.setViewportSize({width,height});
  // Hold the scripts back so the first paint always comes before them, as on a slow connection.
@@ -20,7 +22,9 @@ for(const [width,height] of [[1024,768],[1440,900],[1920,1080],[390,844]])test(`
  await page.waitForTimeout(500);
  expect(await page.evaluate(()=>window.shift)).toBeLessThan(0.05);
 });
-for(const width of [320,390,1366])test(`travel deferred photos at ${width}`,async({page})=>{
+// One page loads Travel afresh at each width (23 Dec 2026; a page per width before). The phone widths come
+// first and fetch no cover, so the covers are still uncached when 1366 asks for them.
+test('travel deferred photos at 320, 390 and 1366',async({page})=>{for(const width of [320,390,1366])await test.step(`${width}px`,async()=>{
  await page.setViewportSize({width,height:844});await page.goto('/travel');
  const feature = page.locator('.trip-feature').first();
  await expect(feature.locator('h2')).toHaveText(width <= 736 ? 'Chengdu' : 'Chengdu & Zhangjiajie', {useInnerText:true});
@@ -63,7 +67,7 @@ for(const width of [320,390,1366])test(`travel deferred photos at ${width}`,asyn
      expect(r.clipped, r.name).toBe(false);
    }
  }
-});
+});});
 
 test.describe('mobile reading animation',()=>{
  test.use({hasTouch:true,reducedMotion:'no-preference'});
@@ -189,7 +193,7 @@ test.describe('mobile reading animation',()=>{
  });
 });
 
-test('no JavaScript retains ten visible journal covers',async({browser})=>{
+test('no JavaScript retains ten visible journal covers',{tag:'@chromium-only'},async({browser})=>{
  const context=await browser.newContext({javaScriptEnabled:false,viewport:{width:390,height:844}});const page=await context.newPage();await page.goto(BASE + '/travel');await expect(page.locator('.travel-card img:visible')).toHaveCount(10);await context.close();
 });
 
@@ -231,8 +235,9 @@ test('a phone search example opens matching photos and returns on clear',async({
 test.describe('phone shortcuts below an empty search', () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
 
-  for (const name of ['All journals', 'Browse photos', 'Explore map']) {
-    test(name + ' opens on the first tap after focusing search', async ({ page }) => {
+  // One page, loaded afresh for each shortcut (23 Dec 2026; a page per shortcut before).
+  test('All journals, Browse photos and Explore map each open on the first tap after focusing search', async ({ page }) => {
+    for (const name of ['All journals', 'Browse photos', 'Explore map']) await test.step(name, async () => {
       await page.goto('/travel');
       await page.evaluate(() => document.fonts.ready);
       const input = page.getByRole('searchbox');
@@ -255,7 +260,7 @@ test.describe('phone shortcuts below an empty search', () => {
       await expect(examples).toBeHidden();
       await expect.poll(async () => (await form.boundingBox()).height).toBe(height);
     });
-  }
+  });
 });
 
 test('Travel paints matching previews while the full banner is still on the way', async ({ page }) => {

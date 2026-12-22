@@ -1,54 +1,72 @@
 const { test, expect } = require('@playwright/test');
 const audit = require('./geometry.cjs');
 
-// Each geometry check has its own page and viewport. The config's fullyParallel
-// spreads the long trip sweeps across workers, so this file sets no mode itself.
+// Each viewport's geometry check has its own page. The config's fullyParallel
+// spreads the trip sweeps across workers, so this file sets no mode itself.
 
+// Every test here runs on Playwright's fake clock (23 Dec 2026). Time still
+// flows as usual; settled() only jumps the map's own waits, which made up most
+// of this file's run time: about 600 ms for each of some 300 settles.
+test.beforeEach(async ({ page }) => { await page.clock.install(); });
+
+// Runs in the page. Resolves to { pending } while the map still has work, or to
+// { audit } with the geometry audit of the settled map.
+const settledAudit = `(async () => {
+  const map = document.querySelector('.travel-map');
+  const viewport = map && map.querySelector('.travel-map__viewport');
+  if (!viewport) throw new Error('settled(): the page has no .travel-map__viewport');
+  const canvas = map.querySelector('.travel-map__canvas');
+  // The clock fakes requestAnimationFrame, so an IntersectionObserver marks a real frame.
+  const frame = () => new Promise(resolve => {
+    const observer = new IntersectionObserver(() => { observer.disconnect(); resolve(); });
+    observer.observe(map);
+  });
+  const fades = () => map.getAnimations({ subtree: true }).filter(a => a instanceof CSSTransition && a.playState !== 'finished');
+  const busy = () => !/^(region|area|stop)$/.test(canvas.getAttribute('data-map-detail')) ? 'the map has not started (the canvas has no data-map-detail)'
+    : viewport.classList.contains('is-map-interacting') ? 'the map viewport still has is-map-interacting'
+    : canvas.hasAttribute('data-map-idle') ? '' : 'view or label work is still queued (the canvas has no data-map-idle)';
+  for (let pass = 0; pass < 2; pass++) {
+    if (!busy()) fades().forEach(fade => fade.finish());
+    await frame();
+    if (busy()) return { pending: busy() };
+    if (!fades().length) return { audit: (${audit})() };
+  }
+  return { pending: fades().length + ' transitions started again after they were ended' };
+})()`;
+
+// Waits until the map is idle, checks the audit found no geometry error and returns the audit.
 async function settled(page) {
-  await expect(page.locator('.travel-map__canvas')).toHaveAttribute('data-map-detail', /^(region|area|stop)$/);
-  // Covers the map's fly-to, fade and debounced label measurement: wait until the
-  // map has stopped interacting and no label, list entry or card has moved or
-  // faded for 200 ms, instead of a fixed 700 ms. 200 ms is enough because the
-  // suite runs with reduced motion (22 Dec 2026): travel-map.js then lands a
-  // fly-to, hides the card and closes the overlay at once, so its 520 ms glide
-  // and its 180 and 220 ms timers never start, and the 560 ms wait before a
-  // trip's first card drops to 0. What is left is the 120 ms render settle,
-  // which holds is-map-interacting and so cannot pass for quiet, then the 90 ms
-  // label debounce plus a frame, then label fades of 150 ms that change on
-  // every frame. The longest gap with work still pending is therefore about
-  // 110 ms. It was 400 ms to cover the 220 ms close, which these tests never
-  // run. Raise the window again if a test here turns reduced motion off.
-  // Gives up after 10 s, naming what still moved.
-  await page.evaluate(() => new Promise((resolve, reject) => {
-    const viewport = document.querySelector('.travel-map__viewport');
-    if (!viewport) { reject(new Error('settled(): the page has no .travel-map__viewport')); return; }
-    const snapshot = () => [viewport.classList.contains('is-map-interacting') ? 'map viewport still has is-map-interacting' : '', ...[...document.querySelectorAll('.travel-map__detail-label, .travel-map__place, .travel-map__label-list a, [data-map-detail-card]')].map(el => {
-      const box = el.getBoundingClientRect();
-      return `${el.className} "${(el.textContent || '').trim().slice(0, 40)}" ${box.left} ${box.top} ${box.width} ${box.height} ${getComputedStyle(el).opacity} ${el.hidden}`;
-    })];
-    const start = performance.now();
-    let last = snapshot(), since = start, changed = 'nothing';
-    const tick = () => {
-      const now = performance.now(), current = snapshot();
-      if (current.join('|') !== last.join('|')) {
-        const index = current.findIndex((entry, i) => entry !== last[i]);
-        changed = current[0] || (index < 0 ? `the number of map elements (${last.length - 1} to ${current.length - 1})` : `${last[index] || '(none)'} -> ${current[index]}`);
-        last = current; since = now;
-      }
-      if (!current[0] && now - since >= 200) resolve();
-      else if (now - start >= 10000) reject(new Error(`settled(): the map did not stay still for 200 ms within 10 s; last change: ${current[0] || changed}`));
-      else requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
-  }));
-  expect((await page.evaluate(audit)).errors).toEqual([]);
+  // travel-map.js puts data-map-idle on the canvas once no view or label work is
+  // queued, and takes it off as soon as any is (its busy()). Wait for that stamp,
+  // not for a quiet window. Each pass:
+  // 1. Jumps the clock past the frame that applies a view, the 120 ms render
+  //    settle and the 90 ms label debounce with its frame (242 ms in all).
+  // 2. Ends the label and card fades, which run in real time (150 to 200 ms)
+  //    whatever the clock says.
+  // 3. Waits for a real frame, so a ResizeObserver or resize event the browser
+  //    still owes the map can queue more work, and checks the stamp after it.
+  // The suite runs with reduced motion, so the map lands a fly-to and closes a
+  // card or the overlay at once. With motion on, the stamp also waits for the
+  // 520 ms glide and the 180 and 220 ms closes; the passes repeat until then.
+  // Gives up after 10 s, naming what is still pending.
+  const start = Date.now();
+  for (;;) {
+    await page.clock.runFor(300);
+    const result = await page.evaluate(settledAudit);
+    if (result.audit) {
+      expect(result.audit.errors).toEqual([]);
+      return result.audit;
+    }
+    if (Date.now() - start >= 10000) throw new Error(`settled(): the map was still busy after 10 s: ${result.pending}`);
+  }
 }
 
-// Each viewport's trip sweep runs as two tests, alternate trips in each (26 Nov
-// 2026): one sweep took about 38 s and was the longest single test, so it set
-// the length of a run (and of a CI shard) on its own.
-for (const [width, height] of [[320, 568], [390, 844], [844, 390], [768, 1024], [1280, 900]]) for (const half of [0, 1]) {
-  test(`travel geometry at ${width}x${height}, trips ${half ? 'second' : 'first'} half`, async ({ page }) => {
+// One sweep of every trip per viewport again (23 Dec 2026). From 26 Nov 2026 each
+// ran as two tests, alternate trips in each, because one sweep took about 38 s
+// and set the length of a run on its own. With settled() on the idle stamp a
+// whole sweep takes a few seconds, so the second page load cost more than it saved.
+for (const [width, height] of [[320, 568], [390, 844], [844, 390], [768, 1024], [1280, 900]]) {
+  test(`travel geometry at ${width}x${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.goto('/travel');
     await page.evaluate(() => document.fonts.ready);
@@ -57,7 +75,7 @@ for (const [width, height] of [[320, 568], [390, 844], [844, 390], [768, 1024], 
     if(width>736) await expect(grid.locator('.chronology-trip')).toHaveCount(10);
     else await expect(grid.locator('.mobile-journal-row')).toHaveCount(10);
     expect(await page.locator('.travel-card').count()).toBe(10);
-    if (width <= 600 && !half) {
+    if (width <= 600) {
       const card = page.locator('.mobile-journal-card').first();
       await expect(card.locator('.actions')).toBeHidden();
       const target = await card.locator('.mobile-journal-read').getAttribute('href');
@@ -69,25 +87,29 @@ for (const [width, height] of [[320, 568], [390, 844], [844, 390], [768, 1024], 
     else await page.locator('.travel-map__viewport').scrollIntoViewIfNeeded();
     await settled(page);
     const picker = page.getByRole('combobox', { name: 'Explore a trip', exact: true });
-    const trips = (await picker.locator('option').evaluateAll(options => options.map(o => o.value))).filter((_, i) => i % 2 === half);
+    const trips = await picker.locator('option').evaluateAll(options => options.map(o => o.value));
     for (const trip of trips) {
       await picker.selectOption(trip);
-      await settled(page);
+      const fitted = await settled(page);
       if (trip) {
         // Verify the whole itinerary before deliberately zooming into part of it.
-        const stops = page.locator('.travel-map__detail--stop.is-trip-active');
-        const count = await stops.count();
-        expect(count).toBeGreaterThan(0);
-        expect((await page.evaluate(audit)).labels).toBe(count);
-        await expect(stops.locator('.travel-map__detail-number')).toHaveCount(count);
-        expect(await stops.evaluateAll(links => {
+        // One reading of the settled map gives the stops, their numbers and any dot outside the view.
+        const stops = await page.locator('.travel-map__detail--stop.is-trip-active').evaluateAll(links => {
           const bounds = document.querySelector('.travel-map__viewport').getBoundingClientRect();
-          return links.filter(link => {
-            const dot = link.querySelector('.travel-map__detail-dot').getBoundingClientRect();
-            return dot.left < bounds.left || dot.top < bounds.top ||
-              dot.right > bounds.right || dot.bottom > bounds.bottom;
-          }).map(link => link.textContent);
-        })).toEqual([]);
+          return {
+            count: links.length,
+            numbers: links.reduce((sum, link) => sum + link.querySelectorAll('.travel-map__detail-number').length, 0),
+            outside: links.filter(link => {
+              const dot = link.querySelector('.travel-map__detail-dot').getBoundingClientRect();
+              return dot.left < bounds.left || dot.top < bounds.top ||
+                dot.right > bounds.right || dot.bottom > bounds.bottom;
+            }).map(link => link.textContent)
+          };
+        });
+        expect(stops.count).toBeGreaterThan(0);
+        expect(fitted.labels).toBe(stops.count);
+        expect(stops.numbers).toBe(stops.count);
+        expect(stops.outside).toEqual([]);
       }
       const zoomIn = page.getByRole('button', { name: 'Zoom in', exact: true });
       // A tightly clustered trip may already fit at the maximum zoom.
@@ -105,11 +127,12 @@ for (const [width, height] of [[320, 568], [390, 844], [844, 390], [768, 1024], 
       await page.getByRole('button', { name: 'Zoom out', exact: true }).click();
       await settled(page);
     }
-    if (width <= 520 && half) {
+    if (width <= 520) {
       await page.getByRole('button', { name: 'Close map', exact: true }).click();
       await page.getByRole('button', { name: 'Open the interactive travel atlas', exact: true }).click();
       await settled(page);
       await page.setViewportSize({ width: height, height: width });
+      await page.waitForFunction(width => innerWidth === width, height);
       await settled(page);
     }
   });
@@ -132,21 +155,25 @@ test('crowded labels retain every destination in a scrollable list', async ({ pa
 });
 
 // The opening view used to skip collision layout entirely: Chengdu hid Korea.
-for (const width of [600, 768, 1024, 1280, 1920]) {
-  test(`opening atlas keeps every region label clear at ${width}px`, async ({ page }) => {
+// One page takes the five widths in turn (23 Dec 2026; each had its own page
+// load before). Every check here follows a press of Reset map view, which lays
+// the opening view out afresh for the window as it then is, so only the first
+// width needs the load. The sweeps above cover the atlas as it first loads.
+test('opening atlas keeps every region label clear at 600, 768, 1024, 1280 and 1920px', async ({ page }) => {
+  for (const width of [600, 768, 1024, 1280, 1920]) await test.step(`${width}px`, async () => {
     await page.setViewportSize({ width, height: 1000 });
-    await page.goto('/travel');
-    await page.evaluate(() => document.fonts.ready);
+    if (width === 600) {
+      await page.goto('/travel');
+      await page.evaluate(() => document.fonts.ready);
+    } else await page.waitForFunction(width => innerWidth === width, width);
     await page.getByRole('button', { name: 'Reset map view', exact: true }).click();
-    await settled(page);
-    expect((await page.evaluate(audit)).labels).toBe(12);
+    expect((await settled(page)).labels).toBe(12);
     await expect(page.locator('.travel-map__marker--guangzhou .travel-map__place')).toHaveText('Guangzhou');
     await page.getByRole('button', { name: 'Zoom in', exact: true }).click();
     await page.getByRole('button', { name: 'Reset map view', exact: true }).click();
-    await settled(page);
-    expect((await page.evaluate(audit)).labels).toBe(12);
+    expect((await settled(page)).labels).toBe(12);
   });
-}
+});
 
 test('phone opens with regions and restores the selected route after reading a stop', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -161,16 +188,16 @@ test('phone opens with regions and restores the selected route after reading a s
   const route = await canvas.getAttribute('style');
   const stops = page.locator('.travel-map__detail--stop.is-trip-active');
   await stops.first().locator('.travel-map__detail-label').click();
-  await settled(page);
+  const reading = await settled(page);
   await expect(page.locator('[data-map-detail-title]')).toHaveText('Kalkar');
-  expect((await page.evaluate(audit)).labels).toBe(8);
+  expect(reading.labels).toBe(8);
   await page.getByRole('button', { name: 'Next stop' }).click();
   await expect(page.locator('[data-map-detail-link]')).toHaveAttribute('href', 'travel_2024_germany#trip-section-2');
   await page.getByRole('button', { name: 'Close place details' }).click();
-  await settled(page);
+  const restored = await settled(page);
   await expect(picker).toHaveValue('germany');
   await expect(canvas).toHaveAttribute('style', route);
-  expect((await page.evaluate(audit)).labels).toBe(8);
+  expect(restored.labels).toBe(8);
   await page.getByRole('button', { name: 'Reset map view' }).click();
   await expect(canvas).toHaveAttribute('data-map-detail', 'region');
   await expect(picker).toHaveValue('');

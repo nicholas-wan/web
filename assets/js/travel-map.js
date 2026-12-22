@@ -219,6 +219,10 @@
   var labelLayoutTimer = 0;
   var applyFrame = 0;
   var renderSettleTimer = 0;
+  // The canvas carries data-map-idle while no view or label work is queued, so
+  // the browser tests can wait for the map itself, not for a quiet window.
+  // Call busy() wherever work is queued; the label layout frame sets it again.
+  var busy = function () { canvas.removeAttribute('data-map-idle'); };
   var committedScale = 1;
   var status = map.querySelector('.travel-map__status');
   /* Touch screens zoom by pinching; the markup keeps the wheel wording. */
@@ -526,12 +530,16 @@
   };
 
   var scheduleLabelLayout = function () {
+    busy();
     if (labelLayoutFrame) window.cancelAnimationFrame(labelLayoutFrame);
     if (labelLayoutTimer) window.clearTimeout(labelLayoutTimer);
     /* Collision layout reads every visible label's geometry. Debounce it until
        zoom/pan input settles so touch gestures stay on the compositor path. */
     labelLayoutTimer = window.setTimeout(function () {
-      labelLayoutFrame = window.requestAnimationFrame(layoutLabels);
+      labelLayoutFrame = window.requestAnimationFrame(function () {
+        layoutLabels();
+        if (!(applyFrame || flyFrame || renderSettleTimer || resizeFrame || detailCardHideTimer || fullscreenCloseTimer)) canvas.setAttribute('data-map-idle', '');
+      });
     }, 90);
   };
 
@@ -675,6 +683,7 @@
   };
 
   var scheduleApply = function () {
+    busy();
     if (applyFrame) return;
     applyFrame = window.requestAnimationFrame(apply);
   };
@@ -721,6 +730,7 @@
      may bias the destination (e.g. clear of the detail card) without pushing
      the canvas past its bounds. Reduced motion resolves instantly. */
   var animateView = function (target) {
+    busy();
     stopFly();
     if (reducedMotionQuery.matches) {
       scale = target.scale;
@@ -814,7 +824,10 @@
       detailCardHideTimer = 0;
     };
     if (immediate === true || reducedMotionQuery.matches) finish();
-    else detailCardHideTimer = window.setTimeout(finish, 180);
+    else {
+      busy();
+      detailCardHideTimer = window.setTimeout(finish, 180);
+    }
     /* The link we came from may no longer be rendered — zooming out past its
        detail level leaves it visibility: hidden, and focus() on such an element
        is a silent no-op that drops focus to <body>. Fall back to a control that
@@ -1102,6 +1115,7 @@
     map.removeAttribute('aria-hidden');
     document.body.classList.add('is-map-fullscreen');
     /* Overlay layout must settle before the fit-to-height floor is measured. */
+    busy();
     window.requestAnimationFrame(function () {
       resetView();
       /* A fast selector change can land before this first layout frame on a
@@ -1139,7 +1153,10 @@
     }
     lastFocused = null;
     if (immediate === true || reducedMotionQuery.matches) finishFullscreenClose();
-    else fullscreenCloseTimer = window.setTimeout(finishFullscreenClose, 220);
+    else {
+      busy();
+      fullscreenCloseTimer = window.setTimeout(finishFullscreenClose, 220);
+    }
   };
 
   /* Zoom keeping the viewport point (px, py) anchored. */
@@ -1477,6 +1494,7 @@
   var resizeFrame = 0, resizeWidth = window.innerWidth;
   window.addEventListener('resize', function () {
     if (resizeFrame || (!isFullscreen && window.innerWidth === resizeWidth)) return;
+    busy();
     resizeFrame = window.requestAnimationFrame(function () {
       resizeFrame = 0;
       resizeWidth = window.innerWidth;
