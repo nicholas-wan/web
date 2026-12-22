@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures.cjs');
 
 // The photo follows a sideways finger, and grows from and returns to its tile (22 Dec 2026).
 test.skip(({ browserName }) => browserName !== 'chromium', 'CDP touch input is Chromium-only');

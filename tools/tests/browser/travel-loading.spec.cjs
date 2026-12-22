@@ -1,4 +1,4 @@
-const {test,expect}=require('@playwright/test');
+const {test,expect}=require('./fixtures.cjs');
 const BASE = 'http://127.0.0.1:' + (process.env.PW_PORT || '4321'); // matches playwright.config.cjs
 // Tests tagged @chromium-only do not depend on the engine, or measure what only Chromium reports, so the
 // webkit-smoke project leaves them out (23 Dec 2026). Before, WebKit still opened a page for each skipped one.

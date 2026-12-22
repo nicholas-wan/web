@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures.cjs');
 
 // The pinned journal map (assets/js/journal-map.js; docs/contracts/journals.md,
 // "Pinned map"). The shared config stores "journal-map-hidden" so every other

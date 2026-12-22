@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures.cjs');
 
 // House shares the viewer with journals, but it has its own mast, Index and
 // image sets. Exercise the built page with real touch activation.

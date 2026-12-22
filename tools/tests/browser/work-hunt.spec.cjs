@@ -1,4 +1,4 @@
-const {test,expect}=require('@playwright/test');
+const {test,expect}=require('./fixtures.cjs');
 
 // The Work page's threat hunt walkthrough (docs/contracts/work.md, "Work walkthrough").
 // work-hunt.js listens for a hunt-seek event (milliseconds on the play clock) so a test can hold any moment.

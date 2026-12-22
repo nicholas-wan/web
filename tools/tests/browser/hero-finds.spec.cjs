@@ -1,5 +1,5 @@
 // The four pictures hidden in the homepage hero (hero-finds.js). See docs/contracts/home.md.
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures.cjs');
 
 const LINKS = ['/work#agentic-ai', '/travel', '/personal', '/projects#squashbot'];
 const open = (page, i) => page.locator('.hero-find__caption').nth(i);

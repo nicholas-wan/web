@@ -8,13 +8,16 @@ const port = process.env.PW_PORT || '4321';
 // In December the median browser step took 201 / 169 / 333 seconds before
 // moving discovery to a and travel loading and route photos to b.
 // 22 Dec 2026: c had grown to 334 of 574 tests as new specs landed in it, and
-// its browser step took 450 s (median of 20 runs) against 247 and 273. Work
-// hunt and travel review moved to a; hero finds, prewed and journal covers to
-// b. Weighted by each file's time in CI, the groups come to about 360 s each.
+// its browser step took 450 s (median of 20 runs) against 247 and 273.
+// 23 Dec 2026: the suite's test time fell by about half (waits removed,
+// no stored state or trace per test, engine-neutral tests out of WebKit), which
+// left a at 133 s of local test time against 351 and 320. Site smoke moved to
+// a; discovery and discovery mix, prewed, journal covers and route photos went
+// back to c. By local test time the groups are now about 279 / 277 / 247 s.
 // Keep c the lightest group, since every new spec lands there.
 const SPLITS = {
-  a: ['travel', 'travel-navigation', 'discovery', 'discovery-mix', 'work-hunt', 'travel-review'],
-  b: ['projects', 'internship-peek', 'travel-loading', 'journal-route-photos', 'hero-finds', 'prewed', 'journal-covers']
+  a: ['site-smoke', 'travel', 'travel-navigation', 'travel-review', 'work-hunt'],
+  b: ['projects', 'hero-finds', 'travel-loading', 'internship-peek']
 };
 const files = names => `[\\\\/](?:${names.map(n => n.replace(/[-.]/g, '\\$&')).join('|')})\\.spec\\.cjs$`;
 const split = process.env.PW_SPLIT;
@@ -25,8 +28,10 @@ module.exports = defineConfig({
   testMatch: '*.spec.cjs',
   testIgnore,
   timeout: 120000,
-  // Four everywhere: six failed one or two tests on every busy local run; four passed 3 of 3 in 142-147 s (15 Nov 2026).
-  workers: 4,
+  // The run is bound by processor time, not waiting (23 Dec 2026, 6 cores and 12 threads, 503 tests): 175 s with
+  // four workers, 137 s with six, 127-131 s with eight and 128 s with twelve. Six leaves room for whatever else the
+  // machine is doing; PW_WORKERS overrides it. CI's runners have four processors, so they keep four.
+  workers: Number(process.env.PW_WORKERS) || (process.env.CI ? 4 : 6),
   // Every test opens its own page and shares no state, so tests of one file can
   // run on different workers. Serial files left one worker running projects.spec
   // (23 tests, about 90 s in WebKit) after the other three had finished.
@@ -38,17 +43,19 @@ module.exports = defineConfig({
   reporter: process.env.CI ? [['line'], ['github']] : 'list',
   projects: [
     { name: 'chromium', use: { browserName: 'chromium' } },
-    { name: 'webkit-smoke', testMatch: /(?:site-smoke|hero-finds|gallery-accessibility|discovery|projects|travel-loading)\.spec\.cjs$/, use: { browserName: 'webkit' } }
+    // Tests tagged @chromium-only check logic that does not depend on the engine
+    // (state machines, redirects, markup), so WebKit skips them.
+    { name: 'webkit-smoke', testMatch: /(?:site-smoke|hero-finds|gallery-accessibility|discovery|projects|travel-loading)\.spec\.cjs$/, grepInvert: /@chromium-only/, use: { browserName: 'webkit' } }
   ],
   use: {
     baseURL: `http://127.0.0.1:${port}`,
-    // The pinned journal map (journal-map.js) shows by default from 1280px and draws tiles from
-    // another host. Every spec starts with the reader's own "Hide map" choice stored, so pages
-    // keep their built layout and stay off the network; journal-map.spec.cjs clears it.
-    storageState: { cookies: [], origins: [{ origin: `http://127.0.0.1:${port}`, localStorage: [{ name: 'journal-map-hidden', value: '1' }] }] },
+    // Every spec starts with the reader's "Hide map" choice stored. fixtures.cjs writes it,
+    // since storageState here cost about half a second in every test.
     reducedMotion: 'reduce',
     screenshot: 'only-on-failure',
-    trace: 'retain-on-failure'
+    // Recording a trace of every test cost about a fifth of the run. CI retries a failed
+    // test, and that retry is traced; locally pass --trace on to the rerun.
+    trace: 'on-first-retry'
   },
   webServer: {
     command: `node ../../preview-server.mjs ${port}`,

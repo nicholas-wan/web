@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures.cjs');
 
 // This file also runs in WebKit (the webkit-smoke project), which leaves out the tests tagged
 // @chromium-only (23 Dec 2026). The tag marks a test that never reaches the engine's own

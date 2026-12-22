@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures.cjs');
 
 // Place chips filter a day's photos (18 Nov 2026), on every journal with routes.
 // The phone counter and arrows follow the visible tiles; desktop grid tiles reflow.

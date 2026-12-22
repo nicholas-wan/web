@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures.cjs');
 
 // The card ignores clicks for 350 ms after it opens (the second click of a double click), so a
 // test clicking inside it gets past that first. Only pointer clicks are ignored: a test that

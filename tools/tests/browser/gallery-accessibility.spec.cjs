@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures.cjs');
 
 test('slow original keeps the decoded preview during zoom and upgrades only when ready', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });

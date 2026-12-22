@@ -6,7 +6,7 @@ Static personal site. `tools/site/build.ps1` builds `dist/` from the root pages 
 
 ```powershell
 powershell.exe -NoProfile -File tools/site.ps1 check  # clean build + verify (Windows PowerShell 5.1)
-powershell.exe -NoProfile -File tools/site.ps1 test   # check + unit + browser tests: everything CI runs (after the build, verify and unit tests run beside the browser tests; about 3 min)
+powershell.exe -NoProfile -File tools/site.ps1 test   # check + unit + browser tests: everything CI runs (after the build, verify and unit tests run beside the browser tests; about 2.5 min)
 .\tools\site.ps1 build          # build only (-Clean to start fresh)
 .\tools\site.ps1 verify         # verify an existing dist/
 node tools/preview-server.mjs   # preview dist/ at http://localhost:4321 (plain static servers 404 the extensionless URLs)
@@ -18,6 +18,14 @@ CI then runs these; run them before pushing, after a build, from `tools/tests/br
 npm run test:unit   # search and lightbox logic
 npm test            # Playwright layout checks (PW_PORT=4398 if 4321 is taken: an existing server there is reused)
 ```
+
+Browser test conventions (23 Dec 2026, when the full local run went from 332 s to about 130 s):
+
+- Every spec requires `./fixtures.cjs`, not `@playwright/test`. The fixture stores the reader's "Hide map" choice with an init script; the config's `storageState` did the same through a hidden page in every test, about half a second each. A spec that sets its own `storageState` (`journal-map.spec.cjs`) is left alone.
+- No trace is recorded unless a test is retried (`trace: 'on-first-retry'`; CI retries twice). Recording every test cost about a fifth of the run and hid three races that only showed without it. To trace a local failure, rerun it with `--trace on`.
+- A test tagged `@chromium-only` is skipped by the `webkit-smoke` project. Tag only logic that cannot differ by engine (state machines, redirects, markup); layout, fonts, touch, focus, scroll landing, video and lazy loading stay in WebKit.
+- The run is limited by processor time, not waiting. Six workers is the local default (175 s with four, 137 s with six, about 129 s with eight or twelve on 6 cores); `PW_WORKERS` overrides it. Chromium on the graphics card (`--enable-gpu --use-angle=d3d11`) was tried and gave nothing (87 s against 85 s for the Chromium project) and changed one canvas reading, so it is not used.
+- The Travel atlas sets `data-map-idle` on its canvas when no layout, flight or timer is pending (`travel-map.js`); `travel.spec.cjs` waits on it. Nothing on the page reads it.
 
 CI runs browser tests on three Windows runners with `PW_SPLIT=a|b|c`. The groups in `tools/tests/browser/playwright.config.cjs` balance elapsed time across the runners. Group `a` also uploads the site. Group `c` picks up every file outside `a` and `b`, including new specs. Leave `PW_SPLIT` unset locally to run the full suite. When rebalancing, compare several recent runs and verify that `playwright test --list` for the three groups covers the full list exactly once.
 

@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures.cjs');
 
 test('holding a completed pan before release does not close the lightbox', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });

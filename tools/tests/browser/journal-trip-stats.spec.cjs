@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures.cjs');
 
 // The trip at a glance (18 Nov 2026): build.ps1 (Add-TripStats) counts days, stops, photos and
 // guide-price tickets for every journal (18 Nov 2026, owner: Chengdu's changes on all of them), and

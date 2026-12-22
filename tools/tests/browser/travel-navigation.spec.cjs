@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures.cjs');
 
 for (const width of [768, 1366]) {
   test(`map shortcut scrolls the document without trapping the Travel opening at ${width}px`, async ({ page }) => {

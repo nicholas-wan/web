@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures.cjs');
 
 // Photos held back until the reader comes near (awaiting-photo, awaiting-art,
 // data-poster) used to print as grey boxes or empty slots. The holds are

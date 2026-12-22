@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures.cjs');
 const BASE = 'http://127.0.0.1:' + (process.env.PW_PORT || '4321'); // matches playwright.config.cjs
 
 // The galleries have no control row (docs/contracts/personal.md, 17 Oct 2026). Its class has left the source, so no check is left for it here (22 Dec 2026).
