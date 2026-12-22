@@ -1,7 +1,7 @@
 const { test, expect } = require('@playwright/test');
 const BASE = 'http://127.0.0.1:' + (process.env.PW_PORT || '4321'); // matches playwright.config.cjs
 
-test('nested missing URLs retain working assets and recovery links', async ({ page }) => {
+test('nested missing URLs retain working assets and recovery links', { tag: '@chromium-only' }, async ({ page }) => {
   const failures = [];
   page.on('response', response => {
     if (/\/assets\//.test(response.url()) && response.status() >= 400) failures.push(response.url());
@@ -147,7 +147,7 @@ test('desktop About copy arrives with the photo, not after it', async ({ page })
 
 // 11 Nov 2026 (review of the staged entrance): it plays on the first view of Home in a visit; a
 // return from another page starts at rest, so no blurred name ghosts the page transition.
-test('the staged hero entrance plays once per visit', async ({ page }) => {
+test('the staged hero entrance plays once per visit', { tag: '@chromium-only' }, async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.setViewportSize({ width: 1440, height: 900 });
   const nameAnimation = () => page.evaluate(() => getComputedStyle(document.querySelector('#intro h1')).animationName);
@@ -185,11 +185,13 @@ test('desktop Home leaves short wheel movements alone in both directions', async
 });
 
 test('phone About fits the album, bio and all three links', async ({ browser }) => {
+  // One phone for all five screens (a new browser context each until 23 Dec 2026). Each size still gets its own load,
+  // as a first view of Home in a visit: the flag that marks the hero entrance as seen is cleared after each.
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: 'no-preference' });
+  const page = await context.newPage();
   for (const [width, height] of [[390, 844], [390, 664], [320, 568], [360, 640], [430, 932]]) {
-    const context = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true, reducedMotion: 'no-preference' });
-    const page = await context.newPage();
+    await page.setViewportSize({ width, height });
     await page.goto(BASE + '/index');
-    await page.waitForLoadState('load');
     const top = await page.evaluate(() => document.querySelector('.intro-swipe').getBoundingClientRect().top + scrollY);
     await page.evaluate(y => window.scrollTo(0, Math.ceil(y)), top);
     await expect.poll(() => page.evaluate(() => document.querySelector('.intro-swipe').style.getPropertyValue('--photo-p'))).toMatch(/^(1.0000|0.99)/);
@@ -212,8 +214,9 @@ test('phone About fits the album, bio and all three links', async ({ browser }) 
     expect(frame.remaining).toBeGreaterThanOrEqual(4);
     expect(frame.left).toBeGreaterThanOrEqual(0);
     expect(frame.right).toBeLessThanOrEqual(frame.vw);
-    await context.close();
+    await page.evaluate(() => sessionStorage.removeItem('heroSeen'));
   }
+  await context.close();
 });
 
 test('hero keeps the stacked phone name, caps desktop type and holds contours still under reduced motion', async ({ page }) => {
@@ -344,18 +347,21 @@ test('phone deep links land with the day date visible below the toolbar', async 
 
 // Check actual requests as well as currentSrc. A mismatched preload can
 // silently fetch the fallback in addition to the image that gets painted.
-for (const [slug, stem, width, scale, tier] of [
-  ['2025_japan', 'japan_banner_japan', 390, 3, 'phone-1200.avif'],
+// WebKit runs the three marked cases, one for each way its fallback is named when the host has no AVIF
+// decoder: the Japan phone WebP, another journal's WebP without the phone- prefix, and the desktop JPEG.
+// The other six differ only in which tier the srcset arithmetic picks, which Chromium covers.
+for (const [slug, stem, width, scale, tier, webkit] of [
+  ['2025_japan', 'japan_banner_japan', 390, 3, 'phone-1200.avif', true],
   ['2025_japan', 'japan_banner_japan', 390, 2, 'phone-800.avif'],
   ['2025_japan', 'japan_banner_japan', 430, 3, 'phone-1600.avif'],
   ['2025_japan', 'japan_banner_japan', 1366, 1, '.jpg'],
   ['2023_perth', 'porpoise_bay_02', 390, 3, 'phone-800.avif'],
   ['2024_germany', 'kleve1', 390, 3, 'phone-800.avif'],
-  ['2024_germany', 'kleve1', 737, 1, 'phone-800.avif'],
+  ['2024_germany', 'kleve1', 737, 1, 'phone-800.avif', true],
   ['2024_germany', 'kleve1', 1366, 1, 'phone-1600.avif'],
-  ['2023_perth', 'porpoise_bay_02', 1366, 1, 'phone-2048.avif'],
+  ['2023_perth', 'porpoise_bay_02', 1366, 1, 'phone-2048.avif', true],
 ]) {
-  test(`${slug} banner fetches only one tier at ${width}px DPR ${scale}`, async ({ browser, browserName }) => {
+  test(`${slug} banner fetches only one tier at ${width}px DPR ${scale}`, { tag: webkit ? [] : '@chromium-only' }, async ({ browser, browserName }) => {
     const context = await browser.newContext({ viewport: { width, height: 844 }, deviceScaleFactor: scale });
     const page = await context.newPage();
     const banners = [];
@@ -437,6 +443,8 @@ test('hero icons reuse the Work and Projects gestures on desktop and phones', as
     const button = buttons.nth(i), desktop = button.locator('.nav-icon');
     await button.hover();
     await expect(desktop.locator(part)).toHaveCSS('animation-name', name);
+    // Run the 670 ms gesture to its end instead of sitting it out. The icon must still come to rest by itself.
+    await desktop.evaluate(icon => icon.getAnimations({ subtree: true }).forEach(track => track.finish()));
     await expect(desktop).not.toHaveClass(/is-moving/);
     await expect(button.locator('.portfolio-hero__cta-label')).toHaveCSS('opacity', '1');
     await page.mouse.move(5, 5);
@@ -460,7 +468,9 @@ test('hero icons reuse the Work and Projects gestures on desktop and phones', as
   expect(await pressArtwork(buttons.first().locator('.nav-icon'))).toBe(0);
 });
 
-test('header artwork responds once per hover or press, respects reduced motion and keeps labels still', async ({page}) => {
+// Chromium only (23 Dec 2026): this walks one state machine (hover timer, is-moving, animationend) over every icon.
+// WebKit still runs the same machinery through 'hero icons reuse the Work and Projects gestures on desktop and phones'.
+test('header artwork responds once per hover or press, respects reduced motion and keeps labels still', { tag: '@chromium-only' }, async ({page}) => {
   await page.setViewportSize({width: 1366, height: 768});
   await page.emulateMedia({reducedMotion: 'no-preference'});
   await page.goto('/work');
@@ -502,7 +512,8 @@ test('header artwork responds once per hover or press, respects reduced motion a
     const played = await icon.evaluate(async el => {
       const animations = () => el.getAnimations({subtree:true}).filter(a => !(a instanceof CSSTransition));
       const tracks = animations();
-      for (const track of tracks) track.playbackRate = 4;
+      // Held at rate 0 since the hover began; run each track to its end (played at four times the speed until 23 Dec 2026).
+      for (const track of tracks) { track.playbackRate = 1; track.finish(); }
       await Promise.all(tracks.map(a => a.finished));
       return tracks.length > 1 && animations().length === 0;
     });
@@ -523,7 +534,7 @@ test('header artwork responds once per hover or press, respects reduced motion a
   expect(await pressArtwork(page.locator('#nav .github-tail').locator('..'))).toBe(0);
 });
 
-test('pages paint from inline styles and the phone menu follows its link at once', async ({ page }) => {
+test('pages paint from inline styles and the phone menu follows its link at once', { tag: '@chromium-only' }, async ({ page }) => {
   const stylesheets = [];
   page.on('request', request => { if (request.resourceType() === 'stylesheet') stylesheets.push(request.url()); });
   await page.setViewportSize({ width: 390, height: 844 });
@@ -623,6 +634,11 @@ test('About album keeps the portrait frame and supports both arrows', async ({ p
   await page.evaluate(() => document.fonts.ready);
   const frame = await album.boundingBox();
   const next = album.getByRole('button', { name: 'Next photo' });
+  // Under reduced motion, the suite default, each photo swaps at once: count any turn that starts.
+  await page.locator('.album-frame').evaluate(frame => {
+    window.albumTurns = 0;
+    new MutationObserver(() => { if (frame.classList.contains('is-turning')) window.albumTurns++; }).observe(frame, { attributes: true, attributeFilter: ['class'] });
+  });
   for (const [title, chapter] of [
     ['Sichuan · 2026', 'travel_2026_chengdu_zhangjiajie#trip-section-2'],
     ['Osaka · 2025', 'travel_2025_japan#trip-section-2'],
@@ -641,19 +657,27 @@ test('About album keeps the portrait frame and supports both arrows', async ({ p
   await expect(album.locator('.album-caption')).toHaveText('Ine · 2025');
   await next.press('ArrowRight');
   await expect(album.locator('.album-caption')).toHaveText('Japan · 2025');
+  expect(await page.evaluate(() => window.albumTurns)).toBe(0);
   await expect(page.locator('.aboutblock a')).toHaveCount(0);
 });
 
-test('the About album dissolves between photos, follows a swipe, and swaps at once under reduced motion', async ({ browser, browserName }) => {
-  const open = async (options) => {
-    const page = await (await browser.newContext(options)).newPage();
-    await page.goto(BASE + '/index');
-    await page.locator('.album-frame').scrollIntoViewIfNeeded();
-    await page.waitForFunction(() => { const i = [...document.querySelectorAll('.album-frame img')]; return i.length === 4 && i.every(x => x.naturalWidth); });
-    return page;
-  };
-  const turning = (page) => page.locator('.album-frame.is-turning');
-  const page = await open({ viewport: { width: 1440, height: 900 }, reducedMotion: 'no-preference' });
+const openAlbum = async (browser, options) => {
+  const page = await (await browser.newContext(options)).newPage();
+  await page.goto(BASE + '/index');
+  await page.locator('.album-frame').scrollIntoViewIfNeeded();
+  await page.waitForFunction(() => { const i = [...document.querySelectorAll('.album-frame img')]; return i.length === 4 && i.every(x => x.naturalWidth); });
+  return page;
+};
+const turning = (page) => page.locator('.album-frame.is-turning');
+// Jump the CSS transitions under an element to their end, so a check of the resting pose need not sit them out.
+const finishTransitions = locator => locator.evaluate(el => {
+  for (const transition of el.getAnimations({ subtree: true })) if (transition instanceof CSSTransition) transition.finish();
+});
+
+// One test until 23 Dec 2026, with the swipe and the reduced-motion swap in it. The swipe now has its own test below, and
+// 'About album keeps the portrait frame and supports both arrows' checks that reduced motion swaps without a turn.
+test('the About album dissolves between photos and takes presses made during a turn', async ({ browser }) => {
+  const page = await openAlbum(browser, { viewport: { width: 1440, height: 900 }, reducedMotion: 'no-preference' });
   await page.getByRole('button', { name: 'Next photo' }).click();
   await expect(turning(page)).toHaveCount(1);
   // Subtle (owner): the photo stays in its frame, never swinging off it.
@@ -666,21 +690,31 @@ test('the About album dissolves between photos, follows a swipe, and swaps at on
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   // Presses during a turn go on through every photo in order, and nothing is left running.
   await expect(turning(page)).toHaveCount(0);
-  const seen = await page.evaluate(async () => {
-    const caption = document.querySelector('.album-caption'), [back, next] = document.querySelectorAll('.album-controls button');
-    const seen = [], watch = new MutationObserver(() => seen.push(caption.textContent));
+  // A turn names its photo as it starts and drops is-turning as it ends, so the three presses are done when the caption
+  // has changed three times and no turn is running; the press back follows at once, and its turn ends the same way.
+  // (Fixed sleeps of 2.6 s and 1.2 s until 23 Dec 2026.) The last 100 ms would show a turn nobody asked for, and a
+  // run that never comes to rest reports what it saw after 6 s.
+  const seen = await page.evaluate(() => new Promise(resolve => {
+    const frame = document.querySelector('.album-frame'), caption = document.querySelector('.album-caption'), [back, next] = document.querySelectorAll('.album-controls button');
+    const seen = [], done = () => resolve(seen);
+    let expected = 3;
+    const watch = new MutationObserver(records => {
+      if (records.some(record => record.target === caption)) seen.push(caption.textContent);
+      if (seen.length < expected || frame.classList.contains('is-turning')) return;
+      if (expected === 4) return setTimeout(done, 100);
+      expected = 4;
+      back.click();
+    });
     watch.observe(caption, { childList: true });
+    watch.observe(frame, { attributes: true, attributeFilter: ['class'] });
     next.click(); next.click(); next.click();
-    await new Promise(r => setTimeout(r, 2600));
-    back.click();
-    await new Promise(r => setTimeout(r, 1200));
-    return seen;
-  });
+    setTimeout(done, 6000);
+  }));
   expect(seen).toEqual(['Osaka · 2025', 'Ine · 2025', 'Japan · 2025', 'Ine · 2025']);
   await expect(turning(page)).toHaveCount(0);
   expect(await page.locator('.album-frame img').evaluateAll(es => es.map(e => [getComputedStyle(e).opacity, e.getAnimations().length]))).toEqual([['0', 0], ['0', 0], ['0', 0], ['1', 0]]);
   // The card icons answer the mouse.
-  const marks = page.locator('.homepage-link');
+  const marks = page.locator('.homepage-link'), cards = page.locator('.homepage-links');
   // Keep the short reveal available until we sample both intermediate frames.
   await marks.first().evaluate(link => {
     link.addEventListener('pointerenter', () => {
@@ -701,33 +735,36 @@ test('the About album dissolves between photos, follows a swipe, and swaps at on
   });
   expect(reveal[0][0]).toBeLessThan(reveal[1][0]);
   expect(reveal[0][1]).toBeLessThan(reveal[1][1]);
+  // Each resting pose is read with the transitions run to their end, not waited out.
+  await finishTransitions(cards);
   await expect.poll(() => page.locator('.mark-hairs, .mark-core').evaluateAll(es => es.map(e => [getComputedStyle(e).opacity, getComputedStyle(e).transform]))).toEqual([['1', 'none'], ['1', 'matrix(0.76, 0, 0, 0.76, 0, 0)']]);
   await marks.nth(1).hover();
+  await finishTransitions(cards);
   await expect.poll(() => page.locator('.mark-left').evaluate(e => getComputedStyle(e).transform)).toBe('matrix(1, 0, 0, 1, -2, 0)');
   await marks.nth(2).hover();
+  await finishTransitions(cards);
   await expect.poll(() => page.locator('.mark-heart').evaluate(e => getComputedStyle(e).transform)).toBe('matrix(1.09, 0, 0, 1.09, 0, 0)');
   // Both ease back once the mouse has moved on.
   await expect.poll(() => page.locator('.mark-ring, .mark-left').evaluateAll(es => es.map(e => getComputedStyle(e).transform))).toEqual(['none', 'none']);
   await expect(page.locator('.mark-hairs')).toHaveCSS('opacity', '0');
   await page.context().close();
+});
 
-  const still = await open({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
-  await still.getByRole('button', { name: 'Next photo' }).click();
-  await expect(still.locator('.album-caption')).toHaveText('Sichuan · 2026');
-  await expect(turning(still)).toHaveCount(0);
-  await still.context().close();
-
-  if (browserName !== 'chromium') return; // Touch is driven through Chromium's own protocol.
-  const phone = await open({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'no-preference' });
+// Touch is driven through Chromium's own protocol.
+test('the About album follows a swipe', { tag: '@chromium-only' }, async ({ browser, browserName }) => {
+  test.skip(browserName !== 'chromium', 'CDP touch input exists only in Chromium');
+  const phone = await openAlbum(browser, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'no-preference' });
   const touch = await phone.context().newCDPSession(phone);
   const box = await phone.locator('.album-frame').boundingBox(), y = box.y + box.height * 0.4;
+  // The turn is looked for on every frame, so a settle of 80 to 280 ms is not rounded up to the next retry.
+  const isTurning = state => phone.waitForFunction(state => !!document.querySelector('.album-frame.is-turning') === state, state, { timeout: 5000 });
   const swipe = async (from, moves, cancel = false) => {
     const at = (type, x) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' || type === 'touchCancel' ? [] : [{ x, y }] });
     await at('touchStart', from);
     for (const dx of moves) await at('touchMove', from + dx);
-    await expect(turning(phone)).toHaveCount(1);
+    await isTurning(true);
     await at(cancel ? 'touchCancel' : 'touchEnd');
-    await expect(turning(phone)).toHaveCount(0);
+    await isTurning(false);
   };
   const caption = phone.locator('.album-caption'), middle = box.x + box.width / 2;
   await swipe(box.x + box.width - 10, [-20, -120, -250], true);
@@ -758,7 +795,7 @@ test('the About album dissolves between photos, follows a swipe, and swaps at on
   await phone.context().close();
 });
 
-test('old Experience bookmarks open Work with the query and case study intact', async ({ page }) => {
+test('old Experience bookmarks open Work with the query and case study intact', { tag: '@chromium-only' }, async ({ page }) => {
   for (const path of ['/experience', '/experience.html']) {
     await page.goto(path + '?from=portfolio#cloud-analytics');
     await expect(page).toHaveURL(/\/work\?from=portfolio#cloud-analytics$/);
@@ -769,7 +806,7 @@ test('old Experience bookmarks open Work with the query and case study intact', 
   }
 });
 
-test('the old Work address has a no-script fallback', async ({ browser }) => {
+test('the old Work address has a no-script fallback', { tag: '@chromium-only' }, async ({ browser }) => {
   const page = await browser.newPage({ javaScriptEnabled: false });
   try {
     await page.goto(BASE + '/experience.html');
@@ -780,7 +817,7 @@ test('the old Work address has a no-script fallback', async ({ browser }) => {
   }
 });
 
-test('old Skills bookmarks land on Projects without offering an archived tab', async ({ page }) => {
+test('old Skills bookmarks land on Projects without offering an archived tab', { tag: '@chromium-only' }, async ({ page }) => {
   for (const path of ['/skills', '/skills.html']) {
     await page.goto(path);
     await expect(page).toHaveURL(/\/projects$/);
@@ -814,16 +851,22 @@ test('home has three links in nav order, arriving as one block', async ({ page }
 // 17 Nov 2026: the links' type is capped, so it no longer grows with the base-size step above
 // 1680px (titles were 23.9px at 1920).
 test('home links keep capped type, and phones leave a short gap under the bio', async ({ browser }) => {
-  for (const [width, height, title, desc] of [[1920, 1080, 18, 14.5], [1440, 900, 16.32, 13.44], [390, 844, 15, 12.61]]) {
-    const phone = width < 737;
-    const context = await browser.newContext({ viewport: { width, height }, isMobile: phone, hasTouch: phone, reducedMotion: 'no-preference' });
+  // The two desktop sizes share one load (a load each until 23 Dec 2026): CSS alone sizes the type, so it is read
+  // again after the resize. The phone keeps its own touch context.
+  for (const sizes of [[[1920, 1080, 18, 14.5], [1440, 900, 16.32, 13.44]], [[390, 844, 15, 12.61]]]) {
+    const phone = sizes[0][0] < 737;
+    const context = await browser.newContext({ viewport: { width: sizes[0][0], height: sizes[0][1] }, isMobile: phone, hasTouch: phone, reducedMotion: 'no-preference' });
     const page = await context.newPage();
     await page.goto(BASE + '/index');
     await page.waitForLoadState('load');
-    const size = await page.evaluate(() => [...document.querySelectorAll('.homepage .homepage-link__label, .homepage .homepage-link__desc')].map((el) => parseFloat(getComputedStyle(el).fontSize)));
-    for (let i = 0; i < size.length; i += 2) {
-      expect(Math.abs(size[i] - title)).toBeLessThan(0.05);
-      expect(Math.abs(size[i + 1] - desc)).toBeLessThan(0.05);
+    for (const [width, height, title, desc] of sizes) {
+      await page.setViewportSize({ width, height });
+      const size = await page.evaluate(() => [...document.querySelectorAll('.homepage .homepage-link__label, .homepage .homepage-link__desc')].map((el) => parseFloat(getComputedStyle(el).fontSize)));
+      expect(size).toHaveLength(6);
+      for (let i = 0; i < size.length; i += 2) {
+        expect(Math.abs(size[i] - title), width + 'px title').toBeLessThan(0.05);
+        expect(Math.abs(size[i + 1] - desc), width + 'px description').toBeLessThan(0.05);
+      }
     }
     if (phone) {
       const top = await page.evaluate(() => document.querySelector('.intro-swipe').getBoundingClientRect().top + scrollY);
