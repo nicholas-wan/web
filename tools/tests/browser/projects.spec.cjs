@@ -1,10 +1,18 @@
 const { test, expect } = require('@playwright/test');
 
+// Demo state and wording that no browser engine can change: these run in Chromium only. The webkit-smoke project
+// leaves out this tag (playwright.config.cjs). Layout, fonts, motion, touch, focus, scrolling, lazy loading and dates stay in both.
+const CHROMIUM_ONLY = { tag: '@chromium-only' };
+
 // Desktop shows one project at a time; its rail tab brings a card into view.
 async function show(page, id) {
   const tab = page.locator(`.app-rail [aria-controls="${id}"]`);
   if (await tab.isVisible()) await tab.click();
 }
+
+// Runs one check for each window size side by side, each in its own tab with its own fresh load. Only for checks whose
+// sizes share nothing: they ran one after another on one page until 23 Dec 2026, and most of that time was clicks.
+const sideBySide = (page, sizes, check) => Promise.all(sizes.map(async (size, i) => check(i ? await page.context().newPage() : page, size)));
 
 test('Projects loads the title cut without either full serif font', async ({ page }) => {
   const fonts = [];
@@ -18,7 +26,7 @@ test('Projects loads the title cut without either full serif font', async ({ pag
   expect(fonts).toEqual(['merriweather-projects.woff2']);
 });
 
-test('Projects has four equal apps, sample labels and safe source links between Work and Personal', async ({ page }) => {
+test('Projects has four equal apps, sample labels and safe source links between Work and Personal', CHROMIUM_ONLY, async ({ page }) => {
   await page.goto('/projects');
   await expect(page.locator('#nav .links li.active a')).toHaveText('Projects');
   await expect(page.locator('#nav .links a')).toHaveText(['About', 'Work', 'Projects', 'Personal', 'Travel']);
@@ -65,7 +73,7 @@ test('Phone frames fit with reset, avoid overflow, and let scroll escape the lis
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(before + 20);
 });
 
-test('Squash booking updates the court Mini App and resets', async ({ page }) => {
+test('Squash booking updates the court Mini App and resets', CHROMIUM_ONLY, async ({ page }) => {
   await page.goto('/projects');
   const app = page.locator('#squashbot');
   await app.locator('.sq-chip').first().click();
@@ -84,7 +92,7 @@ test('Squash booking updates the court Mini App and resets', async ({ page }) =>
   await expect(app.locator('[data-pm]')).not.toContainText('C4');
 });
 
-test('SquashBot keeps the board, capacity indicators and Join or Undo in sync', async ({ page }) => {
+test('SquashBot keeps the board, capacity indicators and Join or Undo in sync', CHROMIUM_ONLY, async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/projects#squashbot');
   const app = page.locator('#squashbot'), pin = app.locator('[data-pm]');
@@ -140,7 +148,7 @@ test('Nag snooze, shared credit and half sheet work', async ({ page }) => {
   await expect(app.locator('.n-pinmsg')).toHaveText('🐾 Chores · 1 due now');
 });
 
-test('Nag-bot groups illustrated chores and carries a quick Done into the pin and Stats', async ({ page }) => {
+test('Nag-bot groups illustrated chores and carries a quick Done into the pin and Stats', CHROMIUM_ONLY, async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/projects#nag-bot');
   const app = page.locator('#nag-bot'), sheet = app.locator('.n-sheet');
@@ -169,7 +177,7 @@ test('Nag-bot groups illustrated chores and carries a quick Done into the pin an
   await expect(sheet.locator('.n-sec').last().locator('.n-emo svg')).toHaveCount(4);
 });
 
-test('Finance overview opens renewals and the net worth view independently of the last wealth selection', async ({ page }) => {
+test('Finance overview opens renewals and the net worth view independently of the last wealth selection', CHROMIUM_ONLY, async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/projects#finance-tracker');
@@ -186,7 +194,7 @@ test('Finance overview opens renewals and the net worth view independently of th
   await expect(app.getByRole('slider')).toBeVisible();
 });
 
-test('Finance keeps the chosen tab on a second tap, the comparison open between months, and income in line with its statements', async ({ page }) => {
+test('Finance keeps the chosen tab on a second tap, the comparison open between months, and income in line with its statements', CHROMIUM_ONLY, async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   // In January the year on show is over, so its forecast and floor are what was paid.
@@ -214,7 +222,7 @@ test('Finance keeps the chosen tab on a second tap, the comparison open between 
   await expect(tiles.nth(1)).toContainText('S$38,770');
 });
 
-test('Finance follows the selected statement through categories and keeps current balances separate', async ({page}) => {
+test('Finance follows the selected statement through categories and keeps current balances separate', CHROMIUM_ONLY, async ({page}) => {
   await page.setViewportSize({width:390,height:844});
   await page.goto('/projects#finance-tracker');
   const app = page.locator('#finance-tracker .fd');
@@ -382,7 +390,7 @@ test('Packing laptop follows the phone on wide screens and never loads on narrow
   await narrow.close();
 });
 
-test('Packing computes quantities, packs essentials, filters and resets', async ({ page }) => {
+test('Packing computes quantities, packs essentials, filters and resets', CHROMIUM_ONLY, async ({ page }) => {
   await page.goto('/projects');
   await show(page, 'travel-packing');
   const app = page.locator('#travel-packing');
@@ -411,7 +419,7 @@ test('Reduced motion leaves ready apps without previews or animation', async ({ 
   }
 });
 
-test('Previews serialize, resume after swipes and hand over after a tap', async ({ page }) => {
+test('Previews serialize, resume after swipes and hand over after a tap', CHROMIUM_ONLY, async ({ page }) => {
   // The page's timers run on a test clock, in real time until the last step jumps ahead (22 Dec 2026).
   await page.clock.install();
   await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -536,7 +544,7 @@ test('Desktop shows one project at a time and the rail switches with clicks and 
 });
 
 test('Desktop opens with the whole phone beside the intro, and switching apps moves nothing', async ({ page }) => {
-  for (const [width, height] of [[1366, 768], [1440, 900], [1024, 768]]) {
+  await sideBySide(page, [[1366, 768], [1440, 900], [1024, 768]], async (page, [width, height]) => {
     await page.setViewportSize({ width, height });
     await page.goto('/projects');
     const where = () => page.evaluate(() => [...document.querySelectorAll('.app-rail, .app-card:not([hidden]) :is(.app-phone, h2, .app-card__foot)')].map(e => { const r = e.getBoundingClientRect(); return [e.tagName, Math.round(r.x), Math.round(r.y)]; }));
@@ -560,12 +568,11 @@ test('Desktop opens with the whole phone beside the intro, and switching apps mo
     await expect(page.locator('#nag-bot')).toBeVisible();
     await page.evaluate(() => scrollTo(0, 0));
     expect(await where()).toEqual(first);
-  }
+  });
 });
 
 test('Desktop tabs keep their positions and underline the chosen project', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'no-preference' });
-  const look = () => page.evaluate(() => [...document.querySelectorAll('.app-rail [role=tab]')].map(t => {
+  const looks = page => page.evaluate(() => [...document.querySelectorAll('.app-rail [role=tab]')].map(t => {
     const s = getComputedStyle(t), b = getComputedStyle(t.querySelector('b')), v = getComputedStyle(t.querySelector('svg')), line = getComputedStyle(t, '::before'), fill = getComputedStyle(t, '::after');
     const box = e => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round); };
     return { rows: [box(t), box(t.querySelector('svg')), box(t.querySelector('b'))], on: t.getAttribute('aria-selected') === 'true',
@@ -573,7 +580,9 @@ test('Desktop tabs keep their positions and underline the chosen project', async
       line: [line.height, line.backgroundColor], fill: [fill.height, fill.backgroundColor, fill.animationName], accent: s.getPropertyValue('--app').trim() };
   }));
   const rgb = hex => `rgb(${hex.match(/\w\w/g).map(h => parseInt(h, 16)).join(', ')})`;
-  for (const [width, height] of [[1366, 768], [1440, 900]]) {
+  await sideBySide(page, [[1366, 768], [1440, 900]], async (page, [width, height]) => {
+    const look = () => looks(page);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.setViewportSize({ width, height });
     await page.goto('/projects');
     await page.mouse.move(width - 5, height - 5);
@@ -621,48 +630,70 @@ test('Desktop tabs keep their positions and underline the chosen project', async
     rows = await look();
     expect(rows[1].name).toEqual(['rgb(237, 240, 245)', '500']);
     expect(rows[1].thumb[0]).toBe('1');
-  }
+  });
 });
 
 test('Phones draw the demo as large as the handset allows and keep it with its caption', async ({ page }) => {
   // [viewport, smallest demo width expected]: a small phone keeps 0.88, taller ones grow with the screen.
+  // The sizes come from the stylesheet alone, so one load is resized and each size is read in one go (a load and
+  // nine readings for each size until 23 Dec 2026).
+  await page.setViewportSize({ width: 375, height: 553 });
+  await page.goto('/projects');
   for (const [width, height, least, most] of [[375, 553, 263, 265], [393, 659, 281, 300], [430, 746, 330, 345]]) {
     await page.setViewportSize({ width, height });
-    await page.goto('/projects');
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
-    for (const id of ['squashbot', 'travel-packing']) {
-      const demo = await page.locator(`#${id} .app-demo`).boundingBox();
-      expect(demo.width).toBeGreaterThan(least);
-      expect(demo.width).toBeLessThan(most);
-      if (height > 553) expect((await page.locator(`#${id} figure.app-card__demo`).boundingBox()).height).toBeLessThan(height);
-      const foot = await page.locator(`#${id} .app-card__foot`).boundingBox();
-      expect(foot.y + foot.height).toBeLessThan((await page.locator(`#${id} .app-phone`).boundingBox()).y + 2);
+    const seen = await page.evaluate(() => ({
+      fits: document.documentElement.scrollWidth <= innerWidth, window: [innerWidth, innerHeight],
+      apps: ['squashbot', 'travel-packing'].map(id => {
+        const box = sel => document.querySelector(`#${id} ${sel}`).getBoundingClientRect();
+        return { demo: box('.app-demo').width, figure: box('figure.app-card__demo').height, foot: box('.app-card__foot').bottom, phone: box('.app-phone').y };
+      })
+    }));
+    expect(seen.window).toEqual([width, height]);
+    expect(seen.fits).toBeTruthy();
+    for (const app of seen.apps) {
+      expect(app.demo).toBeGreaterThan(least);
+      expect(app.demo).toBeLessThan(most);
+      if (height > 553) expect(app.figure).toBeLessThan(height);
+      expect(app.foot).toBeLessThan(app.phone + 2);
     }
   }
 });
 
 test('A single app heading leads into the demo action and reset on phones and tablets', async ({ page }) => {
+  // All five widths are below the desktop layout and differ only in the stylesheet, so one load is resized and each
+  // width's cards are read in one go (a load and 16 readings for each width until 23 Dec 2026).
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto('/projects');
   for (const width of [320, 360, 390, 768, 980]) {
     await page.setViewportSize({ width, height: 800 });
-    await page.goto('/projects');
     await expect(page.locator('.pj-play')).toBeHidden();
     await expect(page.locator('.projects-picker')).toBeVisible();
-    for (const app of await page.locator('.app-card').all()) {
-      const foot = app.locator('.app-card__foot');
-      await expect(app.locator('h2')).toHaveCount(1);
-      await expect(foot.locator('img')).toHaveCount(0);
-      const reset = await foot.locator('.app-demo__reset').boundingBox(), hint = await foot.locator('.pj-try').boundingBox();
+    const seen = await page.evaluate(() => ({
+      fits: document.documentElement.scrollWidth <= innerWidth, window: innerWidth,
+      cards: [...document.querySelectorAll('.app-card')].map(app => {
+        const foot = app.querySelector('.app-card__foot'), resets = foot.querySelectorAll('.app-demo__reset'), hints = foot.querySelectorAll('.pj-try');
+        const box = e => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; };
+        return { id: app.id, headings: app.querySelectorAll('h2').length, pictures: foot.querySelectorAll('img').length,
+          resets: resets.length, hints: hints.length, reset: box(resets[0]), hint: box(hints[0]) };
+      })
+    }));
+    expect(seen.window).toBe(width);
+    expect(seen.cards).toHaveLength(4);
+    for (const { id, headings, pictures, resets, hints, reset, hint } of seen.cards) {
+      expect([headings, pictures, resets, hints], id + ' at ' + width).toEqual([1, 0, 1, 1]);
+      expect(reset.width * reset.height, id + ' at ' + width).toBeGreaterThan(0);
+      expect(hint.width * hint.height, id + ' at ' + width).toBeGreaterThan(0);
       expect(reset.x).toBeGreaterThan(hint.x + hint.width);
       expect(reset.y).toBeLessThan(hint.y + hint.height);
       expect(reset.y + reset.height).toBeGreaterThan(hint.y);
       expect(reset.x + reset.width).toBeLessThanOrEqual(width);
     }
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+    expect(seen.fits).toBeTruthy();
   }
 });
 
 test('The four demo shortcuts open their advertised views and leave reset available', async ({ page }) => {
-  for (const width of [390, 1366]) {
+  await sideBySide(page, [390, 1366], async (page, width) => {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 768 });
     await page.goto('/projects');
     for (const [id, result] of [
@@ -695,7 +726,7 @@ test('The four demo shortcuts open their advertised views and leave reset availa
       await app.locator('.app-demo__reset').click();
       await expect(app.locator(result)).toBeHidden();
     }
-  }
+  });
 });
 
 test('Desktop rotation can be stopped and a chosen project survives reload', async ({ page }) => {
@@ -718,7 +749,7 @@ test('Desktop rotation can be stopped and a chosen project survives reload', asy
 });
 
 test('More features draws larger pictures, keeps a phone on every card, and pages with arrows where the row scrolls', async ({ page }) => {
-  for (const [width, height, pages] of [[390, 844, 3], [1024, 768, 2], [1440, 900, 0]]) {
+  await sideBySide(page, [[390, 844, 3], [1024, 768, 2], [1440, 900, 0]], async (page, [width, height, pages]) => {
     await page.setViewportSize({ width, height });
     await page.goto('/projects');
     const more = page.locator('#squashbot .app-more'), nav = more.locator('.mf-nav'), cards = more.locator('li');
@@ -738,7 +769,9 @@ test('More features draws larger pictures, keeps a phone on every card, and page
       await expect(nav).toBeHidden();
       expect(img.width).toBeGreaterThan(320);
       expect(img.width).toBeLessThanOrEqual(400);
-      continue;
+      // The widest window, the last of the three when they ran in turn, also ends without a sideways scroll.
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+      return;
     }
     if (width < 981) {
       // The picture stays smaller than the demo phone, and the next card peeks.
@@ -758,8 +791,7 @@ test('More features draws larger pictures, keeps a phone on every card, and page
     if (pages === 2) await expect(next).toBeDisabled();
     await prev.click();
     await expect(count).toHaveText(`1 / ${pages}`);
-  }
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  });
 });
 
 test('On touch screens a demo list scrolls only after the demo is tapped', async ({ browser }) => {
@@ -777,14 +809,24 @@ test('On touch screens a demo list scrolls only after the demo is tapped', async
 });
 
 test('Packing preview keeps what it changes on screen and any part of a row ticks it', async ({ page }) => {
+  // The preview's taps are timers, so a held test clock steps to the middle of each state (it ran in real time, about
+  // 7 s, until 23 Dec 2026). Counted from the preview's start, the nights read 6 from 2.85 s to 3.55 s and eSIM is
+  // ticked from 5.4 s to 6.1 s; the preview ends at 6.5 s (preview() in projects-packing.js, choose() in projects.js).
+  // The list's own smooth scrolls (asked for at 1.2 s, 4.3 s and 6.15 s) still run in real time: each wait below
+  // allows what the preview allows, from the scroll's request to the end of the state that needs it.
+  await page.clock.install();
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.setViewportSize({ width: 393, height: 659 });
   await page.goto('/projects');
   const app = page.locator('#travel-packing'), demo = app.locator('.app-demo');
   await demo.evaluate(e => scrollTo(0, e.getBoundingClientRect().top + scrollY - (innerHeight - e.getBoundingClientRect().height) / 2));
-  await expect(demo).toHaveAttribute('data-playing', '1', { timeout: 15000 });
-  // Each state lasts well under a second, so one frame-by-frame wait checks the words and where they are together.
-  const during = (text) => page.waitForFunction((text) => {
+  // The demo's code arrives over the network; a preview then starts once the page has been still for 500 ms.
+  await expect(demo).toHaveAttribute('data-initialized', '1', { timeout: 15000 });
+  await page.clock.runFor(500);
+  await expect(demo).toHaveAttribute('data-playing', '1');
+  // One frame-by-frame wait checks the words and where they are together.
+  const during = (text, timeout) => page.waitForFunction((text) => {
     const d = document.querySelector('#travel-packing .app-demo'), s = d.querySelector('.pk-scroll').getBoundingClientRect();
     const on = (e) => { const r = e && e.getBoundingClientRect(); return !!e && r.height > 0 && r.top >= s.top && r.bottom <= s.bottom; };
     const count = d.querySelector('[data-id="underwear"] output'), note = d.querySelector('.pk-note');
@@ -792,25 +834,43 @@ test('Packing preview keeps what it changes on screen and any part of a row tick
     if (text === '6 nights') return d.querySelector('.pk-nlabel').textContent.trim() === text && on(d.querySelector('.pk-nights')) && on(count) && count.textContent === '7';
     // eSIM is ticked where the reader can see it.
     return note.textContent.includes(text) && on(note) && !d.querySelector('[data-id="esim"]:not(.leaving)');
-  }, text, { polling: 'raf', timeout: 15000 });
-  await during('6 nights');
-  await during('5 essentials still to pack');
-  await expect(demo).not.toHaveAttribute('data-playing', '1', { timeout: 10000 });
+  }, text, { polling: 'raf', timeout });
+  await page.clock.runFor(3200);
+  await during('6 nights', 2350);
+  await page.clock.runFor(2550);
+  await during('5 essentials still to pack', 1800);
+  await expect(demo).toHaveAttribute('data-playing', '1');
+  await page.clock.runFor(800);
+  await expect(demo).not.toHaveAttribute('data-playing', '1');
   await expect.poll(() => app.locator('.pk-scroll').evaluate(e => e.scrollTop)).toBe(0);
   await app.locator('[data-id="passport"] .pk-ti').click();
   await expect(app.getByRole('checkbox', { name: 'Passport, essential', exact: true })).toBeChecked();
 });
 
 test('Finance preview shows a flagged charge check, taps Done and back, and rests on Overview with Needs attention pulsing', async ({ page }) => {
+  // The preview's taps are timers and its chart sweep counts animation frames, so a held test clock plays its 11 s in
+  // five steps (it ran in real time, about 12 s, until 23 Dec 2026). Counted from the preview's start: the flagged list
+  // shows at about 3.9 s, the check at 5.5 s, the sheet is gone by 9.5 s, Overview returns at 10.3 s and the preview
+  // ends at 11 s (play() in projects-finance.js, choose() in projects.js). Each step lands inside the next state.
+  await page.clock.install();
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.setViewportSize({ width: 393, height: 852 });
   await page.goto('/projects');
   const app = page.locator('#finance-tracker'), demo = app.locator('figure.app-card__demo .app-demo');
   await demo.evaluate(e => scrollTo(0, e.getBoundingClientRect().top + scrollY - (innerHeight - e.getBoundingClientRect().height) / 2));
-  await expect(demo).toHaveAttribute('data-playing', '1', { timeout: 15000 });
+  // The demo's code arrives over the network; a preview then starts once the page has been still for 500 ms.
+  await expect(demo).toHaveAttribute('data-initialized', '1', { timeout: 15000 });
+  await expect(demo).not.toHaveAttribute('data-playing', '1');
+  await page.clock.runFor(500);
+  await expect(demo).toHaveAttribute('data-playing', '1');
   const title = demo.locator('.f-title');
-  await expect(title).toHaveText('Possible card testing', { timeout: 6000 });
-  await expect(demo.locator('.f-sheet')).toContainText('Medium priority check', { timeout: 4000 });
+  await expect(title).toHaveText('Overview');
+  await page.clock.runFor(4700);
+  await expect(title).toHaveText('Possible card testing');
+  await expect(demo.locator('.f-sheet-wrap')).toBeHidden();
+  await page.clock.runFor(1500);
+  await expect(demo.locator('.f-sheet')).toContainText('Medium priority check');
   // The read-only note is for readers who tap; the preview drops it, and the drawer hugs its content.
   expect(await demo.locator('.f-res').evaluate(e => getComputedStyle(e).display)).toBe('none');
   const [sheetTop, phoneMid] = await demo.evaluate(d => [d.querySelector('.f-sheet').getBoundingClientRect().top, (r => r.top + r.height / 2)(d.getBoundingClientRect())]);
@@ -818,9 +878,14 @@ test('Finance preview shows a flagged charge check, taps Done and back, and rest
   // Drawn at 0.9 so no Finance text lands under 10px on a phone (0.8 put 42% of it there).
   expect(await demo.evaluate(d => Math.min(...[...d.querySelectorAll('.fd *')].filter(e => e.offsetHeight && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()))
     .map(e => parseFloat(getComputedStyle(e).fontSize) * e.getBoundingClientRect().height / e.offsetHeight)))).toBeGreaterThanOrEqual(10);
-  await expect(demo.locator('.f-sheet-wrap')).toBeHidden({ timeout: 6000 });
-  await expect(title).toHaveText('Overview', { timeout: 4000 });
-  await expect(demo).not.toHaveAttribute('data-playing', '1', { timeout: 6000 });
+  await page.clock.runFor(3750);
+  await expect(demo.locator('.f-sheet-wrap')).toBeHidden();
+  await expect(title).toHaveText('Possible card testing');
+  await page.clock.runFor(850);
+  await expect(title).toHaveText('Overview');
+  await expect(demo).toHaveAttribute('data-playing', '1');
+  await page.clock.runFor(200);
+  await expect(demo).not.toHaveAttribute('data-playing', '1');
   await expect(demo.locator('.f-sheet-wrap')).toBeHidden();
   await expect(demo.locator('.f-tab[data-tab="overview"]')).toHaveAttribute('aria-pressed', 'true');
   expect(await demo.locator('.is-bad .f-badge').evaluate(e => getComputedStyle(e).animationName)).toBe('f-beacon');
@@ -1051,7 +1116,7 @@ test.describe('Phone project navigation', () => {
   });
 });
 
-test('SquashBot validates clocks, preserves both endpoints and refuses overnight bookings', async ({ page }) => {
+test('SquashBot validates clocks, preserves both endpoints and refuses overnight bookings', CHROMIUM_ONLY, async ({ page }) => {
   await page.goto('/projects');
   const app = page.locator('#squashbot');
   const send = async text => {
