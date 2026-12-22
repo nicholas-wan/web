@@ -53,6 +53,25 @@ test('Play game keeps the court open and the rally paused when the mouse strays'
   await expect(page).toHaveURL(/\/index$/);
 });
 
+test('missing a return awards the bot a point and starts the next serve at 0–1', async ({ page }) => {
+  const { tag } = await openCourt(page);
+  await tag.getByRole('button', { name: 'Play game' }).click();
+  const you = tag.locator('.court-score'), bot = tag.locator('.court-bot');
+  await expect(tag).toHaveAttribute('data-call', 'Move or press Space to play');
+  await expect(you).toHaveText('You 0');
+  await expect(bot).toHaveText('Bot 0');
+  // Stand in the back left, well away from the serve. Do not move again.
+  await page.mouse.move(405, 668);
+  await expect(tag).toHaveAttribute('data-call', /Two bounces/);
+  await expect(you).toHaveText('You 0');
+  await expect(bot).toHaveText('Bot 1');
+  await expect(tag).toHaveAttribute('data-call', 'Meet the ring', { timeout: 7500 });
+  await expect(tag.locator('.court-rally')).toHaveText('Rally 1');
+  await expect(you).toHaveText('You 0');
+  await expect(bot).toHaveText('Bot 1');
+  await expect(page.getByRole('dialog')).toBeVisible();
+});
+
 test('court clicks stay in the game and only the SquashBot link opens the project', async ({ page }) => {
   const { tag, x, y } = await openCourt(page);
   await page.mouse.click(x, y);

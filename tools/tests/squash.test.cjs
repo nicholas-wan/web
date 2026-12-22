@@ -233,17 +233,23 @@ test('a missed return ends only on the second bounce and the decision stays read
   }
 });
 
+// If we served, let the bot return it before setting up a contested shot.
+function interference(s, offset) {
+  const g = s.game;
+  for (let i = 0; g.yours && i < 200; i++) game(s, g.t + 16);
+  assert.ok(!g.yours && !g.pause);
+  g.time = g.shot.floor.t + .07;
+  const [x, , z] = api.place(g.shot, g.time);
+  g.you.p = [x - .8, 0, z];
+  g.foe.p = [x + offset, 0, z - .04];
+  s.mouse = api.court(s)(...g.shot.floor.p);
+  game(s, g.t + 8);
+}
+
 test('a let replays the same serve while a stroke awards one point and the next serve', () => {
   for (const [offset, result, points] of [[.9, 'Let · No point, replay', 0], [.58, 'Stroke · You +1', 1]]) {
-    const s = scene(), g = game(s, 0), P = api.court(s);
-    // Set up one reachable return in the same contact window as mouse play.
-    g.time = g.shot.floor.t + .07;
-    const [x, , z] = api.place(g.shot, g.time);
-    g.you.p = [x - .8, 0, z];
-    g.foe.p = [x + offset, 0, z - .04];
-    s.mouse = P(...g.shot.floor.p);
-    const side = g.side;
-    game(s, 8);
+    const s = scene(), g = game(s, 0), side = g.side;
+    interference(s, offset);
     assert.equal(s.tag.dataset.call, result);
     const labels = () => s.tag.querySelector('small').children.map(child => child.textContent);
     assert.deepEqual(labels(), ['You ' + points, 'Rally 1', 'Best ' + points]);
@@ -256,4 +262,76 @@ test('a let replays the same serve while a stroke awards one point and the next 
     if (!points) assert.equal(g.side, side);
     assert.equal(s.tag.dataset.call, points ? 'Your serve' : 'Meet the ring');
   }
+});
+
+function focusedGame() {
+  const s = scene();
+  s.match = true;
+  game(s, 0);
+  return s;
+}
+
+function checkScore(s, you, bot) {
+  assert.deepEqual([s.game.points, s.game.bot], [you, bot]);
+  const labels = s.tag.querySelector('small').children;
+  assert.equal(labels[0].textContent, 'You ' + you);
+  assert.equal(labels[2].textContent, 'Bot ' + bot);
+}
+
+function nextServe(s, yours, side) {
+  const g = s.game;
+  assert.ok(g.pause && !g.over);
+  for (let i = 0; g.pause && i < 300; i++) game(s, g.t + 16);
+  assert.ok(!g.pause && g.shot.name === 'Serve');
+  assert.equal(g.server, yours);
+  assert.equal(g.yours, yours);
+  if (side !== undefined) assert.equal(g.side, side);
+  assert.equal(Math.sign(g.shot.path[0].p[0] - 3.2), g.side);
+}
+
+function checkFinal(s, you, bot) {
+  const g = s.game;
+  assert.equal(g.over, true);
+  checkScore(s, you, bot);
+  const positions = [...g.ball, ...g.you.p, ...g.foe.p];
+  // Moving after the hover game's restart delay must leave the final score up.
+  for (let i = 0; i < 200; i++) {
+    s.mouse = [i % 60, 0];
+    s.idle = 0;
+    game(s, g.t + 16);
+  }
+  assert.ok(s.game === g && g.over);
+  assert.deepEqual([...g.ball, ...g.you.p, ...g.foe.p], positions);
+  checkScore(s, you, bot);
+}
+
+test('focused play gives the bot one point per missed serve and alternates boxes to eleven', () => {
+  const s = focusedGame(), g = s.game;
+  checkScore(s, 0, 0);
+  for (let bot = 1; bot <= 11; bot++) {
+    const side = g.side;
+    s.mouse = [side * 120, 102];
+    for (let i = 0; !g.pause && i < 200; i++) game(s, g.t + 16);
+    checkScore(s, 0, bot);
+    if (bot < 11) nextServe(s, false, -side);
+  }
+  checkFinal(s, 0, 11);
+});
+
+test('a focused let repeats the serve and the player must win by two after ten all', () => {
+  const s = focusedGame(), g = s.game, first = g.side;
+  g.points = 9;
+  g.bot = 10;
+  interference(s, .9);
+  checkScore(s, 9, 10);
+  nextServe(s, false, first);
+  interference(s, .58);
+  checkScore(s, 10, 10);
+  nextServe(s, true);
+  const box = g.side;
+  interference(s, .58);
+  checkScore(s, 11, 10);
+  nextServe(s, true, -box);
+  interference(s, .58);
+  checkFinal(s, 12, 10);
 });

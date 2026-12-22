@@ -11632,7 +11632,7 @@ body.page-home #intro h1 em { font: normal .86em Book,serif; letter-spacing: -.0
 #intro .hero-find__caption.is-playing b { font-size: 13px; color: #adcec9; }
 #intro .hero-find__caption a { border: 0; color: inherit !important; }
 #intro .hero-find__caption a:hover { color: #9df4de !important; }
-#intro .hero-find__caption .court-play {
+#intro .court-play {
   all: unset;
   cursor: pointer;
   padding: 0 10px;
@@ -11643,7 +11643,7 @@ body.page-home #intro h1 em { font: normal .86em Book,serif; letter-spacing: -.0
 }
 #intro .court-play[hidden] { display: none; }
 #intro .court-play:hover { background: #ffdda8; }
-#intro .hero-find__caption :focus-visible { outline: 2px solid #9df4de; outline-offset: 2px; }
+#intro .hero-find__caption :focus-visible, #intro .court-play:focus-visible { outline: 2px solid #9df4de; outline-offset: 2px; }
 #intro .hero-find__caption.is-playing small {
   display: flex;
   align-items: baseline;
@@ -11668,7 +11668,10 @@ body.page-home #intro h1 em { font: normal .86em Book,serif; letter-spacing: -.0
 /* Keep the hero still behind the game, including during keyboard play. */
 html:has(.court-focus[open]) { overflow: hidden; scrollbar-gutter: stable; }
 #intro .court-key { position: absolute; top: 20px; left: 3%; z-index: 1; font: 600 15px Display,Arial,sans-serif; color: #9df4de; }
-#intro .court-key span { color: #ffca83; }
+#intro .court-help .court-play { font-weight: 600; pointer-events: auto; }
+@media (max-width: 540px) {
+  #intro .court-key { max-width: 38%; top: 10px; font-size: 13px; }
+}
 #intro .court-focus {
   position: fixed;
   inset: 0;
@@ -11694,7 +11697,9 @@ html:has(.court-focus[open]) { overflow: hidden; scrollbar-gutter: stable; }
 #intro .court-focus .hero-find__caption b { position: fixed; top: 12px; right: 3%; gap: 18px; font-size: 15px; pointer-events: auto; }
 #intro .court-focus .court-play { padding: 5px 16px; }
 #intro .court-focus .is-playing small { font-size: 21px; gap: 22px; pointer-events: auto; }
-#intro .court-focus .court-score { font-size: 28px; }
+#intro .court-focus .court-score, #intro .court-focus .court-bot { min-width: 96px; font-size: 28px; }
+#intro .court-focus .court-bot { color: #9df4de; }
+#intro .court-focus .court-rally { min-width: 84px; font-size: 17px; }
 #intro .court-focus .is-playing::after { font-size: 18px; }
 #intro .court-help {
   position: absolute;

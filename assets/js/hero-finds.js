@@ -243,28 +243,26 @@
     s.held = s.led = true;
     s.keyed = s.over = false;
     show(s);
-    if (!s.game?.active || s.game.over) s.game = null;
-    s.mouse = s.game?.mouse || [s.x, s.y];
-    if (s.game?.away) {
-      s.tag.dataset.call = s.game.away;
-      s.game.away = '';
-    }
+    s.match = true;
     s.k = 1;
     s.v = 0;
     s.idle = s.dark = 0;
-    s.away = s.waiting = true;
     patch = null;
     borrow();
     s.lines.forEach((f, i) => carry(s, f, i, base[s.taken[i]]));
     const d = document.createElement('dialog'), scene = SCENES[s.id];
     d.className = 'court-focus';
     d.setAttribute('aria-label', 'Squash game');
-    const help = document.createElement('div');
+    const help = s.help = document.createElement('div');
     help.className = 'court-help';
     help.id = 'court-help';
-    help.innerHTML = scene.help;
-    d.innerHTML = '<div class="court-key"><span>● You</span>　● Bot</div><span class="sr-only" role="status"></span>';
+    d.innerHTML = '<div class="court-key"></div><span class="sr-only" role="status"></span>';
+    s.note = d.firstChild;
     s.status = d.lastChild;
+    const again = s.again = document.createElement('button');
+    again.className = 'court-play';
+    again.type = 'button';
+    again.textContent = 'Play again';
     s.play.textContent = 'Exit game';
     s.tag.classList.add('is-on');
     canvas.removeAttribute('aria-hidden');
@@ -275,7 +273,17 @@
     full = { s, d, keys: new Set(), start: performance.now() };
     d.append(canvas, s.tag, help);
     d.showModal();
-    canvas.focus({ preventScroll: true });
+    function startGame() {
+      s.game = null;
+      s.mouse = [s.x, s.y];
+      s.away = s.waiting = true;
+      full.keys.clear();
+      s.status.textContent = '';
+      help.innerHTML = scene.help;
+      canvas.focus({ preventScroll: true });
+    }
+    again.onclick = startGame;
+    startGame();
     sizeCourt();
     d.oncancel = e => { e.preventDefault(); exitCourt(); };
     d.onpointermove = e => {
@@ -325,9 +333,9 @@
     // focus event from immediately reopening the picture.
     s.returning = true;
     full = patch = null;
-    s.waiting = s.away = s.held = false;
+    s.match = s.waiting = s.away = s.held = false;
     s.play.textContent = 'Play game';
-    s.status = null;
+    s.note = s.again = s.help = s.status = null;
     canvas.onblur = null;
     canvas.setAttribute('aria-hidden', 'true');
     for (const a of ['tabindex', 'aria-label', 'aria-describedby']) canvas.removeAttribute(a);

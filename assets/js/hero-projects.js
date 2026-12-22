@@ -334,20 +334,26 @@ window.heroPictures.projects = function (HERO) {
     }
     if (!s.said) { s.said = small.textContent; tag.style.width = s.box.w + 'px'; }
     tag.classList.add('is-playing');
-    if (!small.firstElementChild) small.innerHTML = '<span class="court-score"></span><span class="court-rally"></span><span></span>';
-    const stats = ['You ' + g.points, 'Rally ' + (g.rally || 0), 'Best ' + best];
+    if (!small.firstElementChild) small.innerHTML = '<span class="court-score"></span><span class="court-rally"></span><span class="court-bot"></span>';
+    const stats = ['You ' + g.points, 'Rally ' + (g.rally || 0), s.match ? 'Bot ' + g.bot : 'Best ' + best];
     stats.forEach((label, i) => {
       if (small.children[i].textContent !== label) small.children[i].textContent = label;
     });
     tag.dataset.call = text;
     tag.toggleAttribute('data-decision', decision);
-    if (s.status && decision) s.status.textContent = text + '. Points ' + g.points;
+    if (s.note) {
+      const high = max(g.points, g.bot);
+      const stage = high < 10 ? 'Game to 11' : g.points === g.bot ? 'Win by two'
+        : 'Game ball for ' + (g.points > g.bot ? 'you' : 'bot');
+      s.note.textContent = g.over ? 'Game over' : stage + (g.server ? ' · You serve' : ' · Bot serves');
+      if (decision) s.status.textContent = text + '. ' + stats[0] + ', ' + stats[2];
+    }
   }
   const startBall = side => [C + side * 2.1, 1.15, 3.35];
   function fresh(s, t, side) {
     let seed = 1731;
     const ball = startBall(side);
-    return { t, t0: s.t0, w: 0, time: 0, ball, side, points: 0, hits: 0, gone: 0, path: [],
+    return { t, t0: s.t0, w: 0, time: 0, ball, side, points: 0, bot: 0, hits: 0, gone: 0, path: [],
       you: player([C - side * .85, 0, 3.6]), foe: player(stance(ball, side)),
       random: () => (seed = seed * 16807 % 2147483647) / 2147483647 };
   }
@@ -363,6 +369,7 @@ window.heroPictures.projects = function (HERO) {
     g.dt = dt;
     g.t = t;
     g.t0 = s.t0;
+    if (s.match && g.over) { g.dt = 0; return g; }
     if (s.away && g.active) {
       if (!g.away) {
         g.away = s.tag.dataset.call.startsWith('Power') ? 'Meet the ring' : s.tag.dataset.call;
@@ -406,19 +413,27 @@ window.heroPictures.projects = function (HERO) {
       g.let = reason === 'Let';
       if (!g.active) return;
       if (g.let) { score('Let · No point, replay'); return; }
-      if (won) {
-        g.points++;
-        best = max(best, g.points);
-        g.side = g.server ? -g.side : fore(you.p);
-        g.server = true;
-        score(reason + ' · You +1');
+      if (won) g.points++;
+      else g.bot++;
+      g.side = won === g.server ? -g.side : fore(won ? you.p : foe.p);
+      g.server = won;
+      // In the dialog every rally counts. The small hover game is still a run.
+      if (s.match) {
+        if (max(g.points, g.bot) >= 11 && abs(g.points - g.bot) >= 2) {
+          g.over = true;
+          score(reason + (won ? ' · You win' : ' · Bot wins'));
+          if (s.help) s.help.replaceChildren(s.again);
+          return;
+        }
       } else {
-        g.over = true;
-        score(reason + ' · Bot +1');
+        best = max(best, g.points);
+        g.over = !won;
       }
+      score(reason + (won ? ' · You +1' : ' · Bot +1'));
     };
     const serve = () => {
       g.ball = startBall(g.side);
+      if (s.match) g.hits = 0;
       const to = clamp(abs(cursor[0] - C) / 2.5);
       send(strike('Serve', g.ball, C - g.side * (g.server ? 2.5 : .64 + 1.95 * to)), !!g.server);
     };
