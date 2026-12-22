@@ -157,7 +157,7 @@ function loadGallery(){
   return
  }
  galleryScript=document.importNode(source.content.querySelector('script'),true);
- // On a phone the setup and viewer can travel together after the photos.
+ // On a phone the setup and close view can travel together after the photos.
  if(phone){
   var hint=document.createElement('link');
   hint.rel='preload';hint.as='script';hint.href=galleryScript.dataset.viewer;
@@ -173,7 +173,7 @@ function loadGallery(){
  };
  source.after(galleryScript)
 }
-/* Hand off an unusually fast tap once the shared viewer triggers exist.
+/* Hand off an unusually fast tap once the shared photo triggers exist.
    A later gesture or a page change cancels it, just as in gallery.js. */
 function queuePhoto(e){
  if(!e.target.matches('img')||busy||shut(at))return;
@@ -191,7 +191,7 @@ function center(m){if(strip.scrollWidth>strip.clientWidth+2)strip.scrollTo({left
 function mark(i){[].forEach.call(strip.children,function(m,j){if(j===i){if(!m.hasAttribute('aria-current')){m.setAttribute('aria-current','true');center(m)}}else m.removeAttribute('aria-current')})}
 /* The cover and the closed book at the end sit just outside the spread indices.
    Only the visible spread is interactive. Keep the actual cover picture in the
-   gallery throughout, including when printing and when closing the viewer. */
+   gallery throughout, including when printing. */
 function shut(i){return i<0||i>=views.length}
 function warmNear(){
  if(shut(at))return warm(0);
@@ -269,7 +269,7 @@ mq.addEventListener('change',function(){if(busy)stale=true;else build()});
 function printPhotos(){views.forEach(function(v,i){warm(i)})}
 addEventListener('beforeprint',printPhotos);
 if(matchMedia('print').matches)printPhotos();
-/* Copy a visible page for a turn, keeping the originals in the viewer. */
+/* Copy a visible page for a turn, keeping the originals in the gallery. */
 function clone(v){var c=v.cloneNode(true);c.hidden=false;
  [].forEach.call(c.querySelectorAll('img'),function(m){m.dataset.lightboxIgnore='';m.removeAttribute('tabindex');m.removeAttribute('fetchpriority');
   m.loading='eager';m.decoding='sync'});
@@ -580,7 +580,7 @@ function step(d){
  else go(clamp(base+d,-1,views.length))
 }
 function blocked(){
- return document.documentElement.matches('.lightbox-open,.menu-open')
+ return document.documentElement.matches('.leaning,.menu-open')
 }
 function browse(open){
  strip.parentNode.classList.toggle('browsing',open);
@@ -731,8 +731,7 @@ stage.addEventListener('mousemove',function(e){
  stage.classList.toggle('edge-r',d>0);stage.classList.toggle('edge-l',d<0)
 });
 stage.addEventListener('mouseleave',function(){stage.classList.remove('edge-r','edge-l')});
-/* Intercept a cover tap before the shared gallery, but leave its photograph
-   available when swiping through the viewer. */
+/* Intercept a cover tap before the shared gallery. */
 book.addEventListener('click',function(e){
  if(e.target.closest('button,a'))return;
  if(e.detail===0)swiped=false;
@@ -744,25 +743,6 @@ book.addEventListener('click',function(e){
 board.addEventListener('keydown',function(e){
  if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();step(1)}
 },true);
-/* The viewer may have travelled to another spread or the cover. */
-function watch(lb){
- // On a slow first load the viewer can already be showing a queued tap.
- var was=lb.classList.contains('is-visible');
- new MutationObserver(function(){
-  var visible=lb.classList.contains('is-visible');
-  if(was&&!visible){
-   var image=lb.querySelector('img.lightbox__image'),m=image&&/\/(\d{4})-/.exec(image.currentSrc||image.src);
-   if(m&&pics[m[1]]){
-    var i=pageOf(m[1]);
-    if(i!==at){go(i,true);pics[m[1]].querySelector('img').focus({preventScroll:true})}
-   }
-  }
-  was=visible
- }).observe(lb,{attributes:true,attributeFilter:['class']})
-}
-new MutationObserver(function(ms,o){
- var lb=document.querySelector('.lightbox');if(lb){o.disconnect();watch(lb)}
-}).observe(document.body,{childList:true});
 })();
 
 </script>

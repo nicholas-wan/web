@@ -587,7 +587,7 @@ $prewed = Read-PageMarkup 'prewed.html'
 # working tree and every self-consistent hash check below would tell us nothing.
 foreach ($copiedAsset in @('assets/css/icons.css', 'assets/css/main.css', 'assets/css/noscript.css',
         'assets/js/game.js', 'assets/js/hero-finds.js', 'assets/js/listing-effects.js', 'assets/js/journal-progress.js',
-        'assets/js/gallery.js', 'assets/js/gallery-viewer.js', 'assets/js/travel-nav.js', 'assets/js/travel-map.js',
+        'assets/js/gallery.js', 'assets/js/gallery-viewer.js', 'assets/js/prewed-lean.js', 'assets/js/travel-nav.js', 'assets/js/travel-map.js',
         'assets/js/personal-timeline.js', 'assets/icons/phosphor.svg', 'assets/js/scramble-reveal.js',
         'assets/js/travel-discovery.js', 'assets/js/photo-search.js',
         'assets/js/anomaly-peek.js', 'assets/js/travel-shortcuts.js', 'assets/js/travel-rail.js', 'assets/js/travel-effects.js', 'assets/js/travel-chronology.js',
@@ -621,7 +621,8 @@ if ($journalMapJs -notmatch 'gallery\.placeFor\(' -or $journalMapJs -match 'data
 $galleryJs = (Get-Content -LiteralPath (Join-Path $dist 'assets\js\gallery.js') -Raw -Encoding UTF8) + "`n" + (Get-Content -LiteralPath (Join-Path $dist 'assets\js\gallery-viewer.js') -Raw -Encoding UTF8)
 $galleryViewerTag = '<script src="' + (Get-DistAssetRef 'assets/js/gallery.js') + '" data-viewer="' + (Get-DistAssetRef 'assets/js/gallery-viewer.js') + '"></script>'
 foreach ($viewerPage in @($eventPageNames + $journalPageNames)) {
-    if (-not (Read-PageMarkup $viewerPage).Contains($galleryViewerTag)) { throw "$viewerPage must load gallery.js with its viewer's versioned URL in data-viewer." }
+    $viewerTag = if ($viewerPage -eq 'prewed.html') { $galleryViewerTag.Replace((Get-DistAssetRef 'assets/js/gallery-viewer.js'), (Get-DistAssetRef 'assets/js/prewed-lean.js')) } else { $galleryViewerTag }
+    if (-not (Read-PageMarkup $viewerPage).Contains($viewerTag)) { throw "$viewerPage must load gallery.js with its viewer's versioned URL in data-viewer." }
 }
 if ($galleryJs -notmatch "document\.currentScript\.getAttribute\('data-viewer'\)" -or $galleryJs -notmatch "window\.addEventListener\('load', function \(\) \{ withViewer\(\); \}" -or $galleryJs -notmatch 'window\.galleryViewer = function \(g\)') { throw 'gallery.js must fetch gallery-viewer.js after load or at the first press on a photo.' }
 $routeThumb = 'images/travel/2026_chengdu_zhangjiajie/day2/raccoon-feeding-thumb.webp'
@@ -759,9 +760,10 @@ Assert-FileSizeBudget 'assets\js\projects-companions.js' 12
 Assert-FileSizeBudget 'assets\js\place-card.js' 9
 # gallery-viewer.js (18 Dec 2026): the photo viewer, moved out of gallery.js so the journals keep room under
 # their 80 KB ceiling; gallery.js fetches it after load or at the first press on a photo.
-# 36 -> 37 (22 Dec 2026, owner: "Build top three"): Pre-wedding's AVIF files, fit and photo count.
-# 37 -> 45 (22 Dec 2026, owner: "Build all four"): photos follow a sideways finger and grow from their tiles.
+# 36 -> 45 (22 Dec 2026, owner: "Build all four"): photos follow a sideways finger and grow from their tiles.
 Assert-FileSizeBudget 'assets\js\gallery-viewer.js' 45
+# prewed-lean.js (22 Dec 2026, owner: "Build it"): Pre-wedding leans in to its book in place of that viewer.
+Assert-FileSizeBudget 'assets\js\prewed-lean.js' 18
 # Pinned journal map (16 Dec 2026, owner: "Build it"): journal-map.js, its stylesheet and a journal's route data are
 # fetched by desktop windows after load (travel-nav.js), outside the 80 KB ceiling like place-card.js. MapLibre GL is
 # vendored (about 940 KB raw, 250 KB over the wire) and fetched only when the map shows.
@@ -1454,7 +1456,7 @@ if ($galleryJs -notmatch '(?s)pointerdown[^;]*?pointerDownTarget = event\.target
 # Still-image tools follow the established gallery pattern: accessible controls
 # live in a toolbar, only wide portrait-phone images expose landscape view, and
 # a bounded shared transform owns button/double-tap/pinch zoom plus panning.
-if ($galleryJs -notmatch 'class="lightbox__tools" role="group" aria-label="Image controls"' -or $galleryJs -notmatch 'class="lightbox__rotate"[^>]*aria-label="Use landscape view"[^>]*aria-pressed="false"[^>]*hidden' -or $galleryJs -notmatch 'class="lightbox__zoom-out"[^>]*aria-label="Zoom out"[^>]*disabled' -or $galleryJs -notmatch 'class="lightbox__zoom-in"[^>]*aria-label="Zoom in"' -or $galleryJs -notmatch "matchMedia\('\(max-width: 600px\) and \(orientation: portrait\)'\)" -or $galleryJs -notmatch 'dimensions\.width > dimensions\.height \* 1\.12' -or $galleryJs -notmatch "rotateButton\.setAttribute\('aria-pressed'" -or $galleryJs -notmatch 'zoomLevel = clamp\(nextZoom, 1, 3\)' -or $galleryJs -notmatch ': currentSource\.src\);\s+if \(zoomLevel > 1 && full && viewerImage\.src !== full && !zoomImage\)' -or $galleryJs -notmatch "gestureMode = 'pinch'" -or $galleryJs -notmatch "gestureMode = 'pan'" -or $galleryJs -notmatch 'setZoom\(zoomLevel > 1 \? 1 : 2\)' -or $customCss -notmatch '(?s)\.lightbox__viewport\s*\{[^}]*overflow:\s*hidden[^}]*touch-action:\s*none' -or $customCss -notmatch '(?s)\.lightbox__image\s*\{[^}]*translate3d\(var\(--lightbox-pan-x[^}]*rotate\(var\(--lightbox-rotation[^}]*scale\(var\(--lightbox-scale') { throw "Lightbox still images must retain contextual landscape view, bounded zoom, high-resolution upgrade, and pan gestures in an accessible toolbar." }
+if ($galleryJs -notmatch 'class="lightbox__tools" role="group" aria-label="Image controls"' -or $galleryJs -notmatch 'class="lightbox__rotate"[^>]*aria-label="Use landscape view"[^>]*aria-pressed="false"[^>]*hidden' -or $galleryJs -notmatch 'class="lightbox__zoom-out"[^>]*aria-label="Zoom out"[^>]*disabled' -or $galleryJs -notmatch 'class="lightbox__zoom-in"[^>]*aria-label="Zoom in"' -or $galleryJs -notmatch "matchMedia\('\(max-width: 600px\) and \(orientation: portrait\)'\)" -or $galleryJs -notmatch 'dimensions\.width > dimensions\.height \* 1\.12' -or $galleryJs -notmatch "rotateButton\.setAttribute\('aria-pressed'" -or $galleryJs -notmatch 'zoomLevel = clamp\(nextZoom, 1, 3\)' -or $galleryJs -notmatch 'currentSource\.src && viewerImage\.src !== currentSource\.src' -or $galleryJs -notmatch "gestureMode = 'pinch'" -or $galleryJs -notmatch "gestureMode = 'pan'" -or $galleryJs -notmatch 'setZoom\(zoomLevel > 1 \? 1 : 2\)' -or $customCss -notmatch '(?s)\.lightbox__viewport\s*\{[^}]*overflow:\s*hidden[^}]*touch-action:\s*none' -or $customCss -notmatch '(?s)\.lightbox__image\s*\{[^}]*translate3d\(var\(--lightbox-pan-x[^}]*rotate\(var\(--lightbox-rotation[^}]*scale\(var\(--lightbox-scale') { throw "Lightbox still images must retain contextual landscape view, bounded zoom, high-resolution upgrade, and pan gestures in an accessible toolbar." }
 # Landscape view gives the reclaimed caption height to the image. The semantic
 # figcaption stays in the accessibility tree; an Info toggle can temporarily
 # reveal it as an upright, non-layout-shifting panel above the navigation band.

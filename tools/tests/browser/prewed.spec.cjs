@@ -171,7 +171,7 @@ test('a drag opens the cover and a short pull settles back without opening the v
   await mouse.up();
   await settled(page, '0012');
   expect(await right()).toBe(before);
-  await expect(page.locator('.lightbox.is-visible')).toHaveCount(0);
+  await expect(page.locator('.lean:visible')).toHaveCount(0);
 });
 
 for (const reducedMotion of ['reduce', 'no-preference']) {
@@ -214,7 +214,7 @@ for (const reducedMotion of ['reduce', 'no-preference']) {
       await expect(phone.locator('#again')).toBeVisible();
       await swipe(true);
       await settled(phone, '0201 0194');
-      await expect(phone.locator('.lightbox.is-visible')).toHaveCount(0);
+      await expect(phone.locator('.lean:visible')).toHaveCount(0);
     } finally {
       await phone.close();
     }
@@ -290,7 +290,7 @@ test('phone prepares the original prints before the gallery and keeps a fast tap
     await page.goto('/prewed', { waitUntil: 'domcontentloaded' });
     await expect.poll(() => requests.some(url => url.includes('/0012-'))).toBe(true);
     expect(requests.filter(url => url.includes('/0053-'))).toHaveLength(1);
-    expect(requests.some(url => /\/gallery(-viewer)?\.js|\/th-/.test(url))).toBe(false);
+    expect(requests.some(url => /\/gallery\.js|\/prewed-lean\.js|\/th-/.test(url))).toBe(false);
     releasePhoto();
     await expect(page.locator('#strip .primed').first()).toBeAttached();
     expect(await page.locator('#strip .primed').count()).toBeLessThan(15);
@@ -298,8 +298,9 @@ test('phone prepares the original prints before the gallery and keeps a fast tap
     await expect(page.locator('#strip')).toHaveClass(/live/);
     await page.locator(openPage + ' img').first().click();
     releaseGallery();
-    await expect(page.locator('.lightbox.is-visible')).toBeVisible();
-    await expect.poll(() => page.locator('img.lightbox__image').evaluate(img => img.currentSrc)).toContain('/0012-');
+    await expect(page.locator('.lean')).toBeVisible();
+    await expect(page.locator('.lean')).toHaveAttribute('aria-label', /^Close view: /);
+    await expect(page.locator('.ph[data-stem="0012"] .sheen')).toHaveCount(1);
   } finally {
     releasePhoto();
     releaseGallery();
@@ -327,33 +328,28 @@ test('a stalled phone print cannot block navigation or reopen a cancelled tap', 
     await expect(page.locator(openPage + ' img')).toHaveAttribute('role', 'button');
     releasePhoto();
     await page.waitForFunction(() => typeof window.galleryViewer === 'function');
-    await expect(page.locator('.lightbox.is-visible')).toHaveCount(0);
+    await expect(page.locator('.lean:visible')).toHaveCount(0);
     await page.locator(openPage + ' img').click();
-    await expect(page.locator('.lightbox.is-visible')).toBeVisible();
-    await expect.poll(() => page.locator('img.lightbox__image').evaluate(img => img.currentSrc)).toContain('/0021-');
+    await expect(page.locator('.lean')).toBeVisible();
+    await expect(page.locator('.ph[data-stem="0021"] .sheen')).toHaveCount(1);
   } finally {
     releasePhoto();
     releaseScript();
   }
 });
 
-test('a tap queued before the viewer loads still returns to the last photo viewed', async ({ page }) => {
+test('a tap queued before the close view loads leans in once it has', async ({ page }) => {
   let release;
   const ready = new Promise(resolve => { release = resolve; });
-  await page.route('**/gallery-viewer.js*', async route => {
-    await ready;
-    await route.continue();
-  });
+  await page.route('**/prewed-lean.js*', async route => { await ready; await route.continue(); });
   await page.goto('/prewed');
   await page.locator('.jacket').click();
   await page.locator(openPage + ' img').first().click();
   release();
-  const viewer = page.locator('.lightbox.is-visible');
-  await expect(viewer).toBeVisible();
-  await page.keyboard.press('ArrowLeft');
-  await expect.poll(() => viewer.locator('img.lightbox__image').evaluate(img => img.currentSrc)).toContain('/0053-');
+  await expect(page.locator('.lean')).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(page.locator('.jacket')).toBeVisible();
+  await expect(page.locator('.lean')).toBeHidden();
+  await expect(page.locator('#position')).toHaveText(/^01/);
 });
 
 test('failed cover and spread AVIFs retry their own fallback', async ({ page }) => {
@@ -377,65 +373,218 @@ test('print keeps the jacket plus all twenty-four inside photos', async ({ page 
   await page.emulateMedia({ media: 'screen' });
   await page.locator('.jacket').click();
   await page.locator(openPage + ' img').first().click();
-  const viewer = page.locator('.lightbox.is-visible');
+  const viewer = page.locator('.lean');
   await expect(viewer).toBeVisible();
   await page.emulateMedia({ media: 'print' });
   await expect(viewer).toBeHidden();
   await expect(page.locator('body')).toHaveCSS('position', 'static');
+  await expect(page.locator('#book')).toHaveCSS('transform', 'none');
   await expect(page.locator('#book img:visible')).toHaveCount(25);
   await page.emulateMedia({ media: 'screen' });
   await expect(viewer).toBeVisible();
 });
 
-for (const [width, height, least] of [[1920, 1080, 1500], [1440, 900, 1280], [820, 1180, 790], [844, 390, 540], [390, 844, 370]]) {
-  test('the viewer shows a large, sharp, numbered print on paper at ' + width + ' x ' + height, async ({ page }) => {
+/* Leaning in to the book (22 Dec 2026, owner: "defeats purpose of the binder", then "Build it"): no viewer opens. */
+// The suite asks for less motion; these want the real movement.
+const moving = page => page.emulateMedia({ reducedMotion: 'no-preference' });
+const printBox = (page, n = 0) => page.locator(openPage + ' .ph').nth(n).evaluate(element => {
+  const { left, top, width, height } = element.getBoundingClientRect();
+  return [left, top, width, height].map(Math.round);
+});
+const lean = async (page, n = 0) => {
+  await page.locator(openPage + ' img').nth(n).click();
+  await expect(page.locator('.lean')).toBeVisible();
+};
+const atRest = page => page.evaluate(() => !document.getAnimations().some(a => a.effect.target && a.effect.target.id === 'book'));
+const arrived = page => expect.poll(() => atRest(page)).toBe(true);
+// Nothing of the close view may outlast it.
+const steppedBack = async page => {
+  await expect(page.locator('.lean')).toBeHidden();
+  expect(await page.evaluate(() => ({ book: document.getElementById('book').style.cssText.includes('transform'), far: document.querySelector('.table').style.getPropertyValue('--far'),
+    parts: document.querySelectorAll('.sheen,.lustre').length, root: /lean/.test(document.documentElement.className) }))).toEqual({ book: false, far: '', parts: 0, root: false });
+};
+
+for (const [width, height, closer] of [[1920, 1080, 1.3], [1440, 900, 1.3], [820, 1180, 1.5], [844, 390, 1.5], [390, 844, 1.8]]) {
+  test('a print leans in on its own page, sharp, and back exactly at ' + width + ' x ' + height, async ({ page }) => {
     await page.setViewportSize({ width, height });
+    await moving(page);
     await page.goto('/prewed');
     await page.locator('.jacket').click();
-    await page.locator(openPage + ' img').first().click();
-    const viewer = page.locator('.lightbox.is-visible');
-    const photo = viewer.locator('img.lightbox__image');
-    await expect(viewer.locator('.lightbox__count')).toHaveText('02 / 25');
-    await expect(viewer).toHaveCSS('background-color', 'rgb(231, 227, 220)');
-    await expect(photo).toHaveCSS('border-radius', '0px');
-    expect(await photo.evaluate(img => img.currentSrc)).toMatch(/\/0012-\d+\.avif$/);
-    // The page's own file shows first; the one with the pixels to fill the box replaces it. No control sits on the photo.
-    await expect.poll(() => photo.evaluate(img => img.naturalWidth >= Math.min(1600, img.getBoundingClientRect().width * .98))).toBe(true);
-    const drawn = await photo.evaluate(img => ({ box: img.getBoundingClientRect().toJSON() }));
-    expect(drawn.box.width).toBeGreaterThanOrEqual(least);
-    for (const control of await viewer.locator('button:visible, .lightbox__count').all()) {
-      const box = await control.boundingBox();
-      const apart = box.x >= drawn.box.right || box.x + box.width <= drawn.box.left || box.y >= drawn.box.bottom || box.y + box.height <= drawn.box.top;
-      expect(apart, await control.getAttribute('class')).toBe(true);
-    }
-    await viewer.locator('.lightbox__zoom-in').click();
-    await expect.poll(() => photo.evaluate(img => img.currentSrc)).toMatch(/\/0012-1600\.avif$/);
+    await settled(page, width <= 1024 && height > width || width < 737 ? '0012 0023' : '0012');
+    const before = await printBox(page);
+    await lean(page);
+    await arrived(page);
+    const near = await printBox(page);
+    expect(near[2] / before[2]).toBeGreaterThanOrEqual(closer - .02);
+    await expect(page.locator('.lightbox')).toHaveCount(0);
+    for (const aside of ['.bar', '.rail', '.turn.next']) await expect(page.locator(aside)).toHaveCSS('opacity', '0');
+    const image = page.locator(openPage + ' img').first();
+    await expect.poll(() => image.evaluate(img => img.naturalWidth >= Math.min(1600, img.getBoundingClientRect().width * .98))).toBe(true);
+    // The table shows no edge: it still covers the window behind the book.
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.mouse.click(width / 2, height / 2);
+    await steppedBack(page);
+    expect(await printBox(page)).toEqual(before);
+    await expect(image).toBeFocused();
+    await expect(page.locator('.bar')).toHaveCSS('opacity', '1');
+    await expect(page.locator('#position')).toHaveText(/^01/);
   });
 }
 
-test('a viewer AVIF that fails falls back to the original JPEG', async ({ page }) => {
+test('a finger leans in where it taps, looks around, pinches closer and never turns the page', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'no-preference' });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', error => errors.push(String(error)));
   await page.goto('/prewed');
-  await page.locator('.jacket').click();
-  await expect(page.locator(openPage + ' img').first()).toBeVisible();
-  await page.route(/prewed\/0075-\d+\.avif/, route => route.abort());
-  await page.locator(openPage + ' img').first().click();
-  const photo = page.locator('.lightbox.is-visible img.lightbox__image');
-  await expect(photo).toBeVisible();
-  for (let i = 0; i < 24; i++) {
-    if (/\/0075-/.test(await photo.evaluate(img => img.src))) break;
-    await page.keyboard.press('ArrowRight');
-  }
-  await expect.poll(() => photo.evaluate(img => img.naturalWidth > 0 && img.currentSrc)).toMatch(/\/0075-min(-\d+)?\.(jpg|webp)$/);
+  await page.locator('.jacket').tap();
+  await settled(page, '0012 0023');
+  const cdp = await context.newCDPSession(page);
+  const touch = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
+  const pull = async (from, to) => {
+    for (let i = 0; i <= 8; i += 1) await touch(i ? 'touchMove' : 'touchStart', from.map(([x, y], n) => [x + (to[n][0] - x) * i / 8, y + (to[n][1] - y) * i / 8]));
+    await touch('touchEnd', []);
+  };
+  const rest = await printBox(page);
+  // Right of centre: the right of the print comes to the middle, and a double tap is one lean.
+  const spot = [rest[0] + rest[2] * .7, rest[1] + rest[3] * .4];
+  await page.touchscreen.tap(...spot);
+  await page.touchscreen.tap(...spot);
+  await expect(page.locator('.lean')).toBeVisible();
+  await arrived(page);
+  const near = await printBox(page);
+  expect(near[2] / rest[2]).toBeCloseTo(1.8, 1);
+  expect(near[0] + near[2]).toBeLessThan(near[0] * -1 + 390);
+  await pull([[195, 560]], [[170, 380]]);
+  await arrived(page);
+  expect((await printBox(page))[1]).toBeLessThan(near[1] - 100);
+  // Far sideways pulls stop at the book's edge.
+  for (let i = 0; i < 4; i += 1) { await pull([[330, 420]], [[60, 420]]); await arrived(page); }
+  const edge = await printBox(page);
+  expect(edge[0] + edge[2]).toBeGreaterThan(195);
+  await expect(page.locator('#position')).toHaveText(/^01/);
+  await pull([[170, 420], [220, 420]], [[110, 420], [280, 420]]);
+  await arrived(page);
+  expect((await printBox(page))[2]).toBeGreaterThan(edge[2] * 1.4);
+  for (let i = 0; i < 2 && await page.locator('.lean').isVisible(); i += 1) await pull([[60, 420], [330, 420]], [[170, 420], [220, 420]]);
+  await steppedBack(page);
+  expect(await printBox(page)).toEqual(rest);
+  expect(errors).toEqual([]);
+  await context.close();
 });
 
-test('a full-size AVIF that fails on zoom falls back to the original JPEG', async ({ page }) => {
+test('Back steps back from the page and stays on the album', async ({ page }) => {
+  await moving(page);
+  await page.goto('/personal');
+  await page.goto('/prewed');
+  await page.locator('.jacket').click();
+  await settled(page, '0012');
+  await lean(page);
+  await page.goBack();
+  await steppedBack(page);
+  expect(page.url()).toMatch(/\/prewed$/);
+  // Closed by hand, a lean leaves nothing behind for Back to undo, even when the next one follows at once.
+  await lean(page);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.lean')).toBeHidden();
+  await lean(page);
+  await page.goBack();
+  await steppedBack(page);
+  expect(page.url()).toMatch(/\/prewed$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/personal$/);
+});
+
+test('keys and the wheel: closer, back, and an arrow leans back before it turns the page', async ({ page }) => {
+  await moving(page);
+  await page.goto('/prewed');
+  await page.locator('.jacket').click();
+  await settled(page, '0012');
+  await page.locator(openPage + ' img').first().focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.lean')).toBeVisible();
+  await expect(page.locator('.lean__back')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('.lean__back')).toBeFocused();
+  await arrived(page);
+  const near = await printBox(page);
+  await page.keyboard.press('+');
+  await arrived(page);
+  expect((await printBox(page))[2]).toBeGreaterThan(near[2] * 1.3);
+  await page.keyboard.press('ArrowRight');
+  await steppedBack(page);
+  await expect(page.locator('#position')).toHaveText(/^02/);
+  await settled(page, '0021 0037');
+  await lean(page);
+  await arrived(page);
+  await page.waitForTimeout(500);
+  await page.mouse.move(640, 400);
+  for (let i = 0; i < 8 && await page.locator('.lean').isVisible(); i += 1) await page.mouse.wheel(0, 240);
+  await steppedBack(page);
+  await expect(page.locator('#position')).toHaveText(/^02/);
+});
+
+test('leaning in from further down the page starts where the page stood', async ({ page }) => {
+  await moving(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/prewed');
+  await page.locator('.jacket').click();
+  await settled(page, '0012');
+  await page.evaluate(() => scrollTo({ top: 90, behavior: 'instant' }));
+  const before = await printBox(page);
+  await page.evaluate(() => {
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (...args) { const a = animate.apply(this, args); if (this.id === 'book') { a.pause(); window.held = a; } return a; };
+  });
+  await page.mouse.click(before[0] + before[2] / 2, before[1] + before[3] / 2);
+  await expect(page.locator('.lean')).toBeVisible();
+  const start = await printBox(page);
+  start.forEach((side, i) => expect(Math.abs(side - before[i])).toBeLessThanOrEqual(1));
+  await page.evaluate(() => window.held.play());
+});
+
+test('turning the phone while close goes straight back to the book', async ({ page }) => {
+  await moving(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/prewed');
+  await page.locator('.jacket').click();
+  await settled(page, '0012 0023');
+  await lean(page);
+  await page.setViewportSize({ width: 390, height: 780 });
+  await expect(page.locator('.lean')).toBeVisible();
+  await page.setViewportSize({ width: 844, height: 390 });
+  await steppedBack(page);
+});
+
+test('with less motion the page is close, and back, at once', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/prewed');
+  await page.locator('#begin').click();
+  const before = await printBox(page);
+  await lean(page);
+  expect(await atRest(page)).toBe(true);
+  expect((await printBox(page))[2]).toBeGreaterThan(before[2] * 1.2);
+  await page.locator('.lean__back').click();
+  await steppedBack(page);
+  await lean(page);
+  await page.keyboard.press('ArrowRight');
+  await steppedBack(page);
+  await expect(page.locator('#position')).toHaveText(/^02/);
+});
+
+test('a closer file that fails keeps the page file on show', async ({ page }) => {
+  await moving(page);
   await page.setViewportSize({ width: 1024, height: 600 });
   await page.goto('/prewed');
-  await page.route(/prewed\/0012-1600\.avif/, route => route.abort());
+  await page.route(/prewed\/0012-(1200|1600)\.avif/, route => route.abort());
   await page.locator('.jacket').click();
-  await page.locator(openPage + ' img').first().click();
-  const photo = page.locator('.lightbox.is-visible img.lightbox__image');
-  await expect.poll(() => photo.evaluate(img => img.naturalWidth > 0 && img.currentSrc)).toMatch(/\/0012-\d+\.avif$/);
-  await page.locator('.lightbox__zoom-in').click();
-  await expect.poll(() => photo.evaluate(img => img.currentSrc)).toMatch(/\/0012-min\.jpg$/);
+  await settled(page, '0012');
+  const image = page.locator(openPage + ' img').first();
+  await expect.poll(() => image.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+  const file = await image.evaluate(img => img.currentSrc);
+  await lean(page);
+  await arrived(page);
+  await page.keyboard.press('+');
+  await page.waitForTimeout(400);
+  expect(await image.evaluate(img => img.naturalWidth > 0 && img.currentSrc)).toBe(file);
 });

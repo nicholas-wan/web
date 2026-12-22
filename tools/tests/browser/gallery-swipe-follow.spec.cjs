@@ -98,35 +98,6 @@ test('the photo grows from its tile and shrinks back into it', async ({ browser 
   await context.close();
 });
 
-test('Pre-wedding keeps its plain viewer: nothing follows, grows or shrinks', async ({ browser }) => {
-  const context = await browser.newContext({ baseURL: test.info().project.use.baseURL, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
-  const page = await context.newPage();
-  await page.addInitScript(() => {
-    window.stillsSeen = 0;
-    new MutationObserver(records => records.forEach(record => record.addedNodes.forEach(node => {
-      if (node.className === 'lightbox__still') window.stillsSeen += 1;
-    }))).observe(document, { childList: true, subtree: true });
-  });
-  await page.goto('/prewed');
-  await page.locator('.jacket').click();
-  const print = page.locator('#stage > .view:not([hidden]) img').first();
-  await expect(print).toBeVisible();
-  await print.click();
-  const count = page.locator('.lightbox__count');
-  await expect(count).toHaveText('02 / 25');
-  const cdp = await context.newCDPSession(page);
-  const touch = (type, x) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: 420 }] });
-  await touch('touchStart', 300);
-  for (let x = 280; x >= 120; x -= 40) await touch('touchMove', x);
-  expect(await shift(page)).toBe(0);
-  await touch('touchEnd');
-  await expect(count).toHaveText('03 / 25');
-  await page.locator('.lightbox__close').tap();
-  await expect(page.locator('.lightbox')).toHaveAttribute('aria-hidden', 'true');
-  expect(await page.evaluate(() => window.stillsSeen)).toBe(0);
-  await context.close();
-});
-
 test('reduced motion: the photo still follows, and nothing animates', async ({ browser }) => {
   const { context, page, touch, pull } = await openPhone(browser, { reducedMotion: 'reduce' });
   await expect(stills(page)).toHaveCount(0);

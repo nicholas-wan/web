@@ -12004,46 +12004,25 @@ img{display:block;max-width:100%}
 .bar .menu-toggle span:last-child{top:25px}
 .bar.open .menu-toggle span:first-child{transform:translateY(4px) rotate(45deg)}
 .bar.open .menu-toggle span:last-child{transform:translateY(-4px) rotate(-45deg)}
-/* The viewer: the photo lifts off the page onto the same paper (22 Dec 2026). The three timings are the site's own;
-   without them here the viewer's fade and zoom never ran. */
-:root{--motion-standard:220ms;--motion-slow:320ms;--ease-standard:cubic-bezier(.2,.8,.2,1)}
-body.album-prewed .lightbox{background:var(--table)}
-body.album-prewed .lightbox__image{border-radius:0;box-shadow:0 0 0 .5px #35261033,0 2px 5px #35261026,0 14px 34px -8px #3925134d}
-.lightbox button{border-color:#4131205c!important;background:#fbfaf7b3!important;color:#2a2622!important;opacity:1}
-.lightbox button:is(:hover,:focus-visible){border-color:#413120a6!important;background:#fff!important;color:#2a2622!important}
-.lightbox button:focus-visible{outline-color:#2a2622}
-.lightbox button:disabled{opacity:.4!important}
-.lightbox__count{position:absolute;z-index:2;top:1.25rem;left:50%;transform:translateX(-50%);height:3rem;display:flex;align-items:center;font:500 12px/1 AlbumSans,system-ui,sans-serif;letter-spacing:.14em;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none}
-@media(max-width:600px){.lightbox__count{top:calc(.75rem + env(safe-area-inset-top));left:auto;right:calc(.75rem + 3rem + 14px);transform:none}}
-body.album-prewed .lightbox__viewport:not(.is-zoomed){overflow:visible}
-/* The photo takes the screen's short side. Upright and squarish screens keep the arrows below it, as phones do;
-   wide ones put every control in the side margins. */
-@media(min-width:601px){
- body.album-prewed .lightbox{padding:4.25rem .5rem 4.75rem}
- body.album-prewed .lightbox__figure{width:100%;height:100%}
- body.album-prewed :is(.lightbox__previous,.lightbox__next){bottom:.75rem}
- body.album-prewed .lightbox__previous{left:calc(50% - 3.4rem)}
- body.album-prewed .lightbox__next{right:calc(50% - 3.4rem)}
-}
-@media(min-width:601px) and (min-height:501px) and (min-aspect-ratio:3/2){
- body.album-prewed .lightbox{padding:1rem 4.5rem}
- body.album-prewed .lightbox__tools{top:1rem;left:.75rem;flex-direction:column}
- body.album-prewed .lightbox__close{top:1rem;right:.75rem}
- .lightbox__count{top:4.25rem;left:auto;right:.75rem;width:3rem;justify-content:center;letter-spacing:0;transform:none}
- body.album-prewed :is(.lightbox__previous,.lightbox__next){bottom:auto}
- body.album-prewed .lightbox__previous{left:.75rem}
- body.album-prewed .lightbox__next{right:.75rem}
-}
-@media(orientation:landscape) and (max-height:500px){
- body.album-prewed .lightbox{--rail:max(11px,env(safe-area-inset-left),env(safe-area-inset-right));padding:10px calc(55px + var(--rail))}
- body.album-prewed .lightbox__figure{display:flex}
- body.album-prewed .lightbox__tools{left:var(--rail);right:auto;top:12px;flex-direction:column}
- body.album-prewed .lightbox__close{right:var(--rail);top:12px}
- .lightbox__count{top:64px;left:auto;right:var(--rail);width:48px;justify-content:center;letter-spacing:0;transform:none}
- body.album-prewed .lightbox__previous{left:var(--rail)}
- body.album-prewed .lightbox__next{right:var(--rail)}
- body.album-prewed :is(.lightbox__previous,.lightbox__next){top:auto;bottom:max(12px,env(safe-area-inset-bottom))}
-}
+/* Leaning in to the book (22 Dec 2026, prewed-lean.js): the script moves the book, the table behind it (--far) and the
+   leaf shadows; everything that does not lie on the table steps aside. */
+.table::before{transform:var(--far,none)}
+.table::before,.canopy,.book{transform-origin:0 0}
+.bar,.rail,.turn,.way-back,.foot{transition:opacity .28s ease}
+.leaning-out :is(.bar,.rail,.turn,.way-back,.foot){transition-delay:.22s}
+.leaning:not(.leaning-out) :is(.bar,.rail,.turn,.way-back,.foot){opacity:0;pointer-events:none}
+.lean{position:fixed;inset:0;z-index:30;touch-action:none;cursor:zoom-out;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+.lean[hidden]{display:none}
+.lean.is-held{cursor:grabbing}
+.lean__shade{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 75% 75% at 50% 48%,transparent 55%,#2b1e1233 100%)}
+.lean__back{position:absolute;top:calc(12px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));width:48px;height:48px;padding:0;border:1px solid #2a262233;border-radius:50%;background:#fbfaf7;color:var(--ink);font:400 22px/1 system-ui,sans-serif;cursor:pointer}
+.lean__back:hover{background:#fff}
+.lean__hint{position:absolute;left:50%;translate:-50%;bottom:calc(18px + env(safe-area-inset-bottom));margin:0;padding:8px 14px;border-radius:20px;background:#2b2118cc;color:#fbfaf7;font:500 12px/1.4 AlbumSans,system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap;pointer-events:none;opacity:0}
+/* On the prints while close: the window's light, and the paper's lustre. */
+.sheen,.lustre{position:absolute;pointer-events:none}
+.sheen{inset:-10% -80%;mix-blend-mode:screen;background:linear-gradient(112deg,transparent 34%,#fff8ea0d 40%,#fff8ea2e 48%,#fff8ea1f 53%,#fff8ea08 61%,transparent 67%)}
+.lustre{inset:0;opacity:.55;mix-blend-mode:soft-light;background:var(--grain) 0 0/90px}
+
 .way-back{display:flex;justify-content:space-between;gap:16px;padding:28px var(--side);font:500 12px/1.4 AlbumSans,system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase}
 .way-back a{padding:12px 0}
 .foot{display:flex;flex-wrap:wrap;gap:16px 40px;justify-content:space-between;align-items:baseline;padding:28px var(--side) 40px;font:500 12px/1.4 AlbumSans,system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase}
@@ -12482,8 +12461,8 @@ body{background:none;color:var(--ink)}
 
 /* Print each original once. With scripts off the source order is the gallery. */
 @media print{
- html.lightbox-open,body.lightbox-open,html.menu-open{position:static;overflow:visible}
- .lightbox,.menu-shade{display:none!important}
+ html.menu-open{position:static;overflow:visible}
+ .lean,.sheen,.lustre,.menu-shade{display:none!important}
 }
 @media print, (scripting:none){
  .table{overflow:visible}

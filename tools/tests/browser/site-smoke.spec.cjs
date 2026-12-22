@@ -959,7 +959,7 @@ for (const [name, viewport] of [['phone', { width: 390, height: 844 }], ['laptop
     const photo = page.locator('#stage > .view:not([hidden]) .ph img').first();
     await expect.poll(() => photo.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
     await photo.click();
-    const viewer = page.getByRole('dialog', { name: 'Media viewer' });
+    const viewer = page.getByRole('dialog', { name: /^Close view: / });
     await expect(viewer).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(viewer).toBeHidden();

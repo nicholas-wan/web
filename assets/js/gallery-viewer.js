@@ -9,7 +9,6 @@ window.galleryViewer = function (g) {
   var mediaSections = g.mediaSections;
   var isJournal = g.isJournal;
   var isResidence = document.body.classList.contains('album-residence');
-  var isBook = document.body.classList.contains('album-prewed');
   var travel = document.body.classList.contains('page-travel-journal');
   var reducedMotion = g.reducedMotion;
   var playQuietly = g.playQuietly;
@@ -29,10 +28,7 @@ window.galleryViewer = function (g) {
      their smallest preview; other galleries pick by width times pixels. */
   var responsiveCandidate = function (media, targetWidth, loaded) {
     var fallback = media.getAttribute('src');
-    // Pre-wedding keeps its AVIFs on the picture. Its cover, always loaded first,
-    // shows whether this browser paints them.
-    var avif = isBook && galleryMedia[0].currentSrc.endsWith('.avif') && media.parentNode.querySelector('source');
-    var srcset = (avif || media).getAttribute('srcset');
+    var srcset = media.getAttribute('srcset');
     if (!srcset) return fallback;
     var fit = null;
     var largest = null;
@@ -77,8 +73,8 @@ window.galleryViewer = function (g) {
     '<figure class="lightbox__figure"><div class="lightbox__viewport"><img class="lightbox__image" alt="" draggable="false"><video class="lightbox__image lightbox__video" role="button" tabindex="0" aria-label="Pause animation" loop muted playsinline hidden></video></div><figcaption id="lightbox-caption" class="lightbox__caption" aria-live="polite" aria-atomic="true"></figcaption><div class="lightbox__place" hidden></div></figure>' +
     '<button class="lightbox__next" type="button" aria-label="Next media">&#8594;</button>';
   document.body.appendChild(overlay);
-  // House numbers each photo as its Index does (07 / 10). Pre-wedding counts its prints.
-  var count = (isResidence || isBook) && overlay.appendChild(document.createElement('div'));
+  // House numbers each photo as its Index does (07 / 10).
+  var count = isResidence && overlay.appendChild(document.createElement('div'));
   if (count) { count.className = 'lightbox__count'; count.setAttribute('aria-hidden', 'true'); }
   var pad = function (n) { return (n < 10 ? '0' : '') + n; };
 
@@ -89,10 +85,9 @@ window.galleryViewer = function (g) {
   viewerImage.decoding = 'async';
   // A swipe can reach a cold House photo before its tile has fallen back.
   // Every AVIF width in the album has a matching WebP (checked at build).
-  // Pre-wedding falls back to the original JPEG each of its pictures names.
   var retryHouseImage = function (image) {
     if (!count || !image.src.endsWith('.avif')) return false;
-    image.src = image.src.replace(isBook ? /-\d+\.avif$/ : /\.avif$/, isBook ? '-min.jpg' : '.webp');
+    image.src = image.src.replace(/\.avif$/, '.webp');
     return true;
   };
   if (count) viewerImage.onerror = function () {
@@ -126,7 +121,7 @@ window.galleryViewer = function (g) {
   var fittedSource = function (source) {
     var width = Number(source.getAttribute('width')) || source.naturalWidth || 1;
     var height = Number(source.getAttribute('height')) || source.naturalHeight || 1;
-    // The two albums have no caption. Measure the original image's horizontal axis, even
+    // House has no caption. Measure the original image's horizontal axis, even
     // when turned upright, and allow a 2% tolerance (1680 for a 1689px fit).
     // Neighbours always open unrotated. Both AVIF and WebP use width descriptors.
     if (count) {
@@ -195,9 +190,7 @@ window.galleryViewer = function (g) {
      a tile grows into the photo and the photo shrinks back into its tile. What moves is a plain
      copy laid over the viewer: stills[-1] and stills[1] wait off screen, stills[0] covers the
      viewport until the real photo beneath has decoded. The viewer itself changes photo at once,
-     so the caption, history, focus and a quick second swipe never wait for the movement.
-     Pre-wedding keeps its plain viewer (owner, 22 Dec 2026): its book is where photos move. */
-  var carries = !isBook;
+     so the caption, history, focus and a quick second swipe never wait for the movement. */
   var stills = {};
   var moves = [];
   var covering = 0;
@@ -492,12 +485,11 @@ window.galleryViewer = function (g) {
     if (stills[0]) clearStills();
     zoomLevel = clamp(nextZoom, 1, 3);
     if (zoomLevel > 1) ++imageRequest;
-    var full = currentSource && (isBook ? new URL(responsiveCandidate(currentSource, Infinity), document.baseURI).href : currentSource.src);
-    if (zoomLevel > 1 && full && viewerImage.src !== full && !zoomImage) {
+    if (zoomLevel > 1 && currentSource && currentSource.src && viewerImage.src !== currentSource.src && !zoomImage) {
       var source = currentSource;
       var image = zoomImage = new Image();
       image.fetchPriority = 'high';
-      image.src = full;
+      image.src = source.src;
       var decodeZoom = function () {
         image.decode().then(function () {
           if (zoomImage === image && currentSource === source && zoomLevel > 1) viewerImage.src = image.src;
@@ -629,7 +621,7 @@ window.galleryViewer = function (g) {
     lockedAnchor = null;
   };
   var close = function () {
-    var shrinking = carries && !rotation && !reducedMotion.matches && viewport.animate && makeStill(currentSource, document.body);
+    var shrinking = !rotation && !reducedMotion.matches && viewport.animate && makeStill(currentSource, document.body);
     var from = shrinking && (stills[0] || (currentIsVideo ? viewerVideo : viewerImage)).getBoundingClientRect();
     ++imageRequest;
     clearFittedImages();
@@ -872,7 +864,7 @@ window.galleryViewer = function (g) {
   var paintDismiss = function (deltaX, deltaY) {
     var progress = Math.min(1, Math.max(0, deltaY) / window.innerHeight);
     figure.style.transform = 'translate3d(' + deltaX + 'px,' + (deltaY > 0 ? deltaY : deltaY / 4) + 'px,0) scale(' + Math.max(0.75, 1 - progress * 0.4) + ')';
-    overlay.style.backgroundColor = (isBook ? 'rgba(231, 227, 220, ' : 'rgba(8, 10, 14, ') + (0.98 * Math.max(0, 1 - progress * 2)).toFixed(3) + ')';
+    overlay.style.backgroundColor = 'rgba(8, 10, 14, ' + (0.98 * Math.max(0, 1 - progress * 2)).toFixed(3) + ')';
   };
   var resetDismiss = function () {
     clearTimeout(dismissTimer);
@@ -986,7 +978,7 @@ window.galleryViewer = function (g) {
            swallowed the next tap in Chromium (19 Dec 2026). */
         if (swipeAxisLocked || zoomLevel > 1 || rotation || deltaY <= Math.abs(deltaX) * SWIPE_AXIS_RATIO) {
           /* The photo follows a sideways finger (22 Dec 2026); the landscape view pages as before. */
-          if (dragX !== null || (carries && !swipeAxisLocked && !rotation && galleryMedia.length > 1 && Math.abs(deltaX) > Math.abs(deltaY))) paintDrag(deltaX);
+          if (dragX !== null || (!swipeAxisLocked && !rotation && galleryMedia.length > 1 && Math.abs(deltaX) > Math.abs(deltaY))) paintDrag(deltaX);
           swipeAxisLocked = true;
           if (event.cancelable) event.preventDefault();
           return;
@@ -1275,7 +1267,7 @@ window.galleryViewer = function (g) {
     open: function (index, trigger, onClose) {
       lastTrigger = trigger;
       var media = galleryMedia[index];
-      var tile = carries && media && trigger && trigger.contains(media) && !overlay.classList.contains('is-visible') && tileBox(media);
+      var tile = media && trigger && trigger.contains(media) && !overlay.classList.contains('is-visible') && tileBox(media);
       show(index);
       if (tile) {
         // The photo alone moves: the figure's own fade and rise would double it.

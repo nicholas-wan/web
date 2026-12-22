@@ -1049,6 +1049,8 @@ $runtimeJs += 'nav-shortcuts.js'
 $runtimeJs += 'journal-map.js'
 # The homepage's hidden pictures (22 Dec 2026), fetched after load by canvas-background.js.
 $runtimeJs += 'hero-finds.js'
+# Pre-wedding leans in to its book instead of opening the photo viewer (22 Dec 2026).
+$runtimeJs += 'prewed-lean.js'
 $runtimeJsText = @{}
 foreach ($file in $runtimeJs) {
     $runtimeJsText[$file] = Remove-JsCommentLines (Read-SourceText (Join-Path $root "assets\js\$file"))
@@ -1584,7 +1586,9 @@ foreach ($page in $pages) {
 
     $galleryPages = @("house", "prewed") + $tripOrder
     # gallery.js fetches its viewer from data-viewer after load (18 Dec 2026), outside the 80 KB ceiling.
-    $galleryScript = if ($galleryPages -contains $slug) { "<script src=`"$(Get-AssetRef 'assets/js/gallery.js')`" data-viewer=`"$(Get-AssetRef 'assets/js/gallery-viewer.js')`"></script>" } else { "" }
+    # Pre-wedding has its own close view in that place (22 Dec 2026).
+    $viewerJs = if ($slug -eq 'prewed') { 'assets/js/prewed-lean.js' } else { 'assets/js/gallery-viewer.js' }
+    $galleryScript = if ($galleryPages -contains $slug) { "<script src=`"$(Get-AssetRef 'assets/js/gallery.js')`" data-viewer=`"$(Get-AssetRef $viewerJs)`"></script>" } else { "" }
     # The closed book can show its cover and prepare the first spread before the
     # viewer competes for the connection. Keep the versioned script in one place.
     if ($slug -eq 'prewed') { $galleryScript = '<template id="album-gallery">' + $galleryScript + '</template>' }
