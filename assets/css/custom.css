@@ -6968,6 +6968,18 @@ body.lightbox-open {
   will-change: transform;
 }
 
+/* The copy that moves while a photo is dragged, grows from its tile or returns to it. */
+.lightbox__still {
+  position: fixed;
+  z-index: 21;
+  max-width: none;
+  border-radius: 0.35rem;
+  background: #1b2026;
+  object-fit: cover;
+  pointer-events: none;
+}
+.lightbox > .lightbox__still { z-index: 1; }
+
 .lightbox__viewport.is-zoomed .lightbox__image {
   cursor: grab;
 }

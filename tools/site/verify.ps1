@@ -760,7 +760,8 @@ Assert-FileSizeBudget 'assets\js\place-card.js' 9
 # gallery-viewer.js (18 Dec 2026): the photo viewer, moved out of gallery.js so the journals keep room under
 # their 80 KB ceiling; gallery.js fetches it after load or at the first press on a photo.
 # 36 -> 37 (22 Dec 2026, owner: "Build top three"): Pre-wedding's AVIF files, fit and photo count.
-Assert-FileSizeBudget 'assets\js\gallery-viewer.js' 37
+# 37 -> 45 (22 Dec 2026, owner: "Build all four"): photos follow a sideways finger and grow from their tiles.
+Assert-FileSizeBudget 'assets\js\gallery-viewer.js' 45
 # Pinned journal map (16 Dec 2026, owner: "Build it"): journal-map.js, its stylesheet and a journal's route data are
 # fetched by desktop windows after load (travel-nav.js), outside the 80 KB ceiling like place-card.js. MapLibre GL is
 # vendored (about 940 KB raw, 250 KB over the wire) and fetched only when the map shows.

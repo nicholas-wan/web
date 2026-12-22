@@ -184,7 +184,7 @@ test('zoom returning to fit cancels its original and rejects a late decode; fail
     removeAttribute() { this.cancelled = true; }
     decode() { requests.push(this); return new Promise((resolve, reject) => { this.finish = resolve; this.fail = reject; }); }
   }
-  const s = vm.createContext({ Image, currentSource: { src: 'original' }, viewerImage: { src: 'preview' },
+  const s = vm.createContext({ Image, stills: {}, currentSource: { src: 'original' }, viewerImage: { src: 'preview' },
     zoomLevel: 1, imageRequest: 0, isJournal: true, isResidence: false, isBook: false, count: null, clamp: (n, lo, hi) => Math.min(hi, Math.max(lo, n)),
     fitUpgrade() {}, renderMediaTransform() {} });
   vm.runInContext(retry + between('  var zoomImage =', '  var resetMediaTransform =') +

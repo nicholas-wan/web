@@ -184,6 +184,161 @@ window.galleryViewer = function (g) {
     image.src = url;
     return entry;
   };
+  // What a photo can show at once: its prepared file, else its tile's.
+  var quickSource = function (media) {
+    if (media.poster) return media.poster;
+    var prepared = isJournal && findFitted(fittedSource(media));
+    return prepared && prepared.ready ? prepared.image.src :
+      (isResidence && !media.currentSrc ? fittedSource(media) : lightboxSource(media));
+  };
+  /* Stills (22 Dec 2026). A sideways drag moves the photo and brings its neighbour in beside it;
+     a tile grows into the photo and the photo shrinks back into its tile. What moves is a plain
+     copy laid over the viewer: stills[-1] and stills[1] wait off screen, stills[0] covers the
+     viewport until the real photo beneath has decoded. The viewer itself changes photo at once,
+     so the caption, history, focus and a quick second swipe never wait for the movement.
+     Pre-wedding keeps its plain viewer (owner, 22 Dec 2026): its book is where photos move. */
+  var carries = !isBook;
+  var stills = {};
+  var moves = [];
+  var covering = 0;
+  var dragX = null;
+  var makeStill = function (media, parent) {
+    var image = document.createElement('img');
+    image.className = 'lightbox__still';
+    image.alt = '';
+    image.setAttribute('aria-hidden', 'true');
+    image.decoding = 'sync';
+    image.onerror = function () { retryHouseImage(image); };
+    image.src = quickSource(media);
+    return parent.appendChild(image);
+  };
+  var placeStill = function (still, box) {
+    ['left', 'top', 'width', 'height'].forEach(function (side) { still.style[side] = box[side] + 'px'; });
+  };
+  var fittedBox = function (media) {
+    var width = Number(media.getAttribute('width')) || media.naturalWidth || media.videoWidth || 1;
+    var height = Number(media.getAttribute('height')) || media.naturalHeight || media.videoHeight || 1;
+    var box = viewport.getBoundingClientRect();
+    var scale = Math.min(box.width / width, box.height / height);
+    width *= scale;
+    height *= scale;
+    return { left: box.left + (box.width - width) / 2, top: box.top + (box.height - height) / 2, width: width, height: height };
+  };
+  // `box` as a transform of a still laid out at `base`. A tile crops: it says which part of
+  // the photo it keeps (`across`, `down`) and the `frame` that clips it, and the still follows.
+  var boxFrame = function (box, base) {
+    var frame = box.frame || box;
+    var scale = Math.max(box.width / base.width, box.height / base.height);
+    var width = base.width * scale;
+    var height = base.height * scale;
+    var left = box.left + (box.width - width) * (box.frame ? box.across : 0.5);
+    var top = box.top + (box.height - height) * (box.frame ? box.down : 0.5);
+    var inset = [frame.top - top, left + width - frame.left - frame.width, top + height - frame.top - frame.height, frame.left - left];
+    return {
+      transform: 'translate(' + (left + width / 2 - base.left - base.width / 2) + 'px,' + (top + height / 2 - base.top - base.height / 2) + 'px) scale(' + scale + ')',
+      clipPath: 'inset(' + inset.map(function (side) { return Math.max(0, side / scale) + 'px'; }).join(' ') + ' round ' + 5 / scale + 'px)'
+    };
+  };
+  var move = function (element, frames, duration) {
+    var animation = element.animate(frames, { duration: duration, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)', fill: 'backwards' });
+    moves.push(animation);
+    return animation.finished.catch(function () {});
+  };
+  var stopMoves = function () {
+    moves.splice(0).forEach(function (animation) { animation.cancel(); });
+    overlay.querySelectorAll('.is-leaving').forEach(function (still) { still.remove(); });
+  };
+  var clearStills = function () {
+    ++covering;
+    dragX = null;
+    stopMoves();
+    Object.keys(stills).forEach(function (side) { stills[side].remove(); });
+    stills = {};
+    viewport.style.transform = viewport.style.opacity = '';
+  };
+  var viewerReady = function () {
+    return new Promise(function (done) {
+      var check = function () {
+        if (currentIsVideo) done();
+        else if (viewerImage.complete) viewerImage.decode().then(done, done);
+        else ['load', 'error'].forEach(function (type) { viewerImage.addEventListener(type, check, { once: true }); });
+      };
+      check();
+    });
+  };
+  // stills[0] stands in for the viewport until it has arrived and the photo can paint.
+  var cover = function (arrived) {
+    var id = ++covering;
+    viewport.style.opacity = 0;
+    Promise.all([arrived, viewerReady()]).then(function () {
+      if (id !== covering) return;
+      var still = stills[0];
+      delete stills[0];
+      viewport.style.opacity = '';
+      requestAnimationFrame(function () { requestAnimationFrame(function () { still.remove(); }); });
+    });
+  };
+  var paintDrag = function (deltaX) {
+    if (dragX === null) stopMoves();
+    dragX = deltaX;
+    var side = deltaX < 0 ? 1 : -1;
+    if (!stills[side]) {
+      var media = galleryMedia[(current + side + galleryMedia.length) % galleryMedia.length];
+      placeStill(stills[side] = makeStill(media, overlay), fittedBox(media));
+    }
+    viewport.style.transform = 'translateX(' + deltaX + 'px)';
+    Object.keys(stills).forEach(function (side) { stills[side].style.transform = 'translateX(' + (side * window.innerWidth + deltaX) + 'px)'; });
+  };
+  // Let go: on to the photo at `side`, or back to rest at 0.
+  var endDrag = function (side) {
+    var from = dragX;
+    dragX = null;
+    if (reducedMotion.matches || !viewport.animate) {
+      if (side) show(current + side);
+      else clearStills();
+      return;
+    }
+    var across = window.innerWidth;
+    if (!side) {
+      var back = Object.keys(stills).map(function (at) {
+        var rest = 'translateX(' + at * across + 'px)';
+        stills[at].style.transform = rest;
+        return move(stills[at], [{ transform: 'translateX(' + (at * across + from) + 'px)' }, { transform: rest }], 220);
+      });
+      viewport.style.transform = '';
+      move(viewport, [{ transform: 'translateX(' + from + 'px)' }, { transform: 'none' }], 220);
+      Promise.all(back).then(function () {
+        if (dragX !== null) return;
+        [-1, 1].forEach(function (at) { if (stills[at]) stills[at].remove(); delete stills[at]; });
+      });
+      return;
+    }
+    var leaving = stills[0];
+    if (!leaving) placeStill(leaving = makeStill(currentSource, overlay), fittedBox(currentSource));
+    leaving.classList.add('is-leaving');
+    leaving.style.transform = 'translateX(' + -side * across + 'px)';
+    move(leaving, [{ transform: 'translateX(' + from + 'px)' }, { transform: leaving.style.transform }], 220).then(function () { leaving.remove(); });
+    var coming = stills[side];
+    if (stills[-side]) stills[-side].remove();
+    var start = coming.getBoundingClientRect();
+    stills = { 0: coming };
+    viewport.style.transform = '';
+    show(current + side, true);
+    // A longer or shorter caption gives the next photo a different fit.
+    var rest = fittedBox(currentSource);
+    coming.style.transform = '';
+    placeStill(coming, rest);
+    cover(move(coming, [boxFrame(start, rest), boxFrame(rest, rest)], 220));
+  };
+  var tileBox = function (media) {
+    var box = media.getBoundingClientRect();
+    if (reducedMotion.matches || !media.animate || !box.width || !box.height || box.bottom <= 0 || box.right <= 0 ||
+      box.top >= window.innerHeight || box.left >= window.innerWidth) return null;
+    var focus = getComputedStyle(media).objectPosition.split(' ').map(function (part) { return /%$/.test(part) ? parseFloat(part) / 100 : 0.5; });
+    var parent = media.parentNode;
+    return { left: box.left, top: box.top, width: box.width, height: box.height, across: focus[0], down: focus[1],
+      frame: getComputedStyle(parent).overflowX === 'visible' ? box : parent.getBoundingClientRect() };
+  };
   var clearFittedImages = function () {
     fittedImages.forEach(function (entry) { entry.dispose(); });
     fittedImages = [];
@@ -334,6 +489,7 @@ window.galleryViewer = function (g) {
   };
   var setZoom = function (nextZoom) {
     if (count && shownPhoto !== currentSource) return;
+    if (stills[0]) clearStills();
     zoomLevel = clamp(nextZoom, 1, 3);
     if (zoomLevel > 1) ++imageRequest;
     var full = currentSource && (isBook ? new URL(responsiveCandidate(currentSource, Infinity), document.baseURI).href : currentSource.src);
@@ -363,6 +519,7 @@ window.galleryViewer = function (g) {
   };
   var toggleLandscapeView = function () {
     if (count && shownPhoto !== currentSource) return;
+    clearStills();
     clearZoomImage();
     rotation = rotation ? 0 : 90;
     zoomLevel = 1;
@@ -472,6 +629,8 @@ window.galleryViewer = function (g) {
     lockedAnchor = null;
   };
   var close = function () {
+    var shrinking = carries && !rotation && !reducedMotion.matches && viewport.animate && makeStill(currentSource, document.body);
+    var from = shrinking && (stills[0] || (currentIsVideo ? viewerVideo : viewerImage)).getBoundingClientRect();
     ++imageRequest;
     clearFittedImages();
     viewerVideo.pause();
@@ -486,6 +645,17 @@ window.galleryViewer = function (g) {
     overlay.classList.remove('is-visible');
     overlay.setAttribute('aria-hidden', 'true');
     unlockBackgroundScroll();
+    /* Back into the tile, wherever the page has landed; a tile out of view keeps the plain fade. */
+    clearStills();
+    var tile = shrinking && from.width && tileBox(currentSource);
+    if (tile) {
+      viewport.style.opacity = 0;
+      placeStill(shrinking, from);
+      var last = boxFrame(tile, from);
+      // Landed, it clears to the tile's own caption band.
+      shrinking.animate([boxFrame(from, from), Object.assign({ opacity: 1, offset: 0.75 }, last), Object.assign({ opacity: 0 }, last)],
+        { duration: 300, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)' }).onfinish = function () { shrinking.remove(); };
+    } else if (shrinking) shrinking.remove();
     wantEntry = false;
     if (historyEntry) { historyEntry = false; pendingBack = true; history.back(); }
     else if (!inPopstate) landing = null;
@@ -496,7 +666,8 @@ window.galleryViewer = function (g) {
   /* Counts show() calls, so a card tap still waiting for place-card.js can tell that the lightbox
      opened meanwhile, even if it has closed again since. */
   var shows = 0;
-  var show = function (index) {
+  var show = function (index, sliding) {
+    if (!sliding) clearStills();
     ++imageRequest;
     ++shows;
     var opening = !overlay.classList.contains('is-visible');
@@ -559,9 +730,7 @@ window.galleryViewer = function (g) {
         renderMediaTransform();
         requestAnimationFrame(function () { requestAnimationFrame(function () { viewerImage.style.transition = ''; }); });
       };
-      var prepared = isJournal && findFitted(fittedSource(source));
-      viewerImage.src = prepared && prepared.ready ? prepared.image.src :
-        (isResidence && !source.currentSrc ? fittedSource(source) : lightboxSource(source));
+      viewerImage.src = quickSource(source);
     }
     /* Caption = place + detail. `.content-title` is often the city (repeated
        across dozens of photos) and `.content-text` the actual location, so show
@@ -730,6 +899,7 @@ window.galleryViewer = function (g) {
   };
   var cancelGesture = function () {
     if (gestureMode === 'dismiss') endDismiss(false);
+    if (dragX !== null) endDrag(0);
     swipeAxisLocked = false;
     swipePointerId = null;
     swipeTouchId = null;
@@ -748,13 +918,17 @@ window.galleryViewer = function (g) {
     var deltaY = endY - swipeStartY;
     var horizontalDistance = Math.abs(deltaX);
     var verticalDistance = Math.abs(deltaY);
+    var dragged = dragX !== null;
+    // A photo already carried this far goes on, however the finger strayed up or down.
+    var short = horizontalDistance < SWIPE_THRESHOLD || (!dragged && horizontalDistance <= verticalDistance * SWIPE_AXIS_RATIO);
+    if (dragged && !short) endDrag(deltaX < 0 ? 1 : -1);
     cancelGesture();
     if (Math.max(horizontalDistance, verticalDistance) >= SWIPE_CLICK_SLOP) {
       ignoreClickUntil = Date.now() + 500;
     }
-    if (horizontalDistance < SWIPE_THRESHOLD || horizontalDistance <= verticalDistance * SWIPE_AXIS_RATIO) return;
+    if (short) return;
     if (event.cancelable) event.preventDefault();
-    show(current + (deltaX < 0 ? 1 : -1));
+    if (!dragged) show(current + (deltaX < 0 ? 1 : -1));
   };
 
   overlay.addEventListener('touchstart', function (event) {
@@ -769,6 +943,7 @@ window.galleryViewer = function (g) {
     }
     if (pinchable) {
       gestureMode = 'pinch';
+      clearStills();
       pinchStartDistance = touchDistance(event.touches[0], event.touches[1]) || 1;
       pinchStartZoom = zoomLevel;
       viewport.classList.add('is-interacting');
@@ -810,12 +985,15 @@ window.galleryViewer = function (g) {
         /* A sideways swipe is ours from the lock on: left to the browser, a fast flick
            swallowed the next tap in Chromium (19 Dec 2026). */
         if (swipeAxisLocked || zoomLevel > 1 || rotation || deltaY <= Math.abs(deltaX) * SWIPE_AXIS_RATIO) {
+          /* The photo follows a sideways finger (22 Dec 2026); the landscape view pages as before. */
+          if (dragX !== null || (carries && !swipeAxisLocked && !rotation && galleryMedia.length > 1 && Math.abs(deltaX) > Math.abs(deltaY))) paintDrag(deltaX);
           swipeAxisLocked = true;
           if (event.cancelable) event.preventDefault();
           return;
         }
         swipeAxisLocked = true;
         gestureMode = 'dismiss';
+        clearStills();
         clearTimeout(dismissTimer);
         figure.style.transition = 'none';
         overlay.style.transition = '';
@@ -994,6 +1172,7 @@ window.galleryViewer = function (g) {
   });
   window.addEventListener('resize', function () {
     if (!overlay.classList.contains('is-visible')) return;
+    clearStills();
     syncMediaTools();
     calculateFitScale();
     renderMediaTransform();
@@ -1095,7 +1274,18 @@ window.galleryViewer = function (g) {
   return {
     open: function (index, trigger, onClose) {
       lastTrigger = trigger;
+      var media = galleryMedia[index];
+      var tile = carries && media && trigger && trigger.contains(media) && !overlay.classList.contains('is-visible') && tileBox(media);
       show(index);
+      if (tile) {
+        // The photo alone moves: the figure's own fade and rise would double it.
+        figure.style.transition = 'none';
+        figure.getBoundingClientRect();
+        figure.style.transition = '';
+        var rest = fittedBox(media);
+        placeStill(stills[0] = makeStill(media, overlay), rest);
+        cover(move(stills[0], [boxFrame(tile, rest), boxFrame(rest, rest)], 260));
+      }
       if (onClose) afterClose = onClose;
     },
     close: function () {
