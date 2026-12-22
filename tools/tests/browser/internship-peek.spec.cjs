@@ -86,7 +86,6 @@ test('phone diagrams leave space for the opening and finish before the reading p
 
 test('Cyber Detection charts align with both outside edges of the three controls', async ({page}) => {
   await page.goto('/work');
-  const chips = page.locator('.anomaly-peek__chip');
   for (const width of [1920, 1366, 1024, 768, 430, 412, 390, 320]) {
     await page.setViewportSize({width, height: 960});
     const row = page.locator('.anomaly-peek');
@@ -100,10 +99,16 @@ test('Cyber Detection charts align with both outside edges of the three controls
       await expect(panel).toBeVisible();
       await expect(row.locator('.anomaly-card:visible')).toHaveCount(1);
       await expect(row.locator('[aria-pressed=true]')).toHaveAttribute('data-peek', key);
-      expect((await row.boundingBox()).height).toBe(height);
-      const [first, last, chart] = await Promise.all([chips.first().boundingBox(), chips.last().boundingBox(), panel.boundingBox()]);
+      // One reading of the five boxes (five round trips until 23 Dec 2026).
+      const [now, first, last, chart, drawing] = await panel.evaluate(el => {
+        const box = e => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; };
+        const all = document.querySelectorAll('.anomaly-peek__chip'), drawings = el.querySelectorAll('svg');
+        if (drawings.length !== 1) throw new Error(drawings.length + ' drawings in the chart');
+        return [el.closest('.anomaly-peek'), all[0], all[all.length - 1], el, drawings[0]].map(box);
+      });
+      expect(now.height).toBe(height);
       expect(first.height).toBeGreaterThanOrEqual(44);
-      expect((await panel.locator('svg').boundingBox()).height).toBeCloseTo(130, 0);
+      expect(drawing.height).toBeCloseTo(130, 0);
       expect(Math.abs(chart.x - first.x)).toBeLessThan(1);
       expect(Math.abs(chart.x + chart.width - last.x - last.width)).toBeLessThan(1);
       expect(chart.y).toBeGreaterThanOrEqual(last.y + last.height);
@@ -384,24 +389,25 @@ test('internship rows invite a hover (or a tap on phones), and the first chip of
 });
 
 test('smart zoom: a click near the bottom eases the whole card into view, keeps the chip on screen, and hover never scrolls',async({page})=>{
- await page.setViewportSize({width:1366,height:768});
- await page.goto('/work');
- const lower=async loc=>{await loc.evaluate(e=>{const r=e.getBoundingClientRect();scrollBy(0,r.bottom-(innerHeight-120));});await page.waitForTimeout(150);};
- for(const [chipSel,cardSel] of [['[data-company="shopee"] button','#shopee-demo-card'],['[data-company="league-ab"] button','#league-ab-card']]){
-  const c=page.locator(chipSel);
-  await lower(c);
-  const y=await page.evaluate(()=>scrollY);
+ // The two charts are checked side by side in two tabs, each from a fresh load (one after the other on one page
+ // until 23 Dec 2026): the waits below are the eases themselves, about 2 s for each chart.
+ await Promise.all([['[data-company="shopee"] button','#shopee-demo-card'],['[data-company="league-ab"] button','#league-ab-card']].map(async([chipSel,cardSel],i)=>{
+  const tab=i?await page.context().newPage():page;
+  await tab.setViewportSize({width:1366,height:768});
+  await tab.goto('/work');
+  const c=tab.locator(chipSel);
+  await c.evaluate(e=>{const r=e.getBoundingClientRect();scrollBy(0,r.bottom-(innerHeight-120));});
+  await tab.waitForTimeout(150);
+  const y=await tab.evaluate(()=>scrollY);
   await c.hover();
-  await page.waitForTimeout(500);
-  expect(await page.evaluate(()=>scrollY)).toBe(y);
+  await tab.waitForTimeout(500);
+  expect(await tab.evaluate(()=>scrollY)).toBe(y);
   await c.click();
-  await page.waitForTimeout(1300);
-  const box=await page.locator(cardSel).boundingBox(),chipBox=await c.boundingBox();
+  await tab.waitForTimeout(1300);
+  const box=await tab.locator(cardSel).boundingBox(),chipBox=await c.boundingBox();
   expect(box.y+box.height).toBeLessThanOrEqual(768);
   expect(chipBox.y).toBeGreaterThan(0);
-  await page.keyboard.press('Escape');
-  await page.mouse.move(0,0);
- }
+ }));
 });
 
 test('Work separates DSTA headers, groups internship dates with employers and orders each phone card',async({page})=>{
@@ -508,17 +514,18 @@ for (const [width,height] of [[390,844],[1366,900]]) {
     window.onscroll=()=>window.positions.push(scrollY);
    },start);
    if(phone) await button.tap(); else await button.click();
+   // Looked at every 50 ms: the default gaps grow to a second, longer than the ease itself.
    await expect.poll(()=>row.evaluate(el=>{
     const b=el.getBoundingClientRect();
     const inset=parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop)||0;
     return Math.abs((b.top+b.bottom-innerHeight-inset)/2);
-   })).toBeLessThan(8);
+   }),{intervals:[50]}).toBeLessThan(8);
    const startY=await page.evaluate(()=>window.positions[0]);
    if(phone){
     const target=await page.evaluate(()=>window.smoothTarget);
     expect(target).toBeGreaterThan(0);
     expect(Math.abs(target-startY)).toBeGreaterThan(8);
-    await expect.poll(()=>page.evaluate(()=>scrollY)).toBeCloseTo(target,0);
+    await expect.poll(()=>page.evaluate(()=>scrollY),{intervals:[50]}).toBeCloseTo(target,0);
    }
    const ys=await page.evaluate(()=>[...window.positions,scrollY]);
    if(!phone) expect(new Set(ys).size).toBeGreaterThan(2);
@@ -532,42 +539,45 @@ for (const [width,height] of [[390,844],[1366,900]]) {
 for (const [width,height] of [[390,844],[1366,900]]) {
  test('Work scenes settle consistently from high, middle and low at '+width,async({browser})=>{
   const phone=width<737;
-  const page=await browser.newPage({viewport:{width,height},isMobile:phone,hasTouch:phone,reducedMotion:'no-preference'});
-  for(const company of ['shopee','league','league-ab']){
+  const context=await browser.newContext({viewport:{width,height},isMobile:phone,hasTouch:phone,reducedMotion:'no-preference'});
+  // Each scene and starting height still gets its own fresh load, but the nine run side by side in nine tabs
+  // (one after another until 23 Dec 2026, about 1.8 s each): no landing depends on another tab.
+  const land=async(company,start)=>{
+   const page=await context.newPage();
    const root=peek(page,company);
    const button=chip(root);
-   const landings=[];
-   for(const start of [.16,.5,.84]){
-    await page.goto('/work');
-    await page.evaluate(()=>document.fonts.ready);
-    await button.evaluate((el,start)=>{
-     const b=el.getBoundingClientRect();
-     scrollBy(0,b.top+b.height/2-innerHeight*start);
-    },start);
-    await page.waitForTimeout(300);
-    if(phone) await button.tap(); else await button.click();
-    await expect(card(root)).toBeVisible();
-    // Wait for the landing to end (a fixed 1.2 s wait until 22 Dec 2026): the page and the card must hold still for
-    // six looks 50 ms apart, 4 s at most. The desktop ease starts a frame after the click and runs for up to a second;
-    // a phone may issue its smooth scroll again 520 ms after the tap (zoom.frame in internship-peek.js), so there only
-    // looks from 600 ms on count.
-    await card(root).evaluate((el,phone)=>new Promise(resolve=>{
-     const began=performance.now();
-     let last='',still=0;
-     (function look(){
-      const b=el.getBoundingClientRect(),now=scrollY+' '+b.top+' '+b.height,waited=performance.now()-began;
-      still=now===last&&waited>=(phone?600:0)?still+1:0;
-      last=now;
-      if(still>=6||waited>=4000)resolve();else setTimeout(look,50);
-     })();
-    }),phone);
-    const box=await card(root).boundingBox();
-    expect(box.y,company).toBeGreaterThanOrEqual(phone?0:55);
-    expect(box.y+box.height,company).toBeLessThanOrEqual(height);
-    landings.push(Math.round(box.y));
-   }
+   await page.goto('/work');
+   await page.evaluate(()=>document.fonts.ready);
+   await button.evaluate((el,start)=>{
+    const b=el.getBoundingClientRect();
+    scrollBy(0,b.top+b.height/2-innerHeight*start);
+   },start);
+   await page.waitForTimeout(300);
+   if(phone) await button.tap(); else await button.click();
+   await expect(card(root)).toBeVisible();
+   // Wait for the landing to end (a fixed 1.2 s wait until 22 Dec 2026): the page and the card must hold still for
+   // six looks 50 ms apart, 4 s at most. The desktop ease starts a frame after the click and runs for up to a second;
+   // a phone may issue its smooth scroll again 520 ms after the tap (zoom.frame in internship-peek.js), so there only
+   // looks from 600 ms on count.
+   await card(root).evaluate((el,phone)=>new Promise(resolve=>{
+    const began=performance.now();
+    let last='',still=0;
+    (function look(){
+     const b=el.getBoundingClientRect(),now=scrollY+' '+b.top+' '+b.height,waited=performance.now()-began;
+     still=now===last&&waited>=(phone?600:0)?still+1:0;
+     last=now;
+     if(still>=6||waited>=4000)resolve();else setTimeout(look,50);
+    })();
+   }),phone);
+   const box=await card(root).boundingBox();
+   expect(box.y,company).toBeGreaterThanOrEqual(phone?0:55);
+   expect(box.y+box.height,company).toBeLessThanOrEqual(height);
+   return Math.round(box.y);
+  };
+  await Promise.all(['shopee','league','league-ab'].map(async company=>{
+   const landings=await Promise.all([.16,.5,.84].map(start=>land(company,start)));
    expect(Math.max(...landings)-Math.min(...landings),company+' '+landings).toBeLessThan(10);
-  }
-  await page.close();
+  }));
+  await context.close();
  });
 }
