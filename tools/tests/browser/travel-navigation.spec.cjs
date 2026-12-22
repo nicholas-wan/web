@@ -212,16 +212,29 @@ test.describe('destination scene interactions', () => {
     await page.clock.runFor(500);
     const durations = await scenes.evaluateAll(es => es.map(e => Number(e.dataset.duration)));
     const clockwise = [0, 1, 2, 3, 4, 9, 8, 7, 6, 5];
+    // Jump from timer to timer (22 Dec 2026). The tour runs on setTimeout alone
+    // (travel-chronology.js), and runFor fired every faked animation frame across
+    // about 133 s of fake time, which took 37 s. fastForward runs an overdue
+    // timer at the moment it lands, so a timer that came early would hide inside
+    // one long jump and the loop boundary would no longer add the whole tour up.
+    // Each jump therefore stops 1 ms short, as the loop boundary does: a scene's
+    // handover (its length plus 160 ms) and each 650 ms rest must come due on
+    // that last millisecond.
     for (const index of clockwise) {
       await expect(scenes.nth(index)).toHaveClass(/is-active/);
       await expect(active).toHaveCount(1);
-      await page.clock.runFor(durations[index] + 160);
+      await page.clock.fastForward(durations[index] + 159);
+      await page.clock.fastForward(1);
       await expect(active).toHaveCount(0);
-      if (index !== clockwise.at(-1)) await page.clock.runFor(650);
+      if (index !== clockwise.at(-1)) {
+        await page.clock.fastForward(649);
+        await expect(active).toHaveCount(0);
+        await page.clock.fastForward(1);
+      }
     }
-    await page.clock.runFor(1999);
+    await page.clock.fastForward(1999);
     await expect(active).toHaveCount(0);
-    await page.clock.runFor(1);
+    await page.clock.fastForward(1);
     await expect(scenes.first()).toHaveClass(/is-active/);
     await expect(active).toHaveCount(1);
   });
@@ -368,6 +381,13 @@ test.describe('destination scene interactions', () => {
   });
 
   test('hover and keyboard focus share one finite active scene', async ({ page }) => {
+    // The clock keeps real time except for one jump (22 Dec 2026). A scene ends
+    // on its own setTimeout (travel-chronology.js), so the 14 s this test used
+    // to sit through is a jump to that timer. The 2.2 s after it stays a real
+    // wait: the tour's rests of 650 ms and 2 s must pass, and the fades that
+    // follow a scene (up to 700 ms of CSS time, which no clock can jump) must
+    // end before the last check.
+    await page.clock.install();
     await page.setViewportSize({ width: 1366, height: 1080 });
     await page.goto('/travel');
     await page.locator('.journal-chronology').scrollIntoViewIfNeeded();
@@ -383,7 +403,9 @@ test.describe('destination scene interactions', () => {
     await expect(trips.nth(1).locator('.authored-scene')).toHaveClass(/is-active/);
     await expect(trips.first().locator('.authored-scene')).not.toHaveClass(/is-active/);
     await expect(active).toHaveCount(1);
-    await expect(active).toHaveCount(0, { timeout: 14000 }); // the second trip is Guangzhou, a 12.4 s loop
+    await page.clock.fastForward(14000); // the second trip is Guangzhou, a 12.4 s loop
+    // Read once. The clock runs on, so a check that retries would allow more than those 14 s.
+    expect(await active.count()).toBe(0);
     // Keyboard focus retains manual control after its finite scene ends.
     await page.waitForTimeout(2200);
     await expect(active).toHaveCount(0);

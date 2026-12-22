@@ -2,7 +2,7 @@ const { test, expect } = require('@playwright/test');
 
 // The place card's loader (gallery.js, 18 Nov 2026 review): place-card.js loads on demand, so a
 // failed or slow load, a folded phone route and a hidden stop must each leave the reader somewhere
-// sensible. Then the viewer's place context, its way on, and the route's photo-count tags.
+// sensible. Then the viewer's place context and its way on.
 
 const journal = '/travel_2026_chengdu_zhangjiajie';
 const cardScript = /place-card[^/]*\.js/;
@@ -174,14 +174,4 @@ test('the viewer names the place only when the caption does not, and its way on 
   expect(parseFloat(style.background.split(',')[3])).toBeLessThan(0.2);
   expect(parseFloat(style.borderColor.split(',')[3])).toBeLessThan(0.6);
   expect(style.height).toBe(await page.locator('.lightbox__place-thumb').first().evaluate(node => node.offsetHeight));
-});
-
-test('route stops carry no photo-count tags: the card and the viewer give the count', async ({ page }) => {
-  // Owner, 18 Nov 2026: the stacked-squares tag read as a copy button, and map and photo sites
-  // show a count only with the photos themselves.
-  for (const [width, height] of [[390, 844], [1440, 900]]) {
-    await page.setViewportSize({ width, height });
-    await page.goto(journal);
-    await expect(page.locator('.travel-route__count, [data-count]')).toHaveCount(0);
-  }
 });

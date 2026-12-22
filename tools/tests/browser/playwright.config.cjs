@@ -7,9 +7,14 @@ const port = process.env.PW_PORT || '4321';
 // in c, including new specs. Group a also uploads the Pages artifact.
 // In December the median browser step took 201 / 169 / 333 seconds before
 // moving discovery to a and travel loading and route photos to b.
+// 22 Dec 2026: c had grown to 334 of 574 tests as new specs landed in it, and
+// its browser step took 450 s (median of 20 runs) against 247 and 273. Work
+// hunt and travel review moved to a; hero finds, prewed and journal covers to
+// b. Weighted by each file's time in CI, the groups come to about 360 s each.
+// Keep c the lightest group, since every new spec lands there.
 const SPLITS = {
-  a: ['travel', 'travel-navigation', 'discovery', 'discovery-mix'],
-  b: ['projects', 'internship-peek', 'travel-loading', 'journal-route-photos']
+  a: ['travel', 'travel-navigation', 'discovery', 'discovery-mix', 'work-hunt', 'travel-review'],
+  b: ['projects', 'internship-peek', 'travel-loading', 'journal-route-photos', 'hero-finds', 'prewed', 'journal-covers']
 };
 const files = names => `[\\\\/](?:${names.map(n => n.replace(/[-.]/g, '\\$&')).join('|')})\\.spec\\.cjs$`;
 const split = process.env.PW_SPLIT;

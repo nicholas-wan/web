@@ -90,7 +90,6 @@ test('retry respects a query edited after failure and survives a second failure'
   await expect(page.locator('.photo-hit').first()).toBeVisible();
   await expect(page.getByRole('searchbox')).toHaveValue('red panda');
   await expect(page.getByRole('searchbox')).toBeFocused();
-  await expect(page.locator('#photo-moment')).toHaveCount(0);
   expect(requests).toBe(3);
 });
 

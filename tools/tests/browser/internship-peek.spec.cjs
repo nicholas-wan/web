@@ -547,7 +547,20 @@ for (const [width,height] of [[390,844],[1366,900]]) {
     await page.waitForTimeout(300);
     if(phone) await button.tap(); else await button.click();
     await expect(card(root)).toBeVisible();
-    await page.waitForTimeout(1200);
+    // Wait for the landing to end (a fixed 1.2 s wait until 22 Dec 2026): the page and the card must hold still for
+    // six looks 50 ms apart, 4 s at most. The desktop ease starts a frame after the click and runs for up to a second;
+    // a phone may issue its smooth scroll again 520 ms after the tap (zoom.frame in internship-peek.js), so there only
+    // looks from 600 ms on count.
+    await card(root).evaluate((el,phone)=>new Promise(resolve=>{
+     const began=performance.now();
+     let last='',still=0;
+     (function look(){
+      const b=el.getBoundingClientRect(),now=scrollY+' '+b.top+' '+b.height,waited=performance.now()-began;
+      still=now===last&&waited>=(phone?600:0)?still+1:0;
+      last=now;
+      if(still>=6||waited>=4000)resolve();else setTimeout(look,50);
+     })();
+    }),phone);
     const box=await card(root).boundingBox();
     expect(box.y,company).toBeGreaterThanOrEqual(phone?0:55);
     expect(box.y+box.height,company).toBeLessThanOrEqual(height);

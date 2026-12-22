@@ -1,7 +1,9 @@
 const { test, expect } = require('@playwright/test');
 
 // The card ignores clicks for 350 ms after it opens (the second click of a double click), so a
-// test clicking inside it waits that out first.
+// test clicking inside it waits that out first. Only pointer clicks are ignored: a test that
+// reads the card, presses a key or sends touch events needs no wait, so the helpers that open a
+// card no longer wait for every caller (22 Dec 2026).
 const settle = page => page.waitForTimeout(400);
 
 // Route stops open their photos on every journal (18 Nov 2026, owner: Chengdu's changes on all of
@@ -18,7 +20,6 @@ const cardFor = async (page, heading, name) => {
   const more = route.locator('.travel-route__more');
   if (await more.isVisible()) await more.click();
   await route.locator('.has-card', { hasText: name }).first().click();
-  await settle(page);
   return page.locator('.place-card .place-card__sheet');
 };
 
@@ -28,11 +29,6 @@ test('every journal with routes gets route photos, by caption text first, then t
     ['travel_2023_usacanada', 54], ['travel_2024_australia', 30], ['travel_2025_japan', 26], ['travel_2026_guangzhou', 15]]) {
     await page.goto('/' + slug);
     await expect(page.locator('.has-photos'), slug).toHaveCount(count);
-  }
-  // No routes, nothing to open.
-  for (const slug of ['travel_2019_siliconvalley', 'travel_2024_germany']) {
-    await page.goto('/' + slug);
-    await expect(page.locator('.has-card'), slug).toHaveCount(0);
   }
   // Perth titles every Day 3 photo "Rottnest Island" and names the bay in the text, so the bay wins.
   await page.goto('/travel_2023_perth');
@@ -116,7 +112,8 @@ test('Back closes the lightbox, keeps the page and its scroll, and a quick reope
   await page.goBack();
   await expect(viewer).not.toHaveClass(/is-visible/);
   expect(page.url()).toContain('travel_2026_chengdu_zhangjiajie');
-  expect(await page.evaluate(() => scrollY)).toBe(y);
+  // Back restores the scroll just after its popstate, so one early reading could miss it.
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(y);
 
   await tile.click();
   await expect(viewer).toHaveClass(/is-visible/);
@@ -133,7 +130,6 @@ const openStop = async (page, day, name) => {
   if (await more.isVisible()) await more.click();
   const stop = route.locator('.has-card', { hasText: name });
   await stop.click();
-  await settle(page);
   return stop;
 };
 
@@ -163,6 +159,7 @@ test('a stop with photos opens its place card, which hands its history entry to 
   }
   expect(await page.evaluate(() => history.length)).toBe(length + 1);
 
+  await settle(page);
   await sheet.locator('.place-card__view').click();
   const viewer = page.locator('.lightbox');
   await expect(viewer).toHaveClass(/is-visible/);

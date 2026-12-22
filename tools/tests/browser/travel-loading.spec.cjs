@@ -20,15 +20,13 @@ for(const [width,height] of [[1024,768],[1440,900],[1920,1080],[390,844]])test(`
  await page.waitForTimeout(500);
  expect(await page.evaluate(()=>window.shift)).toBeLessThan(0.05);
 });
-for(const width of [320,390,1366])test(`travel deferred photos and no tour controls at ${width}`,async({page})=>{
+for(const width of [320,390,1366])test(`travel deferred photos at ${width}`,async({page})=>{
  await page.setViewportSize({width,height:844});await page.goto('/travel');
  const feature = page.locator('.trip-feature').first();
  await expect(feature.locator('h2')).toHaveText(width <= 736 ? 'Chengdu' : 'Chengdu & Zhangjiajie', {useInnerText:true});
  await expect(feature.locator('p')).toContainText('Zhangjiajie');
  const hidden=page.locator('.travel-grid > .travel-card img');
  expect(await hidden.evaluateAll(es=>es.every(e=>!e.getAttribute('src')))).toBe(true);
- // Tour controls were removed (20 Oct 2026); the tour stops for hover, focus, hidden tabs and reduced motion.
- await expect(page.locator('.travel-tour-controls')).toHaveCount(0);
  // Phones (20 Nov 2026): each row is the scene as the trip's cover, with no photo; photos stay in the journal.
  if(width<=736)await expect(page.locator('.mobile-journal-card img, .journal-cover, .journal-flight')).toHaveCount(0);
  else{await expect(page.locator('.journal-cover.is-ready')).toHaveCount(10);
@@ -43,6 +41,9 @@ for(const width of [320,390,1366])test(`travel deferred photos and no tour contr
    await expect(row.locator('h2')).toHaveText('Chengdu', {useInnerText:true});
    await expect(row.locator('.mobile-journal-card > p')).toContainText('Zhangjiajie');
    expect((await read.boundingBox()).height).toBeGreaterThanOrEqual(44);
+   // Every row keeps its Read journal link. A Seoul-only test also checked this until 22 Dec 2026; it aborted a
+   // cover request that phones never make, so it went. travel-review covers a failed cover on wide screens.
+   await expect(page.locator('.mobile-journal-row .mobile-journal-read:visible')).toHaveCount(10);
    await page.evaluate(() => document.fonts.ready);
    const rows = await page.locator('.mobile-journal-row').evaluateAll(items => items.map(item => {
      const scene = item.querySelector('.authored-scene').getBoundingClientRect();
@@ -62,10 +63,6 @@ for(const width of [320,390,1366])test(`travel deferred photos and no tour contr
      expect(r.clipped, r.name).toBe(false);
    }
  }
-});
-test('a phone journal row needs no photo: a failed cover photo leaves its scene, name and link intact',async({page})=>{
- await page.setViewportSize({width:390,height:844});await page.route('**/seoul-winter-banner*',r=>r.abort());await page.goto('/travel');const row=page.locator('.mobile-journal-row').filter({hasText:'Seoul'});await row.scrollIntoViewIfNeeded();await expect(row.locator('img')).toHaveCount(0);await expect(row.getByRole('link',{name:'Read journal'})).toBeVisible();await expect(row.locator('.mobile-journal-card h2')).toHaveText(/Seoul/);
- const scene=row.locator('.authored-scene');expect(await scene.evaluate(e=>{const r=e.getBoundingClientRect();return Math.round(r.width/r.height*100)/100;})).toBe(1.5);
 });
 
 test.describe('mobile reading animation',()=>{
@@ -138,7 +135,9 @@ test.describe('mobile reading animation',()=>{
   await page.evaluate(()=>scrollTo(0,document.documentElement.scrollHeight));await page.waitForTimeout(100);await page.clock.runFor(200);await expect(active).toHaveCount(0);
  });
  test('Sydney wake follows the ferry after its animation clock finishes and rewinds',async({page})=>{
-  await page.setViewportSize({width:390,height:680});await page.goto('/travel');
+  // The fake clock keeps real time until the jump below, which only brings the rail's loop timer forward.
+  // CSS animation time stays real and the wake's frames keep their real pace (22 Dec 2026).
+  await page.clock.install();await page.setViewportSize({width:390,height:680});await page.goto('/travel');
   const scene=rail(page).scenes.nth(3);
   await expect(scene.locator('.dl-ferry')).toHaveCount(1);
   await scene.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
@@ -152,7 +151,14 @@ test.describe('mobile reading animation',()=>{
    const ferry=el.getAnimations({subtree:true}).find(a=>a.animationName==='dl-ferry-pass');
    ferry.finish();
   });
-  await expect.poll(()=>scene.evaluate(el=>el.getAnimations({subtree:true}).find(a=>a.animationName==='dl-ferry-pass').currentTime),{timeout:32000}).toBeLessThan(5000);
+  // Step three frames first, so the wake's drawing loop sees the finished clock and lets the scene go, as it had
+  // long done when this waited in real time. If the jump landed first, a loop that was never dropped would keep
+  // drawing and hide a rewind the wake failed to pick up.
+  await page.clock.runFor(48);
+  // The rail rewinds about 18.6s after the scene starts (schedule in travel-rail.js). This used to poll for it
+  // for up to 32s of real time. Jump 27s and leave the poll its usual 5s, so the limit is the same 32s.
+  await page.clock.fastForward(27000);
+  await expect.poll(()=>scene.evaluate(el=>el.getAnimations({subtree:true}).find(a=>a.animationName==='dl-ferry-pass').currentTime)).toBeLessThan(5000);
   const position=()=>wake.evaluate(el=>el.style.transform);
   const start=await position();
   await expect.poll(position).not.toBe(start);

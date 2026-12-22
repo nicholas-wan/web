@@ -167,7 +167,7 @@ test('phone sections preview in place before choosing a page or a demo', async (
   await page.close();
 });
 
-test('phone shortcuts open demos, albums and chapter lists on demand', async ({browser}) => {
+test('phone shortcuts open demos and chapter lists on demand', async ({browser}) => {
   const page = await browser.newPage({viewport:{width:320,height:568},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
   const panel = page.locator('#navPanel');
   for (const [path,count] of [['work',3],['projects',4],['personal',2],['travel',3]]) {
@@ -181,16 +181,14 @@ test('phone shortcuts open demos, albums and chapter lists on demand', async ({b
       await expect(page.locator('#shopee-demo-card')).toBeInViewport();
     }
   }
-  // House and Pre-wedding are album pages with their own menus (20 and 21 Dec 2026).
-  for (const [path,count] of [['travel_2025_japan',5]]) {
-    await page.goto('/'+path);
-    await page.locator('#navPanelToggle').tap();
-    await panel.locator('.nav-shortcuts > button').tap();
-    await expect(panel.locator('.nav-entries a')).toHaveCount(count);
-    await panel.locator('.nav-entries a').last().tap();
-    await expect(page.locator('body')).not.toHaveClass(/is-navPanel-visible/);
-    await expect(page.locator(count === 5 ? '#trip-section-5' : '#main img.content-image').last()).toBeInViewport();
-  }
+  // House and Pre-wedding are album pages with their own menus (20 and 21 Dec 2026), so a journal is the one page left with a list to open.
+  await page.goto('/travel_2025_japan');
+  await page.locator('#navPanelToggle').tap();
+  await panel.locator('.nav-shortcuts > button').tap();
+  await expect(panel.locator('.nav-entries a')).toHaveCount(5);
+  await panel.locator('.nav-entries a').last().tap();
+  await expect(page.locator('body')).not.toHaveClass(/is-navPanel-visible/);
+  await expect(page.locator('#trip-section-5')).toBeInViewport();
   await page.close();
 });
 

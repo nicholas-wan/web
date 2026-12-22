@@ -22,6 +22,11 @@ const openPhone = async (browser, reducedMotion = 'reduce') => {
   const line = (dx, dy, steps) => Array.from({ length: steps }, (_, i) => [dx * (i + 1) / steps, dy * (i + 1) / steps]);
   // `stepMs` stamps each event that many milliseconds after the last, so a flick's speed is the
   // test's to set rather than the CI runner's (a slow runner once read a flick as a slow drag).
+  // The viewer takes speed from the events' own times and uses it for one thing: whether a drag
+  // down of 48px or more, released short of a third of the screen, closes. So the slow 120px
+  // drag pauses between moves, and a drag settled by distance or direction alone passes 0
+  // (22 Dec 2026; those paused too, 1.2 s in all). The swipe before the double tap keeps its
+  // pauses: that test is about the tap after a real swipe, which Chromium once swallowed.
   const drag = async (points, pause, hold, stepMs) => {
     const t0 = Date.now() / 1000;
     const at = i => (stepMs ? { timestamp: t0 + i * stepMs / 1000 } : {});
@@ -38,7 +43,7 @@ const openPhone = async (browser, reducedMotion = 'reduce') => {
 
 test('a long drag down closes the viewer onto the same page and scroll', async ({ browser }) => {
   const { context, page, trigger, before, drag, line } = await openPhone(browser, 'no-preference');
-  await drag(line(0, 360, 12), 30, async () => {
+  await drag(line(0, 360, 12), 0, async () => {
     // Mid-drag the figure follows the finger and the backdrop thins.
     const figure = page.locator('.lightbox__figure');
     expect(await figure.evaluate(element => element.style.transform)).toContain('translate3d');
@@ -65,7 +70,7 @@ test('a short slow drag springs back; a quick flick closes', async ({ browser })
   const opacities = () => page.evaluate(selectors => selectors.map(selector => getComputedStyle(document.querySelector(selector)).opacity), chrome);
   const resting = await opacities();
   expect(resting.every(value => parseFloat(value) > 0.5)).toBe(true);
-  await drag(line(0, 40, 4), 40, async () => {
+  await drag(line(0, 40, 4), 0, async () => {
     await expect.poll(opacities).toEqual(['0', '0', '0']);
   });
   await expect(page.locator('.lightbox')).toHaveAttribute('aria-hidden', 'false');
@@ -75,7 +80,7 @@ test('a short slow drag springs back; a quick flick closes', async ({ browser })
   expect(await page.locator('.lightbox__figure').evaluate(element => element.style.transform)).toBe('');
   expect(await page.locator('.lightbox').evaluate(element => element.style.backgroundColor)).toBe('');
   // Upward drags do nothing: the figure never follows the finger, even while it is held.
-  await drag(line(0, -300, 10), 20, async () => {
+  await drag(line(0, -300, 10), 0, async () => {
     expect(await page.locator('.lightbox__figure').evaluate(element => element.style.transform)).toBe('');
     expect(await page.locator('.lightbox').evaluate(element => element.style.backgroundColor)).toBe('');
   });
@@ -90,15 +95,15 @@ test('horizontal swipes still page, and zoomed or mouse drags never close', asyn
   const { context, page, drag, line, start } = await openPhone(browser);
   const viewer = page.locator('img.lightbox__image');
   const first = await viewer.getAttribute('alt');
-  await drag(line(-180, 30, 8), 10);
+  await drag(line(-180, 30, 8), 0);
   await expect(viewer).not.toHaveAttribute('alt', first);
   await expect(page.locator('.lightbox')).toHaveAttribute('aria-hidden', 'false');
   // A horizontal start locks the axis: turning downward afterwards does not close.
-  await drag([[-30, 2], ...line(0, 400, 8).map(([, dy]) => [-30, dy])], 20);
+  await drag([[-30, 2], ...line(0, 400, 8).map(([, dy]) => [-30, dy])], 0);
   await expect(page.locator('.lightbox')).toHaveAttribute('aria-hidden', 'false');
   // Zoomed, the same drag pans.
   await page.getByRole('button', { name: 'Zoom in', exact: true }).click();
-  await drag(line(0, 400, 12), 20);
+  await drag(line(0, 400, 12), 0);
   await expect(page.locator('.lightbox')).toHaveAttribute('aria-hidden', 'false');
   await page.getByRole('button', { name: 'Zoom out', exact: true }).click();
   // A mouse drag down at the fitted scale does nothing.

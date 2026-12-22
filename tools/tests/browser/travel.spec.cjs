@@ -1,16 +1,24 @@
 const { test, expect } = require('@playwright/test');
 const audit = require('./geometry.cjs');
 
-// Each geometry check has its own page and viewport; split the long trip sweeps
-// across workers instead of running every viewport in one worker.
-test.describe.configure({ mode: 'parallel' });
+// Each geometry check has its own page and viewport. The config's fullyParallel
+// spreads the long trip sweeps across workers, so this file sets no mode itself.
 
 async function settled(page) {
   await expect(page.locator('.travel-map__canvas')).toHaveAttribute('data-map-detail', /^(region|area|stop)$/);
   // Covers the map's fly-to, fade and debounced label measurement: wait until the
   // map has stopped interacting and no label, list entry or card has moved or
-  // faded for 400 ms, instead of a fixed 700 ms. The map's longest timer is
-  // finishFullscreenClose's 220 ms. Gives up after 10 s, naming what still moved.
+  // faded for 200 ms, instead of a fixed 700 ms. 200 ms is enough because the
+  // suite runs with reduced motion (22 Dec 2026): travel-map.js then lands a
+  // fly-to, hides the card and closes the overlay at once, so its 520 ms glide
+  // and its 180 and 220 ms timers never start, and the 560 ms wait before a
+  // trip's first card drops to 0. What is left is the 120 ms render settle,
+  // which holds is-map-interacting and so cannot pass for quiet, then the 90 ms
+  // label debounce plus a frame, then label fades of 150 ms that change on
+  // every frame. The longest gap with work still pending is therefore about
+  // 110 ms. It was 400 ms to cover the 220 ms close, which these tests never
+  // run. Raise the window again if a test here turns reduced motion off.
+  // Gives up after 10 s, naming what still moved.
   await page.evaluate(() => new Promise((resolve, reject) => {
     const viewport = document.querySelector('.travel-map__viewport');
     if (!viewport) { reject(new Error('settled(): the page has no .travel-map__viewport')); return; }
@@ -27,8 +35,8 @@ async function settled(page) {
         changed = current[0] || (index < 0 ? `the number of map elements (${last.length - 1} to ${current.length - 1})` : `${last[index] || '(none)'} -> ${current[index]}`);
         last = current; since = now;
       }
-      if (!current[0] && now - since >= 400) resolve();
-      else if (now - start >= 10000) reject(new Error(`settled(): the map did not stay still for 400 ms within 10 s; last change: ${current[0] || changed}`));
+      if (!current[0] && now - since >= 200) resolve();
+      else if (now - start >= 10000) reject(new Error(`settled(): the map did not stay still for 200 ms within 10 s; last change: ${current[0] || changed}`));
       else requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);

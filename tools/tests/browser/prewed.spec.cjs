@@ -396,7 +396,9 @@ const lean = async (page, n = 0) => {
   await expect(page.locator('.lean')).toBeVisible();
 };
 const atRest = page => page.evaluate(() => !document.getAnimations().some(a => a.effect.target && a.effect.target.id === 'book'));
-const arrived = page => expect.poll(() => atRest(page)).toBe(true);
+// Looked at every 50 ms: the default schedule (after 100, 250, 500 ms, then every second) first
+// saw a 760 ms lean at rest 850 ms in (22 Dec 2026).
+const arrived = page => expect.poll(() => atRest(page), { intervals: [50] }).toBe(true);
 // Nothing of the close view may outlast it.
 const steppedBack = async page => {
   await expect(page.locator('.lean')).toBeHidden();
@@ -516,8 +518,9 @@ test('keys and the wheel: closer, back, and an arrow leans back before it turns 
   await expect(page.locator('#position')).toHaveText(/^02/);
   await settled(page, '0021 0037');
   await lean(page);
+  // The wheel is ignored for 500 ms after leaning in; the 760 ms lean that arrived() waits out
+  // is longer, so nothing more is needed here (22 Dec 2026; this waited another 500 ms).
   await arrived(page);
-  await page.waitForTimeout(500);
   await page.mouse.move(640, 400);
   for (let i = 0; i < 8 && await page.locator('.lean').isVisible(); i += 1) await page.mouse.wheel(0, 240);
   await steppedBack(page);
@@ -576,15 +579,25 @@ test('a closer file that fails keeps the page file on show', async ({ page }) =>
   await moving(page);
   await page.setViewportSize({ width: 1024, height: 600 });
   await page.goto('/prewed');
-  await page.route(/prewed\/0012-(1200|1600)\.avif/, route => route.abort());
+  // Leaning in asks for a closer file and + for a closer one still. Each must really be asked
+  // for and refused, or this would pass without the failure it is about (22 Dec 2026).
+  const closer = /prewed\/0012-(1200|1600)\.avif/;
+  const refused = [];
+  page.on('requestfailed', request => { if (closer.test(request.url())) refused.push(request.url()); });
+  await page.route(closer, route => route.abort());
   await page.locator('.jacket').click();
   await settled(page, '0012');
   const image = page.locator(openPage + ' img').first();
   await expect.poll(() => image.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
   const file = await image.evaluate(img => img.currentSrc);
+  const reading = refused.length;
   await lean(page);
   await arrived(page);
+  await expect.poll(() => refused.length).toBeGreaterThan(reading);
+  const leaning = refused.length;
   await page.keyboard.press('+');
+  await expect.poll(() => refused.length).toBeGreaterThan(leaning);
+  // Then time for a wrong swap to show: nothing may change after the failure.
   await page.waitForTimeout(400);
   expect(await image.evaluate(img => img.naturalWidth > 0 && img.currentSrc)).toBe(file);
 });

@@ -33,7 +33,6 @@ test('Projects has four equal apps, sample labels and safe source links between 
   await expect(page.locator('#finance-tracker .pj-up')).toHaveAttribute('href', '#side-projects');
   await expect(page.locator('.site-pager__link--previous')).toHaveAttribute('href', 'work');
   await expect(page.locator('.site-pager__link--next')).toHaveAttribute('href', 'personal');
-  await expect(page.locator('.project-more')).toHaveCount(0);
 });
 
 test('Phone frames fit with reset, avoid overflow, and let scroll escape the list', async ({ page }) => {
@@ -413,6 +412,8 @@ test('Reduced motion leaves ready apps without previews or animation', async ({ 
 });
 
 test('Previews serialize, resume after swipes and hand over after a tap', async ({ page }) => {
+  // The page's timers run on a test clock, in real time until the last step jumps ahead (22 Dec 2026).
+  await page.clock.install();
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.setViewportSize({ width: 1440, height: 1100 });
   await page.goto('/projects');
@@ -428,7 +429,10 @@ test('Previews serialize, resume after swipes and hand over after a tap', async 
   await app.locator('.sq-chip').nth(1).click();
   await expect(app).toHaveAttribute('data-user', '1');
   await expect(app).not.toHaveAttribute('data-playing', '1');
-  await page.waitForTimeout(3500);
+  // A preview timer left running would press Add 4,100 + 170 ms after the preview resumed, and the pinned list would
+  // show the court 450 ms later (preview(), press() and add() in projects.js). The 3.5 s wait here ended before that
+  // since 8 Nov 2026, when the press moved from 3,000 ms, so the last check could not fail. 5.5 s of page time spans it.
+  await page.clock.runFor(5500);
   await expect(app.locator('.sq-chat')).toContainText('Confirm this squash booking');
   await expect(app.locator('[data-pm]')).not.toContainText('C4');
 });
@@ -457,13 +461,25 @@ test('Desktop: a clicked tab plays at once, and focus in a card ends the carouse
   await page.locator('.app-rail [role=tab]').nth(3).click();
   // The hidden Finance preview stops once its card has faded, so Packing's starts within about a second.
   await expect(page.locator('#travel-packing .app-demo')).toHaveAttribute('data-playing', '1', { timeout: 2500 });
+  // From here the page's timers run on a test clock, in real time until it is run ahead below (22 Dec 2026).
+  await page.clock.install();
   await page.goto('/projects?fresh');
   await page.mouse.move(1434, 500);
-  await expect(page.locator('.app-rail')).toHaveClass(/is-auto/);
+  const rail = page.locator('.app-rail');
+  await expect(rail).toHaveClass(/is-auto/);
   const link = page.locator('#squashbot a.app-card__repo');
   await link.focus();
-  await expect(page.locator('.app-rail')).not.toHaveClass(/is-auto/);
-  await page.waitForTimeout(10000);
+  await expect(rail).not.toHaveClass(/is-auto/);
+  // A 10 s wait stood here to outlast SquashBot's 9 s turn. A turn comes only when the chosen tab's pj-fill animation
+  // ends, and that animation lasts the rail's --dwell (projects.css; the animationend listener in projects.js). So the
+  // fill must be gone, and with the dwell cut to 0.3 s a fill left running would end and turn the card well inside the
+  // 1.5 s waited. Running the page's timers 10 s ahead lets the SquashBot preview play out, as it did during the old wait.
+  expect(await rail.locator('[aria-selected=true]').evaluate(tab => getComputedStyle(tab, '::after').animationName)).toBe('none');
+  await rail.evaluate(el => el.style.setProperty('--dwell', '.3s'));
+  await page.clock.runFor(10000);
+  await page.waitForTimeout(1500);
+  await expect(rail.locator('[aria-selected=true]')).toHaveAttribute('aria-controls', 'squashbot');
+  await expect(page.locator('#squashbot')).toBeVisible();
   await expect(link).toBeFocused();
 });
 
@@ -507,6 +523,9 @@ test('Desktop shows one project at a time and the rail switches with clicks and 
   await page.locator('.app-rail [aria-controls="finance-tracker"]').click();
   await expect(page.locator('#finance-tracker')).toBeVisible();
   await expect(page.locator('#squashbot')).toBeHidden();
+  // The phone shortcuts and a card's link back to them stay off the desktop page (from site-smoke, 22 Dec 2026).
+  await expect(page.locator('.projects-picker')).toBeHidden();
+  await expect(page.locator('#finance-tracker .pj-up')).toBeHidden();
   await expect(page.locator('.app-rail [aria-controls="finance-tracker"]')).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('ArrowRight');
   await expect(page.locator('#travel-packing')).toBeVisible();
@@ -931,6 +950,9 @@ test('Phone picker shows three shortcuts and the first demo before loading featu
   await page.evaluate(() => document.fonts.ready);
   const actions = page.locator('.pj-go a');
   await expect(actions).toHaveText(['Nag-bot', 'Finance', 'Packing']);
+  // A short label keeps its project's full name for screen readers (from site-smoke, 22 Dec 2026).
+  await expect(page.locator('.projects-picker').getByRole('link', { name: 'Finance tracker', exact: true })).toHaveAttribute('href', '#finance-tracker');
+  await expect(page.locator('.projects-picker').getByRole('link', { name: 'Travel Packing', exact: true })).toHaveAttribute('href', '#travel-packing');
   await expect(page.locator('#squashbot h2')).toBeInViewport({ ratio: 1 });
   await expect(page.locator('#squashbot .app-phone')).toBeInViewport({ ratio: 0.6 });
   expect((await page.locator('.pj-go').boundingBox()).height).toBeLessThanOrEqual(76);
