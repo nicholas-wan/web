@@ -35,6 +35,7 @@
   const COURT = { width: 6.4, length: 9.75, front: 4.57, rear: 2.13, tin: 0.48, service: 1.78, short: 4.26, box: 1.6 };
   const TAU = Math.PI * 2, RAD = Math.PI / 180;
   const INK = [92, 220, 204], PALE = [157, 244, 222], AMBER = '255,184,84', DARK = '6,20,22';
+  const rgba = (colour, alpha = 1) => 'rgba(' + colour + ',' + alpha + ')';
   const clamp = v => v < 0 ? 0 : v > 1 ? 1 : v;
   const smooth = (a, b, x) => { const u = clamp((x - a) / (b - a)); return u * u * (3 - 2 * u); };
   const ease = p => p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
@@ -122,6 +123,7 @@
 
   function build() {
     if (full) return sizeCourt();
+    if (focus?.loading) return;
     // A phone's address bar changes the height by less than this.
     if (innerWidth === builtW && Math.abs(innerHeight - builtH) < (fine ? 1 : 160)) return;
     builtW = innerWidth;
@@ -162,17 +164,20 @@
       s.play.onclick = () => {
         if (full) return exitCourt();
         if (s.loading) return;
+        clearTimeout(wait);
         s.loading = true;
         s.play.textContent = 'Loading…';
         ready(s, () => {
           s.loading = false;
+          if (focus !== s) return build();
           if (!matchScene) {
             delete loads[s.id];
             s.play.textContent = 'Retry game';
+            build();
             return;
           }
           s.play.textContent = 'Play game';
-          if (focus === s) play(s);
+          play(s);
         }, true);
       };
       b.append(s.play, project);
@@ -223,7 +228,7 @@
       if (full) return;
       s.over = s.held = false;
       clearTimeout(wait);
-      if (focus !== s) return;
+      if (focus !== s || s.loading || tag.contains(document.activeElement)) return;
       later(ms, null);
     }
     mouse(link, 'pointerleave', () => leave(260));
@@ -233,7 +238,7 @@
     link.addEventListener('blur', e => { if (!full && focus === s && s.keyed && !tag.contains(e.relatedTarget)) show(null); s.keyed = false; });
     // With a finger the first tap shows the picture and the second follows it.
     link.addEventListener('click', e => {
-      if (court && (pressed === 'mouse' || !pressed)) {
+      if (court) {
         e.preventDefault();
         show(s);
         s.tag.classList.add('is-on');
@@ -245,7 +250,7 @@
   }
 
   // Only Play game fetches the match. Both scenes share the same nine lines.
-  let full, matchScene, muted = false;
+  let full, matchScene, muted = false, level = 0, pro = false;
   function play(s) {
     if (full || !matchScene) return;
     SCENES.projects = matchScene;
@@ -301,7 +306,60 @@
     full = { s, d, keys: new Set(), start: performance.now() };
     d.append(canvas, s.tag, help);
     d.showModal();
+    // The game reads its difficulty once, before the first serve.
+    const levels = document.createElement('div'), hint = document.createElement('div');
+    levels.className = 'court-level';
+    levels.setAttribute('role', 'group');
+    levels.setAttribute('aria-label', 'Difficulty');
+    try { pro ||= localStorage.getItem('squash.pro') === '1'; } catch {}
+    const names = ['Club', 'Competitive', 'Pro'];
+    const choices = names.map((name, i) => {
+      const choice = document.createElement('button');
+      choice.type = 'button';
+      choice.className = 'court-play';
+      choice.textContent = name;
+      choice.onclick = () => {
+        if (!s.waiting && !s.game?.over) return;
+        level = i;
+        if (s.waiting) startGame();
+        else {
+          selectLevel();
+          again.focus({ preventScroll: true });
+        }
+      };
+      return choice;
+    });
+    levels.append(...choices, hint);
+    d.append(levels);
+    function selectLevel(unlocked = false) {
+      choices.forEach((choice, i) => choice.setAttribute('aria-pressed', i === level));
+      choices[2].disabled = !pro;
+      hint.textContent = unlocked ? 'Pro unlocked' : !pro ? 'Beat Competitive to unlock Pro' : '';
+      levels.hidden = false;
+    }
+    s.report = (text, decision, stats) => {
+      const g = s.game, high = Math.max(g.points, g.bot);
+      const stage = high < 10 ? 'Game to 11' : g.points === g.bot ? 'Win by two'
+        : 'Game ball for ' + (g.points > g.bot ? 'you' : 'bot');
+      s.note.textContent = g.over ? 'Game over' : stage + (g.server ? ' · You serve' : ' · Bot serves');
+      if (decision) s.status.textContent = text + '. ' + stats[0] + ', ' + stats[2];
+      if (!s.waiting && !levels.hidden) levels.hidden = true;
+      if (!g.over) return;
+      const unlocked = !pro && s.level === 1 && g.points > g.bot;
+      if (unlocked) {
+        pro = true;
+        try { localStorage.setItem('squash.pro', '1'); } catch {}
+        s.status.textContent += '. Pro unlocked';
+      }
+      selectLevel(unlocked);
+      const summary = document.createElement('div');
+      summary.textContent = 'Your time on the T ' + Math.round(100 * g.centre / g.played) + '% · Volleys ' + g.volleys;
+      help.replaceChildren(summary, again);
+      again.focus({ preventScroll: true });
+    };
     function startGame() {
+      selectLevel();
+      s.level = level;
       s.game = null;
       s.aim = s.heldAim = 0;
       s.next = s.dir = null;
@@ -323,8 +381,9 @@
   function sizeCourt() {
     const { s, d } = full, w = d.clientWidth, h = d.clientHeight;
     full.x = w / 2;
-    full.y = (h - 30) / 2;
-    full.scale = Math.max(35, Math.min(Math.max(w * .54, w - 426) / 2.1, (h - 133) / 1.8, 570)) / s.r;
+    // Leave room above the front wall for difficulty and below the glass for calls.
+    full.y = (h - 14) / 2;
+    full.scale = Math.max(35, Math.min(Math.max(w * .54, w - 426) / 2.1, (h - 154) / 1.8, 570)) / s.r;
     canvas.width = w * DPR;
     canvas.height = h * DPR;
   }
@@ -335,6 +394,7 @@
     s.away = true;
     s.audio?.mute(true);
     s.heldAim = 0;
+    s.help.querySelectorAll('.down').forEach(k => k.classList.remove('down'));
     keys.clear();
     s.next = s.dir = null;
   }
@@ -357,7 +417,7 @@
     delete s.tag.dataset.decision;
     s.waiting = s.away = s.held = s.led = false;
     s.play.textContent = 'Play game';
-    s.note = s.again = s.help = s.status = null;
+    s.note = s.again = s.help = s.status = s.report = null;
     canvas.onblur = null;
     canvas.setAttribute('aria-hidden', 'true');
     for (const a of ['tabindex', 'aria-label', 'aria-describedby']) canvas.removeAttribute(a);
@@ -419,7 +479,7 @@
   }
 
   function show(s) {
-    if (full || s === focus) return;
+    if (full || s === focus || (s && focus?.loading)) return;
     if (s && !s.lines) fit(s);
     const now = performance.now();
     focus = s;
@@ -429,8 +489,9 @@
         o.wide = false;
         o.found = true;
         o.t0 = now;
-        resize(o, Math.max(reach(o), o.r * (o.led ? 2.24 : 2)));
-        o.link.style.borderRadius = o.led ? '22%' : '';
+        // Keep the back corners and the path down to Play inside one hit area.
+        resize(o, Math.max(reach(o), o.r * (o.play ? 2.16 : o.led ? 2.24 : 2)));
+        o.link.style.borderRadius = o.play ? '5%' : o.led ? '22%' : '';
       } else {
         o.tag.classList.remove('is-on');
         if (o.game) { o.held = false; o.away = false; }
@@ -592,14 +653,14 @@
 
   function dot(x, y, r, a) {
     if (a <= 0) return;
-    cx.fillStyle = `rgba(${AMBER},${a})`;
+    cx.fillStyle = rgba(AMBER, a);
     cx.beginPath();
     cx.arc(x, y, r, 0, TAU);
     cx.fill();
   }
   function ring(x, y, r, a) {
     if (a <= 0) return;
-    cx.strokeStyle = `rgba(${AMBER},${a})`;
+    cx.strokeStyle = rgba(AMBER, a);
     cx.lineWidth = 1;
     cx.beginPath();
     cx.arc(x, y, r, 0, TAU);
@@ -607,8 +668,8 @@
   }
   function light(x, y, r, a) {
     const g = cx.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, `rgba(${AMBER},${a})`);
-    g.addColorStop(1, `rgba(${AMBER},0)`);
+    g.addColorStop(0, rgba(AMBER, a));
+    g.addColorStop(1, rgba(AMBER, 0));
     cx.fillStyle = g;
     cx.fillRect(x - r, y - r, r * 2, r * 2);
   }
@@ -634,7 +695,7 @@
           for (let n = 0; n < 12; n++) {
             const lit = n === kept, out = 0.92 + 1.35 * ((n * 5 + band * 7) % 12) / 12 + 0.1 * band, on = lit ? 1 : 1 - smooth(out, out + 0.22, T);
             if (on <= 0 || !v) continue;
-            cx.strokeStyle = `rgba(${PALE},${(lit ? 0.55 + 0.45 * smooth(2, 2.5, T) : 0.36) * on * v})`;
+            cx.strokeStyle = rgba(PALE, (lit ? 0.55 + 0.45 * smooth(2, 2.5, T) : 0.36) * on * v);
             cx.lineWidth = w * R + 1.2;
             cx.beginPath();
             cx.arc(s.x, s.y, R * q, part * n + 0.055, part * (n + 1) - 0.055);
@@ -643,7 +704,7 @@
         });
         const p = smooth(2.2, 2.8, T) * v, a = part * (kept + 0.5), e = R * 0.095 * (1 - Math.pow(1 - smooth(0.28, 0.85, s.k), 3)), end = mix(R, e * 1.5, p);
         if (p > 0) {
-          cx.strokeStyle = `rgba(${AMBER},.9)`;
+          cx.strokeStyle = rgba(AMBER, .9);
           cx.lineWidth = 1.4;
           trace([[s.x + R * Math.cos(a), s.y + R * Math.sin(a)], [s.x + end * Math.cos(a), s.y + end * Math.sin(a)]]);
           cx.stroke();
@@ -652,7 +713,7 @@
         cx.save();
         cx.translate(s.x, s.y);
         cx.rotate(Math.PI / 4);
-        cx.fillStyle = `rgba(${AMBER},${(0.5 + 0.5 * p) * smooth(0.25, 0.7, s.k)})`;
+        cx.fillStyle = rgba(AMBER, (0.5 + 0.5 * p) * smooth(0.25, 0.7, s.k));
         cx.fillRect(-e * 0.8, -e * 0.8, e * 1.6, e * 1.6);
         cx.restore();
       }
@@ -699,7 +760,7 @@
           if (q[2] > 0.02) shades[Math.min(3, Math.floor(q[2] * 4))].push(at(q));
         }
         shades.forEach((points, n) => {
-          cx.fillStyle = `rgba(${PALE},${(0.25 + 0.16 * n) * v})`;
+          cx.fillStyle = rgba(PALE, (0.25 + 0.16 * n) * v);
           cx.beginPath();
           points.forEach(p => cx.rect(p[0] - size / 2, p[1] - size / 2, size, size));
           cx.fill();
@@ -734,7 +795,7 @@
         light(x, y, R * 0.62, 0.3 * v);
         // A little light on the ground outside.
         light(x, y, R * 1.7, 0.07 * v);
-        cx.fillStyle = `rgba(${AMBER},${0.96 * clamp(v * 6)})`;
+        cx.fillStyle = rgba(AMBER, 0.96 * clamp(v * 6));
         cx.beginPath();
         if (cx.roundRect) cx.roundRect(x - h, y - h, h * 2, h * 2, Math.max(1.5, R * 0.02));
         else cx.rect(x - h, y - h, h * 2, h * 2);
@@ -742,11 +803,11 @@
         cx.save();
         cx.translate(x + w * 0.12, y + w);
         cx.scale(w / 50, w / 50);
-        cx.fillStyle = `rgba(${DARK},${seen})`;
+        cx.fillStyle = rgba(DARK, seen);
         cx.fill(CAT);
         cx.fillRect(-60, -1.5, 100, 3);
         cx.restore();
-        cx.strokeStyle = `rgba(${DARK},${0.85 * seen})`;
+        cx.strokeStyle = rgba(DARK, 0.85 * seen);
         cx.lineWidth = Math.max(1, R * 0.012);
         trace([[x - w * 0.42, y - w], [x - w * 0.42, y + w]]);
         cx.stroke();
@@ -792,14 +853,14 @@
           const mid = COURT.width / 2;
           trace([P(mid, 0, 0), P(side, 0, 0), P(side, 0, COURT.short), P(mid, 0, COURT.short)]);
           cx.closePath();
-          cx.fillStyle = `rgba(${AMBER},${0.07 * landed})`;
+          cx.fillStyle = rgba(AMBER, 0.07 * landed);
           cx.fill();
-          cx.strokeStyle = `rgba(${AMBER},${0.6 * landed})`;
+          cx.strokeStyle = rgba(AMBER, 0.6 * landed);
           cx.lineWidth = 1.2;
           cx.stroke();
         }
         const n = Math.max(1, Math.ceil(u / 0.025));
-        cx.strokeStyle = `rgba(${AMBER},${0.55 * v})`;
+        cx.strokeStyle = rgba(AMBER, 0.55 * v);
         cx.lineWidth = 1.2;
         trace(Array.from({ length: n + 1 }, (_, i) => at(u * i / n)));
         cx.stroke();
@@ -854,7 +915,7 @@
   function route(s, there, u, at) {
     const p = onSphere(HOME), q = onSphere(there), w = Math.acos(clamp(p[0] * q[0] + p[1] * q[1] + p[2] * q[2]));
     let hidden = false, before = null;
-    const pen = () => { cx.strokeStyle = `rgba(${AMBER},${hidden ? 0.42 : 0.8})`; cx.beginPath(); if (before) cx.moveTo(before[0], before[1]); };
+    const pen = () => { cx.strokeStyle = rgba(AMBER, hidden ? 0.42 : 0.8); cx.beginPath(); if (before) cx.moveTo(before[0], before[1]); };
     cx.lineWidth = 1.1;
     pen();
     for (let i = 0; i < Math.ceil(27 * u); i++) {
@@ -868,7 +929,7 @@
   }
 
   // What a picture's own file may use.
-  const HERO = { AMBER, COURT, DARK, HOME, INK, PALE, PLACES, RAD, SCENES, TAU, LOOP, clamp, court, cx, dot, ease, land, light, match, mix, onGlobe, onSphere, polygon, ring, smooth, still, trace, turned, get K() { return K; } };
+  const HERO = { AMBER, COURT, DARK, HOME, INK, PALE, PLACES, RAD, SCENES, TAU, LOOP, clamp, court, cx, dot, ease, land, light, match, mix, onGlobe, onSphere, polygon, rgba, ring, smooth, still, trace, turned, get K() { return K; } };
 
   /* ---------- drawing ---------- */
 
@@ -1001,10 +1062,10 @@
     if (a < 0.004) return;
     const colour = INK.map((v, i) => Math.round(mix(v, PALE[i], done)));
     cx.lineWidth = mix(ink, f.w * (s.r < 60 ? 0.85 : 1.1), f.t);
-    cx.strokeStyle = `rgba(${colour},${a})`;
+    cx.strokeStyle = rgba(colour, a);
     if (f.depth && done) {
       stroke(f.now, k => f.depth[along(f, k)] >= 0);
-      cx.strokeStyle = `rgba(${colour},${a * mix(1, 0.3, done)})`;
+      cx.strokeStyle = rgba(colour, a * mix(1, 0.3, done));
       stroke(f.now, k => f.depth[along(f, k)] < 0);
     } else if (f.gaps && done) {
       stroke(f.now, k => { const u = k / K * f.gaps; return Math.abs(u - Math.round(u)) > 0.065 * done; });
@@ -1017,7 +1078,7 @@
     cx.translate(x, y);
     cx.scale(w, h);
     const g = cx.createRadialGradient(0, 0, core, 0, 0, 1);
-    g.addColorStop(0, `rgba(0,0,0,${a})`);
+    g.addColorStop(0, rgba('0,0,0', a));
     g.addColorStop(1, 'rgba(0,0,0,0)');
     cx.fillStyle = g;
     cx.fillRect(-1, -1, 2, 2);
@@ -1050,7 +1111,7 @@
         carry(s, f, i, p);
         pictureLine(s, f, calm(j), 1 - above(s));
       } else {
-        cx.strokeStyle = `rgba(${INK},${calm(j)})`;
+        cx.strokeStyle = rgba(INK, calm(j));
         cx.lineWidth = ink;
         if (any) bend(p); else stroke(p);
       }
@@ -1162,6 +1223,8 @@
   function begin() {
     build();
     drawing.after(canvas);
+    // A shared link reveals the control without downloading or starting a game.
+    if (location.hash === '#squash') finds.find(s => s.play)?.link.click();
     // Two frames in, so the field is drawn before it takes over from the paths.
     requestAnimationFrame(() => requestAnimationFrame(() => intro.classList.add('has-finds')));
     let timer = 0;

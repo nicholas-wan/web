@@ -3,7 +3,7 @@
    See docs/contracts/home.md for sources, approximations and controls. */
 window.heroPictures.projects = function (HERO) {
   'use strict';
-  const { AMBER, COURT, PALE, RAD, SCENES, TAU, clamp, court, cx: c, ease, mix, smooth, trace } = HERO;
+  const { AMBER, COURT, PALE, RAD, SCENES, TAU, clamp, court, cx: c, ease, mix, rgba: ink, smooth, trace } = HERO;
   const { min, max, abs, hypot, sqrt, exp, sin, cos } = Math;
   const { width: W, length: L, rear, front, tin, service, short } = COURT;
   const C = W / 2, T = [C, .85, short], R = .02, G = 9.81;
@@ -98,11 +98,13 @@ window.heroPictures.projects = function (HERO) {
     Kill: q => [23 + 8 * q, .69 - .08 * q, 1.8],
     Drop: () => [8, .72, 2],
     Lob: () => [9.2, 4.32, .6],
-    Boast: () => [16, 1, 0]
+    Boast: () => [16, 0.79, 0]
   };
   function playerShot(name, p, dir, edge = 0) {
+    // Neutral aim follows the contact side except for the diagonal working boast.
+    dir ||= name === 'Boast' ? -fore(p) : fore(p);
     if (name === 'Drive' && dir === -fore(p)) name = 'Crosscourt';
-    return strike(name, p, C + (dir || -fore(p)) * 2.7, .62, edge, false, dir);
+    return strike(name, p, C + dir * 2.7, .62, edge, false, dir);
   }
   function strike(name, p, x, q = .5, edge = 0, tight = false, dir = 0) {
     const d = max(.05, L - R - p[2]);
@@ -137,24 +139,21 @@ window.heroPictures.projects = function (HERO) {
     }
     const width = soft ? 2.4 : name === 'Kill' ? 4 : lob ? 8.4 : 6;
     let vx = (x - p[0]) * vz / (d + width * 1.56);
-    if (bank && dir) {
-      // A two-wall boast clips the chosen side before reaching the front.
-      const slope = (C - R + dir * (C - p[0]) + .4) / d;
-      vz = min(vz, 12, 7 / slope);
-      vx = dir * slope * vz;
-    } else if (bank) {
-      // Close to the front, use the nearer wall if the far one would
-      // require a glancing angle. Leave room for a real side-wall rebound.
-      const side = (x < C ? W - p[0] : p[0]) > 1.45 * d ? fore(p) : x < C ? 1 : -1;
-      const gap = side > 0 ? W - R - p[0] : p[0] - R;
-      const slope = max((gap + 2.8) / (d + 1.5), gap / (.82 * d));
-      vz = min(vz, 28 / slope);
+    if (bank) {
+      // Aim through the nearer wall. The longer virtual offset compensates
+      // for losses on that wall, taking a working boast low through the
+      // middle of the front. A same-side request clips the nearer corner.
+      const side = fore(p), trickle = dir === side;
+      const slope = (C - R - abs(p[0] - C) + (trickle ? .55 : 4.4)) / d;
+      vz = min(vz, (trickle ? 8 : 14.6) / slope);
       vx = side * slope * vz;
     }
     // Lower an ambitious, off-centre finish. A clean soft shot clears the tin.
     const h = height - edge * (finish ? .29 : .08);
     const u = d / vz, time = u * (1 + .4 * drag * hypot(d, vx * u));
-    let vy = (h - p[1] + G * time ** 2 / 2) / u;
+    // Allow extra travel time after the first bank, then refine the
+    // vertical velocity with the measured wall height below.
+    let vy = (h - p[1] + G * (bank ? time * 1.13 : time) ** 2 / 2) / u;
     // Near the front, let the lob keep climbing after it leaves the wall.
     // From deeper positions, approach the out line with a flatter swing.
     const ceiling = lob ? 12.3 - p[1] - .17 * d + max(0, 1.2 - .42 * d)
@@ -295,9 +294,12 @@ window.heroPictures.projects = function (HERO) {
         return [p[0] - .36 * fore(p), 0, p[2] + (ball[2] < short + .8 ? 1.9 : -1.9)];
       }
     }
-    if (g.time > .48 && distance(T, ball) > 1.5 && !blocks(T, ball, .52)
-        && gap(T, other, ball) > 1 && gap(other, p, T) > .91) {
-      return between(g.clear, T, .66);
+    // A deep return can put the T inside the opponent's hitting angle.
+    // Hold just off it on the free side until the lane opens.
+    const home = g.yours && blocks(T, ball, .52) ? [C - .68 * fore(ball), 0, short - .42] : T;
+    if ((g.yours || g.time > .48) && distance(home, ball) > 1.5 && !blocks(home, ball, .52)
+        && gap(home, other, ball) > 1 && gap(other, p, home) > .91) {
+      return g.yours ? home : between(g.clear, T, .66);
     }
     return g.clear;
   }
@@ -324,8 +326,8 @@ window.heroPictures.projects = function (HERO) {
     const behind = g.you.p[2] < short - .5, stretched = distance(g.foe.p, p) > 1.2;
     const air = g.time < g.shot.floor.t;
     let name;
-    if (g.rails >= 2 && air && !stretched && roll < .2) name = 'Kill';
-    else if (loose && !stretched && roll < (behind ? .93 : .72)) {
+    if (g.rails >= 2 && air && !stretched && roll < .2 - .05 * g.ease) name = 'Kill';
+    else if (loose && !stretched && roll < (behind ? .93 : .72) - .18 * g.ease) {
       // Punish a player stranded behind the T. If they have stepped up,
       // punch the volley past them into the open corner instead.
       name = behind ? (p[1] > .85 && roll < .5 ? 'Kill' : 'Drop')
@@ -335,7 +337,8 @@ window.heroPictures.projects = function (HERO) {
     else if (roll < (deep ? p[0] < C ? .71 : .59 : .43)) name = 'Drive';
     else if (roll < (deep ? .9 : .76)) name = 'Crosscourt';
     else name = deep ? 'Boast' : behind ? 'Drop' : 'Drive';
-    const x = C - fore(g.you.p) * 2.68;
+    // Less precise finishes leave more of the front wall within reach.
+    const x = C - fore(g.you.p) * (q < .22 + .155 * g.ease ? 1.5 : 2.68);
     const shot = strike(name, p, x, q, 0, !stretched);
     return shot.fault ? strike('Drive', p, x, q) : shot;
   }
@@ -353,6 +356,7 @@ window.heroPictures.projects = function (HERO) {
       if (!pick) {
         if (down) keys.add(key);
         else keys.delete(key);
+        s.help?.querySelector('[data-move="' + key + '"]')?.classList.toggle('down', down);
         s.dir = [keys.has('d') - keys.has('a'), keys.has('w') - keys.has('s')];
         if (aim) {
           s.heldAim = down ? aim : s.dir[0];
@@ -413,21 +417,16 @@ window.heroPictures.projects = function (HERO) {
     });
     tag.dataset.call = text;
     tag.toggleAttribute('data-decision', decision);
-    if (s.note) {
-      highlight(s);
-      const high = max(g.points, g.bot);
-      const stage = high < 10 ? 'Game to 11' : g.points === g.bot ? 'Win by two'
-        : 'Game ball for ' + (g.points > g.bot ? 'you' : 'bot');
-      s.note.textContent = g.over ? 'Game over' : stage + (g.server ? ' · You serve' : ' · Bot serves');
-      if (decision) s.status.textContent = text + '. ' + stats[0] + ', ' + stats[2];
-    }
+    highlight(s);
+    s.report?.(text, decision, stats);
   }
   const startBall = side => [C + side * 2.1, 1.15, 3.35];
-  const serviceStance = side => [C + side * 1.62, 0, 3.12];
+  const serviceStance = side => [C + side * 1.46, 0, 3.12];
   function fresh(s, t, side) {
     let seed = s.seed || 1731;
     const ball = startBall(side);
     return { t, w: 0, time: 0, ball, side, points: 0, bot: 0, hits: 0, centre: 0, played: 0, volleys: 0, gone: 0, server: false,
+      ease: s.level === 2 ? 0 : s.level === 1 ? 1 : 2,
       you: player([C - side * .85, 0, 3.6]), foe: player(serviceStance(side)),
       random: () => (seed = seed * 16807 % 2147483647) / 2147483647 };
   }
@@ -477,8 +476,9 @@ window.heroPictures.projects = function (HERO) {
         g.rails = shot.name === 'Drive' ? (g.rails || 0) + 1 : 0;
         g.drops = shot.name === 'Drop' ? g.drops + 1 : 0;
       }
-      g.speed = max(2.6, 3.75 - .1 * g.hits) + (g.drops > 1 ? .5 : 0);
+      g.speed = max(2.6, 3.75 - .1 * g.hits - .25 * g.ease) + (g.drops > 1 ? .5 : 0);
       g.delay = g.drops > 1 ? .11 : shot.name === 'Drop' ? .18 : shot.name === 'Drive' ? (g.rails >= 2 ? .2 : .34) : .27;
+      if (yours && g.ease && shot.name !== 'Serve') g.delay += .07 * g.ease * g.random();
       g.target = shot.fault ? null : yours ? plan(g) : shot.floor;
       const meeting = g.target && (yours ? g.target.p : place(shot, g.target.t + .07));
       g.clear = meeting ? clearSpot(hitter.p, receiver.p, meeting) : T;
@@ -497,12 +497,6 @@ window.heroPictures.projects = function (HERO) {
       if (max(g.points, g.bot) >= 11 && abs(g.points - g.bot) >= 2) {
         g.over = true;
         score(reason + (won ? ' · You win' : ' · Bot wins'));
-        if (s.help) {
-          const summary = document.createElement('div');
-          summary.textContent = 'Your time on the T ' + Math.round(100 * g.centre / g.played) + '% · Volleys ' + g.volleys;
-          s.help.replaceChildren(summary, s.again);
-          s.again.focus({ preventScroll: true });
-        }
         return;
       }
       score(reason + (won ? ' · You +1' : ' · Bot +1'));
@@ -565,17 +559,20 @@ window.heroPictures.projects = function (HERO) {
         const volley = !auto && g.pick && !f.fault && volleyAt(f, g.time, p, a.p);
         const aim = g.time > at || volley ? p : target.p;
         const ready = auto || g.pick;
-        const goal = ready ? stance(aim, fore(aim)) : manual ? steer : a.p;
+        const goal = ready ? stance(aim, fore(aim)) : manual ? steer : gap(b.p, a.p, T) > .85 ? T : a.p;
         a.next = ready ? max(0, at - g.time) : 9;
         a.aim = aim;
         if (g.time > .045) {
-          let recovery = recover(g, a, b, target.p);
-          if (auto && manual && gap(steer, a.p, target.p) > 1 && !blocks(steer, target.p, .5)) recovery = steer;
-          run(b, recovery, a.p, 4.9, step);
+          // If a volley gets past the opponent, clear the deeper contact.
+          const meeting = auto && g.time > at ? place(f, g.time + .32) : target.p;
+          if (auto && g.time > at && g.time - step <= at) g.clear = clearSpot(b.p, a.p, place(f, at + .55));
+          let recovery = recover(g, a, b, meeting);
+          if (auto && manual && gap(steer, a.p, meeting) > 1 && !blocks(steer, meeting, .5)) recovery = steer;
+          run(b, recovery, a.p, auto ? 5.7 : 4.9, step);
         }
         if (!auto || g.time > g.delay) {
           const free = run(a, goal, b.p, auto ? g.speed : 5.7, step);
-          if (!free && distance(a.p, goal) > .35) g.blocked += step;
+          if (ready && !free && distance(a.p, goal) > .35) g.blocked += step;
           else g.blocked = max(0, g.blocked - step);
         }
         if (g.time >= f.end) {
@@ -610,7 +607,7 @@ window.heroPictures.projects = function (HERO) {
   }
 
   const mint = PALE.join(','), navy = '4,16,30';
-  const ink = (colour, alpha = 1) => 'rgba(' + colour + ',' + alpha + ')';
+
   function line(points, colour, width) {
     if (points) trace(points);
     c.lineWidth = width;
@@ -668,23 +665,41 @@ window.heroPictures.projects = function (HERO) {
     c.restore();
   }
 
+  // Solve the two arm segments in screen space so perspective never
+  // stretches the forearm when the ball is low against the back glass.
+  function racket(shoulder, to, side, k) {
+    const dx = to[0] - shoulder[0], dy = to[1] - shoulder[1], span = hypot(dx, dy) / k;
+    const centre = span > 1.15 ? between(shoulder, to, 1.15 / span) : to;
+    const angle = Math.atan2(dy, dx) - side * max(0, 3.3 - 4 * span);
+    const grip = [centre[0] - .46 * k * cos(angle), centre[1] - .46 * k * sin(angle)];
+    // Offset the elbow perpendicular to the shoulder-to-grip axis.
+    const a = grip[0] - shoulder[0], b = grip[1] - shoulder[1];
+    const bend = side * sqrt(max(0, (.345 * k) ** 2 / (a * a + b * b || 1) - .25));
+    const elbow = [grip[0] - a / 2 - b * bend, grip[1] - b / 2 + a * bend];
+    return { centre, angle, grip, elbow };
+  }
+
   // A rear view in court space. The stride advances by distance travelled.
   // The planted lead foot and bent knees carry the lunge. On contact the
   // racket's sweet spot, rather than the hand, meets the actual ball.
   function figure(P, g, o, v) {
     const gold = o === g.you, light = gold ? '255,197,111' : mint;
-    const [x, , z] = o.p, k = P.scale(z), running = min(1, hypot(o.vx, o.vz) / 3.8);
-    const age = g.w - o.hit, receive = !g.pause && (gold !== g.yours);
-    const serving = g.pause && !!g.server === gold && g.w - g.pause > .45;
-    const release = .28;
-    const aim = age < release ? o.contact : serving || !g.shot ? g.ball : receive && o.aim;
-    const strike = age < release ? 1 - smooth(.018, release, age) : serving ? .7
-      : receive ? 1 - smooth(0, .19, o.next) : 0;
+    const age = g.w - o.hit, wait = g.pause && g.w - g.pause, receive = g.time && wait < .2 && gold !== g.yours;
+    const serve = g.server === gold && smooth(.48, 1.2, wait);
+    const aim = age < .28 ? o.contact : serve ? g.ball : receive && o.aim;
+    const strike = age < .28 ? smooth(.28, .018, age) : receive ? smooth(.19, 0, o.next + wait) : serve;
+    // The server holds the ball out from a wide, planted stance.
+    const plant = serve || (g.server === gold && g.shot.name === 'Serve' ? strike : 0);
+    // Step into a wide contact. Taper the step beyond reach, and unwind
+    // after a miss before the players walk back to their service positions.
+    const d = aim && distance(o.p, aim);
+    const [x, , z] = d > .5 && !plant ? between(o.p, aim, strike * min(1, d - .5, 4 / d ** 3) / d) : o.p;
+    const k = P.scale(z), running = min(1, hypot(o.vx, o.vz) / 3.8);
     const turn = aim ? (aim[0] < x ? -1 : 1) : o.side;
     const side = o.facing = mix(o.facing ?? turn, turn, 1 - exp(-g.dt / .065));
     const lunge = strike * (aim ? clamp(1 - aim[1]) : 0), stride = sin(o.step) * running;
-    const h = .9 - .26 * lunge - .065 * abs(stride);
-    const point = (a, b, d = 0) => P(x + a * side, b, z + d);
+    const h = .9 - .32 * lunge - .065 * abs(stride) + .014 * sin(g.t / 420 + gold * 2);
+    const point = (a, b, d = 0) => P(x + (a - .12 * plant) * side, b, z + d);
     const hip = point(.08 * lunge, h), chest = point(.08 + .22 * lunge, h + .44 - .1 * lunge, .09);
     const head = point(.12 + .29 * lunge, h + .72 - .15 * lunge, .16);
     const edge = ink(light), shade = ink(navy, .94), fine = limit(k * .037, .78, 1.23);
@@ -697,19 +712,19 @@ window.heroPictures.projects = function (HERO) {
     c.lineCap = 'round';
     glow(P(x, 0, z), k * .87, k * .25, light, .13);
     for (const j of [-1, 1]) {
-      const step = stride * j, spread = .24 + .32 * lunge + .11 * abs(step);
+      const step = stride * j, spread = .24 + .12 * plant + .32 * lunge + .11 * abs(step);
       const fx = limit(x + j * spread + .08 * step, .16, W - .16);
       const foot = P(fx, .045 + .16 * max(0, -step), max(.04, z + .32 * step + j * side * .13 * lunge));
-      const knee = P(x + j * (.22 + .25 * lunge), h * .54, z + .15 + .17 * step);
+      const knee = P(x + j * (.22 + .08 * plant + .25 * lunge), h * .54, z + .15 + .17 * step);
       const hem = between(hip, knee, .6);
       limb([hem, knee, foot], .078, .85);
       limb([hip, hem], .155);
       line([foot, [foot[0] + j * .13 * k, foot[1] - .025 * k]], edge, .08 * k);
     }
     const shoulder = point(.23 + .19 * lunge, h + .42 - .1 * lunge, .07);
-    const free = point(-.4 - .15 * lunge, h + .19 + .1 * lunge, -.16);
+    const free = point(-.27 + .22 * lunge, h + .19);
     const neck = between(chest, head, .62);
-    limb([chest, free, point(-.55 - .16 * lunge, h + .34, .02)], .054, .76);
+    limb([chest, free, point(-.49 + .22 * lunge, h + .34)], .054, .76);
     limb([chest, neck], .098);
     const at = (p, a, b) => [p[0] + a * k, p[1] + b * k];
     c.beginPath();
@@ -726,16 +741,11 @@ window.heroPictures.projects = function (HERO) {
     oval(head, .132 * k, .156 * k, edge, fine);
     line([at(head, -.13, -.03), at(head, .13, -.039)], ink(light, .74), fine);
 
-    const follow = 1.45 * smooth(0, .15, age);
-    const prepare = receive ? -.52 - .28 * (1 - smooth(.11, .27, o.next)) : -.52;
-    const swing = mix(follow, prepare, smooth(.15, .46, age));
+    const ready = receive ? -.52 - .28 * smooth(.27, .11, o.next) : -.52;
+    const swing = mix(1.45 * smooth(0, .15, age), ready, smooth(.15, .46, age));
     const rest = point(.75 - .4 * swing, 1.12 + .34 * abs(swing), .1);
-    const target = aim ? P(...aim) : rest;
-    const centre = between(rest, target, strike * min(1, REACH / (distance(o.p, aim || o.p) || 1)));
-    const angle = Math.atan2(centre[1] - shoulder[1], centre[0] - shoulder[0]) - side * (.63 - .45 * lunge);
-    const grip = [centre[0] - .46 * k * cos(angle), centre[1] - .46 * k * sin(angle)];
-    const elbow = between(shoulder, grip, .49);
-    elbow[1] += k * (.18 - .12 * lunge);
+    const to = aim ? between(rest, P(...aim), strike) : rest;
+    const { centre, angle, grip, elbow } = racket(shoulder, to, side, k);
     limb([shoulder, elbow, grip], .06);
     line([grip, centre], edge, fine * 1.18);
     line([grip, between(grip, centre, .28)], edge, fine * 2.2);
@@ -825,7 +835,7 @@ window.heroPictures.projects = function (HERO) {
       }
     }
     if (g.previous) ribbon(g.previous.shot, g.previous.time, .22, .75 * (1 - g.time / .22));
-    if (f) ribbon(f, g.time, g.yours ? .39 : .29, 1);
+    if (f) ribbon(f, g.time, f.name === 'Boast' ? .62 : g.yours ? .39 : .29, 1);
     // Use the ball radius in court space with a visible minimum at the far wall.
     g.size = max(2.8, k * R);
     oval(g.spot, g.size + 1.1, g.size + 1.1, ink(navy, .76));
@@ -836,9 +846,9 @@ window.heroPictures.projects = function (HERO) {
 
   SCENES.projects = Object.assign({}, SCENES.projects, {
     live: true, ball: true, keyboard, before: glass, after: paint,
-    help: '<div><span><kbd>WASD</kbd> Move</span><span><kbd data-aim="-1">A</kbd> <kbd data-aim="1">D</kbd> Aim shot</span></div>'
-      + [['J','Drive'],['K','Drop'],['L','Lob'],['U','Boast'],['I','Kill']]
-        .map(([key, shot]) => '<span><kbd data-shot="' + shot + '">' + key + '</kbd> ' + shot + '</span>').join(''),
+    help: '<div><span><kbd data-move="w">W</kbd></span><kbd data-move="a" data-aim="-1">A</kbd><kbd data-move="s">S</kbd><kbd data-move="d" data-aim="1">D</kbd><span>Move · A/D to aim</span></div>'
+      + Object.entries(shotsByKey)
+        .map(([key, shot]) => '<span><kbd data-shot="' + shot + '">' + key.toUpperCase() + '</kbd> ' + shot + '</span>').join(''),
     amber(s, t) {
       const g = game(s, t);
       return [...g.spot, g.size || 3.5, g.gone, 0];

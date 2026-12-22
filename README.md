@@ -220,7 +220,17 @@ Each page's contracts live in its own file under `docs/contracts/` (moved word f
 
 ### Homepage squash
 
-**23 Dec 2026.** On desktop, hover the lower-right point on the [local homepage](http://localhost:4682/index?review=keyboard) and choose **Play game**. Hover and focus show the nine-line court and its serve. The first press downloads the game. A failed request leaves the preview and offers a retry. Clicking the preview moves focus to Play game. Only the separate SquashBot link opens Projects. Touch and reduced motion keep the plain court.
+**23 Dec 2026.** Open [the desktop squash preview](http://localhost:4682/index#squash) and click **Play game**, or hover the lower-right point on the homepage. The preview draws nine lines and a serve. Clicking the court focuses Play game. Only that button downloads the match. A failed request offers a retry. Only the separate SquashBot link opens Projects. Touch and reduced motion keep the plain court.
+
+The [Play button replay](http://localhost:4682/launch) shows the former dead area. Cross the back-left corner slowly, pause, then click the taller button. Moving away or resizing during a slow download should still open the game. Use [the control comparison](http://localhost:4682/compare#controls) to check the space above the front wall and compare the two sets of keys with a keyboard.
+
+Start on **Club** or **Competitive**. Club reacts later, chases more slowly and takes fewer loose balls early. Beat Competitive to unlock **Pro**, which keeps the original opponent’s pace. Choose again after the match. Reload to verify the unlock in the same browser. The only saved game state is the `squash.pro` flag. If storage is unavailable, the unlock lasts until reload.
+
+Check [the serve and arm](http://localhost:4682/compare#serve) as the first ball is struck. The server plants a wider stance and the racket grip sits outside the shoulder. The elbow bends as the body lunges. [Neutral drives, drops, kills and lobs](http://localhost:4682/compare#straight) go to the side of contact. Try K without aiming, then A or D and K. The first bounce should move to the requested side. Serves still go diagonally.
+
+Try [the working boast](http://localhost:4682/compare#angle) with U alone. A short bank used to trap it on the same side. From the right, watch for the right wall first, then the middle of the front wall just above the tin and the red target on the left. Press D to keep it short on the right. The mirror applies from the left. The two-wall route follows [England Squash coaching guidance](https://engsquash.accelerate.sport/es_blog_articles/coaching-the-boast/).
+
+To check [T recovery](http://localhost:4682/compare#recover), play J and release the movement keys. Amber used to wait wide after hitting. The player now clears the incoming opponent and returns toward the T, standing slightly off it while the other player needs the hitting angle. WASD still steers and a selected shot starts pursuit.
 
 The previous pointer gestures could turn several different shots into drops and a wide movement could interrupt play. The full court now uses the keyboard. Amber is you, mint is the bot.
 

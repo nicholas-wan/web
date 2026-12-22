@@ -8,7 +8,7 @@ const path = require('node:path');
 const hero = name => fs.readFileSync(path.join(__dirname, '../../assets/js/hero-' + name + '.js'), 'utf8');
 const common = hero('finds');
 const source = hero('projects').replace('  SCENES.projects =', `
-  return { game, flight, strike, playerShot, COURT, R, blocks, call, restitution, place, rebound, run, player, court, keyboard, reply, recover, T, REACH };
+  return { game, flight, strike, playerShot, COURT, R, blocks, call, restitution, place, rebound, run, player, court, keyboard, reply, recover, racket, T, REACH };
   SCENES.projects =`);
 const setup = [
   common.match(/const COURT = .*;/)[0],
@@ -173,6 +173,45 @@ test('the five shot keys play their selected strokes across frame rates', () => 
   }
 });
 
+test('a working boast banks off the near side then crosses the front low to the other half', () => {
+  for (const side of [-1, 1]) {
+    for (const x of [.25, 1.5, 2.9]) {
+      for (const z of [.45, 2.1, 4, 6.5, 8.6]) {
+        for (const h of [.1, .8, 1.85]) {
+          const p = [3.2 + side * x, h, z];
+          const shot = api.playerShot('Boast', p, 0);
+          assert.equal(shot.fault, undefined);
+          assert.equal(shot.hits[0].axis, 0);
+          assert.equal(Math.sign(shot.hits[0].p[0] - 3.2), side);
+          assert.equal(shot.hits[1], shot.wall);
+          assert.equal(shot.hits[2], shot.floor);
+          assert.ok(Math.abs(shot.wall.p[0] - 3.2) < .7);
+          assert.ok(shot.wall.p[1] > .55 && shot.wall.p[1] < 1);
+          assert.equal(Math.sign(shot.floor.p[0] - 3.2), -side);
+          assert.ok(shot.floor.p[2] > 7.5);
+          assert.deepEqual(shot.floor.p, api.playerShot('Boast', p, -side).floor.p);
+          const trickle = api.playerShot('Boast', p, side);
+          assert.equal(Math.sign(trickle.floor.p[0] - 3.2), side);
+        }
+      }
+    }
+  }
+});
+
+test('neutral drives, drops, lobs and kills stay on the side of contact', () => {
+  for (const name of ['Drive', 'Drop', 'Lob', 'Kill']) {
+    for (const side of [-1, 1]) {
+      for (const z of [1.2, 4, 7]) {
+        const p = [3.2 + side * 1.65, .65, z];
+        const f = api.playerShot(name, p, 0);
+        assert.equal(f.fault, undefined, name);
+        assert.equal(Math.sign(f.floor.p[0] - 3.2), side, name);
+        assert.deepEqual(f.floor.p, api.playerShot(name, p, side).floor.p);
+      }
+    }
+  }
+});
+
 test('a shot can be changed until contact and ignores repeats and shortcuts', () => {
   const s = focusedGame(), press = keys(s);
   press('j');
@@ -231,6 +270,23 @@ test('WASD movement follows the court axes and releases with a modifier held', (
   assert.equal(s.next, undefined);
 });
 
+test('the elbow folds without stretching either arm segment at any depth', () => {
+  for (const side of [-1, 1]) {
+    for (const scale of [12, 32, 100]) {
+      const shoulder = [120, 80];
+      const length = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) / scale;
+      for (let i = 0; i < 250; i++) {
+        const ball = shoulder.map((v, j) => v + scale * i / 100 * Math.sin(i + j * Math.PI / 2));
+        const { elbow, grip, centre } = api.racket(shoulder, ball, side, scale);
+        assert.ok(Math.abs(length(shoulder, elbow) - .345) < 1e-6);
+        assert.ok(Math.abs(length(elbow, grip) - .345) < 1e-6);
+        assert.ok(Math.abs(length(grip, centre) - .46) < 1e-6);
+        if (i <= 115) assert.ok(length(centre, ball) < 1e-6);
+      }
+    }
+  }
+});
+
 test('a stretched swing can reach 1.51 metres but not 1.8', () => {
   for (const span of [1.51, 1.8]) {
     const s = focusedGame(), g = s.game;
@@ -243,8 +299,27 @@ test('a stretched swing can reach 1.51 metres but not 1.8', () => {
   }
 });
 
-test('the bot builds tight length, attacks loose balls and reads the opponent', () => {
-  const g = focusedGame().game;
+test('difficulty changes pursuit speed and reaction without changing the opening ball', () => {
+  const games = [undefined, 1, 2].map(level => {
+    const s = scene();
+    s.level = level;
+    const g = game(s, 0);
+    const serve = g.shot.floor.p;
+    keys(s)('j');
+    for (let i = 1; i < 140 && !g.yours; i++) game(s, i * 16);
+    assert.equal(g.shot.name, 'Drive');
+    return { speed: g.speed, delay: g.delay, serve, landing: g.shot.floor.p };
+  });
+  for (let i = 1; i < games.length; i++) {
+    assert.deepEqual(games[i].serve, games[0].serve);
+    assert.deepEqual(games[i].landing, games[0].landing);
+    assert.ok(games[i].speed > games[i - 1].speed);
+    assert.ok(games[i].delay < games[i - 1].delay);
+  }
+});
+
+test('the Pro bot builds tight length, attacks loose balls and reads the opponent', () => {
+  const g = game({ ...scene(), level: 2 }, 0);
   g.random = () => .58;
   g.foe.p = [1.1,0,1.8];
   const rail = api.reply(g, [.3,.3,2]);
@@ -268,6 +343,30 @@ test('T recovery yields when the receiver needs the centre', () => {
   assert.ok(Math.abs(step[0] - 3.2) < .5);
   g.you.p = api.T;
   assert.equal(api.recover(g, g.you, g.foe, aim), g.clear);
+});
+
+test('amber recovers to the T without overriding WASD or an assisted return', () => {
+  function waitForServe(key, pick) {
+    const s = focusedGame(), press = keys(s);
+    if (key) press(key);
+    if (pick) press(pick);
+    for (let i = 1; i <= 28; i++) game(s, i * 25);
+    return s.game.you.p;
+  }
+  const [x,,z] = waitForServe();
+  assert.ok(Math.hypot(x - 3.2, z - 4.26) < .1);
+  assert.ok(waitForServe('a')[0] < 2 && waitForServe('d')[0] > 5);
+  assert.deepEqual(waitForServe('a','j'), waitForServe('d','j'));
+
+  const s = focusedGame(), g = s.game;
+  keys(s)('j');
+  for (let i = 1; i <= 140; i++) {
+    game(s, i * 25);
+    assert.ok(Math.hypot(g.you.p[0] - g.foe.p[0], g.you.p[2] - g.foe.p[2]) >= .779);
+    if (g.rally === 3) break;
+  }
+  assert.equal(g.rally, 3);
+  assert.ok(Math.hypot(g.you.p[0] - 3.2, g.you.p[2] - 4.26) < 1);
 });
 
 test('a pause does not advance the rally', () => {

@@ -1,8 +1,35 @@
 # Desktop squash and homepage motion review
 
-23 December 2026 · Local review of the changes after `2f397a9d`
+23 December 2026 · Desktop gameplay and interaction review
 
-[Open the working homepage in Chrome](http://localhost:4682/index?review=aim). Hover the lower-right amber point and choose **Play game**. The paired replays below use a separate localhost review server on port 4682. They are local inspection aids. The game itself ships with the homepage.
+[Open Play game in Chrome](http://localhost:4682/index#squash). The paired replays use the local review server on port 4682. Hover the lower-right amber point on a normal homepage visit or use the direct link and choose **Play game**.
+
+## Follow-up after 28be1729
+
+| Replay | What to inspect |
+| --- | --- |
+| [Play game](http://localhost:4682/launch) | A real pointer path in desktop Chrome. Pause over the back-left corner. The circular hit area used to dismiss a visible button. Both corners and the taller button now form a continuous path. Leaving during a slow request no longer discards the click. |
+| [Controls](http://localhost:4682/compare#controls) | Check the gap above the front wall. W sits above A S D. U I sit above J K L. The movement keys respond to presses and the selected shot stays lit until contact. |
+| [Opening stance](http://localhost:4682/compare#serve) | The server plants a wider stance, with the grip clear of the chest. The arm bends at the elbow. Wide contacts use a body lunge. A late volley can still produce a quick weight shift. |
+| [Default direction](http://localhost:4682/compare#straight) | From the right, the same K now drops to the right. J, K, I and L follow the side of contact. A and D still choose the landing side. |
+| [Working boast](http://localhost:4682/compare#angle) | Slow to 0.5×. From the right, U takes the right wall first, then crosses low through the middle of the front wall. Look for the first floor bounce on the left. The previous shot stayed right. |
+| [T recovery](http://localhost:4682/compare#recover) | Pause around 3.2 seconds. After the same J, amber is about 7 cm from the T, previously 2.4 m. The player yields first and holds about 80 cm off the T when the opponent needs that hitting angle. |
+
+### Why the boast changed
+
+[England Squash](https://engsquash.accelerate.sport/es_blog_articles/coaching-the-boast/) describes distinct aiming cues for two-wall and three-wall boasts. [College Squash Association coach Theo Woodward](https://csasquash.com/2014/01/25/two-wall-boast-underrated-underplayed-shot-college-squash/) explains how a two-wall boast forces a diagonal chase. U defaults to that working boast. Use A on the left or D on the right for a short same-side bank. The solver estimates launch speed and lift, simulates the first bank and corrects launch elevation. Gravity, drag, spin and wall losses determine the bounce.
+
+The opening U in Chrome moved the first bounce from x 4.85 m to 1.82 m across a 6.4 m court. It landed 0.78 m from the front wall. The 90-position test checks near wall, low middle of the front wall, then opposite floor in order. It also checks both explicit directions. The height and speed tuning are game design choices, not measured professional ball speeds.
+
+### Difficulty and player movement
+
+Club gives more reaction time. Competitive chases faster and punishes more loose balls. Pro retains the original pursuit speed and tactical aggression. Only winning a complete game on Competitive unlocks Pro. Only the `squash.pro` flag persists in browser storage. With storage blocked the unlock remains available in the current page. In an accelerated Chrome run, a Club win and a Competitive loss kept Pro locked. A Competitive win unlocked it and the choice worked again after reload.
+
+In the final seeded simulation, a novice input pattern won 7 of 8 games on Club, 6 of 8 on Competitive and 2 of 8 on Pro. These small samples compare tuning. They cannot predict a person's win rate. A script selected J on 53% of returns, K on 21%, L on 13%, U on 7% and I on 6%, after 430–710 ms. Half included a directional key. Games ran at 40 updates per second with seeds 1731 + 83 × game index.
+
+In eight Club games using only J, the share of live rally time within one metre of the T rose from 22% to 55%. At the instant of the bot's return it rose from 24% to 97%. The measurement radius stayed fixed. The players maintained at least 0.78 m between their simulated positions. A selected shot starts pursuit and WASD overrides idle recovery.
+
+The pose review sampled 43,200 frames and 212 contacts. The two projected arm segments are each limited to 0.345 m at the player's depth. The unit test checks both segments over 1,500 combinations. This is a drawing constraint. The playable reach remains 1.56 m on a late lunge.
 
 ## What to inspect
 
@@ -42,14 +69,14 @@ The [WSF singles specification, Appendix 1 and section 5](https://polskisquash.p
 
 The drawing uses thin strokes for legibility, so pixel stroke widths vary from a literal scale drawing. The figures share the court projection. Changes to lob height preserve the out lines and ceiling.
 
-**Lob trial.** A reviewer evaluated 4,200 seeded contacts split evenly across A, neutral and D. Median first bounce moved from 3.43 m to 1.67 m from the back glass. Median height crossing the T rose from 1.28 m to 3.38 m. The measurement uses the first flight sample beyond the short line on the return, assigning zero when the ball lands earlier. All revised shots cleared the T above reach. A player already at the front can still cut off an unusually low rising ball. The committed test checks 135 combinations of position, height and aim. On the paired feed the first-bounce predictions are 3.39 m and 1.46 m from the glass. At 2.3 seconds compare the bot’s feet against the short line.
+**Earlier lob trial.** Before the neutral direction change, a reviewer evaluated 4,200 seeded contacts split evenly across A, neutral and D. Median first bounce moved from 3.43 m to 1.67 m from the back glass. Median height crossing the T rose from 1.28 m to 3.38 m. The measurement uses the first flight sample beyond the short line on the return, assigning zero when the ball lands earlier. All revised shots cleared the T above reach. A player already at the front can still cut off an unusually low rising ball. The committed test checks 135 combinations of position, height and aim. On the paired feed the first bounces are now 3.39 m and 1.45 m from the glass. At 2.3 seconds compare the bot’s feet against the short line.
 
 ## Verification and handoff
 
 1. Run `powershell.exe -NoProfile -File tools/site.ps1 check` on Windows. The clean verification covered 18 generated pages. Keep the existing budgets. The game is near its 30 KiB limit and the common hero script is near 60 KiB.
-2. From `tools/tests/browser`, run `npm run test:unit`. The local equivalent passed 49 tests. Start a server serving the built site, then run the desktop cases in `hero-squash.spec.cjs` and `hero-finds.spec.cjs`. All 11 desktop Chrome checks passed. The final review is desktop only. Touch retains the illustration and link.
+2. From `tools/tests/browser`, run `npm run test:unit`. The local equivalent passed 54 tests. Start a server serving the built site, then run the desktop cases in `hero-squash.spec.cjs` and `hero-finds.spec.cjs`. The desktop suite covers 16 Chrome checks, including the direct link, slow load, back corner, keyboard rows and actual front-wall pixels at three window sizes. The final review is desktop only. Touch retains the illustration and link.
 3. In Chrome Network, hover the court, tab to the button, then activate it. Check for one request for `hero-projects.js` only at activation. Re-enter without another request. Force a failed download and verify Retry game. The original dark cover was reproducible. Four solid black circles were not independently reproduced.
-4. Test all ten shot and side combinations with direction selected both before and after the shot. The 20 opening-return trials at 1440 × 900 put the predicted bounce within four screen pixels of the unreturned trajectory. Treat this as an opening-feed check. A moving or stretched receiver can change the forecast.
+4. Test all ten shot and side combinations with direction selected both before and after the shot. Before the latest direction changes, 20 opening-return trials at 1440 × 900 put the predicted bounce within four screen pixels of the unreturned trajectory. Treat this as an opening-feed check. A moving or stretched receiver can change the forecast.
 5. Try the speaker at rest, during a rally, while paused and after re-entry. In desktop Chrome a tab-local Web Audio analyser confirmed racket, wall, floor, glass and tin output, silence on mute and pause, and context closure on exit. The sounds are synthesized. No device volume changes are required.
 6. The Chrome run missed eleven serves, reached 0–11 and restarted at 0–0. Repeat to check both totals, game ball, final call and Play again. Use the unit fixtures for deuce, lets and strokes. T time counts live rally time within one metre of the T, excluding pauses. Volleys count actual player strikes before the first bounce.
 
