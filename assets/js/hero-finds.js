@@ -5,7 +5,9 @@
    page. There are only ever 34 lines (27 on phones): the ones left behind
    spread out and bend round the picture, and all of them go home when it
    closes. main.js loads this file after the page and owns the network behind
-   it (window.heroNet, absent under reduced motion). */
+   it (window.heroNet, absent under reduced motion).
+   With a mouse each picture is a livelier one that follows it, from a file of
+   its own (hero-work.js and so on), fetched at the first hover. */
 (function () {
   'use strict';
 
@@ -15,6 +17,8 @@
   const net = window.heroNet;
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
+  // The pictures for a mouse keep playing for as long as they are open.
+  const LOOP = fine && !still, files = document.querySelector('script[data-finds]');
 
   // Every line under a title is a fact from the page it opens.
   const ITEMS = {
@@ -25,6 +29,7 @@
   };
   // Where a picture's own edge is, in radii, so every caption keeps the same gap.
   const EDGE = { work: [1, 1], travel: [1, 1], personal: [0.8, 0.87], projects: [1.04, 0.87] };
+  if (LOOP) Object.assign(EDGE, { work: [1, 0.92], personal: [1.04, 1] });
 
   const TAU = Math.PI * 2, RAD = Math.PI / 180;
   const INK = [92, 220, 204], PALE = [157, 244, 222], AMBER = '255,184,84', DARK = '6,20,22';
@@ -110,6 +115,7 @@
   let finds = [], focus = null, touched = 0, builtW = 0, builtH = 0, wait = 0, pressed = '', clue = 0, clues = 0;
   const reach = s => s.r < 46 ? Math.max(60, s.r * 2) : Math.max(88, Math.min(150, s.r * 1.1));
   const resize = (s, d) => { s.link.style.width = s.link.style.height = d + 'px'; };
+  const shrink = s => { s.wide = false; resize(s, reach(s)); s.link.style.borderRadius = ''; };
   const later = (ms, find) => { clearTimeout(wait); wait = setTimeout(() => show(find), ms); };
 
   function build() {
@@ -152,15 +158,53 @@
     s.box = { x: tag.offsetLeft, y: tag.offsetTop, w, h };
 
     const mouse = (el, type, run) => el.addEventListener(type, e => { if (e.pointerType === 'mouse') run(); });
-    mouse(link, 'pointerenter', () => later(90, s));
-    mouse(link, 'pointerleave', () => { clearTimeout(wait); if (focus === s) later(260, null); });
+    mouse(link, 'pointerenter', () => {
+      const came = performance.now();
+      s.over = true;
+      clearTimeout(wait);
+      ready(s, () => {
+        if (!s.over) return;
+        s.held = LOOP && !!SCENES[s.id].live && (s.led || s.k < 0.06);
+        if (s.held) s.led = true;
+        later(Math.max(0, 90 - performance.now() + came), s);
+      });
+    });
+    link.addEventListener('pointermove', e => {
+      if (e.pointerType !== 'mouse') return;
+      const o = intro.getBoundingClientRect(), at = [e.clientX - o.left, e.clientY - o.top];
+      // A hand that rests still trembles, so only a real move or a lively wiggle counts.
+      if (s.mouse) s.stir = (s.stir || 0) + Math.hypot(at[0] - s.mouse[0], at[1] - s.mouse[1]);
+      s.mouse = at;
+      if (s.stir > 16 || !s.parked || Math.hypot(s.mouse[0] - s.parked[0], s.mouse[1] - s.parked[1]) > 14) { s.parked = s.mouse; s.idle = 0; }
+      if (s.k) wake();
+    });
+    mouse(link, 'pointerleave', () => { s.over = s.held = false; clearTimeout(wait); if (focus === s) later(260, null); });
     mouse(tag, 'pointerenter', () => { if (focus === s) clearTimeout(wait); });
     mouse(tag, 'pointerleave', () => { if (focus === s) later(220, null); });
-    link.addEventListener('focus', () => { if (link.matches(':focus-visible')) { s.keyed = true; show(s); } });
+    link.addEventListener('focus', () => { if (link.matches(':focus-visible')) { s.keyed = true; ready(s, () => { if (s.keyed) show(s); }); } });
     link.addEventListener('blur', () => { if (focus === s && s.keyed) show(null); s.keyed = false; });
     // With a finger the first tap shows the picture and the second follows it.
     link.addEventListener('click', e => {
       if (focus !== s && (pressed ? pressed !== 'mouse' : !fine)) { e.preventDefault(); show(s); }
+    });
+  }
+
+  // Fetch the picture for a mouse, then run. If it is slow or missing, the plain one opens instead.
+  const parts = window.heroPictures = {}, loads = {};
+  function ready(s, run) {
+    const id = s.id, src = LOOP && files && files.dataset[id];
+    if (!src) return run();
+    loads[id] = loads[id] || new Promise(done => {
+      const script = document.createElement('script');
+      script.onload = script.onerror = done;
+      script.src = src;
+      document.body.append(script);
+    });
+    Promise.race([loads[id], new Promise(done => setTimeout(done, 900))]).then(() => {
+      if (!finds.includes(s)) return;
+      // Only a closed picture can change.
+      if (parts[id] && !s.k) { parts[id](HERO); delete parts[id]; fit(s); }
+      run();
     });
   }
 
@@ -171,12 +215,16 @@
     touched = now;
     finds.forEach(o => {
       if (o === s) {
+        o.wide = false;
         o.found = true;
         o.t0 = now;
-        resize(o, Math.max(reach(o), o.r * 2));
+        resize(o, Math.max(reach(o), o.r * (o.led ? 2.24 : 2)));
+        o.link.style.borderRadius = o.led ? '22%' : '';
       } else {
         o.tag.classList.remove('is-on');
-        resize(o, reach(o));
+        // A mouse that slips off a picture can catch it again until it has mostly gone.
+        o.wide = !s && o.led && o.k > 0.3;
+        if (!o.wide) shrink(o);
       }
       // A point under the open caption hides and lets the caption take the press.
       const c = s && s.box, under = !!s && o !== s && o.x > c.x - 14 && o.x < c.x + c.w + 14 && o.y > c.y - 14 && o.y < c.y + c.h + 14;
@@ -202,6 +250,15 @@
       }
     });
     finds.forEach(s => {
+      s.hold = s.led && s.mouse ? clamp((s.hold || 0) + (s.held ? dt / 220 : -dt / 420)) : 0;
+      if (s.led && s !== focus && !s.held && !s.k && !s.hold) { s.led = false; s.mouse = s.parked = null; }
+      // Holding still puts the lights out, moving brings them back at once. A picture that plays by itself sets s.dusk.
+      s.idle = (s.idle || 0) + dt / 1000;
+      s.stir = (s.stir || 0) * Math.exp(-dt / 300);
+      const dusk = s.led ? +(s.k === 1 && s.held && s.idle > 1.3) : s.k ? s.dusk || 0 : 0;
+      s.dark = !s.k ? 0 : s.led ? clamp((s.dark || 0) + (dusk ? dt / 1500 : -dt / 260)) : dusk;
+      s.link.style.cursor = s.held && s.hold > 0.5 ? 'none' : '';
+      if (s.wide && s.k < 0.3) shrink(s);
       const on = s === focus, was = s.k;
       if (still) s.k = +on;
       else {
@@ -263,14 +320,17 @@
     owner = new Array(N).fill(null);
     weight = new Array(N).fill(1);
     place = base.map((_, j) => j);
-    finds.forEach(s => {
-      const scene = SCENES[s.id];
-      s.taken = null;
-      s.far = Math.max(Math.hypot(s.x, s.y), Math.hypot(W - s.x, s.y), Math.hypot(s.x, H - s.y), Math.hypot(W - s.x, H - s.y));
-      s.lines = scene.make(s);
-      if (scene.tick) { s.k = 1; scene.tick(s, performance.now()); s.k = 0; }
-      s.lines.forEach(f => { f.turn = match(f.from || f.p); f.now = new Float32Array(K * 2); });
-    });
+    finds.forEach(fit);
+  }
+  // Give a closed picture its lines.
+  function fit(s) {
+    const scene = SCENES[s.id];
+    if (s.taken) s.taken.forEach(j => { owner[j] = null; });
+    s.taken = null;
+    s.far = Math.max(Math.hypot(s.x, s.y), Math.hypot(W - s.x, s.y), Math.hypot(s.x, H - s.y), Math.hypot(W - s.x, H - s.y));
+    s.lines = scene.make(s);
+    if (scene.tick) { s.k = 1; scene.tick(s, performance.now()); s.k = 0; }
+    s.lines.forEach(f => { f.turn = match(f.from || f.p); f.now = new Float32Array(K * 2); });
   }
 
   // A closed line from a function of the angle, or through corner points with
@@ -574,6 +634,9 @@
     cx.stroke();
   }
 
+  // What a picture's own file may use.
+  const HERO = { AMBER, DARK, HOME, INK, PALE, PLACES, RAD, SCENES, TAU, LOOP, clamp, court, cx, dot, ease, land, light, match, mix, onGlobe, onSphere, polygon, ring, smooth, still, trace, turned, get K() { return K; } };
+
   /* ---------- drawing ---------- */
 
   // One rule: there are only ever N lines. A picture is made of lines taken
@@ -603,8 +666,8 @@
   // Room for a picture: everything moves straight out from its middle, by its
   // full radius at the centre and less with distance, so lines bend round it and
   // keep their order. The court is square, so its room is too.
-  const room = s => s.r * (s.id === 'personal' ? 1.02 : 1.1);
-  const away = (s, x, y) => (s.id === 'projects' ? Math.sqrt(Math.sqrt(x * x * x * x + y * y * y * y)) : Math.hypot(x, y)) || 0.01;
+  const room = s => s.r * (SCENES[s.id].room || (s.id === 'personal' ? 1.02 : 1.1));
+  const away = (s, x, y) => ((SCENES[s.id].square || s.id === 'projects') ? Math.sqrt(Math.sqrt(x * x * x * x + y * y * y * y)) : Math.hypot(x, y)) || 0.01;
   const shove = (d, h) => h * Math.exp(-d / (h * 2.3)) * d / Math.sqrt(d * d + h * h * 0.1) / d;
 
   // Draw a long line as short strokes. The graphics chip treats each stroke as a
@@ -728,7 +791,7 @@
   function draw(t) {
     const open = finds.filter(s => s.k > 0), any = open.length > 0, lift = Math.max(0, ...open.map(s => s.k));
     const waves = net ? net.waves(t) : [];
-    const calm = j => 1.08 * (still ? 0.21 : 0.235 - 0.065 * Math.cos((t / 8000 + j * 0.0175) * TAU));
+    const night = Math.max(0, ...finds.map(s => ease(s.dark || 0))), calm = j => (1 - 0.62 * night) * 1.08 * (still ? 0.21 : 0.235 - 0.065 * Math.cos((t / 8000 + j * 0.0175) * TAU));
     cx.setTransform(DPR, 0, 0, DPR, 0, 0);
     cx.clearRect(0, 0, W, H);
     cx.lineJoin = 'round';
@@ -799,12 +862,16 @@
     }
     // The amber point is never replaced: it travels to its place in the picture and back.
     finds.forEach(s => {
-      if (!s.k && net) return;
+      // A point under an open caption stays hidden here too.
+      if (!s.k && (net || s.hush === Infinity)) return;
       const scene = SCENES[s.id], glow = small ? 12 : 17, size = small ? 1.9 : 2.5;
       if (s.k) scene.after(s, t);
-      const to = s.k ? scene.amber(s, t) : [s.x, s.y, size], u = ease(clamp((s.k - 0.4) / 0.46)), x = mix(s.x, to[0], u), y = mix(s.y, to[1], u);
-      light(x, y, glow, (small ? 0.2 : 0.26) * (1 - 0.55 * smooth(0.3, 0.9, s.k)));
-      dot(x, y, mix(size, to[2], u), 0.95 * (1 - (to[3] || 0) * smooth(0.68, 0.8, s.k)));
+      const to = s.k ? scene.amber(s, t) : [s.x, s.y, size], u = ease(clamp((s.k - 0.4) / 0.46)), h = ease(s.hold || 0);
+      // Without the mouse the point goes where the scene puts it, or home as the picture closes.
+      const X = mix(s.x, to[0], u), Y = mix(s.y, to[1], u), x = mix(X, s.mouse ? s.mouse[0] : X, h), y = mix(Y, s.mouse ? s.mouse[1] : Y, h);
+      const ember = ease((s.led && to[4] !== undefined ? to[4] : s.dark) || 0), lit = s.k ? 1 - 0.72 * ember : 1 - 0.6 * night;
+      light(x, y, glow, (small ? 0.2 : 0.26) * (1 - 0.55 * smooth(0.3, 0.9, s.k)) * lit * (s.led ? 1 - (to[3] || 0) : 1));
+      dot(x, y, mix(size, to[2], u) * (1 - 0.35 * ember), 0.95 * (1 - 0.45 * ember) * (1 - (to[3] || 0) * smooth(0.68, 0.8, s.k)));
     });
   }
 
@@ -819,7 +886,7 @@
     step(dt, t);
     hint(t);
     // At rest a line moves by a twentieth of a pixel in this time.
-    const busy = stale || finds.some(s => s.k > 0 && (s.k < 1 || t - s.t0 < 4400)) || (net && net.waves(t).length);
+    const busy = stale || finds.some(s => s.hold > 0 || s.k > 0 && (s.k < 1 || (LOOP || t - s.t0 < 4400))) || (net && net.waves(t).length);
     if (busy || t - drawnAt > 95) { draw(t); drawnAt = t; }
     stale = false;
     // Reduced motion draws once per change and stops.
