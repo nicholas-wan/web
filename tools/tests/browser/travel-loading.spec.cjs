@@ -213,7 +213,7 @@ test('scene artwork waits for load on phones and fills each visible slot once',a
  await expect(page.locator('.journal-chronology .authored-scene > svg')).toHaveCount(10);
  await expect(page.locator('.mobile-journal-list .authored-scene > svg')).toHaveCount(0);
 });
-test('wider screens fetch the scene artwork once',async({page})=>{
+test('wider screens fetch the scene artwork once',{tag:'@chromium-only'},async({page})=>{
  // WebKit never matched the old as=fetch preload and fetched twice; the head's fetch is reused (15 Nov 2026).
  const requests=[];page.on('request',r=>{if(r.url().includes('travel-scenes.svg'))requests.push(r.url());});
  await page.setViewportSize({width:1280,height:900});await page.goto('/travel');

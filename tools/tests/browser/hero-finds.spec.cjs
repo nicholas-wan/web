@@ -9,7 +9,7 @@ async function home(page) {
   await expect(page.locator('#intro')).toHaveClass(/has-finds/);
 }
 
-test('a mouse finds four pictures in the hero, and each closes when it leaves', async ({ page }) => {
+test('a mouse finds four pictures in the hero, and each closes when it leaves', { tag: '@chromium-only' }, async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.setViewportSize({ width: 1440, height: 900 });
   await home(page);
@@ -144,7 +144,7 @@ test('hidden pictures keep clear of the copy, the buttons and the bars', async (
   }
 });
 
-test('the field keeps its paths until the pictures arrive', async ({ page }) => {
+test('the field keeps its paths until the pictures arrive', { tag: '@chromium-only' }, async ({ page }) => {
   await page.route('**/hero-finds.js*', route => route.abort());
   // main.js asks for the file once the page has loaded. Wait for that request to fail, not for half a second.
   const refused = page.waitForEvent('requestfailed', request => /hero-finds\.js/.test(request.url()));

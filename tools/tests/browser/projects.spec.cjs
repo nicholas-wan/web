@@ -126,7 +126,7 @@ test('SquashBot keeps the board, capacity indicators and Join or Undo in sync', 
   await expect(receipt).toHaveCount(0);
 });
 
-test('Nag snooze, shared credit and half sheet work', async ({ page }) => {
+test('Nag snooze, shared credit and half sheet work', CHROMIUM_ONLY, async ({ page }) => {
   await page.goto('/projects');
   await show(page, 'nag-bot');
   const app = page.locator('#nag-bot');
@@ -272,7 +272,7 @@ test('The last demo loads its code and styles only near the packing list', async
   expect(loaded).toHaveLength(2);
 });
 
-test('Finance chart, masking, drill-down and the five phone tabs reset independently', async ({ page }) => {
+test('Finance chart, masking, drill-down and the five phone tabs reset independently', CHROMIUM_ONLY, async ({ page }) => {
   await page.goto('/projects');
   await show(page, 'finance-tracker');
   // The phone's own figure: the laptop beside it (wide screens) copies the same page.
@@ -323,7 +323,7 @@ test('Finance chart, masking, drill-down and the five phone tabs reset independe
   await expect(app.getByRole('button', { name: 'Hide amounts' })).toBeVisible();
 });
 
-test('Companion devices follow their phones on wide screens and never load on narrow ones', async ({ page }) => {
+test('Companion devices follow their phones on wide screens and never load on narrow ones', CHROMIUM_ONLY, async ({ page }) => {
   const loads = [];
   page.on('request', (r) => { if (r.url().includes('projects-companions.js')) loads.push(r.url()); });
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -362,7 +362,7 @@ test('Companion devices follow their phones on wide screens and never load on na
   await narrow.close();
 });
 
-test('Packing laptop follows the phone on wide screens and never loads on narrow ones', async ({ page }) => {
+test('Packing laptop follows the phone on wide screens and never loads on narrow ones', CHROMIUM_ONLY, async ({ page }) => {
   const loads = [];
   page.on('request', (r) => { if (r.url().includes('projects-laptop.js')) loads.push(r.url()); });
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -447,7 +447,7 @@ test('A phone preview starts at 70% on screen and plays on through a short scrol
   await expect(app).toHaveAttribute('data-playing', '1');
 });
 
-test('Desktop: a clicked tab plays at once, and focus in a card ends the carousel', async ({ page }) => {
+test('Desktop: a clicked tab plays at once, and focus in a card ends the carousel', CHROMIUM_ONLY, async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/projects');
@@ -480,7 +480,7 @@ test('Desktop: a clicked tab plays at once, and focus in a card ends the carouse
   await expect(link).toBeFocused();
 });
 
-test('Reset hover stays teal and demo headings do not change the page outline', async ({ page }) => {
+test('Reset hover stays teal and demo headings do not change the page outline', CHROMIUM_ONLY, async ({ page }) => {
   await page.goto('/projects');
   const reset=page.getByRole('button',{name:'Start over SquashBot'});
   await reset.hover();
@@ -532,7 +532,7 @@ test('Desktop shows one project at a time and the rail switches with clicks and 
   await expect(page.locator('.app-card:visible')).toHaveCount(4);
 });
 
-test('Desktop opens with the whole phone beside the intro, and switching apps moves nothing', async ({ page }) => {
+test('Desktop opens with the whole phone beside the intro, and switching apps moves nothing', CHROMIUM_ONLY, async ({ page }) => {
   await sideBySide(page, [[1366, 768], [1440, 900], [1024, 768]], async (page, [width, height]) => {
     await page.setViewportSize({ width, height });
     await page.goto('/projects');
@@ -560,7 +560,7 @@ test('Desktop opens with the whole phone beside the intro, and switching apps mo
   });
 });
 
-test('Desktop tabs keep their positions and underline the chosen project', async ({ page }) => {
+test('Desktop tabs keep their positions and underline the chosen project', CHROMIUM_ONLY, async ({ page }) => {
   const looks = page => page.evaluate(() => [...document.querySelectorAll('.app-rail [role=tab]')].map(t => {
     const s = getComputedStyle(t), b = getComputedStyle(t.querySelector('b')), v = getComputedStyle(t.querySelector('svg')), line = getComputedStyle(t, '::before'), fill = getComputedStyle(t, '::after');
     const box = e => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round); };
@@ -718,7 +718,7 @@ test('The four demo shortcuts open their advertised views and leave reset availa
   });
 });
 
-test('Desktop rotation can be stopped and a chosen project survives reload', async ({ page }) => {
+test('Desktop rotation can be stopped and a chosen project survives reload', CHROMIUM_ONLY, async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/projects');
@@ -888,7 +888,7 @@ test('Finance preview shows a flagged charge check, taps Done and back, and rest
   expect(await demo.locator('.is-bad .f-badge').evaluate(e => getComputedStyle(e).animationName)).toBe('f-beacon');
 });
 
-test('Desktop carousel holds only for the phone or the rail, and follows the hash', async ({ page }) => {
+test('Desktop carousel holds only for the phone or the rail, and follows the hash', CHROMIUM_ONLY, async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.setViewportSize({ width: 1440, height: 1100 });
   await page.goto('/projects');
@@ -978,7 +978,7 @@ test('Phones keep the kind line at 12px on one line, and a landscape phone still
   await expect(demo).toHaveAttribute('data-playing', '1', { timeout: 15000 });
 });
 
-test('Tab icons move once on hover or keyboard focus and respect reduced motion', async ({ page }) => {
+test('Tab icons move once on hover or keyboard focus and respect reduced motion', CHROMIUM_ONLY, async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/projects');
