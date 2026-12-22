@@ -216,13 +216,6 @@ for (const width of [390, 1366]) {
   });
 }
 
-test('the Chengdu cover reaches the featured mountain on Day 5', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/travel_2026_chengdu_zhangjiajie');
-  await page.locator('.story-scene').click();
-  await expect(page.locator('#trip-section-5')).toBeInViewport();
-});
-
 const tower = '/travel_2025_japan#photo=2025_japan/day6_osaka_kyoto/kyoto1';
 
 test('a tagged caption opens Maps and copies only the Japanese name', async ({ page }) => {

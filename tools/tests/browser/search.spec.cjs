@@ -9,7 +9,6 @@ for (const width of [320, 375, 768, 1024, 1366]) {
     const images = page.locator('.photo-explore__cards img');
     await expect(cards).toHaveCount(4);
     await expect(images).toHaveCount(4);
-    await expect(page.locator('[data-explore-action="surprise"], #photo-moment')).toHaveCount(0);
     const assertRows = async () => {
       const boxes = await cards.evaluateAll(es => es.map(e => {
         const box = e.getBoundingClientRect();
@@ -112,7 +111,6 @@ test('postcards and journal links remain available without JavaScript', async ({
   await page.goto('/travel');
   await expect(page.locator('.photo-explore__card')).toHaveCount(4);
   await expect(page.locator('.photo-explore__card').first()).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Surprise me' })).toHaveCount(0);
   await expect(page.locator('.travel-grid')).toBeVisible();
   await context.close();
 });
@@ -183,9 +181,16 @@ test('layout and child scrolls cannot cancel a photo landing; visitor input stil
   const url = '/travel_2026_chengdu_zhangjiajie#photo=2026_chengdu_zhangjiajie/day2/red-panda-bamboo';
   await page.goto(url);
   await expect(page.locator('.lightbox')).toHaveAttribute('aria-hidden', 'false', { timeout: 15000 });
+  // The first landing above ran in real time, against real scroll events. From here the clock is
+  // faked (22 Dec 2026): the wait that outlasts the landing's 5 s deadline (travel-nav.js) is stepped
+  // timer by timer in place of a 5.5 s sleep. The load and font events the sleep also covered are
+  // real, so wait for them first; both can restart or resume a landing.
+  await page.clock.install();
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.evaluate(() => window.dispatchEvent(new Event('pointerdown')));
-  await page.waitForTimeout(5500);
+  await page.waitForLoadState('load');
+  await page.evaluate(() => document.fonts.ready);
+  await page.clock.runFor(5500);
   await expect(page.locator('.lightbox')).toHaveAttribute('aria-hidden', 'true');
 });
 

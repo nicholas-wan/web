@@ -109,16 +109,16 @@ test('a failed replacement preserves the batch and selection history and can be 
   expect(await batch(page)).not.toEqual(before);
 });
 
-test('using an old postcard while decoding cancels the mix and preserves keyboard focus', async ({ page, browserName }) => {
+test('using an old postcard while decoding cancels the mix and preserves keyboard focus', async ({ page }) => {
   const button = await prepare(page);
   const before = await batch(page), storage = await saved(page);
   await button.focus();
   await button.press('Enter');
   await expect.poll(() => page.evaluate(() => window.pendingMixImages.length)).toBeGreaterThan(0);
   const card = page.locator('.photo-explore__cards > a').first();
-  // WebKit's default keyboard policy skips links; focus the same link directly.
-  if (browserName === 'webkit') await card.focus();
-  else await page.keyboard.press('Tab');
+  // Chromium only: this file is not in the webkit-smoke project, so the WebKit branch that focused
+  // the link directly was never taken (22 Dec 2026). WebKit's default keyboard policy skips links.
+  await page.keyboard.press('Tab');
   await expect(card).toBeFocused();
   await expect(button).not.toHaveAttribute('aria-disabled');
   await release(page);

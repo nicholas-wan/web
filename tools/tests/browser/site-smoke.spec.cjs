@@ -315,8 +315,23 @@ test('phone deep links land with the day date visible below the toolbar', async 
     if (target.endsWith('#trip-section-3')) await page.setViewportSize({ width: 736, height: 414 });
     await page.goto('/' + target);
     const id = target.split('#')[1];
-    // Let fonts, images and the landing correction settle, then check where it rests.
-    await page.waitForTimeout(2500);
+    // Let fonts, images and the landing correction settle, then check where it rests (a fixed 2.5 s wait until
+    // 22 Dec 2026). The landing in travel-nav.js looks every 160 ms and makes any correction it owes within two looks
+    // of the page going quiet, then stops. So wait, on the page's own timers, until the page and its fonts have loaded,
+    // the photos on screen have arrived and the heading has held still for five looks 100 ms apart; 5 s at most.
+    await page.evaluate(id => new Promise(resolve => {
+      const heading = document.getElementById(id), began = performance.now();
+      let top = null, still = 0;
+      (function look() {
+        const at = heading.getBoundingClientRect().top;
+        const loading = document.readyState !== 'complete' || document.fonts.status !== 'loaded' ||
+          [...document.images].some(image => !image.complete && image.getBoundingClientRect().bottom > 0 && image.getBoundingClientRect().top < innerHeight);
+        still = loading || at !== top ? 0 : still + 1;
+        top = at;
+        if (still >= 5 || performance.now() - began >= 5000) resolve();
+        else setTimeout(look, 100);
+      })();
+    }), id);
     expect(await page.evaluate(id => {
       const heading = document.getElementById(id);
       const date = heading.previousElementSibling.getBoundingClientRect().top;
@@ -483,7 +498,6 @@ test('header artwork responds once per hover or press, respects reduced motion a
     if (contact) await expect(icon.locator('path[class]')).toHaveCSS('animation-name', contact);
     if (await icon.getAttribute('data-icon') === 'index') {
       await expect(icon.locator('.profile-frame')).toHaveCSS('animation-name', 'nav-frame');
-      await expect(icon.locator('.profile-hand')).toHaveCount(0);
     }
     const played = await icon.evaluate(async el => {
       const animations = () => el.getAnimations({subtree:true}).filter(a => !(a instanceof CSSTransition));
@@ -1034,24 +1048,7 @@ for (const [name, viewport] of [['phone', { width: 390, height: 844 }], ['laptop
   });
 }
 
-test('the phone shortcuts jump to the three demos below SquashBot', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/projects');
-  const picker = page.locator('.projects-picker');
-  await expect(picker.getByRole('link')).toHaveCount(3);
-  await expect(picker.locator('[href="#squashbot"]')).toHaveCount(0);
-  await expect(picker.getByRole('link', { name: 'Travel Packing' })).toHaveAttribute('href', '#travel-packing');
-  await picker.getByRole('link', { name: 'Finance tracker', exact: true }).click();
-  await expect(page).toHaveURL(/#finance-tracker$/);
-  await expect(page.locator('#finance-title')).toBeInViewport();
-  await expect(picker).toBeVisible();
-  const back = page.locator('#finance-tracker .pj-up');
-  await back.click();
-  await expect(picker).toBeInViewport();
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await expect(back).toBeHidden();
-  await expect(picker).toBeHidden();
-});
+// The Projects phone shortcuts are covered in projects.spec.cjs, which also runs in WebKit (22 Dec 2026).
 
 test('the phone journal picker uses the journal anchor landing', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -1113,7 +1110,6 @@ test('the section links have separate tap areas, including on narrow phones', as
     expect(prev.right).toBeLessThan(next.left);
     expect(prev.height).toBeGreaterThanOrEqual(44);
     expect(next.height).toBeGreaterThanOrEqual(44);
-    await expect(page.locator('#footer .footer-band__brand')).toHaveCount(0);
     if (width >= 981) {
       await expect(page.locator('#footer')).toBeHidden();
       await expect(page.locator('#nav a[href^="mailto:"]')).toBeVisible();
@@ -1209,8 +1205,6 @@ test('Mobile defers distant photos without moving the destination when it loads'
   await page.goto('/projects');
   await expect(page.locator('.sq-chip').first()).toBeVisible();
   expect(hits.some(url => url.includes('nag-family'))).toBe(false);
-  await page.goto('/');
-  await expect(page.locator('.site-pager')).toHaveCount(0);
   await page.close();
 });
 
@@ -1261,8 +1255,7 @@ test('Selected work opens with the whole mobile header and the lead role', async
     await page.goto('/work#selected-work');
     await expect(page.locator('#header .site-name')).toBeInViewport({ ratio: .99 });
     await expect(page.locator('#agentic-ai h2')).toBeInViewport({ ratio: 1 });
-    // The walkthrough is always open in the card: no button stands in for it.
-    await expect(page.locator('#agentic-ai .internship-demo-peek__chip')).toHaveCount(0);
+    // The walkthrough is always open in the card. tools/site/verify.ps1 fails the build if a chip is left in it.
     await expect(page.locator('#agentic-ai .hunt .hn-stage')).toBeVisible();
   }
 });

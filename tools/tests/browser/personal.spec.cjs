@@ -1,12 +1,11 @@
 const { test, expect } = require('@playwright/test');
 const BASE = 'http://127.0.0.1:' + (process.env.PW_PORT || '4321'); // matches playwright.config.cjs
 
-test('personal galleries carry no photo controls and still play on touch', async ({ browser }) => {
+// The galleries have no control row (docs/contracts/personal.md, 17 Oct 2026). Its class has left the source, so no check is left for it here (22 Dec 2026).
+test('personal galleries play on touch', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'no-preference' });
   const page = await context.newPage();
   await page.goto(BASE + '/personal');
-  // Owner decision (17 Oct 2026): no previous/next/pause row under the cards.
-  await expect(page.locator('.personal-gallery-controls')).toHaveCount(0);
   const event = page.locator('[data-timeline-event]', { hasText: 'Latte & Mocha' });
   await event.scrollIntoViewIfNeeded();
   await expect(event).toHaveClass(/is-gallery-active/);

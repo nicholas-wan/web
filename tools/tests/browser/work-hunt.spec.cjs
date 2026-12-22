@@ -71,14 +71,19 @@ for(const width of [1920,1366,1024,890,768,390,320]){
   await open(page,width,900);
   const sizes=new Set();
   for(let ms=0;ms<=LENGTH;ms+=1500){
-   await seek(page,Math.min(ms,LENGTH));
-   await page.waitForTimeout(60);
-   const m=await hunt(page).evaluate(el=>{
+   // One round trip for each held moment (a seek, a 60ms wait and a measurement until 22 Dec 2026). hold() in work-hunt.js
+   // paints at once and the stage drops its transitions for two frames. The step captions under the stage still fade, and
+   // the small-text list reads their opacity, so their transitions are finished first: the frame measured is the settled one.
+   const m=await hunt(page).evaluate(async(el,ms)=>{
+    el.dispatchEvent(new CustomEvent('hunt-seek',{detail:ms}));
+    await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+    for(const a of el.getAnimations({subtree:true}))if(a instanceof CSSTransition)a.finish();
     const stage=el.querySelector('.hn-stage').getBoundingClientRect(),pane=el.querySelector('.hn-pane').getBoundingClientRect();
     const spill=[...el.querySelectorAll('.hn-scene,.hn-learn-f,.hn-res,.hn-ask,.hn-plan li')].filter(s=>s.checkVisibility({opacityProperty:true})).map(s=>Math.round(s.getBoundingClientRect().bottom-pane.bottom)).filter(n=>n>1);
-    const small=[...el.querySelectorAll('*')].filter(e=>e.children.length===0&&e.textContent.trim()&&e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden'&&+getComputedStyle(e).opacity>.1&&parseFloat(getComputedStyle(e).fontSize)<12).map(e=>e.className+' '+getComputedStyle(e).fontSize);
-    return {h:Math.round(el.getBoundingClientRect().height),stage:Math.round(stage.height),over:document.documentElement.scrollWidth-innerWidth,spill,small:innerWidth<=736?small:[]};
-   });
+    // Only phones are held to the 12px floor, so wider windows skip the walk over every element.
+    const small=innerWidth<=736?[...el.querySelectorAll('*')].filter(e=>e.children.length===0&&e.textContent.trim()&&e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden'&&+getComputedStyle(e).opacity>.1&&parseFloat(getComputedStyle(e).fontSize)<12).map(e=>e.className+' '+getComputedStyle(e).fontSize):[];
+    return {h:Math.round(el.getBoundingClientRect().height),stage:Math.round(stage.height),over:document.documentElement.scrollWidth-innerWidth,spill,small};
+   },Math.min(ms,LENGTH));
    sizes.add(m.h+'/'+m.stage);
    expect(m.over,'no sideways scroll at '+ms).toBeLessThanOrEqual(0);
    expect(m.spill,'every scene fits its panel at '+ms).toEqual([]);
