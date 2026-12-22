@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures.cjs');
 const audit = require('./geometry.cjs');
 
 // Each viewport's geometry check has its own page. The config's fullyParallel

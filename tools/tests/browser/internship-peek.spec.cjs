@@ -1,4 +1,4 @@
-const {test,expect}=require('@playwright/test');
+const {test,expect}=require('./fixtures.cjs');
 const peek=(page,company)=>page.locator('[data-company="'+company+'"]');
 const chip=root=>root.locator('.internship-demo-peek__chip');
 const card=root=>root.locator('.internship-demo-card');
@@ -138,6 +138,11 @@ test('internship peeks: hover previews, click pins, focus drops a foreign pin, E
  await expect(chip(league)).toHaveAttribute('aria-expanded','false');
  // Click pins; a hover on the other chip swaps the card and the pin returns.
  await chip(shopee).click();
+ // The click frames the card one frame later and ignores hovers until the
+ // pointer next moves. Move it away only after that frame: without a trace
+ // slowing each call, the move came first and the dispatched hover below was
+ // ignored (25 of 30 runs, 23 Dec 2026).
+ await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
  await page.mouse.move(0,0);
  await expect(chip(shopee)).toHaveAttribute('aria-expanded','true');
  await league.dispatchEvent('mouseenter');

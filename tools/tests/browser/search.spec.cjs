@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures.cjs');
 test.use({ actionTimeout: 10000 });
 
 // One page load, resized through the five widths (23 Dec 2026): the rows are a CSS grid, so each

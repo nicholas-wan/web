@@ -1,4 +1,4 @@
-const {test, expect} = require('@playwright/test');
+const {test, expect} = require('./fixtures.cjs');
 
 test('navigation under a stationary mouse leaves shortcuts closed until the mouse moves', async ({page}) => {
   await page.setViewportSize({width:1366,height:844});

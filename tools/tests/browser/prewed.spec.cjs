@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures.cjs');
 
 const openPage = '#stage > .view:not([hidden])';
 async function settled(page, stems) {

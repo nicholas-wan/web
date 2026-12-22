@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures.cjs');
 
 // Demo state and wording that no browser engine can change: these run in Chromium only. The webkit-smoke project
 // leaves out this tag (playwright.config.cjs). Layout, fonts, motion, touch, focus, scrolling, lazy loading and dates stay in both.
@@ -808,6 +808,14 @@ test('On touch screens a demo list scrolls only after the demo is tapped', async
   await context.close();
 });
 
+// On a held clock the preview starts 500 ms after the page was last still. A scroll or resize event that lands late
+// restarts that wait (WebKit, 3 of 25 runs), so the clock steps on in 50 ms pieces until the preview is playing. The
+// steps that follow count from its start and each has more than 50 ms to spare.
+async function previewStarts(page, demo) {
+  for (let i = 0; i < 20 && await demo.getAttribute('data-playing') !== '1'; i++) await page.clock.runFor(50);
+  await expect(demo).toHaveAttribute('data-playing', '1');
+}
+
 test('Packing preview keeps what it changes on screen and any part of a row ticks it', async ({ page }) => {
   // The preview's taps are timers, so a held test clock steps to the middle of each state (it ran in real time, about
   // 7 s, until 23 Dec 2026). Counted from the preview's start, the nights read 6 from 2.85 s to 3.55 s and eSIM is
@@ -824,7 +832,7 @@ test('Packing preview keeps what it changes on screen and any part of a row tick
   // The demo's code arrives over the network; a preview then starts once the page has been still for 500 ms.
   await expect(demo).toHaveAttribute('data-initialized', '1', { timeout: 15000 });
   await page.clock.runFor(500);
-  await expect(demo).toHaveAttribute('data-playing', '1');
+  await previewStarts(page, demo);
   // One frame-by-frame wait checks the words and where they are together.
   const during = (text, timeout) => page.waitForFunction((text) => {
     const d = document.querySelector('#travel-packing .app-demo'), s = d.querySelector('.pk-scroll').getBoundingClientRect();
@@ -863,7 +871,7 @@ test('Finance preview shows a flagged charge check, taps Done and back, and rest
   await expect(demo).toHaveAttribute('data-initialized', '1', { timeout: 15000 });
   await expect(demo).not.toHaveAttribute('data-playing', '1');
   await page.clock.runFor(500);
-  await expect(demo).toHaveAttribute('data-playing', '1');
+  await previewStarts(page, demo);
   const title = demo.locator('.f-title');
   await expect(title).toHaveText('Overview');
   await page.clock.runFor(4700);
@@ -1148,6 +1156,10 @@ test('bookmarks open the correct project gallery on entry and on a hash change',
   await page.goto('/projects#packing-more');
   await expect(page.locator('#packing-more')).toBeInViewport();
   await page.setViewportSize({ width:390,height:844 });
+  // Let the phone layout land before the hash changes. Without a trace slowing
+  // each call, WebKit took the jump while it was still laying out the resize
+  // and missed the heading (5 of 15 runs, 23 Dec 2026).
+  await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
   await page.goto('/projects#nagbot-more');
   await expect(page.locator('#nagbot-more button')).toHaveAttribute('aria-expanded','true');
   await expect(page.locator('#nagbot-more')).toBeInViewport();

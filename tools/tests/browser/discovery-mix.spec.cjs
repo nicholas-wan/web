@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures.cjs');
 
 async function prepare(page, motion = 'reduce') {
   await page.emulateMedia({ reducedMotion: motion });
@@ -187,7 +187,12 @@ test('phone mix waits only for visible slots, leaving lower images lazy', async 
   }).length);
   expect(visible).toBeGreaterThan(0);
   expect(visible).toBeLessThan(4);
-  expect(await page.evaluate(() => window.pendingMixImages.length)).toBe(visible);
+  // The mix asks for its pictures a moment after the click. Without a trace slowing each call this read came
+  // first and found none (4 of 40 runs, 23 Dec 2026), so wait for the count, then check it holds a frame later.
+  const pending = () => page.evaluate(() => window.pendingMixImages.length);
+  await expect.poll(pending).toBe(visible);
+  await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+  expect(await pending()).toBe(visible);
   await release(page);
   await expect(button).not.toHaveAttribute('aria-disabled');
   expect(await page.locator('.photo-explore__cards > a img[loading="lazy"]').count()).toBe(4 - visible);

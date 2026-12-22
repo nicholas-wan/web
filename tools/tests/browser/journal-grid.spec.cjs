@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures.cjs');
 
 // One load a journal, resized through the three widths (23 Dec 2026): each width loaded all five
 // journals afresh, and the grid's shape is the stylesheet's at whatever width the window has.

@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures.cjs');
 
 // Three width loops in this file share one page per test (23 Dec 2026). Each test
 // used to open a page per width, and opening it cost more than the checks.

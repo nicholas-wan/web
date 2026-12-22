@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures.cjs');
 
 // Swipe down to close the lightbox (18 Nov 2026). Real touch input through CDP,
 // so touch-action, click synthesis and the history step all take part.

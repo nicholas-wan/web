@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures.cjs');
 
 // The place card's loader (gallery.js, 18 Nov 2026 review): place-card.js loads on demand, so a
 // failed or slow load, a folded phone route and a hidden stop must each leave the reader somewhere
