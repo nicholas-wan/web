@@ -1,33 +1,42 @@
 const { test, expect } = require('@playwright/test');
 test.use({ actionTimeout: 10000 });
 
-for (const width of [320, 375, 768, 1024, 1366]) {
-  test(`four real discovery cards form the intended rows at ${width}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 });
-    await page.goto('/travel');
-    const cards = page.locator('.photo-explore__cards > .photo-explore__card');
-    const images = page.locator('.photo-explore__cards img');
-    await expect(cards).toHaveCount(4);
-    await expect(images).toHaveCount(4);
-    const assertRows = async () => {
-      const boxes = await cards.evaluateAll(es => es.map(e => {
-        const box = e.getBoundingClientRect();
-        return { top: Math.round(box.top), width: box.width, height: box.height };
-      }));
-      expect(boxes.every(box => box.width > 0 && box.height > 0)).toBe(true);
-      const rows = [...new Set(boxes.map(box => box.top))];
-      expect(rows.length).toBe(width >= 981 ? 1 : 2);
-      expect(rows.map(top => boxes.filter(box => box.top === top).length)).toEqual(width >= 981 ? [4] : [2, 2]);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
-    };
-    await assertRows();
-    await page.getByRole('button', { name: 'Another mix' }).click();
-    await expect(page.locator('#photo-search-status')).toHaveText('Four new photo topics to explore.');
-    await expect(cards).toHaveCount(4);
-    await expect(images).toHaveCount(4);
-    await assertRows();
-  });
-}
+// One page load, resized through the five widths (23 Dec 2026): the rows are a CSS grid, so each
+// width needs no load of its own. The built cards are measured at the first width and a new mix
+// at every one. The status reads "Loading photos…" from the click until the new cards are in
+// (travel-discovery.js, photo-search.js), so the sentence left by the mix before cannot pass early.
+test('four real discovery cards form the intended rows at 320, 375, 768, 1024 and 1366px', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await page.goto('/travel');
+  const cards = page.locator('.photo-explore__cards > .photo-explore__card');
+  const images = page.locator('.photo-explore__cards img');
+  for (const width of [320, 375, 768, 1024, 1366]) {
+    await test.step(width + 'px', async () => {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(cards).toHaveCount(4);
+      await expect(images).toHaveCount(4);
+      const assertRows = async () => {
+        const boxes = await cards.evaluateAll(es => es.map(e => {
+          const box = e.getBoundingClientRect();
+          return { top: Math.round(box.top), width: box.width, height: box.height };
+        }));
+        expect(boxes.every(box => box.width > 0 && box.height > 0)).toBe(true);
+        const rows = [...new Set(boxes.map(box => box.top))];
+        expect(rows.length).toBe(width >= 981 ? 1 : 2);
+        expect(rows.map(top => boxes.filter(box => box.top === top).length)).toEqual(width >= 981 ? [4] : [2, 2]);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+      };
+      await assertRows();
+      const before = await cards.evaluateAll(es => es.map(e => e.dataset.tag));
+      await page.getByRole('button', { name: 'Another mix' }).click();
+      await expect(page.locator('#photo-search-status')).toHaveText('Four new photo topics to explore.');
+      await expect(cards).toHaveCount(4);
+      await expect(images).toHaveCount(4);
+      expect(await cards.evaluateAll(es => es.map(e => e.dataset.tag))).not.toEqual(before);
+      await assertRows();
+    });
+  }
+});
 
 for (const width of [390, 1280]) {
   test(`search and discovery at ${width}px`, async ({ page }) => {

@@ -55,83 +55,106 @@ test('phone map shortcut opens the atlas and its close control restores browsing
   expect(await page.locator('.travel-atlas').first().evaluate(el => el.scrollTop)).toBe(0);
 });
 
-for (const width of [737, 768, 844, 981, 1024, 1280, 1366, 1920]) {
+// The timeline's geometry is checked at eight widths; focusing a stop, clicking through to its
+// journal and coming back at two of them (23 Dec 2026). Which journal a stop names and opens does
+// not depend on the width, and each click and return was two more page loads: 768px has the
+// four-row layout and 1366px the two-row one.
+// The other six widths share one page load, resized in place. The layout under test is CSS, the
+// scroller's controls follow a ResizeObserver, and every width here is on the desktop side of the
+// 737px switch, so the phone rail is never built: the boxes measured after a resize were the same
+// as after a fresh load at each of the six widths.
+const checkTimeline = async (page, width, selectTrips) => {
+  const timeline = page.locator('.journal-chronology');
+  await timeline.scrollIntoViewIfNeeded();
+  await expect(timeline).toBeVisible();
+  const trips = timeline.locator('.chronology-trip');
+  await expect(trips).toHaveCount(10);
+  await expect(trips.locator('.chronology-note:visible')).toHaveCount(10);
+  await expect(timeline.locator('.authored-scene > svg')).toHaveCount(10);
+  // Polled: under a loaded machine the scene was once measured before it was laid out.
+  await expect.poll(() => timeline.locator('.cr-liberty-glint').evaluate(glint => {
+    const glow = glint.getBoundingClientRect();
+    const scene = glint.closest('svg').getBoundingClientRect();
+    return glow.top >= scene.top + 1 && glow.left >= scene.left && glow.right <= scene.right;
+  })).toBe(true);
+  const fitting = await timeline.evaluate(el => {
+    const scroller = el.querySelector('.chronology-scroll');
+    const bounds = el.querySelector('.chronology-track').getBoundingClientRect();
+    return {
+      overflow: scroller.scrollWidth - scroller.clientWidth,
+      labels: [...el.querySelectorAll('.chronology-name')].map(name => {
+        const box = name.getBoundingClientRect();
+        return box.left >= bounds.left - 1 && box.right <= bounds.right + 1;
+      })
+    };
+  });
+  expect(fitting.overflow).toBeLessThanOrEqual(1);
+  await expect(timeline.locator('.chronology-controls')).toBeHidden();
+  expect(fitting.labels.every(Boolean)).toBe(true);
+  const scenes = await trips.evaluateAll(es => es.map(trip => {
+    const art = trip.querySelector('.authored-scene').getBoundingClientRect();
+    const scroll = trip.closest('.chronology-track').getBoundingClientRect();
+    return {x:art.x, y:art.y, width:art.width, height:art.height, fits:art.left >= scroll.left - 1 && art.right <= scroll.right + 1 && art.top >= scroll.top - 1 && art.bottom <= scroll.bottom + 1};
+  }));
+  const rows = new Map();
+  for (const scene of scenes) {
+    expect(scene.width).toBeGreaterThanOrEqual(150);
+    if (width >= 1280) expect(scene.width).toBeGreaterThanOrEqual(185);
+    if (width >= 1024) expect(scene.width).toBeLessThanOrEqual(245);
+    expect(scene.width / scene.height).toBeCloseTo(1.5, 1);
+    expect(scene.fits).toBe(true);
+    const y = Math.round(scene.y);
+    if (!rows.has(y)) rows.set(y, []);
+    const row = rows.get(y);
+    if (row.length) expect(scene.x).toBeGreaterThan(row.at(-1).x + row.at(-1).width);
+    row.push(scene);
+  }
+  expect([...rows.values()].map(row => row.length)).toEqual(width >= 1024 ? [5, 5] : width >= 900 ? [3, 4, 3] : [2, 3, 3, 2]);
+  const hrefs = await trips.evaluateAll(es => es.map(e => e.getAttribute('href')));
+  const cardHrefs = await page.locator('.travel-grid .travel-card__image').evaluateAll(es => es.map(e => e.getAttribute('href')));
+  expect([...hrefs].sort()).toEqual([...cardHrefs].sort());
+  const starts = await trips.evaluateAll(es => es.map(e => e.dataset.start));
+  // Newest trip first (20 Oct 2026).
+  expect(starts).toEqual([...starts].sort().reverse());
+  for (const trip of selectTrips ? [trips.first(), trips.last()] : []) {
+    // Keep a stationary pointer from generating a hover as scrolling restores
+    // the timeline; this assertion exercises keyboard focus independently.
+    await page.mouse.move(0, 0);
+    await trip.focus();
+    const name = await trip.locator('.chronology-label').innerText();
+    const href = await trip.getAttribute('href');
+    const card = page.locator('.travel-card').filter({ has: page.locator(`a[href="${href}"]`) });
+    const dates = await card.locator('.date').innerText();
+    await expect(timeline.locator('.chronology-detail')).toContainText(name);
+    await expect(timeline.locator('.chronology-detail')).toContainText(dates);
+    // A click on the scene, name or date opens the journal (owner, 18 Nov 2026).
+    await trip.locator('.chronology-name').click();
+    await expect(page).toHaveURL(new RegExp('/' + href + '$'));
+    await page.goBack();
+    await expect(page).toHaveURL(/\/travel(?:#.*)?$/);
+    await timeline.scrollIntoViewIfNeeded();
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+};
+
+for (const width of [768, 1366]) {
   test(`timeline endpoints fit and trip selection finds the matching journal at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 1080 });
     await page.goto('/travel');
-    const timeline = page.locator('.journal-chronology');
-    await timeline.scrollIntoViewIfNeeded();
-    await expect(timeline).toBeVisible();
-    const trips = timeline.locator('.chronology-trip');
-    await expect(trips).toHaveCount(10);
-    await expect(trips.locator('.chronology-note:visible')).toHaveCount(10);
-    await expect(timeline.locator('.authored-scene > svg')).toHaveCount(10);
-    // Polled: under a loaded machine the scene was once measured before it was laid out.
-    await expect.poll(() => timeline.locator('.cr-liberty-glint').evaluate(glint => {
-      const glow = glint.getBoundingClientRect();
-      const scene = glint.closest('svg').getBoundingClientRect();
-      return glow.top >= scene.top + 1 && glow.left >= scene.left && glow.right <= scene.right;
-    })).toBe(true);
-    const fitting = await timeline.evaluate(el => {
-      const scroller = el.querySelector('.chronology-scroll');
-      const bounds = el.querySelector('.chronology-track').getBoundingClientRect();
-      return {
-        overflow: scroller.scrollWidth - scroller.clientWidth,
-        labels: [...el.querySelectorAll('.chronology-name')].map(name => {
-          const box = name.getBoundingClientRect();
-          return box.left >= bounds.left - 1 && box.right <= bounds.right + 1;
-        })
-      };
-    });
-    expect(fitting.overflow).toBeLessThanOrEqual(1);
-    await expect(timeline.locator('.chronology-controls')).toBeHidden();
-    expect(fitting.labels.every(Boolean)).toBe(true);
-    const scenes = await trips.evaluateAll(es => es.map(trip => {
-      const art = trip.querySelector('.authored-scene').getBoundingClientRect();
-      const scroll = trip.closest('.chronology-track').getBoundingClientRect();
-      return {x:art.x, y:art.y, width:art.width, height:art.height, fits:art.left >= scroll.left - 1 && art.right <= scroll.right + 1 && art.top >= scroll.top - 1 && art.bottom <= scroll.bottom + 1};
-    }));
-    const rows = new Map();
-    for (const scene of scenes) {
-      expect(scene.width).toBeGreaterThanOrEqual(150);
-      if (width >= 1280) expect(scene.width).toBeGreaterThanOrEqual(185);
-      if (width >= 1024) expect(scene.width).toBeLessThanOrEqual(245);
-      expect(scene.width / scene.height).toBeCloseTo(1.5, 1);
-      expect(scene.fits).toBe(true);
-      const y = Math.round(scene.y);
-      if (!rows.has(y)) rows.set(y, []);
-      const row = rows.get(y);
-      if (row.length) expect(scene.x).toBeGreaterThan(row.at(-1).x + row.at(-1).width);
-      row.push(scene);
-    }
-    expect([...rows.values()].map(row => row.length)).toEqual(width >= 1024 ? [5, 5] : width >= 900 ? [3, 4, 3] : [2, 3, 3, 2]);
-    const hrefs = await trips.evaluateAll(es => es.map(e => e.getAttribute('href')));
-    const cardHrefs = await page.locator('.travel-grid .travel-card__image').evaluateAll(es => es.map(e => e.getAttribute('href')));
-    expect([...hrefs].sort()).toEqual([...cardHrefs].sort());
-    const starts = await trips.evaluateAll(es => es.map(e => e.dataset.start));
-    // Newest trip first (20 Oct 2026).
-    expect(starts).toEqual([...starts].sort().reverse());
-    for (const trip of [trips.first(), trips.last()]) {
-      // Keep a stationary pointer from generating a hover as scrolling restores
-      // the timeline; this assertion exercises keyboard focus independently.
-      await page.mouse.move(0, 0);
-      await trip.focus();
-      const name = await trip.locator('.chronology-label').innerText();
-      const href = await trip.getAttribute('href');
-      const card = page.locator('.travel-card').filter({ has: page.locator(`a[href="${href}"]`) });
-      const dates = await card.locator('.date').innerText();
-      await expect(timeline.locator('.chronology-detail')).toContainText(name);
-      await expect(timeline.locator('.chronology-detail')).toContainText(dates);
-      // A click on the scene, name or date opens the journal (owner, 18 Nov 2026).
-      await trip.locator('.chronology-name').click();
-      await expect(page).toHaveURL(new RegExp('/' + href + '$'));
-      await page.goBack();
-      await expect(page).toHaveURL(/\/travel(?:#.*)?$/);
-      await timeline.scrollIntoViewIfNeeded();
-    }
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+    await checkTimeline(page, width, true);
   });
 }
+
+test('timeline endpoints fit at 737, 844, 981, 1024, 1280 and 1920px', async ({ page }) => {
+  await page.setViewportSize({ width: 737, height: 1080 });
+  await page.goto('/travel');
+  for (const width of [737, 844, 981, 1024, 1280, 1920]) {
+    await test.step(width + 'px', async () => {
+      await page.setViewportSize({ width, height: 1080 });
+      await checkTimeline(page, width, false);
+    });
+  }
+});
 
 test('the laptop archive fits all ten journals and their short captions after a jump', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
@@ -185,7 +208,21 @@ test('a phone tap on a cover scene or its name opens the journal', async ({ page
 });
 
 test.describe('destination scene interactions', () => {
+  // In order, on one worker (23 Dec 2026): these scenes run on real timers, observers and
+  // animations, and 35 of the last 77 tests CI had to retry were in this block, each time with
+  // the file's other tests loading the same machine beside it.
+  test.describe.configure({ mode: 'default' });
   test.use({ reducedMotion: 'no-preference' });
+
+  // A scene plays 100 ms after the pointer arrives, and only if its IntersectionObserver has
+  // already marked it visible (travel-chronology.js, play); a pointer that then stays put never
+  // asks again. Hovering straight after a scroll raced that observer on a busy machine, so wait
+  // for the mark first.
+  const hoverScene = async (trip, target = trip) => {
+    await trip.scrollIntoViewIfNeeded();
+    await expect(trip.locator('.authored-scene')).toHaveClass(/in-gallery-view/);
+    await target.hover();
+  };
 
   // The route removes itself when its fade ends, sometimes between two
   // geometry reads on CI. Hold only that fade while sampling the real path.
@@ -261,7 +298,7 @@ test.describe('destination scene interactions', () => {
       const trips = gallery.locator('.chronology-trip');
       for (const [from, to] of [[4, 9], [5, 0]]) {
         for (const index of [from, to]) {
-          await trips.nth(index).hover();
+          await hoverScene(trips.nth(index));
           await expect(trips.nth(index).locator('.authored-scene')).toHaveClass(/is-active/);
         }
         const dots = gallery.locator('.journal-flight circle');
@@ -297,7 +334,7 @@ test.describe('destination scene interactions', () => {
     await holdFlightForMeasurements(gallery);
     const trips = gallery.locator('.chronology-trip');
     const plane = gallery.locator('.journal-plane');
-    await trips.first().hover();
+    await hoverScene(trips.first());
     await expect(trips.first().locator('.authored-scene')).toHaveClass(/is-active/);
     const checkDestination = async index => {
       const tile = trips.nth(index);
@@ -312,7 +349,7 @@ test.describe('destination scene interactions', () => {
       await expect(tile.locator('.authored-scene')).toHaveClass(/is-active/);
     };
     await expect(plane).toHaveCount(0);
-    await trips.nth(2).hover();
+    await hoverScene(trips.nth(2));
     await expect(trips.nth(2).locator('.authored-scene')).toHaveClass(/is-active/);
     await checkDestination(2);
     await expect(plane).toHaveCount(1);
@@ -329,7 +366,7 @@ test.describe('destination scene interactions', () => {
     expect(positions[1].y).toBeLessThan(positions[0].y);
     const row = await trips.first().boundingBox();
     expect(positions.every(r => r.bottom <= row.y)).toBe(true);
-    await trips.nth(6).hover();
+    await hoverScene(trips.nth(6));
     await expect(trips.nth(6).locator('.authored-scene')).toHaveClass(/is-active/);
     await checkDestination(6);
     const mid = await plane.evaluate(el => {
@@ -340,7 +377,7 @@ test.describe('destination scene interactions', () => {
     });
     expect(mid.top).toBeGreaterThan(row.y + row.height);
     expect(mid.bottom).toBeLessThan((await trips.nth(6).boundingBox()).y);
-    await trips.nth(1).hover();
+    await hoverScene(trips.nth(1));
     await expect(trips.nth(1).locator('.authored-scene')).toHaveClass(/is-active/);
     const upper = await trips.nth(1).locator('.authored-scene').boundingBox();
     await expect(gallery.locator('.journal-flight circle')).toHaveCount(2);
@@ -369,7 +406,7 @@ test.describe('destination scene interactions', () => {
       scenes.filter(scene => scene.getAnimations({ subtree: true }).some(a =>
         a.animationName && a.playState === 'running')).length);
     await expect.poll(details).toBe(5);
-    await gallery.locator('.chronology-trip').first().hover();
+    await hoverScene(gallery.locator('.chronology-trip').first());
     await expect.poll(details).toBe(0);
     await page.mouse.move(0, 0);
     await page.keyboard.press('Tab');
@@ -381,19 +418,20 @@ test.describe('destination scene interactions', () => {
   });
 
   test('hover and keyboard focus share one finite active scene', async ({ page }) => {
-    // The clock keeps real time except for one jump (22 Dec 2026). A scene ends
-    // on its own setTimeout (travel-chronology.js), so the 14 s this test used
-    // to sit through is a jump to that timer. The 2.2 s after it stays a real
-    // wait: the tour's rests of 650 ms and 2 s must pass, and the fades that
-    // follow a scene (up to 700 ms of CSS time, which no clock can jump) must
-    // end before the last check.
+    // The clock keeps real time except for two jumps (22 and 23 Dec 2026). A scene
+    // ends on its own setTimeout (travel-chronology.js), so the 14 s this test
+    // used to sit through is a jump to that timer, and the 2.2 s after it, in
+    // which the tour's rests of 650 ms and 2 s would come due, is a second jump.
+    // Only the fades that follow a scene are real time (up to 700 ms of CSS,
+    // which no clock can jump): the last check waits for them to end, for no
+    // longer than the 2.2 s it used to sleep.
     await page.clock.install();
     await page.setViewportSize({ width: 1366, height: 1080 });
     await page.goto('/travel');
     await page.locator('.journal-chronology').scrollIntoViewIfNeeded();
     const trips = page.locator('.journal-chronology .chronology-trip');
     const active = page.locator('.journal-chronology .authored-scene.is-active');
-    await trips.first().locator('.chronology-name').hover();
+    await hoverScene(trips.first(), trips.first().locator('.chronology-name'));
     await expect(trips.first().locator('.authored-scene')).toHaveClass(/is-active/);
     await expect(active).toHaveCount(1);
     await expect(page.locator('.journal-chronology')).not.toHaveClass(/is-touring/);
@@ -407,10 +445,11 @@ test.describe('destination scene interactions', () => {
     // Read once. The clock runs on, so a check that retries would allow more than those 14 s.
     expect(await active.count()).toBe(0);
     // Keyboard focus retains manual control after its finite scene ends.
-    await page.waitForTimeout(2200);
-    await expect(active).toHaveCount(0);
+    await page.clock.fastForward(2200);
+    // Read once, as above: a tour that restarted would have a scene active at this instant.
+    expect(await active.count()).toBe(0);
     await expect(page.locator('.journal-chronology')).not.toHaveClass(/is-touring/);
-    expect(await page.locator('.journal-chronology .authored-scene').evaluateAll(es => es.flatMap(e => e.getAnimations({ subtree: true })).filter(a => a.playState === 'running').length)).toBe(0);
+    await expect.poll(() => page.locator('.journal-chronology .authored-scene').evaluateAll(es => es.flatMap(e => e.getAnimations({ subtree: true })).filter(a => a.playState === 'running').length), { intervals: [50], timeout: 2200 }).toBe(0);
   });
 
   test('a quiet loupe opens the scene a reader is on without changing the tile link', async ({ page }) => {
@@ -457,7 +496,7 @@ test.describe('destination scene interactions', () => {
     await page.goto('/travel');
     await page.locator('.journal-chronology').scrollIntoViewIfNeeded();
     const trips = page.locator('.journal-chronology .chronology-trip');
-    await trips.first().locator('.chronology-name').hover();
+    await hoverScene(trips.first(), trips.first().locator('.chronology-name'));
     await expect(page.locator('.journal-chronology .authored-scene.is-active')).toHaveCount(1);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await expect(page.locator('.journal-chronology .authored-scene.is-active')).toHaveCount(0);

@@ -1,5 +1,12 @@
 const { test, expect } = require('@playwright/test');
 
+// This file also runs in WebKit (the webkit-smoke project), which leaves out the tests tagged
+// @chromium-only (23 Dec 2026). The tag marks a test that never reaches the engine's own
+// behaviour: its input is events the test constructs and dispatches itself, and what it checks is
+// the page's script (held downloads, status text, the address). Layout, lazy loading, focus and
+// real key presses differ between engines, so every test that leans on one of those stays untagged.
+const chromiumOnly = { tag: '@chromium-only' };
+
 test('submitting before the search module arrives keeps the query without navigating', async ({ page }) => {
   let release, requests = 0;
   const gate = new Promise(resolve => { release = resolve; });
@@ -25,7 +32,7 @@ test('submitting before the search module arrives keeps the query without naviga
 });
 
 for (const delayed of ['photo-search.js', 'photo-index.json']) {
-  test(`composition waits for commitment when ${delayed} arrives mid-input`, async ({ page }) => {
+  test(`composition waits for commitment when ${delayed} arrives mid-input`, chromiumOnly, async ({ page }) => {
     let release;
     const gate = new Promise(resolve => { release = resolve; });
     await page.route(`**/${delayed}*`, async route => { await gate; await route.continue(); });

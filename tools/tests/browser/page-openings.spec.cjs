@@ -7,16 +7,21 @@ const openings = [
   ['/projects', '.portfolio-headline h1']
 ];
 
-for (const width of [320, 375, 1366]) {
-  test(`page openings share title placement and typography at ${width}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 });
-    const titles = [];
-    for (const [route, selector] of openings) {
-      await page.goto(route);
-      await page.evaluate(() => document.fonts.ready);
-      const title = page.locator(selector);
+// One page load for each of the next three tests, resized through its widths (23 Dec 2026). What
+// they measure is CSS: the same boxes and styles came out of a fresh load and of a resize at every
+// width. Each load is at a phone width, so Travel builds its phone journal list as a phone does.
+test('page openings share title placement and typography at 320, 375 and 1366px', async ({ page }) => {
+  const widths = [320, 375, 1366];
+  const measured = new Map(widths.map(width => [width, []]));
+  for (const [route, selector] of openings) {
+    await page.setViewportSize({ width: widths[0], height: 900 });
+    await page.goto(route);
+    await page.evaluate(() => document.fonts.ready);
+    const title = page.locator(selector);
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: 900 });
       await expect(title).toBeVisible();
-      titles.push(await title.evaluate(el => {
+      measured.get(width).push(await title.evaluate(el => {
         const box = el.getBoundingClientRect();
         const style = getComputedStyle(el);
         return {
@@ -25,9 +30,12 @@ for (const width of [320, 375, 1366]) {
         };
       }));
     }
+  }
+  for (const [width, titles] of measured) {
     for (let i = 1; i < titles.length; i++) {
+      const at = ' at ' + width + 'px';
       const left = titles[0].x;
-      expect(Math.abs(titles[i].x - left), openings[i][0] + ' title left edge').toBeLessThanOrEqual(1);
+      expect(Math.abs(titles[i].x - left), openings[i][0] + ' title left edge' + at).toBeLessThanOrEqual(1);
       // Projects fits the title beside its switcher and keeps the phone on screen.
       if (openings[i][0] === '/projects' && width > 980) {
         expect(titles[i].typography.fontFamily).toBe(titles[0].typography.fontFamily);
@@ -35,94 +43,102 @@ for (const width of [320, 375, 1366]) {
         expect(titles[i].y).toBeGreaterThan(56);
         continue;
       }
-      expect(Math.abs(titles[i].y - titles[0].y), openings[i][0] + ' title top edge').toBeLessThanOrEqual(1);
+      expect(Math.abs(titles[i].y - titles[0].y), openings[i][0] + ' title top edge' + at).toBeLessThanOrEqual(1);
       // Projects is the one dark page (owner, 9 Nov 2026), so only its title colour differs.
       const [want, got] = openings[i][0] === '/projects'
         ? [{ ...titles[0].typography, color: 'rgb(236, 237, 240)' }, titles[i].typography] : [titles[0].typography, titles[i].typography];
-      expect(got, openings[i][0] + ' title style').toEqual(want);
+      expect(got, openings[i][0] + ' title style' + at).toEqual(want);
     }
-  });
+  }
+});
 
-  test(`three featured journals have visible links and photos at ${width}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 });
-    await page.goto('/travel');
-    await page.evaluate(() => document.fonts.ready);
-    await expect(page.getByRole('heading', { level: 1, name: 'Travel journals' })).toBeVisible();
-    const links = page.locator('.travel-features a.trip-feature');
-    await expect(links).toHaveCount(3);
-    if (width <= 736) {
-      const sizes = await page.locator('.trip-feature h1, .trip-feature__meta, .mobile-journal-card .date')
-        .evaluateAll(labels => labels.map(label => parseFloat(getComputedStyle(label).fontSize)));
-      expect(Math.min(...sizes)).toBeGreaterThanOrEqual(12);
-    }
-    for (const link of await links.all()) {
-      await expect(link).toBeInViewport({ ratio: .99 });
-      await expect(link).toHaveAttribute('href', /^travel_20/);
-      await expect.poll(() => link.locator('img').evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
-      expect(await link.evaluate(a => a.scrollHeight - a.clientHeight)).toBeLessThanOrEqual(1);
-    }
-    await expect(page.locator('.journal-years')).toBeVisible();
-  });
-}
+test('three featured journals have visible links and photos at 320, 375 and 1366px', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await page.goto('/travel');
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [320, 375, 1366]) {
+    await test.step(width + 'px', async () => {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(page.getByRole('heading', { level: 1, name: 'Travel journals' })).toBeVisible();
+      const links = page.locator('.travel-features a.trip-feature');
+      await expect(links).toHaveCount(3);
+      if (width <= 736) {
+        const sizes = await page.locator('.trip-feature h1, .trip-feature__meta, .mobile-journal-card .date')
+          .evaluateAll(labels => labels.map(label => parseFloat(getComputedStyle(label).fontSize)));
+        expect(Math.min(...sizes)).toBeGreaterThanOrEqual(12);
+      }
+      for (const link of await links.all()) {
+        await expect(link).toBeInViewport({ ratio: .99 });
+        await expect(link).toHaveAttribute('href', /^travel_20/);
+        await expect.poll(() => link.locator('img').evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+        expect(await link.evaluate(a => a.scrollHeight - a.clientHeight)).toBeLessThanOrEqual(1);
+      }
+      await expect(page.locator('.journal-years')).toBeVisible();
+    });
+  }
+});
 
-for (const width of [320, 375, 768, 1024, 1366, 1920]) {
-  test(`internship entries contain text and keep descriptions with tags at ${width}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 });
-    await page.goto('/work');
-    await page.evaluate(() => document.fonts.ready);
-    await page.locator('.internship-group').scrollIntoViewIfNeeded();
-    const cards = await page.locator('.case-study--internship').evaluateAll(items => items.map(card => {
-      const box = card.getBoundingClientRect();
-      const overflow = [];
-      // Range rectangles catch overflowing text even when a clipping ancestor
-      // hides it or the element's own border box still fits the card.
-      const walker = document.createTreeWalker(card, NodeFilter.SHOW_TEXT);
-      let node;
-      while ((node = walker.nextNode())) {
-        if (!node.textContent.trim()) continue;
-        // The peek scenes' labels live in a card that floats below the chip
-        // on wider screens, past the entry by design; internship-peek.spec
-        // checks that card on its own.
-        if (node.parentElement.closest('.internship-demo-card')) continue;
-        const range = document.createRange();
-        range.selectNodeContents(node);
-        for (const rect of range.getClientRects()) {
-          if (rect.left < box.left - 1 || rect.right > box.right + 1 || rect.top < box.top - 1 || rect.bottom > box.bottom + 1) overflow.push(node.textContent.trim());
+test('internship entries contain text and keep descriptions with tags at 320, 375, 768, 1024, 1366 and 1920px', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await page.goto('/work');
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [320, 375, 768, 1024, 1366, 1920]) {
+    await test.step(width + 'px', async () => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.locator('.internship-group').scrollIntoViewIfNeeded();
+      const cards = await page.locator('.case-study--internship').evaluateAll(items => items.map(card => {
+        const box = card.getBoundingClientRect();
+        const overflow = [];
+        // Range rectangles catch overflowing text even when a clipping ancestor
+        // hides it or the element's own border box still fits the card.
+        const walker = document.createTreeWalker(card, NodeFilter.SHOW_TEXT);
+        let node;
+        while ((node = walker.nextNode())) {
+          if (!node.textContent.trim()) continue;
+          // The peek scenes' labels live in a card that floats below the chip
+          // on wider screens, past the entry by design; internship-peek.spec
+          // checks that card on its own.
+          if (node.parentElement.closest('.internship-demo-card')) continue;
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          for (const rect of range.getClientRects()) {
+            if (rect.left < box.left - 1 || rect.right > box.right + 1 || rect.top < box.top - 1 || rect.bottom > box.bottom + 1) overflow.push(node.textContent.trim());
+          }
+        }
+        const company = card.querySelector('.case-study__company').getBoundingClientRect();
+        const body = card.querySelector('.internship-entry__body').getBoundingClientRect();
+        const lede = card.querySelector('.case-study__lede').getBoundingClientRect();
+        const tags = card.querySelector('.case-study__tags').getBoundingClientRect();
+        return {
+          id: card.id, top: box.top, bottom: box.bottom, left: box.left, width: box.width, overflow,
+          company: { left: company.left, right: company.right, top: company.top, bottom: company.bottom },
+          body: { left: body.left, top: body.top },
+          tagGap: tags.top - lede.bottom,
+          expectedTagGap: parseFloat(getComputedStyle(card.querySelector('.case-study__tags')).marginTop),
+          ledeSize: parseFloat(getComputedStyle(card.querySelector('.case-study__lede')).fontSize)
+        };
+      }));
+      expect(cards).toHaveLength(3);
+      for (const card of cards) {
+        expect(card.overflow, card.id + ' text overflow').toEqual([]);
+        if (width <= 736) expect(card.ledeSize, card.id + ' phone text floor').toBeGreaterThanOrEqual(12);
+        expect(Math.abs(card.left - cards[0].left), card.id + ' entry left edge').toBeLessThanOrEqual(1);
+        expect(Math.abs(card.width - cards[0].width), card.id + ' entry width').toBeLessThanOrEqual(1);
+        expect(Math.abs(card.tagGap - card.expectedTagGap), card.id + ' no stretched tag gap').toBeLessThanOrEqual(1);
+        if (width > 736) {
+          expect(card.body.left, card.id + ' description beside company').toBeGreaterThan(card.company.right);
+          expect(Math.abs(card.body.top - card.company.top), card.id + ' columns top align').toBeLessThanOrEqual(1);
+        } else {
+          expect(card.body.top, card.id + ' description below company').toBeGreaterThan(card.company.bottom);
+          expect(Math.abs(card.body.left - card.company.left), card.id + ' phone left edges').toBeLessThanOrEqual(1);
         }
       }
-      const company = card.querySelector('.case-study__company').getBoundingClientRect();
-      const body = card.querySelector('.internship-entry__body').getBoundingClientRect();
-      const lede = card.querySelector('.case-study__lede').getBoundingClientRect();
-      const tags = card.querySelector('.case-study__tags').getBoundingClientRect();
-      return {
-        id: card.id, top: box.top, bottom: box.bottom, left: box.left, width: box.width, overflow,
-        company: { left: company.left, right: company.right, top: company.top, bottom: company.bottom },
-        body: { left: body.left, top: body.top },
-        tagGap: tags.top - lede.bottom,
-        expectedTagGap: parseFloat(getComputedStyle(card.querySelector('.case-study__tags')).marginTop),
-        ledeSize: parseFloat(getComputedStyle(card.querySelector('.case-study__lede')).fontSize)
-      };
-    }));
-    expect(cards).toHaveLength(3);
-    for (const card of cards) {
-      expect(card.overflow, card.id + ' text overflow').toEqual([]);
-      if (width <= 736) expect(card.ledeSize, card.id + ' phone text floor').toBeGreaterThanOrEqual(12);
-      expect(Math.abs(card.left - cards[0].left), card.id + ' entry left edge').toBeLessThanOrEqual(1);
-      expect(Math.abs(card.width - cards[0].width), card.id + ' entry width').toBeLessThanOrEqual(1);
-      expect(Math.abs(card.tagGap - card.expectedTagGap), card.id + ' no stretched tag gap').toBeLessThanOrEqual(1);
-      if (width > 736) {
-        expect(card.body.left, card.id + ' description beside company').toBeGreaterThan(card.company.right);
-        expect(Math.abs(card.body.top - card.company.top), card.id + ' columns top align').toBeLessThanOrEqual(1);
-      } else {
-        expect(card.body.top, card.id + ' description below company').toBeGreaterThan(card.company.bottom);
-        expect(Math.abs(card.body.left - card.company.left), card.id + ' phone left edges').toBeLessThanOrEqual(1);
+      for (let i = 1; i < cards.length; i++) {
+        expect(cards[i].top, cards[i].id + ' follows previous entry').toBeGreaterThanOrEqual(cards[i - 1].bottom - 1);
       }
-    }
-    for (let i = 1; i < cards.length; i++) {
-      expect(cards[i].top, cards[i].id + ' follows previous entry').toBeGreaterThanOrEqual(cards[i - 1].bottom - 1);
-    }
-  });
-}
+    });
+  }
+});
 
 test('section and journal pagers tint only the destination on hover', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
