@@ -646,7 +646,8 @@ $journalProgressJs = Get-Content -LiteralPath (Join-Path $dist 'assets\js\journa
 $scrambleRevealJs = Get-Content -LiteralPath (Join-Path $dist 'assets\js\scramble-reveal.js') -Raw -Encoding UTF8
 Assert-FileSizeBudget 'assets\css\custom.css' 56
 # 26 -> 28: the hidden pictures' links and captions (22 Dec 2026).
-Assert-FileSizeBudget 'assets\css\home.css' 28
+# 28 -> 30 (23 Dec 2026): focused squash court, keyboard help and independent play and project actions.
+Assert-FileSizeBudget 'assets\css\home.css' 30
 # 40 -> 42: phone-overlay legibility pass (Jul 2026) added overlay-scoped type sizes.
 # 42 -> 46: two-pass mobile teaser route/tap preview (Jul 2026).
 # 46 -> 48: ellipse-matched mobile route tracer (Jul 2026).

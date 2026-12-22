@@ -121,10 +121,12 @@
   const later = (ms, find) => { clearTimeout(wait); wait = setTimeout(() => show(find), ms); };
 
   function build() {
+    if (full) return sizeCourt();
     // A phone's address bar changes the height by less than this.
     if (innerWidth === builtW && Math.abs(innerHeight - builtH) < (fine ? 1 : 160)) return;
     builtW = innerWidth;
     builtH = innerHeight;
+    clearTimeout(wait);
     focus = null;
     const found = finds.filter(s => s.found).map(s => s.id);
     finds.forEach(s => { s.link.remove(); s.tag.remove(); });
@@ -137,15 +139,33 @@
   }
 
   function addLink(s) {
-    const item = ITEMS[s.id], link = document.createElement('a'), tag = document.createElement('a');
+    const court = LOOP && s.id === 'projects';
+    const item = ITEMS[s.id], link = document.createElement('a'), tag = document.createElement(court ? 'div' : 'a');
     s.link = link;
     s.tag = tag;
     link.className = 'hero-find';
     tag.className = 'hero-find__caption';
-    link.href = tag.href = item.href;
+    link.href = item.href;
+    if (!court) tag.href = item.href;
     link.setAttribute('aria-label', item.label + '. ' + item.sub);
     tag.tabIndex = -1;
     tag.innerHTML = '<b>' + item.label + '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6h8M6.5 2.5 10 6 6.5 9.5"/></svg></b><small>' + item.sub + '</small>';
+    if (court) {
+      const b = tag.firstChild, project = document.createElement('a');
+      project.href = item.href;
+      project.append(...b.childNodes);
+      s.play = document.createElement('button');
+      s.play.type = 'button';
+      s.play.hidden = true;
+      s.play.className = 'court-play';
+      s.play.textContent = 'Play game';
+      s.play.onclick = () => full ? exitCourt() : play(s);
+      b.append(s.play, project);
+      tag.addEventListener('focusout', e => {
+        if (!full && focus === s && !tag.contains(e.relatedTarget) && e.relatedTarget !== link) show(null);
+      });
+      link.addEventListener('dragstart', e => { if (SCENES[s.id].ball) e.preventDefault(); });
+    }
     link.style.left = s.x + 'px';
     link.style.top = s.y + 'px';
     resize(s, reach(s));
@@ -161,13 +181,14 @@
 
     const mouse = (el, type, run) => el.addEventListener(type, e => { if (e.pointerType === 'mouse') run(); });
     mouse(link, 'pointerenter', () => {
+      if (full || s.returning) return;
       const came = performance.now();
       s.over = true;
       s.away = false;
       clearTimeout(wait);
       if (focus === s && s.led) { s.held = true; return; }
       ready(s, () => {
-        if (!s.over) return;
+        if (!s.over || full) return;
         s.held = LOOP && !!SCENES[s.id].live && (s.led || s.k < 0.06);
         if (s.held) s.led = true;
         later(Math.max(0, 90 - performance.now() + came), s);
@@ -187,6 +208,7 @@
     s.track = track;
     link.addEventListener('pointermove', track);
     function leave(ms) {
+      if (full) return;
       s.over = s.held = false;
       clearTimeout(wait);
       if (focus !== s) return;
@@ -196,12 +218,146 @@
     mouse(link, 'pointerleave', () => leave(260));
     mouse(tag, 'pointerenter', () => { if (focus === s) clearTimeout(wait); });
     mouse(tag, 'pointerleave', () => leave(220));
-    link.addEventListener('focus', () => { if (link.matches(':focus-visible')) { s.keyed = true; ready(s, () => { if (s.keyed) show(s); }); } });
-    link.addEventListener('blur', () => { if (focus === s && s.keyed) show(null); s.keyed = false; });
+    link.addEventListener('focus', () => { if (!s.returning && link.matches(':focus-visible')) { s.keyed = true; ready(s, () => { if (s.keyed) show(s); }); } });
+    link.addEventListener('blur', e => { if (!full && focus === s && s.keyed && !tag.contains(e.relatedTarget)) show(null); s.keyed = false; });
     // With a finger the first tap shows the picture and the second follows it.
     link.addEventListener('click', e => {
+      if (court && (pressed === 'mouse' || !pressed)) {
+        if (SCENES[s.id].ball) { e.preventDefault(); play(s); return; }
+        if (!loads[s.id] || !s.k) {
+          e.preventDefault();
+          ready(s, () => { if (SCENES[s.id].ball) play(s); else show(s); });
+          return;
+        }
+      }
       if (focus !== s && (pressed ? pressed !== 'mouse' : !fine)) { e.preventDefault(); show(s); }
     });
+  }
+
+  // The same canvas and running rally move into a modal. Its backing store
+  // grows with the viewport, while input is mapped back to the original court.
+  let full;
+  function play(s) {
+    if (full || !SCENES[s.id].ball) return;
+    clearTimeout(wait);
+    s.held = s.led = true;
+    s.keyed = s.over = false;
+    show(s);
+    if (!s.game?.active || s.game.over) s.game = null;
+    s.mouse = s.game?.mouse || [s.x, s.y];
+    if (s.game?.away) {
+      s.tag.dataset.call = s.game.away;
+      s.game.away = '';
+    }
+    s.k = 1;
+    s.v = 0;
+    s.idle = s.dark = 0;
+    s.away = s.waiting = true;
+    patch = null;
+    borrow();
+    s.lines.forEach((f, i) => carry(s, f, i, base[s.taken[i]]));
+    const d = document.createElement('dialog'), scene = SCENES[s.id];
+    d.className = 'court-focus';
+    d.setAttribute('aria-label', 'Squash game');
+    const help = document.createElement('div');
+    help.className = 'court-help';
+    help.id = 'court-help';
+    help.innerHTML = scene.help;
+    d.innerHTML = '<div class="court-key"><span>● You</span>　● Bot</div><span class="sr-only" role="status"></span>';
+    s.status = d.lastChild;
+    s.play.textContent = 'Exit game';
+    s.tag.classList.add('is-on');
+    canvas.removeAttribute('aria-hidden');
+    canvas.tabIndex = 0;
+    canvas.setAttribute('aria-label', 'Squash court. Meet the ring to return. Escape exits.');
+    canvas.setAttribute('aria-describedby', help.id);
+    intro.append(d);
+    full = { s, d, keys: new Set(), start: performance.now() };
+    d.append(canvas, s.tag, help);
+    d.showModal();
+    canvas.focus({ preventScroll: true });
+    sizeCourt();
+    d.oncancel = e => { e.preventDefault(); exitCourt(); };
+    d.onpointermove = e => {
+      if (!full || e.pointerType !== 'mouse' || !e.movementX && !e.movementY && e.target !== canvas) return;
+      const { x, y, scale } = full;
+      const dx = (e.clientX - x) / scale, dy = (e.clientY - y) / scale;
+      if (e.target !== canvas || Math.max(Math.abs(dx), Math.abs(dy)) > 1.18 * s.r) return pauseCourt();
+      if (s.away && s.game) s.game.path.length = 0;
+      s.away = s.waiting = false;
+      s.mouse = [s.x + dx, s.y + dy];
+      s.idle = 0;
+      scene.move(s, s.mouse, e.timeStamp);
+    };
+    d.onpointerdown = e => {
+      if (e.target !== canvas || e.button) return;
+      canvas.focus({ preventScroll: true });
+      d.onpointermove(e);
+      if (!s.away) scene.power(s, true);
+    };
+    d.onpointerup = () => scene.power(s, false);
+    d.onpointerleave = pauseCourt;
+    d.onpointercancel = pauseCourt;
+    scene.keyboard(full, canvas);
+    canvas.onblur = pauseCourt;
+    wake();
+  }
+  function sizeCourt() {
+    const { s } = full;
+    full.x = innerWidth / 2;
+    full.y = (innerHeight - 80) / 2;
+    full.scale = Math.max(35, Math.min((innerWidth - 44) / 2.12, (innerHeight - 208) / 1.8, 490)) / s.r;
+    canvas.width = innerWidth * DPR;
+    canvas.height = innerHeight * DPR;
+  }
+
+  function pauseCourt() {
+    if (!full) return;
+    const { s, keys } = full;
+    s.away = true;
+    keys.clear();
+    if (s.game) s.game.charge = s.game.power = null;
+  }
+  function exitCourt() {
+    if (!full) return;
+    const { d, s } = full;
+    // Closing a native dialog restores its opener synchronously. Keep that
+    // focus event from immediately reopening the picture.
+    s.returning = true;
+    full = patch = null;
+    s.waiting = s.away = s.held = false;
+    s.play.textContent = 'Play game';
+    s.status = null;
+    canvas.onblur = null;
+    canvas.setAttribute('aria-hidden', 'true');
+    for (const a of ['tabindex', 'aria-label', 'aria-describedby']) canvas.removeAttribute(a);
+    d.close();
+    drawing.after(canvas);
+    s.link.after(s.tag);
+    d.remove();
+    canvas.width = W * DPR;
+    canvas.height = H * DPR;
+    s.link.style.cursor = '';
+    clearTimeout(wait);
+    show(null);
+    build();
+    const point = finds.find(o => o.id === s.id);
+    if (point && !pressed) {
+      point.returning = true;
+      point.link.focus({ preventScroll: true });
+    }
+    requestAnimationFrame(() => { if (point) point.returning = false; });
+  }
+  function drawCourt(t, dt) {
+    const { s, scale, x, y, start } = full;
+    SCENES[s.id].steer(full, dt);
+    const u = smooth(0, 1, (t - start) / 340), k = mix(1, scale, u);
+    cx.resetTransform();
+    cx.clearRect(0, 0, canvas.width, canvas.height);
+    cx.setTransform(DPR * k, 0, 0, DPR * k, (mix(s.x, x, u) - k * s.x) * DPR, (mix(s.y, y, u) - k * s.y) * DPR);
+    cx.lineJoin = 'round';
+    canvas.style.cursor = s.away || s.game?.over ? '' : 'none';
+    foreground(t, [s], 0, () => 0, () => 1);
   }
 
   // Let a swing run past the picture without enlarging its clickable link.
@@ -209,7 +365,7 @@
   if (LOOP) {
     document.addEventListener('pointermove', e => {
       const s = focus;
-      if (!s || s.over || !s.game || !s.game.active || e.pointerType !== 'mouse') return;
+      if (full || !s || s.over || !s.game || !s.game.active || e.pointerType !== 'mouse') return;
       if (s.tag.contains(e.target) || e.target.closest('a,button')) return;
       const rect = intro.getBoundingClientRect();
       const delta = Math.max(Math.abs(e.clientX - rect.left - s.x), Math.abs(e.clientY - rect.top - s.y));
@@ -232,8 +388,9 @@
       }
     });
     window.addEventListener('scroll', () => {
-      if (focus && focus.game) { clearTimeout(wait); show(null); }
+      if (!full && focus && focus.game) { clearTimeout(wait); show(null); }
     }, { passive: true });
+    window.addEventListener('blur', pauseCourt);
   }
 
   // Fetch the picture for a mouse, then run. If it is slow or missing, the plain one opens instead.
@@ -251,12 +408,17 @@
       if (!finds.includes(s)) return;
       // Only a closed picture can change.
       if (parts[id] && !s.k) { parts[id](HERO); delete parts[id]; fit(s); }
+      if (s.play && SCENES[id].ball) {
+        s.play.hidden = false;
+        s.link.setAttribute('aria-label', 'Play squash');
+        s.link.setAttribute('aria-haspopup', 'dialog');
+      }
       run();
     });
   }
 
   function show(s) {
-    if (s === focus) return;
+    if (full || s === focus) return;
     const now = performance.now();
     focus = s;
     touched = now;
@@ -948,7 +1110,7 @@
       cx.globalCompositeOperation = 'source-over';
     }
     // The amber point is never replaced: it travels to its place in the picture and back.
-    finds.forEach(s => {
+    (full ? open : finds).forEach(s => {
       // A point under an open caption stays hidden here too.
       if (!s.k && (net || s.hush === Infinity)) return;
       const scene = SCENES[s.id], glow = small ? 12 : 17, size = small ? 1.9 : 2.5;
@@ -967,9 +1129,14 @@
   let raf = 0, last = 0, drawnAt = 0, onScreen = true, stale = true;
   function tick(t) {
     raf = 0;
-    if (!onScreen || document.hidden) { last = 0; return; }
+    if ((!full && !onScreen) || document.hidden) { last = 0; return; }
     const dt = last ? Math.min(60, t - last) : 0;
     last = t;
+    if (full) {
+      drawCourt(t, dt);
+      raf = requestAnimationFrame(tick);
+      return;
+    }
     step(dt, t);
     hint(t);
     // At rest a line moves by a twentieth of a pixel in this time.
@@ -991,11 +1158,14 @@
   });
   document.addEventListener('keydown', e => {
     pressed = '';
-    if (e.key === 'Escape') { clearTimeout(wait); show(null); }
+    if (e.key === 'Escape') {
+      if (full) { e.preventDefault(); exitCourt(); }
+      else { clearTimeout(wait); show(null); }
+    }
   });
   document.addEventListener('visibilitychange', wake);
   // Coming back from a picture's page finds the hero at rest again.
-  window.addEventListener('pageshow', e => { if (e.persisted) { clearTimeout(wait); show(null); wake(); } });
+  window.addEventListener('pageshow', e => { if (e.persisted) { exitCourt(); clearTimeout(wait); show(null); wake(); } });
 
   function begin() {
     build();

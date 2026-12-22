@@ -11628,19 +11628,34 @@ body.page-home #intro h1 em { font: normal .86em Book,serif; letter-spacing: -.0
   margin-top: -7px;
   font-variant-numeric: tabular-nums;
 }
-#intro .hero-find__caption.is-playing b { font-size: 14px; color: #adcec9; }
+#intro div.hero-find__caption b { position: relative; display: flex; align-items: center; justify-content: center; gap: 11px; }
+#intro .hero-find__caption.is-playing b { font-size: 13px; color: #adcec9; }
+#intro .hero-find__caption a { border: 0; color: inherit !important; }
+#intro .hero-find__caption a:hover { color: #9df4de !important; }
+#intro .hero-find__caption .court-play {
+  all: unset;
+  cursor: pointer;
+  padding: 0 10px;
+  line-height: 24px;
+  border-radius: 18px;
+  background: #ffca83;
+  color: #051923 !important;
+}
+#intro .court-play[hidden] { display: none; }
+#intro .court-play:hover { background: #ffdda8; }
+#intro .hero-find__caption :focus-visible { outline: 2px solid #9df4de; outline-offset: 2px; }
 #intro .hero-find__caption.is-playing small {
   display: flex;
   align-items: baseline;
   gap: 12px;
-  margin: 1px 0;
+  margin: 0;
   font: 600 15px/1.2 Display,Arial,sans-serif;
 }
 #intro .is-playing .court-score { font-size: 19px; color: #ffca83; }
 #intro .is-playing .court-rally { color: #e2faf7; }
 #intro .hero-find__caption.is-playing::after {
   content: attr(data-call);
-  font: 500 14px/1.25 Display,Arial,sans-serif;
+  font: 500 14px/1.2 Display,Arial,sans-serif;
   color: #afe5d6;
 }
 #intro .hero-find__caption.is-playing[data-decision]::after { color: #ffe1b4; font-weight: 600; }
@@ -11650,6 +11665,51 @@ body.page-home #intro h1 em { font: normal .86em Book,serif; letter-spacing: -.0
   #intro .hero-find__caption.is-playing b { font-size: 12px; }
   #intro .hero-find__caption.is-playing::after { font-size: 13px; }
 }
+/* Keep the hero still behind the game, including during keyboard play. */
+html:has(.court-focus[open]) { overflow: hidden; scrollbar-gutter: stable; }
+#intro .court-key { position: absolute; top: 20px; left: 3%; z-index: 1; font: 600 15px Display,Arial,sans-serif; color: #9df4de; }
+#intro .court-key span { color: #ffca83; }
+#intro .court-focus {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  overflow: hidden;
+  background: radial-gradient(ellipse closest-side,#0a3040,#051422 84%,transparent 145%),
+    repeating-radial-gradient(ellipse 65% 85%,transparent 0 20px,#9df4de0d 21px,transparent 22px),#020912;
+}
+#intro .court-focus .hero-field { z-index: 0; pointer-events: auto; }
+#intro .court-focus .hero-find__caption {
+  inset: calc(100% - 132px) 0 auto !important;
+  width: auto !important;
+  height: auto !important;
+  margin: 0;
+  pointer-events: none;
+}
+#intro .court-focus .hero-find__caption b { position: fixed; top: 12px; right: 3%; gap: 18px; font-size: 15px; pointer-events: auto; }
+#intro .court-focus .court-play { padding: 5px 16px; }
+#intro .court-focus .is-playing small { font-size: 21px; gap: 22px; pointer-events: auto; }
+#intro .court-focus .court-score { font-size: 28px; }
+#intro .court-focus .is-playing::after { font-size: 18px; }
+#intro .court-help {
+  position: absolute;
+  inset: auto 8px 8px;
+  height: 56px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-content: center;
+  column-gap: 18px;
+  font: 450 clamp(13px,1.2vw,15px)/1.5 Display,Arial,sans-serif;
+  color: #a8c3c8;
+  pointer-events: none;
+}
+#intro .court-help strong { color: #9df4de; font-weight: 600; }
 #intro .portfolio-hero__scramble-support { margin-top: 14px; color: #83d9c7 }
 .portfolio-hero__caption { display: none }
 #intro .portfolio-hero__actions li:first-child .portfolio-hero__cta {

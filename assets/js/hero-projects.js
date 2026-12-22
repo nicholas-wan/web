@@ -212,12 +212,37 @@ window.heroPictures.projects = function (HERO) {
     }
     return n > 2 && d ? [a / d / r, b / d / r] : [0, 0];
   }
-  function mine([w, up], p, early, edge) {
-    const wide = abs(w), side = w < 0 ? -1 : 1, cross = wide > 1 && wide > .45 * up;
-    const name = early ? 'Volley' : wide > 3 && wide > 1.4 * abs(up) ? 'Boast' : up < -1 ? 'Lob'
-      : up < 1 && wide < 1.5 ? 'Drop' : cross ? 'Crosscourt' : up > 2.8 && p[2] > 3.8 ? 'Kill' : 'Drive';
-    const x = name === 'Boast' ? C - side * 2.6 : cross ? C + 2.78 * side : p[0] + fore(p) * .45 + w * .26;
-    return strike(name, p, limit(x, .17, W - .17), clamp((up - 1) / 3), edge);
+  // Keep the last purposeful swing until the feet catch up. A slowing
+  // follow-through or a few pixels of adjustment must not change its type.
+  function prepare(g, hand, r, onRing) {
+    const speed = hypot(...hand), last = g.swing;
+    g.heldAt = onRing ? (g.heldAt ?? g.w) : null;
+    const p = g.path[0], travel = p && max(abs(g.mouse[0] - p[0]), abs(g.mouse[1] - p[1]));
+    if (speed > .55 && travel > max(4, r * .04)) {
+      const fresh = !last || g.w - last.at > .105 || speed >= last.speed
+        || (hand[0] * last.hand[0] + hand[1] * last.hand[1]) < .77 * speed * last.speed;
+      if (fresh) g.swing = { hand, speed, at: g.w };
+      else last.at = g.w;
+    }
+    if (g.swing && (g.w - g.swing.at < .48 || g.charge != null || g.power != null)) return g.swing.hand;
+    // Only a steady hold at the mark asks for a soft drop. The forgiving
+    // outer region plays a medium-length drive by default.
+    return onRing && g.w - g.heldAt > .5 && (!g.swing || g.w - g.swing.at > .5) ? [0, 0] : [0, 2.25];
+  }
+  function choice([w, up], p, early) {
+    const wide = abs(w);
+    if (early) return 'Volley';
+    if (wide > 3 && wide > 1.4 * abs(up)) return 'Boast';
+    if (up < -.55 && -up > wide * .85) return 'Lob';
+    if (wide > .55 && wide > .45 * up) return 'Crosscourt';
+    if (up > 2.8 && p[2] > 3.8) return 'Kill';
+    return !up && !w ? 'Drop' : 'Drive';
+  }
+  function mine(hand, p, early, edge, power = 0) {
+    const [w, up] = hand, side = w < 0 ? -1 : 1, name = choice(hand, p, early);
+    const x = name === 'Boast' ? C - side * 2.6 : name === 'Crosscourt' ? C - fore(p) * 2.78
+      : p[0] + fore(p) * .45 + w * .26;
+    return strike(name, p, limit(x, .17, W - .17), mix(clamp((up - .55) / 3.2), 1, power || 0), edge);
   }
   // A reachable early interception beats the bounce. If stretched, chase
   // through the first bounce, including returns off the glass.
@@ -254,6 +279,48 @@ window.heroPictures.projects = function (HERO) {
     return shot || strike('Drop', p, p[0]);
   }
 
+  // Focused mode keeps the same aim, contact window and shot selection.
+  // Keyboard movement is expressed in court radii per second.
+  function keyboard(full, canvas) {
+    const { s, d, keys } = full;
+    d.onkeydown = d.onkeyup = e => {
+      if (e.altKey || e.ctrlKey || e.metaKey || e.target !== canvas) return;
+      const key = e.key.toLowerCase(), down = e.type === 'keydown';
+      if (key === 'shift') { full.fast = down; return; }
+      if (!['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'w', 'a', 's', 'd', ' '].includes(key)) return;
+      e.preventDefault();
+      if (e.repeat) return;
+      if (down) { s.waiting = s.away = false; s.idle = 0; }
+      if (key === ' ') power(s, down);
+      else if (down) { keys.add(key); full.fast = e.shiftKey; steer(full, 15); }
+      else keys.delete(key);
+    };
+  }
+  function power(s, down) {
+    const g = s.game;
+    if (!g || g.yours || g.pause || s.away) return;
+    if (down) {
+      // A charge keeps its selected direction until contact or a new swing.
+      if (g.swing && g.w - g.swing.at >= .48) g.swing = null;
+      g.charge = g.w;
+    } else if (g.charge != null) {
+      g.power = clamp((g.w - g.charge) / .6);
+      g.charge = null;
+    }
+  }
+  function steer(full, ms) {
+    const { s, keys } = full;
+    if (!keys.size || s.away) return;
+    const has = (a, b) => +(keys.has(a) || keys.has(b));
+    const dx = has('arrowright', 'd') - has('arrowleft', 'a'), dy = has('arrowdown', 's') - has('arrowup', 'w');
+    const k = ms * (full.fast ? .0045 : .00165) / (hypot(dx, dy) || 1);
+    s.mouse = [dx, dy].map((v, i) => {
+      const a = i ? s.y : s.x;
+      return a + limit(s.mouse[i] - a + v * k * s.r, -s.r, s.r);
+    });
+    s.idle = 0;
+  }
+
   let best = 0;
   // Stable totals and a separate call. No layout reads during a rally.
   function say(s, text, decision = false) {
@@ -274,6 +341,7 @@ window.heroPictures.projects = function (HERO) {
     });
     tag.dataset.call = text;
     tag.toggleAttribute('data-decision', decision);
+    if (s.status && decision) s.status.textContent = text + '. Points ' + g.points;
   }
   const startBall = side => [C + side * 2.1, 1.15, 3.35];
   function fresh(s, t, side) {
@@ -297,8 +365,9 @@ window.heroPictures.projects = function (HERO) {
     g.t0 = s.t0;
     if (s.away && g.active) {
       if (!g.away) {
-        g.away = s.tag.dataset.call;
-        say(s, 'Paused · Move back to play');
+        g.away = s.tag.dataset.call.startsWith('Power') ? 'Meet the ring' : s.tag.dataset.call;
+        say(s, s.waiting ? 'Move or press Space to play' : 'Paused · Move back to play');
+        g.swing = g.heldAt = null;
         g.path.length = 0;
       }
       g.dt = 0;
@@ -318,6 +387,9 @@ window.heroPictures.projects = function (HERO) {
       hitter.side = fore(g.ball);
       g.previous = shot.name !== 'Serve' && { shot: g.shot, time: g.time };
       g.shot = shot;
+      g.swing = g.heldAt = g.charge = g.power = g.cue = null;
+      g.path.length = 0;
+      move(s, raw, t);
       g.rally = shot.name === 'Serve' ? 1 : g.rally + 1;
       g.time = 0;
       g.yours = yours;
@@ -389,6 +461,18 @@ window.heroPictures.projects = function (HERO) {
       const reach = g.hits ? max(.155, .265 - .008 * g.hits) : .34;
       const auto = g.yours || !g.active;
       const near = !auto && miss(target.p) < reach;
+      const swing = auto ? [0, 2] : prepare(g, hand, r, miss(target.p) < .07);
+      const powered = g.charge != null || g.power != null;
+      const aimed = powered && !swing[0] && !swing[1] ? [0, 2.25] : swing;
+      if (!auto && !f.fault && (powered || g.time > .3 && target.t - g.time < .6)) {
+        const name = choice(aimed, target.p);
+        const cue = g.charge != null && name !== 'Lob' && name !== 'Boast'
+          ? 'Power ' + Math.round(10 * clamp((g.w - g.charge) / .6)) * 10 + '% · ' + name
+          : near ? 'Ready · ' + name : 'Meet the ring';
+        // Settle for a few frames before naming a changing direction.
+        if (g.cue !== cue) { g.cue = cue; g.cueAt = g.w; }
+        if (s.tag.dataset.call !== cue && (powered || g.w - g.cueAt > .09)) score(cue);
+      }
       // Use short substeps for moving bodies and the contact window, even
       // when a frame was delayed. The shot's clock stays in real seconds.
       for (let left = dt; left > .00001 && !g.pause && f === g.shot;) {
@@ -426,10 +510,10 @@ window.heroPictures.projects = function (HERO) {
           else finish(f.fault ? !g.yours : g.yours, f.fault || 'Two bounces');
           break;
         }
-        if (f.fault || (g.time < at && !early) || p[1] > 2.02 || p[2] > L - .42) continue;
+        if (f.fault || g.charge != null || (g.time < at && !early) || p[1] > 2.02 || p[2] > L - .42) continue;
         const error = auto ? 0 : min(miss(p), !air && g.time < at + .075 ? miss(target.p) : 2) / reach;
         if (error > 1 || distance(a.p, p) > 1.43) continue;
-        const shot = g.yours ? reply(g, p, P, r) : mine(auto ? [0, 2] : hand, p, early, smooth(.65, 1, error));
+        const shot = g.yours ? reply(g, p, P, r) : mine(early ? hand : aimed, p, early, smooth(.65, 1, error), g.power);
         const stop = call(b.p, p, shot);
         if (stop) finish(!g.yours, stop);
         else {
@@ -657,6 +741,11 @@ window.heroPictures.projects = function (HERO) {
     if (s.held && !g.over) {
       oval(g.mouse, 4, 4, ink(navy, .78), 2.6);
       oval(g.mouse, 4, 4, '#fff1c8', 1.15);
+      if (g.charge != null && !g.pause && g.cue?.startsWith('Power')) {
+        c.beginPath();
+        c.arc(...g.mouse, 7, -TAU / 4, TAU * (clamp((g.w - g.charge) / .6) - .25));
+        line(null, ink(AMBER), 1.6);
+      }
     }
     g.size = max(2.7, k * .118);
     oval(g.spot, g.size + 1.1, g.size + 1.1, ink(navy, .76));
@@ -665,7 +754,9 @@ window.heroPictures.projects = function (HERO) {
   }
 
   SCENES.projects = Object.assign({}, SCENES.projects, {
-    live: true, ball: true, move, before: glass, after: paint,
+    live: true, ball: true, move, power, steer, keyboard, before: glass, after: paint,
+    help: '<span><strong>Mouse · Arrows · WASD</strong> aim</span><span><strong>Hold click or Space</strong> to charge, release to hit</span>'
+      + '<span><strong>Diagonal</strong> crosscourt</span><span><strong>Back</strong> lob</span><span><strong>Rest on ring</strong> drop</span><span><strong>Shift</strong> faster keys</span>',
     amber(s, t) {
       const g = game(s, t);
       return [...g.spot, g.size || 3.5, g.gone, 0];

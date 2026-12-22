@@ -8,7 +8,7 @@ const path = require('node:path');
 const hero = name => fs.readFileSync(path.join(__dirname, '../../assets/js/hero-' + name + '.js'), 'utf8');
 const common = hero('finds');
 const source = hero('projects').replace('  SCENES.projects =', `
-  return { game, flight, strike, mine, blocks, call, restitution, place, rebound, move, gesture, run, player, court };
+  return { game, flight, strike, mine, blocks, call, restitution, place, rebound, move, gesture, run, player, court, power, steer };
   SCENES.projects =`);
 const setup = [
   common.match(/const COURT = .*;/)[0],
@@ -91,11 +91,116 @@ test('interference distinguishes a contested swing, a blocked front and a clear 
   }
 });
 
-function scene() {
+function scene(r = 150) {
   const small = { textContent: 'Court bookings in Telegram', firstElementChild: true, children: [{}, {}, {}] };
   const tag = { style: {}, dataset: {}, querySelector: () => small, classList: { add() {}, remove() {} }, toggleAttribute() {} };
-  return { x: 0, y: 0, r: 150, box: { w: 180 }, mouse: [0, 0], tag, link: { style: {} }, held: true, k: 1, t0: 0 };
+  return { x: 0, y: 0, r, box: { w: 180 }, mouse: [0, 0], tag, link: { style: {} }, held: true, k: 1, t0: 0 };
 }
+
+// Feed mouse events at 120 Hz and let the game decide when the player can
+// reach the serve. Offsets are CSS pixels from the visible landing ring.
+function returnServe(hz, offset, radius) {
+  const s = scene(radius), g = game(s, 0), serve = g.shot;
+  const [x, , z] = serve.floor.p, ring = api.court(s)(x, 0, z);
+  for (let i = 1; i <= serve.end * 120 && !g.yours; i++) {
+    const t = i / 120;
+    if (offset) {
+      const [dx, dy] = offset(t - serve.floor.t);
+      const p = [Math.round(ring[0] + dx), Math.round(ring[1] + dy)];
+      if (p[0] !== s.mouse[0] || p[1] !== s.mouse[1]) {
+        s.mouse = p;
+        api.move(s, p, t * 1000);
+      }
+    }
+    if (i % (120 / hz) === 0) game(s, t * 1000);
+  }
+  assert.ok(g.yours, 'the player should reach the serve at ' + hz + ' fps');
+  assert.equal(g.shot.fault, undefined);
+  return g.shot;
+}
+
+test('an early swing keeps its direction through the bounce and automatic return', () => {
+  // Finish 230 ms before the bounce, then let the hand rest through contact.
+  for (const [name, dx, dy, duration] of [
+    ['Drive', 0, 41, .21], ['Crosscourt', 48, 34, .2], ['Lob', 0, -41, .2], ['Boast', 70, 0, .1]
+  ]) {
+    for (const hz of [30, 60, 120]) {
+      const shot = returnServe(hz, t => {
+        const remaining = Math.max(0, Math.min(1, (-.23 - t) / duration));
+        return [dx * remaining, dy * remaining];
+      });
+      assert.equal(shot.name, name, name + ' at ' + hz + ' fps');
+      if (name === 'Drive') assert.ok(shot.floor.p[2] < 6);
+      if (name === 'Crosscourt') assert.ok(shot.floor.p[0] < 3.2);
+      if (name === 'Lob') assert.ok(shot.wall.p[1] > 3.5);
+      if (name === 'Boast') assert.equal(shot.hits[0].axis, 0);
+    }
+  }
+});
+
+test('a four-pixel correction preserves a gentle crosscourt swing on a small court', () => {
+  const shot = returnServe(60, t => {
+    // Move left 15 px over 300 ms, then nudge down and right near contact.
+    const remaining = Math.max(0, Math.min(15, (-.23 - t) * 50));
+    const nudge = Math.max(0, Math.min(4, (t + .18) * 80));
+    return [remaining + nudge, nudge];
+  }, 80);
+  assert.equal(shot.name, 'Crosscourt');
+});
+
+test('a neutral return drives, a steady hold on the ring drops and a live upward push volleys', () => {
+  const drive = returnServe(60);
+  const drop = returnServe(60, t => [Math.sin(30 * t), 0]);
+  const volley = returnServe(60, t => [0, 12 - 50 * Math.max(0, Math.min(1, (t + .11) / .16))]);
+  assert.equal(drive.name, 'Drive');
+  assert.equal(drop.name, 'Drop');
+  assert.ok(drive.floor.p[2] < 6 && drop.floor.p[2] > 8);
+  assert.equal(volley.name, 'Volley');
+});
+
+test('holding for power waits for release and even a short charge increases drive speed', () => {
+  const speed = frames => {
+    const s = scene(), g = game(s, 0);
+    for (let i = 1; i <= 88; i++) {
+      if (i === 88 - frames) api.power(s, true);
+      game(s, i * 1000 / 60);
+    }
+    assert.equal(g.shot.name, 'Serve');
+    assert.match(s.tag.dataset.call, /Power/);
+    api.power(s, false);
+    game(s, 89 * 1000 / 60);
+    assert.equal(g.shot.name, 'Drive');
+    assert.equal(g.power, null);
+    const [first, second] = g.shot.path;
+    return (second.p[2] - first.p[2]) / second.t;
+  };
+  assert.ok(speed(5) < speed(15) && speed(15) < speed(36));
+});
+
+test('a charged shot keeps the previewed direction through release and contact', () => {
+  const s = scene(), g = game(s, 0);
+  for (let i = 1; i <= 91; i++) {
+    if (i <= 6) api.steer({ s, keys: new Set(['d']) }, 1000 / 60);
+    if (i === 6) api.power(s, true);
+    if (i === 33) {
+      assert.match(s.tag.dataset.call, /Power .*Crosscourt/);
+      api.power(s, false);
+    }
+    game(s, i * 1000 / 60);
+  }
+  assert.equal(g.shot.name, 'Crosscourt');
+  assert.equal(s.tag.dataset.call, 'You · Crosscourt');
+});
+
+test('WASD and arrow aim share a bounded, frame-rate independent speed with a faster Shift swing', () => {
+  const aim = (hz, key, fast) => {
+    const s = scene(), keys = new Set([key]);
+    for (let i = 0; i < hz / 5; i++) api.steer({ s, keys, fast }, 1000 / hz);
+    return s.mouse[0];
+  };
+  assert.ok(Math.abs(aim(30, 'd') - aim(120, 'arrowright')) < .01);
+  assert.ok(aim(60, 'a', true) < 2 * aim(60, 'arrowleft'));
+});
 
 test('a fast flick survives between frames and a pause does not advance the rally', () => {
   const s = scene();
