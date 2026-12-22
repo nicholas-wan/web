@@ -1,10 +1,26 @@
 const { test, expect } = require('@playwright/test');
 
 // The card ignores clicks for 350 ms after it opens (the second click of a double click), so a
-// test clicking inside it waits that out first. Only pointer clicks are ignored: a test that
-// reads the card, presses a key or sends touch events needs no wait, so the helpers that open a
-// card no longer wait for every caller (22 Dec 2026).
-const settle = page => page.waitForTimeout(400);
+// test clicking inside it gets past that first. Only pointer clicks are ignored: a test that
+// reads the card, presses a key or sends touch events needs nothing, so the helpers that open a
+// card no longer do it for every caller (22 Dec 2026). The guard compares two Date.now()
+// readings (place-card.js), so the page's clock steps 400 ms on instead of the test waiting
+// that long (23 Dec 2026).
+const settle = page => page.evaluate(() => { const now = Date.now; Date.now = () => now() + 400; });
+
+// The viewer and the card close by stepping back over their one history entry, and what follows
+// a close (the landing on a tile, a reopen keeping its entry) is settled when that Back's
+// popstate arrives: the landing runs once more two frames after it (gallery-viewer.js). armBack
+// goes before the close; backLanded then resolves three frames after the popstate. These waited
+// a fixed 300 or 500 ms (23 Dec 2026). Two seconds is a ceiling for a Back that never comes.
+const armBack = page => page.evaluate(() => {
+  window.backLanded = new Promise(done => {
+    const frames = left => (left ? requestAnimationFrame(() => frames(left - 1)) : done());
+    window.addEventListener('popstate', () => frames(3), { once: true });
+    setTimeout(done, 2000);
+  });
+});
+const backLanded = page => page.evaluate(() => window.backLanded);
 
 // Route stops open their photos on every journal (18 Nov 2026, owner: Chengdu's changes on all of
 // them), by one exact rule in gallery.js: a photo goes to the first stop of its day that its caption
@@ -29,15 +45,15 @@ test('every journal with routes gets route photos, by caption text first, then t
     ['travel_2023_usacanada', 54], ['travel_2024_australia', 30], ['travel_2025_japan', 26], ['travel_2026_guangzhou', 15]]) {
     await page.goto('/' + slug);
     await expect(page.locator('.has-photos'), slug).toHaveCount(count);
+    if (slug === 'travel_2023_perth') {
+      // Perth titles every Day 3 photo "Rottnest Island" and names the bay in the text, so the bay wins.
+      const day3 = await routeOf(page, 'Day 3');
+      await expect(day3.locator('.has-photos', { hasText: 'Porpoise Bay' })).toHaveAttribute('aria-label', 'Open the place card for Porpoise Bay (4 photos)');
+      await expect(day3.locator('.has-photos', { hasText: 'Rottnest Island' }).first()).toHaveAttribute('aria-label', 'Open the place card for Rottnest Island (5 photos)');
+    }
+    // Accents fold: "Cologne // Hohenzollernbrücke".
+    if (slug === 'travel_2022_europe') await expect((await routeOf(page, 'Day 5')).locator('.has-photos', { hasText: 'Hohenzollernbrücke' })).toHaveCount(1);
   }
-  // Perth titles every Day 3 photo "Rottnest Island" and names the bay in the text, so the bay wins.
-  await page.goto('/travel_2023_perth');
-  const day3 = await routeOf(page, 'Day 3');
-  await expect(day3.locator('.has-photos', { hasText: 'Porpoise Bay' })).toHaveAttribute('aria-label', 'Open the place card for Porpoise Bay (4 photos)');
-  await expect(day3.locator('.has-photos', { hasText: 'Rottnest Island' }).first()).toHaveAttribute('aria-label', 'Open the place card for Rottnest Island (5 photos)');
-  // Accents fold: "Cologne // Hohenzollernbrücke".
-  await page.goto('/travel_2022_europe');
-  await expect((await routeOf(page, 'Day 5')).locator('.has-photos', { hasText: 'Hohenzollernbrücke' })).toHaveCount(1);
 });
 
 test('Japan and Guangzhou cards: a caption in two scripts matches either, and 高德地图 only for Chinese places', async ({ page }) => {
@@ -83,21 +99,22 @@ test('Chengdu stops own exactly their photos, count within the place and offer t
   await day6.locator('.travel-route__more').click();
   await day6.getByRole('button', { name: 'Open the place card for Tianmen Cave (2 photos)' }).click();
   await settle(page);
-  // The strip's 350 ms guard starts when View photos opens the viewer, so time from that click.
-  const viewed = Date.now();
+  // For 350 ms after View photos the strip ignores clicks (a double tap's second tap), then works.
+  // That guard compares Date.now() readings too (gallery-viewer.js), so the page's clock stands
+  // still from before View photos, for the click that must be ignored, and then moves 400 ms on.
+  // Timed against the real clock, a slow runner was past the guard and skipped the first check.
+  await page.evaluate(() => { const at = Date.now(); Date.now = () => at; });
   await page.locator('.place-card').getByRole('button', { name: 'View 2 photos', exact: true }).last().click();
   const context = page.locator('.lightbox__context');
   await expect(context).toHaveText(/1 of 2 · Day 6$/);
   await expect(page.locator('.lightbox__place-thumb')).toHaveCount(2);
   await page.getByRole('button', { name: 'Next media', exact: true }).click();
   await expect(context).toHaveText(/2 of 2 · Day 6$/);
-  // For 350 ms after View photos the strip ignores clicks (a double tap's second tap), then works.
   const nextStop = page.getByRole('button', { name: 'Next stop: Glass Skywalk' });
   await nextStop.click();
-  // Only a click that surely landed inside the guard must have been ignored; a slow runner may be past it.
-  if (Date.now() - viewed < 300) await expect(context).toHaveText(/2 of 2 · Day 6$/);
-  await page.waitForTimeout(400);
-  if (/2 of 2/.test(await context.textContent())) await nextStop.click();
+  await expect(context).toHaveText(/2 of 2 · Day 6$/);
+  await page.evaluate(() => { const at = Date.now() + 400; Date.now = () => at; });
+  await nextStop.click();
   await expect(context).toHaveText(/1 of 2 · Day 6$/);
 });
 
@@ -117,8 +134,9 @@ test('Back closes the lightbox, keeps the page and its scroll, and a quick reope
 
   await tile.click();
   await expect(viewer).toHaveClass(/is-visible/);
+  await armBack(page);
   await page.evaluate(() => { document.querySelector('.lightbox__close').click(); document.querySelectorAll('#main .content')[5].click(); });
-  await page.waitForTimeout(500);
+  await backLanded(page);
   await expect(viewer).toHaveClass(/is-visible/);
 });
 
@@ -207,9 +225,10 @@ test('Escape, the backdrop, the close button and Back close the place card and k
   expect(page.url()).toContain('travel_2026_chengdu_zhangjiajie');
   // Each close stepped back over its entry, so a quick reopen stays open.
   await stop.click();
+  await armBack(page);
   await page.keyboard.press('Escape');
   await stop.click();
-  await page.waitForTimeout(500);
+  await backLanded(page);
   await expect(card).toHaveClass(/is-visible/);
 });
 
@@ -256,7 +275,6 @@ test('the phone sheet stays compact: one row of photos, "+N" only past four, one
   }
 
   // Seven photos: four thumbnails, the last marked +3.
-  await page.goto('/travel_2026_chengdu_zhangjiajie');
   await openStop(page, 2, 'Red Panda Forest Park');
   const strip = page.locator('.place-card__photos');
   await expect(strip).toHaveAttribute('aria-label', 'View 7 photos');
@@ -299,34 +317,9 @@ test('a cancelled drag springs the sheet back, and a sheet left mid-drag reopens
   await context.close();
 });
 
-// WebKit's default Tab skips links, so a trap that waits for the last link let focus out.
-const tabStaysInside = async (page, engine) => {
-  await page.goto('/travel_2026_chengdu_zhangjiajie');
-  await openStop(page, 4, '72 Wonder Tower');
-  const sheet = page.locator('.place-card__sheet');
-  await expect(page.locator('.place-card')).toHaveClass(/is-visible/);
-  const focused = () => page.evaluate(() => {
-    const node = document.activeElement;
-    return node.closest('.place-card__sheet') ? node.getAttribute('aria-label') || node.textContent.trim() : 'outside: ' + node.tagName;
-  });
-  const forward = [];
-  for (let i = 0; i < 6; i++) { await page.keyboard.press('Tab'); forward.push(await focused()); }
-  expect(forward, engine).toEqual(['View 4 photos', 'View 4 photos', 'Google Maps', '高德地图', 'Close place card', 'View 4 photos']);
-  const back = [];
-  for (let i = 0; i < 6; i++) { await page.keyboard.press('Shift+Tab'); back.push(await focused()); }
-  expect(back, engine).toEqual(['Close place card', '高德地图', 'Google Maps', 'View 4 photos', 'View 4 photos', 'Close place card']);
-  await expect(sheet).toBeVisible();
-};
-
-test('Tab and Shift+Tab stay inside the place card in Chromium and WebKit', async ({ page, browserName }) => {
-  await tabStaysInside(page, browserName);
-  if (browserName !== 'chromium') return;
-  const { webkit } = require('@playwright/test');
-  const browser = await webkit.launch();
-  const context = await browser.newContext({ baseURL: new URL(page.url()).origin, reducedMotion: 'reduce' });
-  try { await tabStaysInside(await context.newPage(), 'webkit'); }
-  finally { await browser.close(); }
-});
+// "Tab and Shift+Tab stay inside the place card in Chromium and WebKit" is in
+// gallery-accessibility.spec.cjs, which runs in both engines (23 Dec 2026): here it launched a
+// second browser inside the Chromium test.
 
 test('one or two photos fill the card at a real picture shape from the 800w file', async ({ page }) => {
   // Owner, 18 Nov 2026: a single photo was a thin, blurry strip ("really small and looks stretched").
@@ -444,34 +437,40 @@ test('a one-photo day fills the phone row; desktop keeps its quarter tile', asyn
   expect(Math.abs(row[0] - row[1])).toBeLessThan(2);
 });
 
+// One phone context with a fresh page each time (23 Dec 2026; it was three contexts). The walk
+// is three photos, not fourteen: it starts on Day 2's last photo, so it still leaves that day's
+// row and lands on Bon Appetit, the third photo of Day 3's.
 test('closing the viewer lands on the tile of the photo last shown; the same photo keeps the place', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   for (const how of ['close', 'back']) {
-    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
     const page = await context.newPage();
     await page.goto('/travel_2026_chengdu_zhangjiajie');
-    await page.locator('#trip-section-2 ~ .journal-gallery-shell .content').first().click();
+    await page.locator('#trip-section-2 ~ .journal-gallery-shell .content').last().click();
     await expect(page.locator('.lightbox')).toHaveClass(/is-visible/);
-    for (let i = 0; i < 14; i += 1) await page.getByRole('button', { name: 'Next media', exact: true }).click();
+    await expect(page.locator('.lightbox__context')).toContainText('Day 2');
+    for (let i = 0; i < 3; i += 1) await page.getByRole('button', { name: 'Next media', exact: true }).click();
     await expect(page.locator('.lightbox__caption')).toContainText('Bon Appetit');
+    await expect(page.locator('.lightbox__context')).toContainText('Day 3');
+    await armBack(page);
     if (how === 'close') await page.getByRole('button', { name: 'Close media viewer' }).click();
     else await page.goBack();
     await expect(page.locator('.lightbox')).not.toHaveClass(/is-visible/);
-    await page.waitForTimeout(300);
+    await backLanded(page);
     const landed = await page.evaluate(() => { const a = document.activeElement; const r = a.getBoundingClientRect(); return { title: a.querySelector('.content-title') && a.querySelector('.content-title').textContent, top: r.top, bottom: r.bottom }; });
     expect(landed.title, how).toBe('Bon Appetit');
     expect(landed.top, how).toBeGreaterThanOrEqual(0);
     expect(landed.bottom, how).toBeLessThanOrEqual(844);
-    await context.close();
+    await page.close();
   }
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   const page = await context.newPage();
   await page.goto('/travel_2026_chengdu_zhangjiajie');
   const tile = page.locator('#trip-section-2 ~ .journal-gallery-shell .content').first();
   await tile.scrollIntoViewIfNeeded();
   const before = await page.evaluate(() => window.scrollY);
   await tile.click();
+  await armBack(page);
   await page.getByRole('button', { name: 'Close media viewer' }).click();
-  await page.waitForTimeout(300);
+  await backLanded(page);
   expect(await page.evaluate(() => window.scrollY)).toBe(before);
   await context.close();
 });
@@ -499,8 +498,9 @@ test('a reopen before the close\'s own Back lands keeps one entry, so the next B
   await tile.tap();
   await expect(page.locator('.lightbox')).toHaveClass(/is-visible/);
   // Close and reopen in one task, inside the tap's user activation, before the Back's popstate.
+  await armBack(page);
   await page.evaluate(() => { document.querySelector('.lightbox__close').click(); document.querySelectorAll('.travel-gallery .content')[3].click(); });
-  await page.waitForTimeout(500);
+  await backLanded(page);
   await expect(page.locator('.lightbox')).toHaveClass(/is-visible/);
   await page.goBack();
   await expect(page.locator('.lightbox')).not.toHaveClass(/is-visible/);
@@ -512,23 +512,28 @@ test('closing lands on the last photo in bare-masonry journals too, and Back to 
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   const page = await context.newPage();
   await page.goto('/travel_2025_japan');
-  await page.locator('.masonry .content').nth(2).click();
+  // Three photos on from the ninth tile (23 Dec 2026; it was nine on from the third, to the same tile).
+  await page.locator('.masonry .content').nth(8).click();
   await expect(page.locator('.lightbox')).toHaveClass(/is-visible/);
-  for (let i = 0; i < 9; i += 1) await page.getByRole('button', { name: 'Next media', exact: true }).click();
+  for (let i = 0; i < 3; i += 1) await page.getByRole('button', { name: 'Next media', exact: true }).click();
   const shownSrc = await page.locator('img.lightbox__image').getAttribute('src');
+  await armBack(page);
   await page.getByRole('button', { name: 'Close media viewer' }).click();
-  await page.waitForTimeout(300);
+  await backLanded(page);
+  await expect(page.locator('.masonry .content').nth(11)).toBeFocused();
   const focused = await page.evaluate(() => { const a = document.activeElement; const r = a.getBoundingClientRect(); return { src: (a.querySelector('img') || {}).currentSrc || '', top: r.top, bottom: r.bottom }; });
   expect(focused.top).toBeGreaterThanOrEqual(0);
   expect(focused.bottom).toBeLessThanOrEqual(844);
   expect(shownSrc.split('/').pop().replace(/-\d+w?\.\w+$|\.\w+$/, '')).toBe(focused.src.split('/').pop().replace(/-\d+w?\.\w+$|\.\w+$/, ''));
 
   await page.goto('/travel_2026_chengdu_zhangjiajie');
-  await page.locator('#trip-section-2 ~ .journal-gallery-shell .content').nth(2).click();
-  for (let i = 0; i < 8; i += 1) await page.getByRole('button', { name: 'Next media', exact: true }).click();
+  // Red Panda Forest Park's fourth photo, then three on to its last (it was eight on from Panda Valley's third).
+  await page.locator('#trip-section-2 ~ .journal-gallery-shell .content').nth(7).click();
+  for (let i = 0; i < 3; i += 1) await page.getByRole('button', { name: 'Next media', exact: true }).click();
   await expect(page.locator('.lightbox__context')).toContainText('7 of 7');
+  await armBack(page);
   await page.getByRole('button', { name: 'Back to the route' }).click();
-  await page.waitForTimeout(300);
+  await backLanded(page);
   const route = await page.locator('#trip-section-2 ~ .guangzhou-day__route').evaluate(r => { const b = r.getBoundingClientRect(); return { top: b.top, bottom: b.bottom }; });
   expect(route.bottom).toBeGreaterThan(0);
   expect(route.top).toBeLessThan(844);

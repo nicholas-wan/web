@@ -1,10 +1,13 @@
 const { test, expect } = require('@playwright/test');
 
-for (const width of [390, 768, 1280]) {
-  test(`tall journal photos preserve grid alignment at ${width}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 1000 });
-    for (const trip of ['2026_guangzhou', '2026_chengdu_zhangjiajie', '2025_japan', '2022_europe', '2017_seoul']) {
-      await page.goto('/travel_' + trip);
+// One load a journal, resized through the three widths (23 Dec 2026): each width loaded all five
+// journals afresh, and the grid's shape is the stylesheet's at whatever width the window has.
+for (const trip of ['2026_guangzhou', '2026_chengdu_zhangjiajie', '2025_japan', '2022_europe', '2017_seoul']) {
+  test(`tall journal photos preserve grid alignment on ${trip}`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 1000 });
+    await page.goto('/travel_' + trip);
+    for (const width of [390, 768, 1280]) {
+      await page.setViewportSize({ width, height: 1000 });
       const tall = page.locator('.guangzhou-gallery__brick--tall');
       for (let i = 0; i < await tall.count(); i++) {
         const tile = tall.nth(i);
@@ -22,12 +25,12 @@ for (const width of [390, 768, 1280]) {
           };
         });
         if (width > 736) {
-          expect(Math.abs(geometry.height - (geometry.width * 1.5 + geometry.gap)), trip).toBeLessThan(1);
-          expect(Math.abs(geometry.mediaHeight - geometry.height), trip).toBeLessThan(1);
-          expect(Math.max(...geometry.rows) - Math.min(...geometry.rows), trip).toBeLessThan(1);
+          expect(Math.abs(geometry.height - (geometry.width * 1.5 + geometry.gap)), width + 'px').toBeLessThan(1);
+          expect(Math.abs(geometry.mediaHeight - geometry.height), width + 'px').toBeLessThan(1);
+          expect(Math.max(...geometry.rows) - Math.min(...geometry.rows), width + 'px').toBeLessThan(1);
         } else {
-          expect(Math.abs(geometry.mediaHeight - geometry.width * 0.75), trip).toBeLessThan(1);
-          expect(Math.abs(geometry.contentHeight - geometry.height), trip).toBeLessThan(1);
+          expect(Math.abs(geometry.mediaHeight - geometry.width * 0.75), width + 'px').toBeLessThan(1);
+          expect(Math.abs(geometry.contentHeight - geometry.height), width + 'px').toBeLessThan(1);
         }
       }
     }

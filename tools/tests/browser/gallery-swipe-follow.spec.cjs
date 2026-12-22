@@ -26,10 +26,17 @@ const openPhone = async (browser, { reducedMotion = 'no-preference', path = '/tr
 };
 const stills = page => page.locator('.lightbox__still');
 const shift = page => page.locator('.lightbox__viewport').evaluate(element => new DOMMatrix(getComputedStyle(element).transform).m41);
-const settled = page => expect.poll(() => page.evaluate(() => {
-  const viewport = document.querySelector('.lightbox__viewport');
-  return document.querySelectorAll('.lightbox__still').length + '|' + viewport.style.opacity + '|' + viewport.style.transform;
-})).toBe('0||');
+// Looked for on every frame (23 Dec 2026): expect.poll looks again after 100, 250, 500 and 1000 ms,
+// so a movement of 300 ms could hold the test for most of a second. The reading that failed
+// is still reported in full.
+const settled = async page => {
+  const state = () => {
+    const viewport = document.querySelector('.lightbox__viewport');
+    return document.querySelectorAll('.lightbox__still').length + '|' + viewport.style.opacity + '|' + viewport.style.transform;
+  };
+  await page.waitForFunction(`(${state})() === '0||'`, null, { timeout: 5000 }).catch(() => {});
+  expect(await page.evaluate(state)).toBe('0||');
+};
 
 test('the photo and its neighbour follow the finger; early release springs back, further goes on', async ({ browser }) => {
   const { context, page, touch, pull, errors } = await openPhone(browser);
