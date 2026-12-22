@@ -11670,7 +11670,8 @@ html:has(.court-focus[open]) { overflow: hidden; scrollbar-gutter: stable; }
 #intro .court-key { position: absolute; top: 20px; left: 3%; z-index: 1; font: 600 15px Display,Arial,sans-serif; color: #9df4de; }
 #intro .court-help .court-play { font-weight: 600; pointer-events: auto; }
 @media (max-width: 540px) {
-  #intro .court-key { max-width: 38%; top: 10px; font-size: 13px; }
+  #intro .court-key { top: 53px; font-size: 13px; }
+  #intro .court-focus .court-help { font-size: 12px; line-height: 1.3; column-gap: 8px; }
 }
 #intro .court-focus {
   position: fixed;
@@ -11696,7 +11697,9 @@ html:has(.court-focus[open]) { overflow: hidden; scrollbar-gutter: stable; }
 }
 #intro .court-focus .hero-find__caption b { position: fixed; top: 12px; right: 3%; gap: 18px; font-size: 15px; pointer-events: auto; }
 #intro .court-focus .court-play { padding: 5px 16px; }
-#intro .court-focus .is-playing small { font-size: 21px; gap: 22px; pointer-events: auto; }
+#intro .court-focus b .court-play { color: #9df4de !important; background: transparent; outline: 1px solid #9df4de80; }
+#intro .court-focus b .court-play:is(:hover,:focus-visible) { background: #9df4de22; outline-color: #9df4de; }
+#intro .court-focus .is-playing small { gap: clamp(2px, 6vw - 18px, 22px); pointer-events: auto; }
 #intro .court-focus .court-score, #intro .court-focus .court-bot { min-width: 96px; font-size: 28px; }
 #intro .court-focus .court-bot { color: #9df4de; }
 #intro .court-focus .court-rally { min-width: 84px; font-size: 17px; }

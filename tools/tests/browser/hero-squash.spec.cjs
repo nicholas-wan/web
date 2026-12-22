@@ -38,6 +38,9 @@ test('Play game keeps the court open and the rally paused when the mouse strays'
   const dialog = page.getByRole('dialog'), court = dialog.locator('canvas');
   await expect(tag).toHaveAttribute('data-call', 'Move or press Space to play');
   await court.hover();
+  // Rally 1 is already visible while waiting. Let the queued pointer
+  // movement start the serve before testing an exit during play.
+  await expect(tag).toHaveAttribute('data-call', 'Meet the ring');
   await expect(tag.locator('.court-rally')).toHaveText('Rally 1');
   await page.mouse.move(16, 16);
   await expect(tag).toHaveAttribute('data-call', /Paused/);
@@ -96,8 +99,17 @@ test('the focused court takes movement and swing keys, then Escape gives the pag
   await expect(tag).not.toHaveAttribute('data-call', /Move or press|Paused/);
   await page.keyboard.down('Space');
   await expect(tag).toHaveAttribute('data-call', /Power/);
+  await page.keyboard.down('Control');
   await page.keyboard.up('Space');
+  await page.keyboard.up('Control');
   await expect(tag).not.toHaveAttribute('data-call', /Power/);
+  // Returning from the exit button with the mouse must also reclaim Space.
+  await page.keyboard.press('Tab');
+  await expect(dialog.getByRole('button', { name: 'Exit game' })).toBeFocused();
+  await page.mouse.move(735, 443);
+  await expect(dialog.locator('canvas')).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(dialog).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   const point = page.locator('.hero-find[href$="#squashbot"]');

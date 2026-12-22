@@ -270,7 +270,7 @@
     canvas.setAttribute('aria-label', 'Squash court. Meet the ring to return. Escape exits.');
     canvas.setAttribute('aria-describedby', help.id);
     intro.append(d);
-    full = { s, d, keys: new Set(), start: performance.now() };
+    full = { s, d, keys: new Set(), start: performance.now(), zoom: true };
     d.append(canvas, s.tag, help);
     d.showModal();
     function startGame() {
@@ -288,9 +288,13 @@
     d.oncancel = e => { e.preventDefault(); exitCourt(); };
     d.onpointermove = e => {
       if (!full || e.pointerType !== 'mouse' || !e.movementX && !e.movementY && e.target !== canvas) return;
+      // Keep the latest pointer position through the zoom. Camera movement
+      // alone must never start play or count as a swing.
+      if (full.zoom) { full.pending = e; return; }
       const { x, y, scale } = full;
       const dx = (e.clientX - x) / scale, dy = (e.clientY - y) / scale;
       if (e.target !== canvas || Math.max(Math.abs(dx), Math.abs(dy)) > 1.18 * s.r) return pauseCourt();
+      if (document.activeElement !== canvas) canvas.focus({ preventScroll: true });
       if (s.away && s.game) s.game.path.length = 0;
       s.away = s.waiting = false;
       s.mouse = [s.x + dx, s.y + dy];
@@ -301,9 +305,13 @@
       if (e.target !== canvas || e.button) return;
       canvas.focus({ preventScroll: true });
       d.onpointermove(e);
-      if (!s.away) scene.power(s, true);
+      if (full.zoom) full.charging = true;
+      else if (!s.away) scene.power(s, true);
     };
-    d.onpointerup = () => scene.power(s, false);
+    d.onpointerup = () => {
+      full.charging = false;
+      scene.power(s, false);
+    };
     d.onpointerleave = pauseCourt;
     d.onpointercancel = pauseCourt;
     scene.keyboard(full, canvas);
@@ -311,17 +319,19 @@
     wake();
   }
   function sizeCourt() {
-    const { s } = full;
-    full.x = innerWidth / 2;
-    full.y = (innerHeight - 80) / 2;
-    full.scale = Math.max(35, Math.min((innerWidth - 44) / 2.12, (innerHeight - 208) / 1.8, 490)) / s.r;
-    canvas.width = innerWidth * DPR;
-    canvas.height = innerHeight * DPR;
+    const { s, d } = full, w = d.clientWidth, h = d.clientHeight;
+    full.x = w / 2;
+    full.y = (h - 80) / 2;
+    full.scale = Math.max(35, Math.min((w - 44) / 2.12, (h - 208) / 1.8, 490)) / s.r;
+    canvas.width = w * DPR;
+    canvas.height = h * DPR;
   }
 
   function pauseCourt() {
     if (!full) return;
     const { s, keys } = full;
+    full.pending = null;
+    full.charging = false;
     s.away = true;
     keys.clear();
     if (s.game) s.game.charge = s.game.power = null;
@@ -360,6 +370,12 @@
     const { s, scale, x, y, start } = full;
     SCENES[s.id].steer(full, dt);
     const u = smooth(0, 1, (t - start) / 340), k = mix(1, scale, u);
+    if (full.zoom && u === 1) {
+      full.zoom = false;
+      if (full.pending) full.d.onpointermove(full.pending);
+      if (full.charging) SCENES[s.id].power(s, true);
+      full.pending = null;
+    }
     cx.resetTransform();
     cx.clearRect(0, 0, canvas.width, canvas.height);
     cx.setTransform(DPR * k, 0, 0, DPR * k, (mix(s.x, x, u) - k * s.x) * DPR, (mix(s.y, y, u) - k * s.y) * DPR);

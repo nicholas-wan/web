@@ -77,6 +77,39 @@ test('gestures change the path and a boast actually meets a side wall first', ()
   assert.ok(strike('Drive', p, 1, 1).floor.p[2] < strike('Drive', p, 1, .1).floor.p[2]);
 });
 
+test('clean drives run down either wall and finish in the back corners', () => {
+  for (const side of [-1, 1]) {
+    for (const z of [.45, 2, 3.5, 5, 7, 8.5]) {
+      for (const x of [.3, 1.5, 2.7]) {
+        const p = [3.2 + side * x, .3, z];
+        const drive = mine([0, 2.25], p, false, 0);
+        const cross = mine([2, 2], p, false, 0);
+        for (const [shot, direction] of [[drive, side], [cross, -side]]) {
+          assert.equal(shot.fault, undefined);
+          const [a, b] = shot.hits.filter(hit => hit.axis === 1);
+          assert.ok(a.p[2] < 3 && (a.p[0] - 3.2) * direction > 2.25);
+          // A crosscourt kicks farther off the side wall after landing.
+          const width = shot === drive ? 1 : 1.4;
+          assert.ok(b.p[2] < 1.4 && (b.p[0] - 3.2) * direction > 3.2 - width);
+        }
+      }
+    }
+  }
+});
+
+test('boasts from the front court still touch a side before reaching the front', () => {
+  for (const x of [.4, 2, 3.2, 5.7]) {
+    for (const z of [6.5, 7.8, 8.5, 9]) {
+      for (const dx of [-4, 4]) {
+        const f = mine([dx, 0], [x, .45, z], false, 0);
+        assert.equal(f.name, 'Boast');
+        assert.equal(f.hits[0].axis, 0);
+        assert.ok(f.hits[0].t < f.wall.t && f.wall.t < f.floor.t);
+      }
+    }
+  }
+});
+
 test('interference distinguishes a contested swing, a blocked front and a clear path', () => {
   const p = [2, .6, 3], shot = strike('Drive', p, 2);
   assert.equal(api.call([1.1, 0, 3], p, shot), 'Let');
@@ -148,14 +181,26 @@ test('a four-pixel correction preserves a gentle crosscourt swing on a small cou
   assert.equal(shot.name, 'Crosscourt');
 });
 
-test('a neutral return drives, a steady hold on the ring drops and a live upward push volleys', () => {
+test('a neutral return and a steady hold from deep drive, a live upward push volleys', () => {
   const drive = returnServe(60);
-  const drop = returnServe(60, t => [Math.sin(30 * t), 0]);
+  const steady = returnServe(60, t => [Math.sin(30 * t), 0]);
   const volley = returnServe(60, t => [0, 12 - 50 * Math.max(0, Math.min(1, (t + .11) / .16))]);
   assert.equal(drive.name, 'Drive');
-  assert.equal(drop.name, 'Drop');
-  assert.ok(drive.floor.p[2] < 6 && drop.floor.p[2] > 8);
+  assert.equal(steady.name, 'Drive');
+  assert.ok(drive.floor.p[2] < 3 && steady.floor.p[2] < 3);
   assert.equal(volley.name, 'Volley');
+});
+
+test('a deliberate tap on the ring can still play a drop from the back', () => {
+  const s = focusedGame(), g = s.game, [x, , z] = g.target.p;
+  s.mouse = api.court(s)(x, 0, z);
+  for (let i = 1; i <= 95 && !g.yours; i++) {
+    if (i === 68) api.power(s, true);
+    if (i === 73) api.power(s, false);
+    game(s, i * 1000 / 60);
+  }
+  assert.equal(g.shot.name, 'Drop');
+  assert.ok(g.shot.floor.p[2] > 8);
 });
 
 test('holding for power waits for release and even a short charge increases drive speed', () => {
@@ -190,6 +235,22 @@ test('a charged shot keeps the previewed direction through release and contact',
   }
   assert.equal(g.shot.name, 'Crosscourt');
   assert.equal(s.tag.dataset.call, 'You · Crosscourt');
+});
+
+test('settling on the ring during a charge clears the movement used to get there', () => {
+  const s = focusedGame(), g = s.game, [x, , z] = g.target.p;
+  const ring = api.court(s)(x, 0, z);
+  api.power(s, true);
+  for (let i = 1; i < 95 && !g.yours; i++) {
+    s.mouse = [ring[0] - Math.max(0, 21 - i) * 10, ring[1]];
+    if (i === 28) assert.match(s.tag.dataset.call, /Boast/);
+    if (i === 80) {
+      assert.match(s.tag.dataset.call, /Power 100% · Drive/);
+      api.power(s, false);
+    }
+    game(s, i * 1000 / 60);
+  }
+  assert.equal(g.shot.name, 'Drive');
 });
 
 test('WASD and arrow aim share a bounded, frame-rate independent speed with a faster Shift swing', () => {
@@ -278,6 +339,14 @@ function checkScore(s, you, bot) {
   assert.equal(labels[2].textContent, 'Bot ' + bot);
 }
 
+function checkStance(g) {
+  // The server's outside shoe extends from .24 to .37 m out from the hips.
+  const [x, , z] = (g.yours ? g.you : g.foe).p;
+  const wall = g.side > 0 ? 6.4 - x : x;
+  assert.ok(wall > .42 && wall - .24 < 1.55);
+  assert.ok(z > 2.71 && z < 4.21);
+}
+
 function nextServe(s, yours, side) {
   const g = s.game;
   assert.ok(g.pause && !g.over);
@@ -285,6 +354,7 @@ function nextServe(s, yours, side) {
   assert.ok(!g.pause && g.shot.name === 'Serve');
   assert.equal(g.server, yours);
   assert.equal(g.yours, yours);
+  checkStance(g);
   if (side !== undefined) assert.equal(g.side, side);
   assert.equal(Math.sign(g.shot.path[0].p[0] - 3.2), g.side);
 }
@@ -305,9 +375,29 @@ function checkFinal(s, you, bot) {
   checkScore(s, you, bot);
 }
 
+test('tracking the ring produces straight exchanges and a point within 90 seconds', () => {
+  const s = focusedGame(), g = s.game, P = api.court(s);
+  let previous, drives = 0;
+  for (let frame = 1; frame <= 90 * 30 && !g.points && !g.bot; frame++) {
+    if (g.shot !== previous) {
+      previous = g.shot;
+      if (g.shot.name === 'Drive') drives++;
+    }
+    if (!g.yours && g.target && !g.pause && g.time > .15) {
+      const [x, , z] = g.target.p;
+      s.mouse = P(x, 0, z);
+    }
+    game(s, frame * 1000 / 30);
+    assert.ok(Math.hypot(g.you.p[0] - g.foe.p[0], g.you.p[2] - g.foe.p[2]) >= .779);
+  }
+  assert.ok(drives >= 2);
+  assert.equal(g.points + g.bot, 1);
+});
+
 test('focused play gives the bot one point per missed serve and alternates boxes to eleven', () => {
   const s = focusedGame(), g = s.game;
   checkScore(s, 0, 0);
+  checkStance(g);
   for (let bot = 1; bot <= 11; bot++) {
     const side = g.side;
     s.mouse = [side * 120, 102];
