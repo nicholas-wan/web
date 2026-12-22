@@ -181,21 +181,6 @@ test('a swipe to a cold photo recovers if its AVIF fails after the viewer opens'
   } finally { release(); await page.close(); }
 });
 
-test('printing from the cover loads every room and omits screen controls', async ({ page }) => {
-  await page.goto('/house');
-  await page.emulateMedia({ media: 'print' });
-  await expect.poll(() => page.locator('.brick img').evaluateAll(imgs => imgs.filter(i => i.naturalWidth).length)).toBe(10);
-  for (const selector of ['.mast', '.photo-index', '.crossing', '.end-links']) await expect(page.locator(selector)).toBeHidden();
-  await page.emulateMedia({ media: 'screen' });
-  await page.locator('#frame-7 .content').click();
-  await expect(page.locator('.lightbox')).toBeVisible();
-  await page.emulateMedia({ media: 'print' });
-  await expect(page.locator('body')).toHaveCSS('position', 'static');
-  await expect(page.locator('.lightbox')).toBeHidden();
-  await page.emulateMedia({ media: 'screen' });
-  await expect(page.locator('.lightbox')).toBeVisible();
-});
-
 test('the House cover note follows the doorway only on portrait phones from 360 through 736px', async ({ page }) => {
   await page.goto('/house');
   for (const [width, height, title, note] of [

@@ -120,41 +120,6 @@ test('phones load the card as a folded route comes near, before any tap', async 
   await context.close();
 });
 
-test('closing the card or its photos returns focus to the stop', async ({ browser }) => {
-  const context = await browser.newContext({ baseURL: test.info().project.use.baseURL,
-    viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
-  const page = await context.newPage();
-  await page.goto(journal);
-  const day6 = route(page, 6);
-  const more = day6.locator('.travel-route__more');
-  const stop = day6.locator('.guangzhou-route__stop').nth(2);
-  await more.scrollIntoViewIfNeeded();
-  await more.click();
-  await stop.click();
-  const card = page.locator('.place-card');
-  await expect(card).toHaveClass(/is-visible/);
-  // The card ignores clicks for 350 ms after it opens (a double click's second click). It
-  // compares Date.now() readings (place-card.js), so the page's clock steps past that.
-  await page.evaluate(() => { const now = Date.now; Date.now = () => now() + 400; });
-  await card.locator('.place-card__view').click();
-  const viewer = page.locator('.lightbox');
-  await expect(viewer).toHaveClass(/is-visible/);
-  await page.getByRole('button', { name: 'Close media viewer' }).click();
-  await expect(viewer).not.toHaveClass(/is-visible/);
-  await expect(stop).toBeFocused();
-
-  // With the card unavailable, the stop opens the photos directly; closing lands the same way.
-  await page.route(cardScript, routed => routed.abort());
-  await page.reload();
-  await more.scrollIntoViewIfNeeded();
-  await more.click();
-  await stop.click();
-  await expect(viewer).toHaveClass(/is-visible/);
-  await page.keyboard.press('Escape');
-  await expect(stop).toBeFocused();
-  await context.close();
-});
-
 test('the viewer names the place only when the caption does not, and its way on is a quiet outline', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(journal);

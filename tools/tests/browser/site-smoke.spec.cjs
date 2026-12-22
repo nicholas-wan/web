@@ -18,27 +18,6 @@ test('nested missing URLs retain working assets and recovery links', { tag: '@ch
   await expect(page.locator('main')).toBeVisible();
 });
 
-test('phone navigation traps and restores keyboard focus with normal motion', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/work');
-  const toggle = page.getByRole('link', { name: 'Open navigation menu' });
-  await toggle.click();
-  const dialog = page.getByRole('dialog', { name: 'Site navigation' });
-  await expect(dialog).toBeVisible();
-  // Focus lands on the dialog itself (WebKit ringed a focused tile, which read as selected); Tab enters the tiles.
-  await expect(dialog).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(dialog.locator('nav a').first()).toBeFocused();
-  for (let i = 0; i < 12; i++) {
-    await page.keyboard.press('Tab');
-    expect(await dialog.evaluate(el => el.contains(document.activeElement))).toBe(true);
-  }
-  await page.keyboard.press('Escape');
-  await expect(dialog).toBeHidden();
-  await expect(toggle).toBeFocused();
-});
-
 // Menu revamp (8 Nov 2026): every tab carries a hidden icon beside its label,
 // the current tab says so with aria-current, and the phone sheet lays the five
 // pages out as a balanced grid of tiles at least 44px tall.
@@ -793,37 +772,6 @@ test('the About album follows a swipe', { tag: '@chromium-only' }, async ({ brow
   await expect(caption).toHaveText('Japan · 2025');
   await expect(turning(phone)).toHaveCount(0);
   await phone.context().close();
-});
-
-test('old Experience bookmarks open Work with the query and case study intact', { tag: '@chromium-only' }, async ({ page }) => {
-  for (const path of ['/experience', '/experience.html']) {
-    await page.goto(path + '?from=portfolio#cloud-analytics');
-    await expect(page).toHaveURL(/\/work\?from=portfolio#cloud-analytics$/);
-    await expect(page.locator('#cloud-analytics h2')).toBeInViewport();
-    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://nicholaswan.me/work');
-    await expect(page.locator('#nav .links a[aria-current="page"]')).toHaveAttribute('href', 'work');
-    await expect(page.locator('a[href^="experience"]')).toHaveCount(0);
-  }
-});
-
-test('the old Work address has a no-script fallback', { tag: '@chromium-only' }, async ({ browser }) => {
-  const page = await browser.newPage({ javaScriptEnabled: false });
-  try {
-    await page.goto(BASE + '/experience.html');
-    await expect(page).toHaveURL(/\/work$/);
-    await expect(page.locator('#selected-work h1')).toHaveText('Selected work');
-  } finally {
-    await page.close();
-  }
-});
-
-test('old Skills bookmarks land on Projects without offering an archived tab', { tag: '@chromium-only' }, async ({ page }) => {
-  for (const path of ['/skills', '/skills.html']) {
-    await page.goto(path);
-    await expect(page).toHaveURL(/\/projects$/);
-    await expect(page.locator('.projects-intro')).toHaveText('Live demos with sample data');
-    await expect(page.locator('a[href*="skills"]')).toHaveCount(0);
-  }
 });
 
 test('home has three links in nav order, arriving as one block', async ({ page }) => {

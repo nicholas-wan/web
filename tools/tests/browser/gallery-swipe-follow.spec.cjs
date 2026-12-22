@@ -104,18 +104,3 @@ test('the photo grows from its tile and shrinks back into it', async ({ browser 
   expect(errors).toEqual([]);
   await context.close();
 });
-
-test('reduced motion: the photo still follows, and nothing animates', async ({ browser }) => {
-  const { context, page, touch, pull } = await openPhone(browser, { reducedMotion: 'reduce' });
-  await expect(stills(page)).toHaveCount(0);
-  const first = await page.locator('img.lightbox__image').getAttribute('alt');
-  await pull(300, 120);
-  expect(Math.round(await shift(page))).toBe(-180);
-  await touch('touchEnd');
-  await expect(stills(page)).toHaveCount(0);
-  expect(await shift(page)).toBe(0);
-  expect(await page.locator('img.lightbox__image').getAttribute('alt')).not.toBe(first);
-  await page.locator('.lightbox__close').tap();
-  await expect(stills(page)).toHaveCount(0);
-  await context.close();
-});

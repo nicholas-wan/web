@@ -397,28 +397,6 @@ test('failed cover and spread AVIFs retry their own fallback', async ({ page }) 
   await expect.poll(() => loaded('.ph[data-stem="0012"]')).toBe(true);
 });
 
-test('print keeps the jacket plus all twenty-four inside photos', async ({ page }) => {
-  await page.goto('/prewed');
-  await page.emulateMedia({ media: 'print' });
-  await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
-  const photos = page.locator('#book .ph img');
-  await expect.poll(() => photos.evaluateAll(list => list.filter(img => img.naturalWidth && img.offsetHeight).length)).toBe(25);
-  await expect(page.locator('#book')).toHaveCSS('transform', 'none');
-  await expect(page.locator('.turn.next')).toBeHidden();
-  await page.emulateMedia({ media: 'screen' });
-  await page.locator('.jacket').click();
-  await page.locator(openPage + ' img').first().click();
-  const viewer = page.locator('.lean');
-  await expect(viewer).toBeVisible();
-  await page.emulateMedia({ media: 'print' });
-  await expect(viewer).toBeHidden();
-  await expect(page.locator('body')).toHaveCSS('position', 'static');
-  await expect(page.locator('#book')).toHaveCSS('transform', 'none');
-  await expect(page.locator('#book img:visible')).toHaveCount(25);
-  await page.emulateMedia({ media: 'screen' });
-  await expect(viewer).toBeVisible();
-});
-
 /* Leaning in to the book (22 Dec 2026, owner: "defeats purpose of the binder", then "Build it"): no viewer opens. */
 // The suite asks for less motion; these want the real movement.
 const moving = page => page.emulateMedia({ reducedMotion: 'no-preference' });

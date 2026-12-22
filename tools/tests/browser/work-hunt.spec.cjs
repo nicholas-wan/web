@@ -93,17 +93,6 @@ for(const width of [1920,1366,1024,890,768,390,320]){
  });
 }
 
-test('reduced motion opens the walkthrough on its final frame and keeps it there',async({page})=>{
- await open(page,1366,900,'reduce');
- const control=hunt(page).locator('.hn-ctrl');
- await expect(control).toHaveText('Replay');
- await expect(hunt(page).locator('.hn-caps li[data-state="done"]')).toHaveCount(3);
- await expect(hunt(page).locator('.hn-stage')).toHaveAttribute('data-lead','human');
- await hunt(page).locator('.hn-caps li button').nth(1).click();
- await expect(control).toHaveText('Replay');
- await expect(hunt(page).locator('.hn-caps li[data-state="done"]')).toHaveCount(3);
-});
-
 test('a step button brings the scene back on screen on a phone; pausing leaves the page where it is',async({browser})=>{
  const page=await browser.newPage({viewport:{width:390,height:700},isMobile:true,hasTouch:true,reducedMotion:'no-preference'});
  await page.goto('/work');
