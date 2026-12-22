@@ -1,9 +1,13 @@
 const { test, expect } = require('@playwright/test');
 
-for (const width of [390, 844, 1366]) {
-  test('recent searches and Clear are usable after clearing the field at ' + width, async ({ page }) => {
+// Three width loops in this file share one page per test (23 Dec 2026). Each test
+// used to open a page per width, and opening it cost more than the checks.
+// Recent searches still loads the page afresh for every width.
+test('recent searches and Clear are usable after clearing the field at 390, 844 and 1366', async ({ page }) => {
+  // Runs on every load, so each width starts with the one recent search again.
+  await page.addInitScript(() => localStorage.setItem('photo-search-recent', JSON.stringify(['Kyoto'])));
+  for (const width of [390, 844, 1366]) await test.step(`${width}px`, async () => {
     await page.setViewportSize({ width, height: 844 });
-    await page.addInitScript(() => localStorage.setItem('photo-search-recent', JSON.stringify(['Kyoto'])));
     await page.goto('/travel?q=Kyoto');
     await expect(page.locator('.photo-hit').first()).toBeVisible();
     await page.locator('.photo-search__clear').click();
@@ -16,8 +20,10 @@ for (const width of [390, 844, 1366]) {
     await expect(page.locator('.photo-search__chips--recent')).toHaveCount(0);
     await expect(examples).toBeVisible();
   });
-}
+});
 
+// Kept as a page per width: the postcards must still be loading when the page jumps to the map,
+// and a second visit in the same page would find them in the cache.
 for (const width of [737, 844, 980]) {
   test('map jump reserves the photo rows after search at ' + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 390 });
@@ -66,15 +72,17 @@ test('empty searches offer concrete populated subjects without counts', async ({
   await expect(page.locator('.photo-hit').first()).toBeVisible();
 });
 
-for (const width of [844, 1024, 1366, 1920]) {
-  test(`journal photos and illustrations occupy identical frames at ${width}px`, async ({ page }) => {
+// Each width ends on the illustrations it began with, so the next one starts as a fresh page would.
+test('journal photos and illustrations occupy identical frames at 844, 1024, 1366 and 1920px', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 900 });
+  await page.goto('/travel');
+  await page.evaluate(() => document.fonts.ready);
+  const toggle = page.locator('.travel-archive-heading .journal-show-all');
+  const photos = page.locator('.journal-chronology .journal-cover.is-ready');
+  const measure = () => page.locator('.journal-chronology .chronology-name, .photo-explore').evaluateAll(els =>
+    els.map(el => el.getBoundingClientRect().toJSON()));
+  for (const width of [844, 1024, 1366, 1920]) await test.step(`${width}px`, async () => {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto('/travel');
-    await page.evaluate(() => document.fonts.ready);
-    const toggle = page.locator('.travel-archive-heading .journal-show-all');
-    const photos = page.locator('.journal-chronology .journal-cover.is-ready');
-    const measure = () => page.locator('.journal-chronology .chronology-name, .photo-explore').evaluateAll(els =>
-      els.map(el => el.getBoundingClientRect().toJSON()));
     const original = await measure();
     await expect(toggle).toHaveAccessibleName('Show photo grid');
     await toggle.click();
@@ -94,15 +102,16 @@ for (const width of [844, 1024, 1366, 1920]) {
     await expect(photos.first()).toHaveCSS('opacity', '0');
     expect(await measure()).toEqual(original);
   });
-}
+});
 
-for (const [width, first, last] of [[844, 1, 8], [950, 2, 7], [1366, 4, 5]]) {
-  test(`both photo switches cascade from the toggle across whole frames at ${width}px`, async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: 'no-preference' });
+test('both photo switches cascade from the toggle across whole frames at 844, 950 and 1366px', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.setViewportSize({ width: 844, height: 850 });
+  await page.goto('/travel');
+  const photos = page.locator('.journal-cover.is-ready');
+  await expect(photos).toHaveCount(10);
+  for (const [width, first, last] of [[844, 1, 8], [950, 2, 7], [1366, 4, 5]]) await test.step(`${width}px`, async () => {
     await page.setViewportSize({ width, height: 850 });
-    await page.goto('/travel');
-    const photos = page.locator('.journal-cover.is-ready');
-    await expect(photos).toHaveCount(10);
     for (const open of [true, false]) {
       const frames = await photos.evaluateAll(images => {
         document.querySelector('.journal-show-all').click();
@@ -126,11 +135,13 @@ for (const [width, first, last] of [[844, 1, 8], [950, 2, 7], [1366, 4, 5]]) {
           if (other.x === frame.x && other.y > frame.y) expect(other.delay).toBeGreaterThan(frame.delay);
         }
       }
+      // The timings are checked above. End the fades here; waiting them out took up to 0.85 s a switch.
+      await photos.evaluateAll(es => es.forEach(e => e.getAnimations().forEach(a => a.finish())));
       await expect.poll(() => photos.evaluateAll(es => es.every(e => !e.getAnimations().length))).toBe(true);
       await expect(photos.nth(last)).toHaveCSS('opacity', open ? '1' : '0');
     }
   });
-}
+});
 
 test('reversing a cascade preserves the visible blend and reduced motion skips the wave', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -154,6 +165,7 @@ test('reversing a cascade preserves the visible blend and reduced motion skips t
   });
   expect(result.before.some(o => o > .1 && o < .9)).toBe(true);
   result.after.forEach((o, i) => expect(o).toBeCloseTo(result.before[i], 3));
+  await photos.evaluateAll(es => es.forEach(e => e.getAnimations().forEach(a => a.finish())));
   await expect.poll(() => photos.evaluateAll(es => es.every(e => !e.getAnimations().length && getComputedStyle(e).opacity === '0'))).toBe(true);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await toggle.click();
@@ -179,6 +191,8 @@ test('a late cover keeps the illustration until decoded and a failed one leaves 
 });
 
 test('the phone opening reaches the first trip title and links directly to photo topics', async ({ page }) => {
+  // The fake clock keeps real time; it is only there to bring the history write forward below.
+  await page.clock.install();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/travel');
   await page.evaluate(() => document.fonts.ready);
@@ -193,6 +207,8 @@ test('the phone opening reaches the first trip title and links directly to photo
   await expect(page.locator('.photo-hit').first()).toBeVisible();
   await expect(browse).toBeHidden();
   // A quick clear can beat the delayed history write. Exercise the saved state every time.
+  // photo-search.js writes it a second after the results show; jump that second.
+  await page.clock.runFor(1000);
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('photo-search-recent') || '[]'))).toContain('Kyoto');
   await page.getByRole('button', { name: 'Clear search' }).click();
   await expect(browse).toBeVisible();
