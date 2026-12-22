@@ -1,4 +1,4 @@
-/* Home's hidden picture for a mouse: The globe of dots. The place nearest the mouse turns to it and shows its route.
+/* Home's hidden picture for a mouse: The globe of dots. The nearest place lights up and shows its route.
    hero-finds.js fetches it at the first hover and lends it the drawing tools in HERO. See docs/contracts/home.md. */
 window.heroPictures.travel = function (HERO) {
 'use strict';
@@ -28,54 +28,57 @@ if (LOOP && !still) {
   // White hot on the way, amber at home.
   const burn = o => smooth(0, 0.12, o.at);
   const NAMES = 'Tokyo,Chengdu,Perth,Sydney,Guangzhou,Seoul,Paris,Düsseldorf,San Francisco,New York,Singapore'.split(',');
-  // Led by a mouse: the nearest place comes to it and gets the route, which over open sea hangs on the mouse, loose.
+  // A mouse steers the view. Over open sea the unfinished route follows the pointer.
   // a: how lit each is, u: how much is drawn, past 1 since the point met it. last: the last one met.
   const led = (s, t) => {
     const none = () => PLACES.map(() => 0);
     if (s.back) s.back();
-    if (!s.globe || s.globe.t0 !== s.t0 && s.k < 0.08) s.globe = { see: [86, 14], v: [0, 0], t, loose: 0, night: 0, bend: [], tags: {}, a: none(), u: none() };
+    if (!s.globe || s.globe.t0 !== s.t0 && s.k < 0.08) s.globe = { see: [86, 14], t, loose: 0, night: 0, wait: 0, bend: [], tags: {}, a: none(), u: none() };
     const g = s.globe, dt = Math.min(50, t - g.t) / 1000;
     g.t0 = s.t0;
     if (dt <= 0) return g;
     g.t = t;
-    if (s.mouse && s.held) { const m = [(s.mouse[0] - s.x) / s.r, (s.mouse[1] - s.y) / s.r], d = Math.max(1, Math.hypot(...m)); g.m = m.map(v => v / d); }
+    // Keep the light on the sphere. Steer with the original axes so that
+    // moving north at the rim never adds a sideways turn, even at high tilt.
+    if (s.mouse && s.held) {
+      const x = (s.mouse[0] - s.x) / s.r, y = (s.mouse[1] - s.y) / s.r, d = Math.max(1, Math.hypot(x, y));
+      g.m = [x / d, y / d];
+      const far = v => v * (0.42 + 0.58 * Math.abs(v));
+      g.view = [98 + far(x) * 74, 10 - far(y) * (y < 0 ? 50 : 37)];
+    }
     const m = g.m;
     if (!m) return g;
-    const seen = (c, [lon, lat]) => turned({ spin: -lon * RAD, tilt: lat * RAD }, onSphere(c)), gap = c => { const q = seen(c, g.see); return q[2] > 0.1 ? Math.hypot(q[0] - m[0], q[1] + m[1]) : 9; };
     const dark = ease(s.dark || 0), awake = s.held && s.k > 0.85 && s.idle < 1.3;
+    // Ease into the preview and the existing night tour. During play the
+    // pointer alone sets the camera, with no momentum on a reversal.
+    g.night = dark && g.night + dt;
+    const [, lon, lat] = g.last > 5 ? TRIPS[Math.max(7, g.last)] : [0, 113, 5];
+    const rest = [lon + 8 * Math.sin(g.night / 7), lat];
+    const reveal = smooth(0.25, 0.85, s.k);
+    if (s.held) g.see = g.view.map((v, i) => mix(mix(i ? 14 : 86, v, reveal), rest[i], dark));
+    const look = { spin: -g.see[0] * RAD, tilt: g.see[1] * RAD };
+    // Highlight the route under the pointer without pulling the camera.
+    // Keep a small preference for the current pin where cities are close.
     if (awake) {
-      let best, least = 0.35;
-      PLACES.forEach((c, i) => { const e = gap(c) - (i === g.to ? 0.04 : 0); if (e < least) { least = e; best = i; } });
+      let best, least = 0.16;
+      PLACES.forEach((c, i) => {
+        const q = onGlobe(look, c);
+        if (q[2] <= 0.1) return;
+        const e = Math.hypot(q[0] - m[0], q[1] + m[1]) - (g.near && i === g.to ? 0.02 : 0);
+        if (e < least) { least = e; best = i; }
+      });
       g.wait = best === g.best ? g.wait + dt : 0;
       g.best = best;
       if (g.wait > 0.06) {
-        if (best >= 0 && (!g.near || g.to !== best || s.idle > 0.25)) g.grab = m;
         if (best >= 0 && (!g.near || g.to !== best) && g.a[best] < 0.1) { g.u[best] = 0.75 * g.loose; if (g.loose) g.bend[best] = g.bend[10]; }
         g.near = best >= 0;
         if (g.near) g.to = best;
       }
     }
-    const far = v => v * (0.35 + 0.65 * Math.abs(v)), c = PLACES[g.to];
-    let view = [98 + far(m[0]) * 74, 10 - far(m[1]) * (m[1] < 0 ? 60 : 40)];
-    if (g.near) {
-      view = [...g.see];
-      for (let i = 0; i < 5; i++) {
-        const q = seen(c, view), z = Math.max(0.4, q[2]) * RAD;
-        view[0] += (q[0] - g.grab[0]) / z;
-        view[1] += (q[1] + g.grab[1]) / z;
-      }
-    }
-    // At night Singapore comes to the middle, or as near as shows the last place too.
-    g.night = dark && g.night + dt;
-    const top = g.near && !dark ? 80 : 45, [, lon, lat] = g.last > 5 ? TRIPS[Math.max(7, g.last)] : [0, 113, 5], rest = [lon + 8 * Math.sin(g.night / 7), lat];
-    [Math.max(10, Math.min(190, view[0])), Math.max(-35, Math.min(62, view[1]))].forEach((to, i) => {
-      g.v[i] = Math.max(-top, Math.min(top, g.v[i] + (16 * (mix(to, rest[i], dark) - g.see[i]) - 8 * g.v[i]) * dt));
-      g.see[i] += g.v[i] * dt;
-    });
     g.loose = clamp(g.loose + (awake && !g.near ? dt / 0.25 : -dt / 0.2));
-    const aim = g.near ? seen(c, g.see) : [m[0], -m[1], Math.sqrt(Math.max(0, 1 - m[0] * m[0] - m[1] * m[1]))];
+    const aim = g.near ? onGlobe(look, PLACES[g.to]) : [m[0], -m[1], Math.sqrt(Math.max(0, 1 - m[0] * m[0] - m[1] * m[1]))];
     g.end = g.near && g.end ? g.end.map((v, i) => mix(v, aim[i], 1 - Math.exp(-dt / 0.05))) : aim;
-    const met = g.near && !dark && gap(c) < 0.07;
+    const met = g.near && !dark && g.best === g.to && g.wait > 0.12;
     if (met) g.last = g.to;
     g.dt = dt;
     PLACES.forEach((c, i) => {

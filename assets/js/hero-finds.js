@@ -6,8 +6,8 @@
    spread out and bend round the picture, and all of them go home when it
    closes. main.js loads this file after the page and owns the network behind
    it (window.heroNet, absent under reduced motion).
-   With a mouse each picture is a livelier one that follows it, from a file of
-   its own (hero-work.js and so on), fetched at the first hover. */
+   The desktop court uses the plain preview until Play game. Other mouse
+   pictures fetch their own scene on first hover. */
 (function () {
   'use strict';
 
@@ -31,6 +31,8 @@
   const EDGE = { work: [1, 1], travel: [1, 1], personal: [0.8, 0.87], projects: [1.04, 0.87] };
   if (LOOP) Object.assign(EDGE, { work: [1, 0.92], personal: [1.04, 1] });
 
+  // World Squash singles dimensions, in metres. The glass back is z = 0.
+  const COURT = { width: 6.4, length: 9.75, front: 4.57, rear: 2.13, tin: 0.48, service: 1.78, short: 4.26, box: 1.6 };
   const TAU = Math.PI * 2, RAD = Math.PI / 180;
   const INK = [92, 220, 204], PALE = [157, 244, 222], AMBER = '255,184,84', DARK = '6,20,22';
   const clamp = v => v < 0 ? 0 : v > 1 ? 1 : v;
@@ -119,10 +121,12 @@
   const later = (ms, find) => { clearTimeout(wait); wait = setTimeout(() => show(find), ms); };
 
   function build() {
+    if (full) return sizeCourt();
     // A phone's address bar changes the height by less than this.
     if (innerWidth === builtW && Math.abs(innerHeight - builtH) < (fine ? 1 : 160)) return;
     builtW = innerWidth;
     builtH = innerHeight;
+    clearTimeout(wait);
     focus = null;
     const found = finds.filter(s => s.found).map(s => s.id);
     finds.forEach(s => { s.link.remove(); s.tag.remove(); });
@@ -135,15 +139,48 @@
   }
 
   function addLink(s) {
-    const item = ITEMS[s.id], link = document.createElement('a'), tag = document.createElement('a');
+    const court = LOOP && s.id === 'projects';
+    const item = ITEMS[s.id], link = document.createElement('a'), tag = document.createElement(court ? 'div' : 'a');
     s.link = link;
     s.tag = tag;
     link.className = 'hero-find';
     tag.className = 'hero-find__caption';
-    link.href = tag.href = item.href;
+    link.href = item.href;
+    if (!court) tag.href = item.href;
     link.setAttribute('aria-label', item.label + '. ' + item.sub);
     tag.tabIndex = -1;
     tag.innerHTML = '<b>' + item.label + '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6h8M6.5 2.5 10 6 6.5 9.5"/></svg></b><small>' + item.sub + '</small>';
+    if (court) {
+      const b = tag.firstChild, project = document.createElement('a');
+      project.href = item.href;
+      project.append(...b.childNodes);
+      s.play = document.createElement('button');
+      s.play.type = 'button';
+      s.link.setAttribute('aria-label', 'Squash preview. Tab to Play game.');
+      s.play.className = 'court-play';
+      s.play.textContent = 'Play game';
+      s.play.onclick = () => {
+        if (full) return exitCourt();
+        if (s.loading) return;
+        s.loading = true;
+        s.play.textContent = 'Loading…';
+        ready(s, () => {
+          s.loading = false;
+          if (!matchScene) {
+            delete loads[s.id];
+            s.play.textContent = 'Retry game';
+            return;
+          }
+          s.play.textContent = 'Play game';
+          if (focus === s) play(s);
+        }, true);
+      };
+      b.append(s.play, project);
+      tag.addEventListener('focusout', e => {
+        if (!full && focus === s && !tag.contains(e.relatedTarget) && e.relatedTarget !== link) show(null);
+      });
+      link.addEventListener('dragstart', e => e.preventDefault());
+    }
     link.style.left = s.x + 'px';
     link.style.top = s.y + 'px';
     resize(s, reach(s));
@@ -159,57 +196,231 @@
 
     const mouse = (el, type, run) => el.addEventListener(type, e => { if (e.pointerType === 'mouse') run(); });
     mouse(link, 'pointerenter', () => {
+      if (full || s.returning) return;
       const came = performance.now();
       s.over = true;
+      s.away = false;
       clearTimeout(wait);
+      if (focus === s && s.led) { s.held = true; return; }
       ready(s, () => {
-        if (!s.over) return;
+        if (!s.over || full) return;
         s.held = LOOP && !!SCENES[s.id].live && (s.led || s.k < 0.06);
         if (s.held) s.led = true;
         later(Math.max(0, 90 - performance.now() + came), s);
       });
     });
-    link.addEventListener('pointermove', e => {
-      if (e.pointerType !== 'mouse') return;
+    function track(e) {
+      if (still || e.pointerType !== 'mouse') return;
       const o = intro.getBoundingClientRect(), at = [e.clientX - o.left, e.clientY - o.top];
       // A hand that rests still trembles, so only a real move or a lively wiggle counts.
       if (s.mouse) s.stir = (s.stir || 0) + Math.hypot(at[0] - s.mouse[0], at[1] - s.mouse[1]);
       s.mouse = at;
       if (s.stir > 16 || !s.parked || Math.hypot(s.mouse[0] - s.parked[0], s.mouse[1] - s.parked[1]) > 14) { s.parked = s.mouse; s.idle = 0; }
       if (s.k) wake();
-    });
-    mouse(link, 'pointerleave', () => { s.over = s.held = false; clearTimeout(wait); if (focus === s) later(260, null); });
+    }
+    link.addEventListener('pointermove', track);
+    function leave(ms) {
+      if (full) return;
+      s.over = s.held = false;
+      clearTimeout(wait);
+      if (focus !== s) return;
+      later(ms, null);
+    }
+    mouse(link, 'pointerleave', () => leave(260));
     mouse(tag, 'pointerenter', () => { if (focus === s) clearTimeout(wait); });
-    mouse(tag, 'pointerleave', () => { if (focus === s) later(220, null); });
-    link.addEventListener('focus', () => { if (link.matches(':focus-visible')) { s.keyed = true; ready(s, () => { if (s.keyed) show(s); }); } });
-    link.addEventListener('blur', () => { if (focus === s && s.keyed) show(null); s.keyed = false; });
+    mouse(tag, 'pointerleave', () => leave(220));
+    link.addEventListener('focus', () => { if (!s.returning && link.matches(':focus-visible')) { s.keyed = true; ready(s, () => { if (s.keyed) show(s); }); } });
+    link.addEventListener('blur', e => { if (!full && focus === s && s.keyed && !tag.contains(e.relatedTarget)) show(null); s.keyed = false; });
     // With a finger the first tap shows the picture and the second follows it.
     link.addEventListener('click', e => {
+      if (court && (pressed === 'mouse' || !pressed)) {
+        e.preventDefault();
+        show(s);
+        s.tag.classList.add('is-on');
+        s.play.focus({ preventScroll: true });
+        return;
+      }
       if (focus !== s && (pressed ? pressed !== 'mouse' : !fine)) { e.preventDefault(); show(s); }
     });
   }
 
-  // Fetch the picture for a mouse, then run. If it is slow or missing, the plain one opens instead.
+  // Only Play game fetches the match. Both scenes share the same nine lines.
+  let full, matchScene, muted = false;
+  function play(s) {
+    if (full || !matchScene) return;
+    SCENES.projects = matchScene;
+    clearTimeout(wait);
+    s.held = s.led = true;
+    s.keyed = s.over = false;
+    show(s);
+    s.caption = s.tag.querySelector('small').textContent;
+    s.k = 1;
+    s.v = 0;
+    s.idle = s.dark = 0;
+    borrow();
+    s.lines.forEach((f, i) => carry(s, f, i, base[s.taken[i]]));
+    const d = document.createElement('dialog'), scene = SCENES[s.id];
+    d.className = 'court-focus';
+    d.setAttribute('aria-label', 'Squash game');
+    const help = s.help = document.createElement('div');
+    help.className = 'court-help';
+    help.id = 'court-help';
+    d.innerHTML = '<div class="court-key"></div><span class="sr-only" role="status"></span>';
+    s.note = d.firstChild;
+    s.status = d.lastChild;
+    const again = s.again = document.createElement('button');
+    again.className = 'court-play';
+    again.type = 'button';
+    again.textContent = 'Play again';
+    s.play.textContent = 'Exit game';
+    const mute = s.mute = document.createElement('button');
+    mute.type = 'button';
+    mute.className = 'court-play';
+    function volume() {
+      s.silent = muted;
+      mute.title = muted ? 'Unmute sound' : 'Mute sound';
+      mute.setAttribute('aria-label', mute.title);
+      const waves = muted ? 'M15 9l6 6m0-6-6 6' : 'M15 8q4 4 0 8m3-11q7 7 0 14';
+      mute.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" style="width:20px;height:20px;margin:0;vertical-align:middle"><path d="M3 9h4l5-4v14l-5-4H3z ' + waves + '" stroke="currentColor" stroke-linejoin="round"/></svg>';
+      s.audio?.mute(muted || s.away);
+    }
+    volume();
+    mute.onmousedown = e => e.preventDefault();
+    mute.onclick = () => {
+      muted = !muted;
+      volume();
+      if (!s.game?.over) canvas.focus({ preventScroll: true });
+    };
+    s.play.before(mute);
+    s.tag.classList.add('is-on');
+    canvas.removeAttribute('aria-hidden');
+    canvas.tabIndex = 0;
+    canvas.setAttribute('aria-label', 'Squash court. Choose a shot to play. Escape exits.');
+    canvas.setAttribute('aria-describedby', help.id);
+    intro.append(d);
+    full = { s, d, keys: new Set(), start: performance.now() };
+    d.append(canvas, s.tag, help);
+    d.showModal();
+    function startGame() {
+      s.game = null;
+      s.aim = s.heldAim = 0;
+      s.next = s.dir = null;
+      s.seed = 1 + Math.floor(Math.random() * 2147483646);
+      s.away = s.waiting = true;
+      full.keys.clear();
+      s.status.textContent = '';
+      help.innerHTML = scene.help;
+      canvas.focus({ preventScroll: true });
+    }
+    again.onclick = startGame;
+    startGame();
+    sizeCourt();
+    d.oncancel = e => { e.preventDefault(); exitCourt(); };
+    scene.keyboard(full, canvas);
+    canvas.onblur = pauseCourt;
+    wake();
+  }
+  function sizeCourt() {
+    const { s, d } = full, w = d.clientWidth, h = d.clientHeight;
+    full.x = w / 2;
+    full.y = (h - 30) / 2;
+    full.scale = Math.max(35, Math.min(Math.max(w * .54, w - 426) / 2.1, (h - 133) / 1.8, 570)) / s.r;
+    canvas.width = w * DPR;
+    canvas.height = h * DPR;
+  }
+
+  function pauseCourt() {
+    if (!full) return;
+    const { s, keys } = full;
+    s.away = true;
+    s.audio?.mute(true);
+    s.heldAim = 0;
+    keys.clear();
+    s.next = s.dir = null;
+  }
+  function exitCourt() {
+    if (!full) return;
+    const { d, s } = full;
+    // Closing a native dialog restores its opener synchronously. Keep that
+    // focus event from immediately reopening the picture.
+    s.returning = true;
+    full = null;
+    s.audio?.close();
+    s.audio = null;
+    s.mute.remove();
+    s.mute = null;
+    SCENES.projects = preview;
+    s.game = null;
+    s.tag.querySelector('small').textContent = s.caption;
+    s.tag.classList.remove('is-playing');
+    delete s.tag.dataset.call;
+    delete s.tag.dataset.decision;
+    s.waiting = s.away = s.held = s.led = false;
+    s.play.textContent = 'Play game';
+    s.note = s.again = s.help = s.status = null;
+    canvas.onblur = null;
+    canvas.setAttribute('aria-hidden', 'true');
+    for (const a of ['tabindex', 'aria-label', 'aria-describedby']) canvas.removeAttribute(a);
+    d.close();
+    drawing.after(canvas);
+    s.link.after(s.tag);
+    d.remove();
+    canvas.width = W * DPR;
+    canvas.height = H * DPR;
+    s.link.style.cursor = '';
+    clearTimeout(wait);
+    show(null);
+    build();
+    const point = finds.find(o => o.id === s.id);
+    if (point && !pressed) {
+      point.returning = true;
+      point.link.focus({ preventScroll: true });
+    }
+    requestAnimationFrame(() => { if (point) point.returning = false; });
+  }
+  function drawCourt(t) {
+    const { s, scale, x, y, start } = full;
+    const u = smooth(0, 1, (t - start) / 340), k = mix(1, scale, u);
+    cx.resetTransform();
+    cx.clearRect(0, 0, canvas.width, canvas.height);
+    cx.setTransform(DPR * k, 0, 0, DPR * k, (mix(s.x, x, u) - k * s.x) * DPR, (mix(s.y, y, u) - k * s.y) * DPR);
+    cx.lineJoin = 'round';
+    canvas.style.cursor = '';
+    foreground(t, [s], 0, () => 0, () => 1);
+  }
+
+  window.addEventListener('blur', pauseCourt);
+
+  // A hover can request an illustration. Only an explicit activation can
+  // upgrade the court, and a failed download leaves a working preview.
   const parts = window.heroPictures = {}, loads = {};
-  function ready(s, run) {
+  function ready(s, run, launch = false) {
     const id = s.id, src = LOOP && files && files.dataset[id];
-    if (!src) return run();
+    if (!src || (s.play && (!launch || matchScene))) return run();
     loads[id] = loads[id] || new Promise(done => {
       const script = document.createElement('script');
       script.onload = script.onerror = done;
       script.src = src;
       document.body.append(script);
     });
-    Promise.race([loads[id], new Promise(done => setTimeout(done, 900))]).then(() => {
+    const request = launch ? loads[id] : Promise.race([loads[id], new Promise(done => setTimeout(done, 900))]);
+    request.then(() => {
       if (!finds.includes(s)) return;
-      // Only a closed picture can change.
-      if (parts[id] && !s.k) { parts[id](HERO); delete parts[id]; fit(s); }
+      if (parts[id] && (launch || !s.k)) {
+        parts[id](HERO);
+        delete parts[id];
+        if (launch) {
+          matchScene = SCENES.projects;
+          SCENES.projects = preview;
+        } else fit(s);
+      }
       run();
     });
   }
 
   function show(s) {
-    if (s === focus) return;
+    if (full || s === focus) return;
+    if (s && !s.lines) fit(s);
     const now = performance.now();
     focus = s;
     touched = now;
@@ -222,6 +433,7 @@
         o.link.style.borderRadius = o.led ? '22%' : '';
       } else {
         o.tag.classList.remove('is-on');
+        if (o.game) { o.held = false; o.away = false; }
         // A mouse that slips off a picture can catch it again until it has mostly gone.
         o.wide = !s && o.led && o.k > 0.3;
         if (!o.wide) shrink(o);
@@ -269,7 +481,7 @@
       }
       // The caption arrives once the shape can be read.
       if (on && s.k > (s.id === 'personal' || s.id === 'projects' ? 0.72 : 0.64)) s.tag.classList.add('is-on');
-      if (on && was < 0.02) s.t0 = now;
+      if (on && was === 0) s.t0 = now;
     });
   }
 
@@ -320,7 +532,7 @@
     owner = new Array(N).fill(null);
     weight = new Array(N).fill(1);
     place = base.map((_, j) => j);
-    finds.forEach(fit);
+    // Closed pictures don't need their paths or contour matching yet.
   }
   // Give a closed picture its lines.
   function fit(s) {
@@ -544,25 +756,29 @@
     // A squash court seen from the back wall, and one serve.
     projects: {
       make(s) {
-        const P = court(s), near = 0.3, far = 9.75, short = 4.26;
+        const P = court(s), near = 0, { length: far, width: w, tin, service } = COURT;
+        // Dimensions specify the edges of the 50 mm stripes. Draw their
+        // centre lines, keeping the legal edges for collisions and serves.
+        const half = .025, front = COURT.front + half, rear = COURT.rear + half;
+        const short = COURT.short + half, box = COURT.box + half, boxBack = COURT.short - box;
         const F = (x, z) => P(x, 0, z), G = (x, y) => P(x, y, far);
         const nest = (q, k) => { const x = q.reduce((a, b) => a + b[0], 0) / 4, y = q.reduce((a, b) => a + b[1], 0) / 4; return q.map(p => [x + (p[0] - x) * k, y + (p[1] - y) * k]); };
         // Walked corner by corner, so a frame closes on its line like a blind.
         const corners = q => loop(a => { const u = a / TAU * 4, i = Math.min(3, Math.floor(u + 1e-9)), b = q[i], c = q[(i + 1) % 4]; return [mix(b[0], c[0], u - i), mix(b[1], c[1], u - i)]; });
-        const wall = [G(0, 0), G(6.4, 0), G(6.4, 4.57), G(0, 4.57)], floor = [F(0, near), F(6.4, near), F(6.4, far), F(0, far)];
+        const wall = [G(0, 0), G(w, 0), G(w, front), G(0, front)], floor = [F(0, near), F(w, near), F(w, far), F(0, far)];
         // from: where the loop waits. p: the court line it then folds on to.
         const mark = (frame, k, to, a) => ({ from: corners(nest(frame, k)), p: corners(to), a, w: 1 });
-        const flat = y => [G(0, y), G(6.4, y), G(6.4, y), G(0, y)];
+        const flat = y => [G(0, y), G(w, y), G(w, y), G(0, y)];
         return [
-          mark(wall, 0.7, flat(0.48), 0.42),
-          mark(wall, 0.85, flat(1.78), 0.7),
-          mark(floor, 0.58, [F(0, 2.66), F(1.6, 2.66), F(1.6, short), F(0, short)], 0.5),
-          mark(floor, 0.68, [F(4.8, 2.66), F(6.4, 2.66), F(6.4, short), F(4.8, short)], 0.5),
-          mark(floor, 0.78, [F(3.2, near), F(3.2, near), F(3.2, short), F(3.2, short)], 0.85),
-          mark(floor, 0.89, [F(0, short), F(6.4, short), F(6.4, short), F(0, short)], 0.85),
+          mark(wall, 0.7, flat(tin - half), 1),
+          mark(wall, 0.85, flat(service + half), 0.65),
+          mark(floor, 0.58, [F(0, boxBack), F(box, boxBack), F(box, short), F(0, short)], 0.5),
+          mark(floor, 0.68, [F(w - box, boxBack), F(w, boxBack), F(w, short), F(w - box, short)], 0.5),
+          mark(floor, 0.78, [F(w / 2, near), F(w / 2, near), F(w / 2, short), F(w / 2, short)], 0.85),
+          mark(floor, 0.89, [F(0, short), F(w, short), F(w, short), F(0, short)], 0.85),
           { p: polygon(wall), a: 0.7, w: 1 },
           { p: polygon(floor), a: 0.8, w: 1.1 },
-          { p: polygon([P(0, 0, near), P(0, 2.9, near), P(0, 4.57, far), P(6.4, 4.57, far), P(6.4, 2.9, near), P(6.4, 0, near)]), a: 0.95, w: 1.25 }
+          { p: polygon([P(0, 0, near), P(0, rear, near), P(0, front, far), P(w, front, far), P(w, rear, near), P(w, 0, near)]), a: 0.95, w: 1.25 }
         ];
       },
       amber(s, t) { const { p, size } = serve(s, t); return [p[0], p[1], (s.r > 60 ? 3.6 : 2.8) * size]; },
@@ -570,9 +786,11 @@
         const { P, u, at, p } = serve(s, t), v = smooth(0.8, 1, s.k);
         if (!v || u <= 0) return;
         // The quarter it was served into lights as it lands.
-        const landed = smooth(1.24, 1.42, u) * v;
+        const landed = smooth(1.37, 1.54, u) * v;
         if (landed) {
-          trace([P(3.2, 0, 0.3), P(6.4, 0, 0.3), P(6.4, 0, 4.26), P(3.2, 0, 4.26)]);
+          const side = s.flip ? 0 : COURT.width;
+          const mid = COURT.width / 2;
+          trace([P(mid, 0, 0), P(side, 0, 0), P(side, 0, COURT.short), P(mid, 0, COURT.short)]);
           cx.closePath();
           cx.fillStyle = `rgba(${AMBER},${0.07 * landed})`;
           cx.fill();
@@ -585,26 +803,41 @@
         cx.lineWidth = 1.2;
         trace(Array.from({ length: n + 1 }, (_, i) => at(u * i / n)));
         cx.stroke();
-        const last = smooth(1.55, 1.74, u) * v;
+        const last = smooth(2, 2.19, u) * v;
         ring(p[0], p[1], (s.r > 60 ? 5 : 4) + 5 * last, 0.55 * last);
       }
     }
   };
+
+  const preview = SCENES.projects;
 
   // A sitting cat in profile, feet at 0,0, about 70 tall.
   const CAT = new Path2D('M-15 0C-20 -14 -17 -30 -8 -41C-10 -47 -10 -53 -8 -60L-7 -70L0 -63C3 -64 7 -64 10 -63L17 -69L17 -58C20 -53 19 -46 14 -42C15 -32 17 -22 17 -12L18 0ZM-13 0C-24 1 -31 -5 -30 -14C-30 -18 -26 -19 -25 -15C-25 -8 -21 -5 -14 -6Z');
 
   // The court in metres: 6.4 wide, 9.75 long. P gives a point on screen, seen from behind the back wall.
   function court(s) {
-    return (x, y, z) => { const k = s.r * 1.4 / (z + 4); return [s.x + (x - 3.2) * k, s.y - s.r * 0.83 - (y - 5.2) * k]; };
+    const scale = z => s.r * 1.97 / (z + 6.15), horizon = s.y - s.r * 1.08;
+    const P = (x, y, z) => [s.x + (x - COURT.width / 2) * scale(z), horizon + (6.05 - y) * scale(z)];
+    P.scale = scale;
+    P.depth = (y, height) => s.r * 1.97 * (6.05 - height) / Math.max(1, y - horizon) - 6.15;
+    return P;
   }
-  // One serve, in real metres and seconds, slowed down. Gravity sets every arc, and it leaves the front wall at the angle it came in.
+  // Keep the plain picture light. Interpolate between the actual contacts
+  // from strike('Serve', [1.1, 1.15, 3.35], 5.3) without fetching the game.
   function serve(s, t) {
-    const P = court(s), legs = [0.5, 0.74, 0.5], stops = [[0.9, 1.2, 3.4], [2.967, 3, 9.75], [5.1, 0, 3.2], [5.7, 0, 0.95]];
+    const P = court(s), legs = [.4, .97, .82];
+    const elapsed = clock(s, t) - 1.3, cycle = Math.floor(Math.max(0, elapsed) / 3.1);
+    if (s.play && (s.cycle !== cycle || elapsed < 0)) {
+      s.cycle = cycle;
+      s.flip = s.mouse && s.mouse[0] < s.x;
+    }
+    const stops = [[1.1, 1.15, 3.35], [2.8, 3.02, 9.73], [5.13, .02, 3.61], [6.26, .02, 1.12]];
+    if (s.flip) stops.forEach(p => p[0] = COURT.width - p[0]);
     const leg = w => { let i = 0; while (i < 2 && w > legs[i]) w -= legs[i++]; return [stops[i], stops[i + 1], clamp(w / legs[i]), legs[i]]; };
     const at = w => { const [a, b, k, d] = leg(w); return P(mix(a[0], b[0], k), mix(a[1], b[1], k) + 9.81 * d * d / 2 * k * (1 - k), mix(a[2], b[2], k)); };
-    const u = clamp((clock(s, t) - 1.3) / (1.74 * 1.45)) * 1.74, [a, b, k] = leg(u);
-    return { P, u, at, p: at(u), size: 7 / (4 + mix(a[2], b[2], k)) };
+    const u = 2.19 * clamp((s.play && elapsed > 0 ? elapsed % 3.1 : elapsed) / 2.52);
+    const [a, b, k] = leg(u);
+    return { P, u, at, p: at(u), size: 9 / (6.15 + mix(a[2], b[2], k)) };
   }
 
   // The globe. HOME is Singapore, and PLACES are the trips in the journals, as latitude and longitude.
@@ -635,7 +868,7 @@
   }
 
   // What a picture's own file may use.
-  const HERO = { AMBER, DARK, HOME, INK, PALE, PLACES, RAD, SCENES, TAU, LOOP, clamp, court, cx, dot, ease, land, light, match, mix, onGlobe, onSphere, polygon, ring, smooth, still, trace, turned, get K() { return K; } };
+  const HERO = { AMBER, COURT, DARK, HOME, INK, PALE, PLACES, RAD, SCENES, TAU, LOOP, clamp, court, cx, dot, ease, land, light, match, mix, onGlobe, onSphere, polygon, ring, smooth, still, trace, turned, get K() { return K; } };
 
   /* ---------- drawing ---------- */
 
@@ -747,21 +980,24 @@
   // The same line on its way to being line i of a picture: it winds in to a
   // ring round the middle, then takes its shape.
   function carry(s, f, i, p) {
-    const n = s.lines.length, lag = 0.16 * i / n, wind = clamp((s.k - lag * 0.5) / 0.56);
-    const form = ease(clamp((s.k - 0.4 - lag * 0.4) / (f.from ? 0.3 : 0.42))), fold = f.from ? ease(clamp((s.k - 0.62) / 0.3)) : 1;
+    const n = s.lines.length, lag = 0.16 * i / n, wind = (s.k - lag * 0.48) / 0.6;
+    // Overlap travel, shaping and folding. A smoothstep here halves the
+    // peak speed of the old cubic ease as the rings turn into corners.
+    const form = smooth(.4 + lag * .38, (f.from ? .75 : .84) + lag * .38, s.k);
+    const fold = f.from ? smooth(.61, .965, s.k) : 1;
     const r = s.r * (i + 1.2) / (n + 0.2), from = f.from || f.p, q = f.now;
     for (let k = 0; k < K; k++) {
-      const ex = p[k * 2] - s.x, ey = p[k * 2 + 1] - s.y, d = Math.min(1, Math.hypot(ex, ey) / s.far), w = ease(clamp(wind * 1.45 - d * 0.45));
+      const ex = p[k * 2] - s.x, ey = p[k * 2 + 1] - s.y, d = Math.min(1, Math.hypot(ex, ey) / s.far), w = smooth(0, 1, wind * 1.17 - d * .17);
       const m = along(f, k) * 2, a = k * TAU / K, twist = (1 - w) * w * 0.5, c = Math.cos(twist), n2 = Math.sin(twist);
       const X = mix(s.x + r * Math.cos(a), mix(from[m], f.p[m], fold), form), Y = mix(s.y + r * Math.sin(a), mix(from[m + 1], f.p[m + 1], fold), form);
       q[k * 2] = mix(s.x + ex * c - ey * n2, X, w);
       q[k * 2 + 1] = mix(s.y + ex * n2 + ey * c, Y, w);
     }
     f.t = clamp((s.k - lag) / 0.78);
-    f.done = ease(clamp((f.t - 0.75) / 0.25));
+    f.done = smooth(.66, 1, f.t);
   }
   function pictureLine(s, f, calm, share) {
-    const a = mix(calm, f.a, ease(f.t)) * share, done = f.done;
+    const a = mix(calm, f.a, smooth(0, 1, f.t)) * share, done = f.done;
     if (a < 0.004) return;
     const colour = INK.map((v, i) => Math.round(mix(v, PALE[i], done)));
     cx.lineWidth = mix(ink, f.w * (s.r < 60 ? 0.85 : 1.1), f.t);
@@ -831,7 +1067,7 @@
       cx.fillStyle = g;
       cx.fillRect(0, box.bar - 90, W, 90);
     }
-    finds.forEach(s => rub(s.x, s.y, 13, 13, 0.23, 0.9 * (1 - s.push)));
+    finds.forEach(s => rub(s.x, s.y, 13, 13, 0.23, (net ? net.at(s.id)?.w || 0 : .9) * (1 - s.push)));
     // The soft centre that .hero-contour has as a mask.
     cx.globalCompositeOperation = 'destination-in';
     cx.save();
@@ -852,21 +1088,26 @@
     });
 
     cx.globalCompositeOperation = 'source-over';
+    foreground(t, open, night, calm, above);
+  }
+
+  function foreground(t, open, night, calm, above) {
+    open.forEach(s => { const scene = SCENES[s.id]; if (scene.before) scene.before(s, t); });
     open.forEach(s => s.lines.forEach((f, i) => pictureLine(s, f, calm(s.taken[i]), above(s))));
     // Lines on their way pass behind the copy.
     const passing = 1 - smooth(0.62, 0.8, Math.min(1, ...open.map(s => s.k)));
-    if (any && passing > 0) {
+    if (open.length && passing > 0) {
       cx.globalCompositeOperation = 'destination-out';
       rub((box.l + box.r) / 2, (box.t + box.b) / 2, (box.r - box.l) * 0.74, (box.b - box.t) * 0.72, 0.74, 0.96 * passing);
       cx.globalCompositeOperation = 'source-over';
     }
     // The amber point is never replaced: it travels to its place in the picture and back.
-    finds.forEach(s => {
+    (full ? open : finds).forEach(s => {
       // A point under an open caption stays hidden here too.
       if (!s.k && (net || s.hush === Infinity)) return;
       const scene = SCENES[s.id], glow = small ? 12 : 17, size = small ? 1.9 : 2.5;
       if (s.k) scene.after(s, t);
-      const to = s.k ? scene.amber(s, t) : [s.x, s.y, size], u = ease(clamp((s.k - 0.4) / 0.46)), h = ease(s.hold || 0);
+      const to = s.k ? scene.amber(s, t) : [s.x, s.y, size], u = smooth(.34, .9, s.k), h = scene.ball ? 0 : ease(s.hold || 0);
       // Without the mouse the point goes where the scene puts it, or home as the picture closes.
       const X = mix(s.x, to[0], u), Y = mix(s.y, to[1], u), x = mix(X, s.mouse ? s.mouse[0] : X, h), y = mix(Y, s.mouse ? s.mouse[1] : Y, h);
       const ember = ease((s.led && to[4] !== undefined ? to[4] : s.dark) || 0), lit = s.k ? 1 - 0.72 * ember : 1 - 0.6 * night;
@@ -880,9 +1121,14 @@
   let raf = 0, last = 0, drawnAt = 0, onScreen = true, stale = true;
   function tick(t) {
     raf = 0;
-    if (!onScreen || document.hidden) { last = 0; return; }
+    if ((!full && !onScreen) || document.hidden) { last = 0; return; }
     const dt = last ? Math.min(60, t - last) : 0;
     last = t;
+    if (full) {
+      drawCourt(t);
+      raf = requestAnimationFrame(tick);
+      return;
+    }
     step(dt, t);
     hint(t);
     // At rest a line moves by a twentieth of a pixel in this time.
@@ -904,11 +1150,14 @@
   });
   document.addEventListener('keydown', e => {
     pressed = '';
-    if (e.key === 'Escape') { clearTimeout(wait); show(null); }
+    if (e.key === 'Escape') {
+      if (full) { e.preventDefault(); exitCourt(); }
+      else { clearTimeout(wait); show(null); }
+    }
   });
   document.addEventListener('visibilitychange', wake);
   // Coming back from a picture's page finds the hero at rest again.
-  window.addEventListener('pageshow', e => { if (e.persisted) { clearTimeout(wait); show(null); wake(); } });
+  window.addEventListener('pageshow', e => { if (e.persisted) { exitCourt(); clearTimeout(wait); show(null); wake(); } });
 
   function begin() {
     build();
@@ -919,9 +1168,8 @@
     window.addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(build, 150); });
     new IntersectionObserver(entries => { onScreen = entries[entries.length - 1].isIntersecting; wake(); }).observe(intro);
   }
-  // Measure the copy once its entrance has settled. A return visit starts at rest.
-  const settled = still || document.documentElement.classList.contains('hero-seen') ? 60 : Math.max(60, 1500 - performance.now());
-  document.fonts.ready.then(() => setTimeout(begin, settled));
+  // The title and CTA boxes can be measured as soon as their fonts settle.
+  document.fonts.ready.then(() => requestAnimationFrame(begin));
 
   // Dots of land as latitude and longitude in tenths of a degree, evenly spread
   // over the sphere. Written by tools/maps/hero-globe.py from the site's own world map.

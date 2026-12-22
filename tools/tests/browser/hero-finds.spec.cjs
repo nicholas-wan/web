@@ -34,7 +34,7 @@ test('a mouse finds four pictures in the hero, and each closes when it leaves', 
 });
 
 // The fetch at the first hover is the page's own logic, the same in every engine, so WebKit skips this one.
-test('each picture for a mouse is fetched at its first hover, and the plain one opens if it is missing', { tag: '@chromium-only' }, async ({ page }) => {
+test('each enhanced illustration is fetched at its first hover, and the plain one opens if it is missing', { tag: '@chromium-only' }, async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   // A smaller window draws its frames sooner, and a picture opens frame by frame. Nothing here is about size.
   await page.setViewportSize({ width: 1024, height: 768 });
@@ -50,7 +50,7 @@ test('each picture for a mouse is fetched at its first hover, and the plain one 
     await page.mouse.move(512, 60, { steps: 4 });
     await expect(page.locator('.hero-find__caption.is-on')).toHaveCount(0);
   };
-  for (const [i, id] of ['work', 'travel', 'personal', 'projects'].entries()) {
+  for (const [i, id] of ['work', 'travel', 'personal'].entries()) {
     const [x, y] = await point(page, i);
     const find = page.locator('.hero-find').nth(i);
     await page.mouse.move(x, y, { steps: 4 });
@@ -71,18 +71,15 @@ test('each picture for a mouse is fetched at its first hover, and the plain one 
     await page.mouse.move(x + 30, y + 20, { steps: 8 });
     // The mouse is the amber point, so its arrow hides. The plain picture keeps it.
     if (id === 'travel') await expect(find).not.toHaveCSS('cursor', 'none');
-    else if (id !== 'projects') await expect(find).toHaveCSS('cursor', 'none');
-    // The squash game keeps its score in the caption, and gives the line back when the mouse leaves.
-    else await expect(open(page, i).locator('small')).toHaveText(/^(You \d|Game over)/);
+    else await expect(find).toHaveCSS('cursor', 'none');
     await leave();
-    if (id === 'projects') await expect(open(page, i).locator('small')).toHaveText('Court bookings in Telegram');
   }
-  // A picture that has closed opens again, still the one for a mouse. The first has had three others' time to close.
+  // The closed illustration reopens without another download.
   await page.mouse.move(...await point(page, 0), { steps: 4 });
   await expect(open(page, 0)).toHaveClass(/is-on/);
   await expect(page.locator('.hero-find').first()).toHaveCSS('border-radius', '22%');
   await leave();
-  expect(asked).toHaveLength(4);
+  expect(asked).toHaveLength(3);
   expect(errors).toEqual([]);
 });
 
