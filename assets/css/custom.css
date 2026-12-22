@@ -10816,6 +10816,57 @@ body .authored-scene.is-active .czf ellipse{animation:none!important;opacity:.82
 @media (prefers-reduced-motion:reduce) {
   .trip-feature img { transition:none; transform:none!important }
 }
+/* Photo Detective invitation */
+
+#travel-games .invitation{
+  background:
+    radial-gradient(ellipse at 70% 18%,#1a5055 0%,transparent 53%),
+    radial-gradient(ellipse at 12% 33%,#123243aa,transparent 48%),
+    linear-gradient(155deg,#0b1c2c,#0a1927 63%,#091421);
+}
+#travel-games .invitation:before{
+  content:"";position:absolute;inset:0;pointer-events:none;z-index:-2;
+  background:url(/play/contours.svg) center top/cover no-repeat;opacity:.28;
+  mask-image:linear-gradient(#000 0%,#000a 66%,#0001);
+}
+#travel-games .terrain{
+  position:absolute;z-index:-1;pointer-events:none;
+  aspect-ratio:1200/624;width:103%;left:-3%;top:45%;transform:translateY(-45%);
+  background:url(/play/earth.svg) center/contain no-repeat;opacity:.43;
+  mask-image:radial-gradient(ellipse 48% 57% at 53% 45%,#000 12%,#0009 55%,transparent 100%);
+}
+#travel-games .terrain{width:86%;left:8%;top:49%}
+
+#travel-games .primary-game{
+ --rim:#b87215;--glint:#fff9bb;--shadow:#2f1b0b2e;
+ background:linear-gradient(178deg,#ffe686,#ffc343 92%);color:#202717!important;
+ border:1px solid #ffdb70;box-shadow:inset 0 2px var(--glint),0 4px var(--rim),0 8px 14px var(--shadow);
+}
+#travel-games .primary-game{
+  margin-bottom:5px;border-radius:13px;font-size:17px;gap:10px;font-weight:800;
+  transition:transform .14s ease-out,filter .16s,box-shadow .14s ease-out;touch-action:manipulation
+}
+@media(hover:hover){#travel-games .primary-game:hover{filter:brightness(1.065);transform:translateY(-2px);box-shadow:inset 0 2px var(--glint),0 6px var(--rim),0 12px 18px var(--shadow)}}
+#travel-games .primary-game:active{transform:translateY(3px);filter:brightness(.98);box-shadow:inset 0 2px 3px #4e27082e,0 1px var(--rim);transition-duration:45ms}
+@media(max-width:850px){#travel-games .terrain{width:125%;left:-9%;top:44%}}
+@media(max-width:700px){#travel-games .terrain{width:170%;left:-29%;top:42%;opacity:.38}}
+@media(max-width:650px){#travel-games .primary-game{font-size:15px;gap:5px;padding-inline:10px}}
+@media(prefers-reduced-motion:reduce){#travel-games .primary-game{transition:none}#travel-games .primary-game:hover{transform:none}}
+html #main>#travel-games{display:block;width:100%;margin:52px 0!important;padding:0 var(--opening-gutter,3rem);scroll-margin-top:94px;background:white;border:0;text-align:left}
+#travel-games .invitation{position:relative;isolation:isolate;overflow:hidden;padding:42px 5%;color:#fffefa;border-radius:10px}
+#travel-games small{font:800 13px/1 var(--font-display);text-transform:uppercase;color:#ddfff3;letter-spacing:.11em}
+#travel-games h2{font:700 clamp(36px,4.3vw,67px)/1.12 Merriweather,Georgia,serif;letter-spacing:-.056em;text-transform:none;color:inherit;margin:9px 0}
+#travel-games h2 span{color:#b5f0dc;font-style:italic;font-weight:300}
+#travel-games p{font:300 17px/1.45 Merriweather,Georgia,serif;color:inherit;margin:0 0 21px}
+#travel-games a{border:0;display:inline-flex;align-items:center;justify-content:center;min-height:44px;color:#fffefa!important;font:700 17px/1.1 var(--font-display);padding:0 20px;border-radius:50px;letter-spacing:0}
+
+#travel-games a:not(.primary-game):hover{background:#c8f4e6;color:#103437!important}
+#travel-games .art{position:absolute;right:4%;width:39%;max-width:380px;aspect-ratio:1.75;top:50%;transform:translateY(-50%);z-index:-1}
+#travel-games img{position:absolute;width:46%;height:90%;border:7px solid #fffdf5;border-bottom-width:21px;border-radius:2px;object-fit:cover;box-shadow:0 6px 22px #071f2780;left:3%;top:8%;transform:rotate(-15deg);object-position:98% center}
+#travel-games img:nth-child(2){left:27%;top:0;z-index:1;transform:rotate(5deg);object-position:center}
+#travel-games img:nth-child(3){left:52%;transform:rotate(16deg)}
+@media(max-width:865px){#travel-games h2 span{display:block}#travel-games p{font-size:15px}#travel-games .art{width:47%;top:40%}#travel-games .invitation{padding:28px 5%}#travel-games a{font-size:16px;padding:0 16px}}
+@media(max-width:650px){html #main>#travel-games{padding:0 16px;margin:32px 0!important;scroll-margin-top:18px}#travel-games .art{width:40%;right:4.5%;top:34%}#travel-games img{border-width:4px 4px 10px}#travel-games h2{font-size:clamp(32px,9vw,41px)}#travel-games small{font-size:12px}#travel-games a{font-size:15px;padding:0 13px}#travel-games p{font-size:14px}}
 /* Route bundle: travel-navigation:end */
 
 /* Route bundle: journal-cover:start */

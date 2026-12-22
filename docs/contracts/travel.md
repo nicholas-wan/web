@@ -1,5 +1,11 @@
 # Travel page contracts
 
+## Photo Detective · 22 December 2026
+
+- Keep the illustrated journals, then the game invitation, then Browse photos. Play now opens `/play/`. Daily challenge goes straight to `/play/?mode=daily`. Keep the scripts, journal data and opt-in soundtrack off Travel.
+- Show the full photograph and let players zoom before choosing. Nicholas removed detail matching and missing pieces. Keep the year buttons direct, with no arithmetic, hidden patches or default answer. Free Trip clues show the journeys and months only in How long ago? A hint rules out a wrong year and costs up to 100 points once.
+- Where & when and the daily challenge take a pin and a year in either order, 500 points each. Exact years score, as do pins within 75 km for full location credit. Use Singapore dates for the daily draw. Share the ordered photo IDs and derive the choices from the hand. Keep scores in this browser.
+
 - 19 Dec 2026. Use the shared 44px minimum for the touch map controls and trip picker. Keep the zoom stack below Close and the status below the picker when the root font shrinks. Modified clicks on shortcuts leave the current search in place.
 
 ## Travel opening · 15 December 2026
