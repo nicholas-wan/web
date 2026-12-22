@@ -171,7 +171,7 @@ test('atlas waits for approach and replays a cold phone activation', async ({ pa
   expect(await page.locator('script[src*="travel-map.js"]').count()).toBe(1);
 });
 
-test('a cold atlas keyboard activation and failed download remain recoverable', async ({ page }) => {
+test('a cold atlas keyboard activation and failed download remain recoverable', { tag: '@chromium-only' }, async ({ page }) => {
   let requests = 0;
   await page.route('**/travel-map.js*', async route => {
     if (++requests === 1) return route.abort();

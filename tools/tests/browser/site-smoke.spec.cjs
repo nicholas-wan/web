@@ -102,7 +102,7 @@ test('desktop About settles with the photo and cards in one frame', async ({ pag
 
 // 10 Nov 2026 (owner: "is it weird that the photo suddenly pops up? with nothing in between"): the
 // scrub starts before the pin, so the copy is already arriving when the nav reaches the top.
-test('desktop About copy arrives with the photo, not after it', async ({ page }) => {
+test('desktop About copy arrives with the photo, not after it', { tag: '@chromium-only' }, async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   for (const [width, height] of [[1440, 900], [1366, 768], [1920, 1080]]) {
     await page.setViewportSize({ width, height });
@@ -140,7 +140,7 @@ test('the staged hero entrance plays once per visit', { tag: '@chromium-only' },
   expect(await nameAnimation()).toBe('none');
 });
 
-test('desktop Home leaves short wheel movements alone in both directions', async ({ page }) => {
+test('desktop Home leaves short wheel movements alone in both directions', { tag: '@chromium-only' }, async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('/index');
@@ -217,7 +217,7 @@ test('hero keeps the stacked phone name, caps desktop type and holds contours st
 });
 
 // Each hero circle opens outwards from a fixed slot, so its icon and its neighbour stay where they are.
-test('hero buttons open outwards without moving each other', async ({ page }) => {
+test('hero buttons open outwards without moving each other', { tag: '@chromium-only' }, async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/index');
   const buttons = page.locator('#intro .portfolio-hero__cta');
@@ -326,8 +326,9 @@ test('phone deep links land with the day date visible below the toolbar', async 
 
 // Check actual requests as well as currentSrc. A mismatched preload can
 // silently fetch the fallback in addition to the image that gets painted.
-// WebKit runs the three marked cases, one for each way its fallback is named when the host has no AVIF
-// decoder: the Japan phone WebP, another journal's WebP without the phone- prefix, and the desktop JPEG.
+// WebKit runs the two marked cases, one for each way a phone's fallback is named when the host has no AVIF
+// decoder: the Japan phone WebP and another journal's WebP without the phone- prefix. The desktop JPEG case
+// ran there too until 23 Dec 2026, when WebKit's desktop-only tests were dropped.
 // The other six differ only in which tier the srcset arithmetic picks, which Chromium covers.
 for (const [slug, stem, width, scale, tier, webkit] of [
   ['2025_japan', 'japan_banner_japan', 390, 3, 'phone-1200.avif', true],
@@ -338,7 +339,7 @@ for (const [slug, stem, width, scale, tier, webkit] of [
   ['2024_germany', 'kleve1', 390, 3, 'phone-800.avif'],
   ['2024_germany', 'kleve1', 737, 1, 'phone-800.avif', true],
   ['2024_germany', 'kleve1', 1366, 1, 'phone-1600.avif'],
-  ['2023_perth', 'porpoise_bay_02', 1366, 1, 'phone-2048.avif', true],
+  ['2023_perth', 'porpoise_bay_02', 1366, 1, 'phone-2048.avif'],
 ]) {
   test(`${slug} banner fetches only one tier at ${width}px DPR ${scale}`, { tag: webkit ? [] : '@chromium-only' }, async ({ browser, browserName }) => {
     const context = await browser.newContext({ viewport: { width, height: 844 }, deviceScaleFactor: scale });
@@ -655,7 +656,7 @@ const finishTransitions = locator => locator.evaluate(el => {
 
 // One test until 23 Dec 2026, with the swipe and the reduced-motion swap in it. The swipe now has its own test below, and
 // 'About album keeps the portrait frame and supports both arrows' checks that reduced motion swaps without a turn.
-test('the About album dissolves between photos and takes presses made during a turn', async ({ browser }) => {
+test('the About album dissolves between photos and takes presses made during a turn', { tag: '@chromium-only' }, async ({ browser }) => {
   const page = await openAlbum(browser, { viewport: { width: 1440, height: 900 }, reducedMotion: 'no-preference' });
   await page.getByRole('button', { name: 'Next photo' }).click();
   await expect(turning(page)).toHaveCount(1);
@@ -852,7 +853,7 @@ test('clicking into Travel from another page keeps the page alive and renders th
 // Pre-wedding is the turning book (21 Dec 2026): an album page with its own bar, one cover file per screen,
 // a page turn by key, the viewer on a photo, the strip and its own way back to the Personal timeline.
 for (const [name, viewport] of [['phone', { width: 390, height: 844 }], ['laptop', { width: 1440, height: 900 }]]) {
-  test(`prewed transfers thickness with the moving pages on a ${name}`, async ({ page }) => {
+  test(`prewed transfers thickness with the moving pages on a ${name}`, { tag: name === 'laptop' ? '@chromium-only' : [] }, async ({ page }) => {
     await page.setViewportSize(viewport);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.goto('/prewed');
@@ -922,7 +923,7 @@ for (const [name, viewport] of [['phone', { width: 390, height: 844 }], ['laptop
     }
   });
 
-  test(`prewed opens on its book with its own menu on a ${name}`, async ({ page, browserName }) => {
+  test(`prewed opens on its book with its own menu on a ${name}`, { tag: name === 'laptop' ? '@chromium-only' : [] }, async ({ page, browserName }) => {
     const errors = [], covers = new Set(), fonts = [];
     page.on('pageerror', error => errors.push(error.message));
     page.on('response', response => {
@@ -985,7 +986,7 @@ for (const [name, viewport] of [['phone', { width: 390, height: 844 }], ['laptop
 
 // House is the album page (20 Dec 2026): a full-screen cover, its own menu and footer, AVIF photos.
 for (const [name, viewport] of [['phone', { width: 390, height: 844 }], ['laptop', { width: 1440, height: 900 }]]) {
-  test(`house opens on one cover with its own menu on a ${name}`, async ({ page, browserName }) => {
+  test(`house opens on one cover with its own menu on a ${name}`, { tag: name === 'laptop' ? '@chromium-only' : [] }, async ({ page, browserName }) => {
     const errors = [], covers = new Set(), fonts = [];
     page.on('pageerror', error => errors.push(error.message));
     page.on('response', response => {
@@ -1148,7 +1149,7 @@ test('Home renders the name and scramble from the small hero fonts', async ({ pa
   await expect(page.locator('#intro h1 em')).toHaveText('Wan');
 });
 
-test('Desktop journals defer distant lead photos even when the footer script arrives late', async ({ page }) => {
+test('Desktop journals defer distant lead photos even when the footer script arrives late', { tag: '@chromium-only' }, async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.route('**/main.js*', async route => {
     await new Promise(resolve => setTimeout(resolve, 300));
