@@ -1823,4 +1823,6 @@ Write-Utf8 (Join-Path $out "sitemap.xml") (Read-SourceText (Join-Path $root "sit
 # Chromium requests /favicon.ico on every page regardless of the declared PNG icon.
 Copy-Item -LiteralPath (Join-Path $root "favicon.ico") -Destination (Join-Path $out "favicon.ico")
 
-Write-Output "Built $($pages.Count) pages into $out"
+# The game catalog reads the published journals, index and image variants.
+& (Join-Path $PSScriptRoot 'photo-detective.ps1') -Root $root -Destination $out
+Write-Output "Built $($pages.Count) pages and Photo Detective into $out"

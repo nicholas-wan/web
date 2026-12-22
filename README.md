@@ -140,6 +140,14 @@ python -I .\tools\images\pick-lead-photos.py   # after adding or removing journa
 4. Tiles are fixed `object-fit: cover` boxes, so a crop moves the framing, not the grid. Check desktop and phone; prefer `--focus-x`/`--focus-y` for framing.
 5. Re-grab video posters from the tile's own MP4 at their existing size.
 
+### Photo Detective · 22 December 2026
+
+[Play Photo Detective](https://nicholaswan.me/play/) from the [Travel invitation](https://nicholaswan.me/travel#travel-games). The game offers four five-round modes and a shared daily challenge. The earlier detail matching and missing pieces covered part of the photograph and added a calculation. How long ago? now shows the full photograph, three actual years and optional free Trip clues. The map modes keep destinations hidden until the reveal.
+
+- The Windows build needs Python 3.9+ on PATH as `python.exe`. Only the standard library is used. After the journal pages, search index and images are built, `tools/site/photo-detective.ps1` calls `tools/photo-detective/catalog.py`. It creates the compact draw table and a versioned JSON file per journal. A new journal enters the game automatically. Check ambiguous stops and transit against `tools/photo-detective/destinations.json`. Keep the IDs in `pool.json` stable for existing links.
+- The standalone page under `/play/` uses the fonts and map projection from Travel. Edit `assets/photo-detective/` for game changes. The review harness stays outside the site. [Airport Lounge](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100806) by Kevin MacLeod (incompetech.com) is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The track was re-encoded as a 112 kbps stereo MP3. Keep the credit, licence link and change notice in Sound & music. Audio is opt-in.
+- Run `powershell.exe -NoProfile -File tools/site.ps1 test`. The clean check verifies the game links, assets, script version and journal files. The initial build found 804 playable photos, 759 dated and 754 with both date and location. The two checks in `tools/tests/browser/photo-detective.spec.cjs` cover the Travel link, a repeatable daily hand, pin and year controls, audio opt-in, zoom, clues, scoring flow and sharing. To check manually at 320 px, open `/play/?mode=age`, enlarge the photo, pick a year from Trip clues and change it before locking in. On `/play/?mode=daily`, check that the guess waits for both a pin and a year.
+
 ### Photo search
 
 - The build generates `assets/data/photo-index.json` from the journals plus:

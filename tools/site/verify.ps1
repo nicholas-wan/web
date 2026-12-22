@@ -1780,4 +1780,19 @@ if ($galleryJs -notmatch 'journal-gallery-controls' -or $galleryJs -notmatch 'Pr
 # Viewing-size preparation must stay bounded and respect stale request guards.
 if ($galleryJs -notmatch 'image.decode\(\)' -or $galleryJs -notmatch 'fittedImages.length > 5' -or $galleryJs -notmatch '2 \* navigationDirection' -or $galleryJs -notmatch "prepareFitted\(source, 'high'\)" -or $galleryJs -notmatch 'request === imageRequest && currentSource === source && zoomLevel === 1' -or $galleryJs -notmatch '(?s)var close = function.*?clearFittedImages\(\)') { throw "Lightbox preparation must decode nearby viewing-size images in a bounded cache and protect zoom, navigation and close from stale loads." }
 
-Write-Output "Verified $($pages.Count) generated pages, landmarks, headings, assets, and portfolio content."
+# Photo Detective is a standalone game at /play/ with its own controls and audio.
+$playIndex = Read-SourceText (Join-Path $dist 'play\index.html')
+$gameJs = Read-SourceText (Join-Path $dist 'play\detective.js')
+if (-not $travel.Contains('href="play/"') -or -not $travel.Contains('href="play/?mode=daily"')) { throw 'Travel must link to Photo Detective and its daily challenge.' }
+if (-not $playIndex.Contains('/play/detective.js?v=' + (Get-ContentVersion $gameJs))) { throw 'Photo Detective script version is stale.' }
+if ($gameJs -match 'gameReview|localhost|/coverage|/review\?' -or $playIndex -match '\{\{[A-Z_]+\}\}') { throw 'Game contains a local preview reference or unfilled placeholder.' }
+Assert-FileSizeBudget 'play\detective.js' 80
+foreach ($media in 'earth.svg','contours.svg','airport-lounge.mp3') {
+    if (-not [IO.File]::Exists((Join-Path $dist "play\$media"))) { throw "Missing game asset $media" }
+}
+$gameData = [regex]::Match($playIndex, '<script type="application/json" id="photo-deck">(.+?)</script>').Groups[1].Value | ConvertFrom-Json
+if (-not $gameData -or $gameData.counts.both -lt 5) { throw 'Photo Detective has no playable deck.' }
+foreach ($journalPack in $gameData.files.PSObject.Properties.Value) {
+    if (-not [IO.File]::Exists((Join-Path $dist $journalPack.TrimStart('/')))) { throw "Photo Detective missing $journalPack" }
+}
+Write-Output "Verified $($pages.Count) generated pages, Photo Detective, landmarks, headings, assets, and portfolio content."
