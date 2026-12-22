@@ -586,7 +586,7 @@ $prewed = Read-PageMarkup 'prewed.html'
 # Byte-copied runtime assets must match their sources, or dist predates the
 # working tree and every self-consistent hash check below would tell us nothing.
 foreach ($copiedAsset in @('assets/css/icons.css', 'assets/css/main.css', 'assets/css/noscript.css',
-        'assets/js/game.js', 'assets/js/listing-effects.js', 'assets/js/journal-progress.js',
+        'assets/js/game.js', 'assets/js/hero-finds.js', 'assets/js/listing-effects.js', 'assets/js/journal-progress.js',
         'assets/js/gallery.js', 'assets/js/gallery-viewer.js', 'assets/js/travel-nav.js', 'assets/js/travel-map.js',
         'assets/js/personal-timeline.js', 'assets/icons/phosphor.svg', 'assets/js/scramble-reveal.js',
         'assets/js/travel-discovery.js', 'assets/js/photo-search.js',
@@ -644,7 +644,8 @@ $listingEffectsJs = Get-Content -LiteralPath (Join-Path $dist 'assets\js\listing
 $journalProgressJs = Get-Content -LiteralPath (Join-Path $dist 'assets\js\journal-progress.js') -Raw -Encoding UTF8
 $scrambleRevealJs = Get-Content -LiteralPath (Join-Path $dist 'assets\js\scramble-reveal.js') -Raw -Encoding UTF8
 Assert-FileSizeBudget 'assets\css\custom.css' 56
-Assert-FileSizeBudget 'assets\css\home.css' 26
+# 26 -> 28: the hidden pictures' links and captions (22 Dec 2026).
+Assert-FileSizeBudget 'assets\css\home.css' 28
 # 40 -> 42: phone-overlay legibility pass (Jul 2026) added overlay-scoped type sizes.
 # 42 -> 46: two-pass mobile teaser route/tap preview (Jul 2026).
 # 46 -> 48: ellipse-matched mobile route tracer (Jul 2026).
@@ -943,6 +944,16 @@ Assert-FileSizeBudget 'assets\js\main.js' 18
 # 14 -> 20: the hunt lens (11 Nov 2026) adds the lens mesh, hunts and touch drift.
 # 20 -> 25: sonar (11 Nov 2026) adds hidden threats that stay found, the lens lean and the find waves.
 Assert-FileSizeBudget 'assets\js\canvas-background.js' 25
+# The hidden pictures load after the page (22 Dec 2026), outside the 80 KB ceiling. 12 KB of it is the globe's land.
+Assert-FileSizeBudget 'assets\js\hero-finds.js' 56
+$heroFindsJs = Get-Content -LiteralPath (Join-Path $dist 'assets\js\hero-finds.js') -Raw -Encoding UTF8
+if (-not $homeHtml.Contains('data-finds="' + (Get-DistAssetRef 'assets/js/hero-finds.js') + '"') -or $canvasJs -notmatch "getAttribute\('data-finds'\)") { throw 'Home must fetch hero-finds.js after load from the canvas script''s data-finds.' }
+foreach ($find in [regex]::Matches($heroFindsJs, "sub: '[^']+', href: '([a-z]+)(?:#([a-z-]+))?'")) {
+    $findPage = Join-Path $dist ($find.Groups[1].Value + '.html')
+    if (-not (Test-Path -LiteralPath $findPage)) { throw "A hidden picture on Home links to a missing page: $($find.Value)" }
+    if ($find.Groups[2].Success -and (Get-Content -LiteralPath $findPage -Raw -Encoding UTF8) -notmatch ('id="' + $find.Groups[2].Value + '"')) { throw "A hidden picture on Home links to a missing section: $($find.Value)" }
+}
+if ([regex]::Matches($heroFindsJs, "sub: '[^']+', href: '").Count -ne 4) { throw 'Home must keep its four hidden pictures.' }
 Assert-FileSizeBudget 'assets\js\game.js' 15
 Assert-FileSizeBudget 'assets\js\listing-effects.js' 8
 Assert-FileSizeBudget 'assets\js\journal-progress.js' 4

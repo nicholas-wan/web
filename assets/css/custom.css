@@ -11508,10 +11508,12 @@ html.place-card-open { overflow: hidden; overscroll-behavior: none; }
 /* Home masthead */
 @font-face { font-family: Display; font-display: swap; src: url(../fonts/archivo-home.woff2); font-weight: 100 900 }
 @font-face { font-family: Book; font-display: swap; src: url(../fonts/merriweather-wan.woff2) }
-body.page-home #intro { overflow: hidden; isolation: isolate; background: radial-gradient(ellipse at 80% 40%,#13695e38,transparent 70%); }
+body.page-home #intro { overflow: hidden; isolation: isolate; background: none; }
+/* The page's own colour is on the canvas behind the hero, so the network draws over it. */
+body.page-home canvas#nokey { display: block; background: linear-gradient(transparent 76%,#030708 97%),radial-gradient(ellipse 75% 62% at 86% 70%,#08263f80,transparent 85%),radial-gradient(ellipse 90% 90% at 0% 35%,#07474c54,transparent 75%),#020912; }
 body.page-home #intro h1 { font: 580 clamp(76px, 7vw, 112px)/.88 Display,Arial,sans-serif; text-transform: none; letter-spacing: -.07em; }
 body.page-home #intro h1 em { font: normal .86em Book,serif; letter-spacing: -.08em; color: #9df4de; margin-left: .06em; }
-#intro .hero-contour { position: absolute; pointer-events: none; top: 50%; transform: translateY(-50%); z-index: -1; width: 105vw; right: -2.5vw; stroke: #4bd7c0; stroke-width: 1.85px; }
+#intro .hero-contour { position: absolute; pointer-events: none; top: 50%; transform: translateY(-50%); z-index: -1; width: 105vw; right: -2.5vw; stroke: #5cdccc; stroke-width: 1.85px; }
 #intro .hero-contour path { opacity: .21; }
 @media (max-width:980px) {
   body.page-home #intro h1 { font-size: 13vw; line-height: 1.1; }
@@ -11530,6 +11532,30 @@ body.page-home #intro h1 em { font: normal .86em Book,serif; letter-spacing: -.0
 #intro .hero-contour { mask-image: radial-gradient(ellipse 50% 50%,transparent 44%,#000 69%) }
 @media (max-width:980px) {
   #intro .hero-contour { mask-image: radial-gradient(ellipse 50% 55%,transparent 39%,#000 61%) }
+}
+/* Hidden pictures (hero-finds.js): the same lines on a canvas, which takes over from the paths. */
+#intro .hero-field { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; opacity: 0; transition: opacity .5s; }
+#intro.has-finds .hero-field { opacity: 1; }
+#intro.has-finds .hero-contour { visibility: hidden; opacity: 0; transition: opacity .5s, visibility 0s .5s; }
+#intro .hero-find { position: absolute; z-index: 3; border: 0; border-radius: 50%; transform: translate(-50%,-50%); outline-offset: 4px; touch-action: pan-y; -webkit-tap-highlight-color: transparent; }
+#intro .hero-find__caption { position: absolute; z-index: 4; border: 0; font: 600 16px/1.25 Display,Arial,sans-serif; letter-spacing: 0; text-transform: none; white-space: nowrap; color: #eefbf7 !important; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .35s, visibility 0s .35s; }
+#intro .hero-find__caption.is-on { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity .45s; }
+#intro .hero-find__caption::before { content: ''; position: absolute; inset: -14px -12px -8px; }
+#intro .hero-find__caption b { display: block; font-weight: 600; color: inherit; }
+#intro .hero-find__caption small { display: block; margin-top: 3px; font: 500 13px/1.3 Display,Arial,sans-serif; color: #9cc9bf; }
+#intro .hero-find__caption svg { width: 11px; height: 11px; margin-left: 6px; vertical-align: -.5px; fill: none; stroke: #83d9c7; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s; }
+@media (hover:hover) {
+  #intro .hero-find__caption:hover b { color: #a8f3e2; }
+  #intro .hero-find__caption:hover small { color: #b9ddd5; }
+  #intro .hero-find__caption:hover svg { transform: translateX(3px); }
+}
+@media (max-width:360px) {
+  #intro .hero-find__caption { font-size: 15px; }
+  #intro .hero-find__caption small { font-size: 12px; }
+}
+@media (min-width:981px) {
+  #intro .hero-find__caption { font-size: 18px; }
+  #intro .hero-find__caption small { font-size: 14.5px; }
 }
 #intro .portfolio-hero__scramble-support { margin-top: 14px; color: #83d9c7 }
 .portfolio-hero__caption { display: none }

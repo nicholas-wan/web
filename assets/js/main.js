@@ -451,24 +451,33 @@ const isPlainClick = event => event.button === 0 && !event.ctrlKey && !event.met
   }
   drawContours();
   phone.addEventListener('change', drawContours);
+  // The pictures hidden in the field come after the page has loaded. Until
+  // then, and if they never arrive, these paths are the field.
+  var finds = document.currentScript && document.currentScript.getAttribute('data-finds');
+  if (finds) {
+    window.addEventListener('load', function () {
+      var script = document.createElement('script');
+      script.src = finds;
+      document.body.appendChild(script);
+    });
+  }
 })();
 
 /* Hunt lens with sonar (11 Nov 2026, owner: "port A5", lab/index-motion A5),
    built on the owner-approved canvas: the drifting network and its signal hop
    stay. A faint lens (the pointer; a slow drift on touch, a tap aims it)
-   reveals a hidden mesh. A few threats hide in it, seen only as dim amber
-   points in the lens; near one the lens leans onto it, and a rest finds it:
-   it warms, a signal walks two links to it, a teal ring closes, and it stays
-   amber for the visit. Each find (and the lens's first arrival) sends one
-   faint wave across the hero that shows the mesh in a band and blinks unfound
-   threats. No labels; nothing drawn over the hero text; hidden under reduced
-   motion and paused off screen. */
+   reveals a hidden mesh. Four amber points wait in it, one for each hidden
+   picture (hero-finds.js, 22 Dec 2026, plants them through window.heroNet and
+   draws the contour lines on its own canvas above this one). A find warms, a
+   signal walks two links to it, and one faint wave crosses the hero. Nothing
+   is drawn over the hero text or an open picture. Paused off screen; under
+   reduced motion the canvas only holds the page's background. */
 (function () {
   'use strict';
 
   var canvas = document.getElementById('nokey');
   if (!canvas) { return; }
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { canvas.hidden = true; return; }
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { return; }
 
   var ctx = canvas.getContext('2d');
   var compactCanvas = window.matchMedia('(max-width: 736px)').matches;
@@ -476,16 +485,15 @@ const isPlainClick = event => event.button === 0 && !event.ctrlKey && !event.met
   var W = 0, H = 0, HB = 0, DPR = 1, PI2 = Math.PI * 2;
   var R = 2, LINK = compactCanvas ? 145 : 210, ball_limit = compactCanvas ? 9 : 14;
   var LR = 104, DLINK = compactCanvas ? 70 : 82, MAG = 0.3;
-  var TEAL = '0,224,224', AMBER = '255,178,72';
+  var TEAL = '0,224,224', AMBER = '255,178,72', dim = 1;
   var balls = [], dust = [];
   var lens = { x: 0, y: 0, k: 0, on: 0, v: 0 };
   var ptr = { x: 0, y: 0, on: false }, tap = null;
 
-  // Threats: a few at first; once all are found, one more surfaces now and then, up to CAP.
-  var THREATS = compactCanvas ? 4 : 6, CAP = compactCanvas ? 5 : 8, RESURFACE = compactCanvas ? 30000 : 24000;
-  var threats = [], seeded = false, nextFind = 0, quietSince = 0;
+  // The waiting points, each { key, found, seen, hint, mute, born }; pictures are the open and closing ones.
+  var threats = [], pictures = [], quiet = false, seeded = false, nextFind = 0;
   // The ambient chain and a hunt run side by side; a hunt ends the chain at its next node.
-  var HOP = 900, HOPS = 4, GAP = 1800, HUNT_HOP = 560, WARM = 650;
+  var HOP = 900, HOPS = 4, GAP = 1800, HUNT_HOP = 260, WARM = 240;
   var signal = null, hunt = null, nextAt = 0, last = 0;
   // Waves burst out and ease off, crossing the hero in DUR ms; at most one per 4s.
   var pings = [], firstPing = false, lastPing = 0, BAND = compactCanvas ? 46 : 64, DUR = compactCanvas ? 1500 : 1800;
@@ -545,7 +553,7 @@ const isPlainClick = event => event.button === 0 && !event.ctrlKey && !event.met
   }
 
   function initCanvas() {
-    var r = canvas.getBoundingClientRect(), oldW = W, oldH = H;
+    var r = canvas.getBoundingClientRect();
     DPR = Math.min(window.devicePixelRatio || 1, 2);
     LR = compactCanvas ? 104 : Math.max(110, Math.min(150, Math.min(r.width, r.height) * 0.17));
     W = Math.round(r.width) || document.documentElement.clientWidth; H = Math.round(r.height) || document.documentElement.clientHeight;
@@ -553,13 +561,9 @@ const isPlainClick = event => event.button === 0 && !event.ctrlKey && !event.met
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     measureText();
     seedDust();
-    // Threats survive a resize, scaled, and moved if now too close to the text.
-    if (hunt) { hunt = null; nextFind = 0; }
-    threats.forEach(function (d) {
-      d.x *= W / (oldW || W); d.y *= H / (oldH || H); d.ht = 0; d.hv = 0;
-      if (!fits(d.x, d.y)) { var p = findSpot(d); if (p) { d.x = p[0]; d.y = p[1]; } }
-      dust.push(d);
-    });
+    // hero-finds.js plants the points again where the new layout wants them.
+    hunt = null;
+    threats.forEach(function (d) { dust.push(d); });
   }
 
   // The lens's drift with no pointer: an orbit around the text where the sides
@@ -575,29 +579,16 @@ const isPlainClick = event => event.button === 0 && !event.ctrlKey && !event.met
     return [W / 2 + (W / 2 - LR - 16) * Math.sin(a * 1.6), (lo + hi) / 2 + Math.max(0, (hi - lo) / 2) * Math.sin(a * 2.4 + 1)];
   }
 
-  // A threat sits where the lens can open fully on it: clear of text, edges and bar.
-  function fits(x, y) {
-    var m = compactCanvas ? 30 : 56;
-    if (about && x > about.left && x < about.right && y > about.top && y < about.bottom) return false;
-    return boxDist(x, y) > LR * 0.85 && x > m && x < W - m && y > m && y < Math.min(H, HB || H) - Math.max(m, LR * 0.45);
-  }
-  // A free spot well apart from the others; half of them (all on touch) on the drift.
-  function findSpot(self) {
-    var gap = compactCanvas ? 92 : Math.max(200, Math.min(W, H) * 0.27), onPath = !hover || Math.random() < 0.5;
-    for (var tries = 0; tries < 400; tries++) {
-      var x, y, p;
-      if (onPath) { p = patrolAt(rand(0, PI2 * 5)); x = p[0] + rand(-0.3, 0.3) * LR; y = p[1] + rand(-0.3, 0.3) * LR; }
-      else { x = rand(0, W); y = rand(0, H); }
-      if (!fits(x, y)) { continue; }
-      if (threats.every(function (o) { return o === self || Math.hypot(o.x - x, o.y - y) > gap * (tries > 300 ? 0.6 : 1); })) { return [x, y]; }
-    }
-    return null;
-  }
-  function addThreat() {
-    var p = findSpot(null);
-    if (!p) { return; }
-    var d = { x: p[0], y: p[1], hv: 0, ht: 0, threat: { found: 0, seen: 0, hint: 0, ph: rand(0, 6000) } };
-    threats.push(d); dust.push(d); // threats hold still, so finds never drift together
+  function plant(list) {
+    var now = performance.now();
+    dust = dust.filter(function (d) { return !d.threat; });
+    hunt = null;
+    pictures = list;
+    threats = list.map(function (s) {
+      return { x: s.x, y: s.y, px: s.x, py: s.y, hv: 0, ht: 0, threat: { key: s.id, found: s.found ? 1 : 0, seen: 0, hint: 0, ph: rand(0, 6000), born: seeded ? now - 1000 : now } };
+    });
+    dust = dust.concat(threats);
+    seeded = true;
   }
   function nearestHidden(p) {
     var best = null, bd = 1e9;
@@ -665,26 +656,14 @@ const isPlainClick = event => event.button === 0 && !event.ctrlKey && !event.met
     hunt = { s: s, path: path, start: t, hop: -1, trail: [], done: 0 };
     if (signal) { signal.hops = HOPS; }
   }
-  // A hunt starts once the lens has rested 300ms on a hidden threat.
+  // A hunt starts once the lens has rested on a waiting point.
   function lookForThreats(t, f) {
-    if (!seeded && t > 1500) {
-      seeded = true;
-      for (var i = 0; i < THREATS; i++) { addThreat(); }
-      nextFind = 2600;
-    }
     var near = nearestHidden(lens), best = near && near.dd < LR * 0.6 ? near.d : null;
     threats.forEach(function (d) { if (d !== best) { d.threat.seen = 0; } });
     if (!best || hunt || t < nextFind || lens.k < 0.6 || lens.v > (ptr.on ? 6 : 3)) { if (best) { best.threat.seen = 0; } return; }
     best.threat.seen += f * 16.67;
-    if (best.threat.seen > 300) { startHunt(best, t); }
+    if (best.threat.seen > (ptr.on ? 60 : 700)) { startHunt(best, t); }
   }
-  function resurface(t) {
-    if (!seeded || hunt || threats.length >= CAP) { return; }
-    if (threats.some(function (d) { return !d.threat.found; })) { quietSince = 0; return; }
-    if (!quietSince) { quietSince = t; return; }
-    if (t - quietSince > RESURFACE) { addThreat(); quietSince = 0; }
-  }
-
   // Sonar: a wave from a find, or from the lens as it first appears.
   function radius(p, t) { var u = Math.min(1, (t - p.t) / DUR); return u < 0 ? -1 : (p.far + BAND) * (1 - Math.pow(1 - u, 2.6)); }
   function ping(x, y, t) {
@@ -714,6 +693,11 @@ const isPlainClick = event => event.button === 0 && !event.ctrlKey && !event.met
       if (off < BAND) { w = Math.max(w, 0.78 * smooth(BAND, 0, off) * (1 - 0.55 * smooth(0, p.far, r))); }
     });
     return w;
+  }
+  // A waiting point is always just visible, and brightens for a moment now and then.
+  function waiting(d, t) {
+    if (!d.threat || d.threat.found) { return 0; }
+    return (0.8 + 0.2 * Math.pow(Math.max(0, Math.sin(t / 900 + d.threat.ph)), 6)) * smooth(0, 900, t - d.threat.born);
   }
   function hintAt(d, t) { return d.threat && !d.threat.found && d.threat.hint ? 1 - smooth(500, 3200, t - d.threat.hint) : 0; }
 
@@ -784,6 +768,9 @@ const isPlainClick = event => event.button === 0 && !event.ctrlKey && !event.met
     ctx.clearRect(0, 0, W, H);
     ctx.lineWidth = 0.8;
     clipText();
+    // The network steps back while a picture is open.
+    dim += ((quiet ? 0.16 : 1) - dim) * 0.07;
+    ctx.globalAlpha = dim;
 
     // The lens: a barely-there pool of light with a faint rim.
     if (lens.k > 0.01) {
@@ -800,7 +787,7 @@ const isPlainClick = event => event.button === 0 && !event.ctrlKey && !event.met
     for (var i = 0; i < dust.length; i++) {
       var d = dust[i];
       d.hv += (d.ht - d.hv) * 0.1;
-      d.w = Math.max(fall(d.x, d.y), d.hv * 0.8, pings.length ? waveAt(d.x, d.y, t) : 0, 0.9 * hintAt(d, t));
+      d.w = Math.max(fall(d.x, d.y), d.hv * 0.8, pings.length ? waveAt(d.x, d.y, t) : 0, 0.9 * hintAt(d, t), waiting(d, t));
       if (d.w > 0.01 || d.threat) { place(d); }
       if (d.w > 0.01) { shown.push(d); }
     }
@@ -816,22 +803,26 @@ const isPlainClick = event => event.button === 0 && !event.ctrlKey && !event.met
       }
     }
     shown.forEach(function (d) {
+      // Waiting points stay points, not specks, while another picture is open.
+      ctx.globalAlpha = d.threat ? Math.max(dim, 0.42) : dim;
       if (d.glow > 0.02) { glow(d.px, d.py, 10, TEAL, 0.4 * d.glow); d.glow *= 0.94; }
+      if (d.threat && d.threat.mute) { return; }
       if (!d.threat) { dot(d.px, d.py, 1.2, 'rgba(170,215,215,' + (0.7 * d.w).toFixed(3) + ')'); return; }
       if (d.threat.found) { return; } // drawn with the finds, above the network
       if (hunt && d === hunt.s) {
         var warm = smooth(0, WARM, t - hunt.start), steady = Math.max(d.w, warm);
         glow(d.px, d.py, 12, AMBER, (0.12 + 0.18 * warm) * steady);
-        dot(d.px, d.py, 1.6 + 0.3 * warm, 'rgba(' + AMBER + ',' + ((0.7 + 0.18 * warm) * steady).toFixed(3) + ')');
+        dot(d.px, d.py, 1.6 + 0.3 * warm, 'rgba(' + AMBER + ',' + ((0.85 + 0.15 * warm) * steady).toFixed(3) + ')');
         return;
       }
-      // Hidden: a dim amber point, through the lens or for a moment after a wave.
+      // Waiting: a small amber point, brighter for a moment after a wave.
       var hk = hintAt(d, t), age = t - d.threat.hint;
       if (hk > 0 && age < 900) { var o = ease(age / 900); ring(d.px, d.py, 4 + 12 * o, 'rgba(' + AMBER + ',' + (0.35 * (1 - o)).toFixed(3) + ')'); }
-      glow(d.px, d.py, 9, AMBER, 0.12 * d.w + 0.1 * hk);
-      dot(d.px, d.py, 1.6, 'rgba(' + AMBER + ',' + (0.7 * d.w).toFixed(3) + ')');
+      glow(d.px, d.py, compactCanvas ? 12 : 17, AMBER, (compactCanvas ? 0.2 : 0.26) * d.w + 0.12 * hk);
+      dot(d.px, d.py, compactCanvas ? 1.9 : 2.5, 'rgba(' + AMBER + ',' + (0.95 * d.w).toFixed(3) + ')');
     });
 
+    ctx.globalAlpha = dim;
     // The network, as before but kept off the text; the lens lifts what it covers by about 15%.
     for (i = 0; i < balls.length; i++) { place(balls[i]); balls[i].lw = fall(balls[i].x, balls[i].y); }
     for (i = 0; i < balls.length; i++) {
@@ -845,13 +836,26 @@ const isPlainClick = event => event.button === 0 && !event.ctrlKey && !event.met
     }
     balls.forEach(function (b) {
       if (b.glow > 0.02) { glow(b.px, b.py, 14, TEAL, 0.5 * b.glow); b.glow *= 0.94; }
-      dot(b.px, b.py, R, 'rgba(' + TEAL + ',' + Math.min(1, Math.max(b.alpha + 0.15 * b.lw, b.glow)).toFixed(3) + ')');
+      // Drifting dots give way to a waiting point.
+      var near = threats.reduce(function (m, d) { return Math.min(m, Math.hypot(d.px - b.px, d.py - b.py)); }, 999);
+      var calm = near > 110 ? 1 : 0.3 + 0.7 * near / 110;
+      dot(b.px, b.py, R, 'rgba(' + TEAL + ',' + (calm * Math.min(1, Math.max(b.alpha + 0.15 * b.lw, b.glow))).toFixed(3) + ')');
     });
 
-    threats.forEach(function (d) { if (d.threat.found) { drawFind(d, t); } });
+    threats.forEach(function (d) { if (d.threat.found && !d.threat.mute) { drawFind(d, t); } });
     if (signal && signal.trail.length) { drawTrail(signal.trail); }
     if (hunt && hunt.trail.length) { drawTrail(hunt.trail); }
     ctx.restore();
+
+    // The network thins out behind About me, and none of it drifts through a picture.
+    if (about) {
+      ctx.save();
+      ctx.translate((about.left + about.right) / 2, (about.top + about.bottom) / 2);
+      ctx.scale((about.right - about.left) / 2 + 26, (about.bottom - about.top) / 2 + 16);
+      erase(0, 0, 0.6, 1, 1);
+      ctx.restore();
+    }
+    pictures.forEach(function (s) { if (s.k) { erase(s.x, s.y, s.r * 0.95, s.r * 1.25, Math.min(1, s.k * 2.2)); } });
 
     // Last, a soft edge around the clipped-out text: 8px rings, each erasing
     // what the rings outside it would have stacked up to. No network line ends
@@ -860,11 +864,18 @@ const isPlainClick = event => event.button === 0 && !event.ctrlKey && !event.met
       ctx.save();
       ctx.globalCompositeOperation = 'destination-out';
       for (var e = compactCanvas ? 40 : 64, n = 1; e > 0; e -= 8, n++) {
-        ctx.fillStyle = 'rgba(0,0,0,' + (1 - Math.pow(0.76, n)).toFixed(3) + ')';
+        ctx.fillStyle = 'rgba(0,0,0,' + (1 - Math.pow(compactCanvas ? 0.55 : 0.7, n)).toFixed(3) + ')';
         ctx.beginPath(); textRect(e); textRect(e - 8); ctx.fill('evenodd');
       }
       ctx.restore();
     }
+  }
+  function erase(x, y, r0, r1, a) {
+    var g = ctx.createRadialGradient(x, y, r0, x, y, r1);
+    g.addColorStop(0, 'rgba(0,0,0,' + a + ')'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.globalCompositeOperation = 'destination-out';
+    dot(x, y, r1, g);
+    ctx.globalCompositeOperation = 'source-over';
   }
   function textRect(e) {
     if (ctx.roundRect) { ctx.roundRect(box.x - e, box.y - e, box.w + 2 * e, box.h + 2 * e, 24 + e); } else { ctx.rect(box.x - e, box.y - e, box.w + 2 * e, box.h + 2 * e); }
@@ -894,7 +905,6 @@ const isPlainClick = event => event.button === 0 && !event.ctrlKey && !event.met
     stepLens(t, f);
     balls.forEach(place);
     lookForThreats(t, f);
-    resurface(t);
     stepPings(t);
     stepSignal(t);
     render(t);
@@ -908,6 +918,22 @@ const isPlainClick = event => event.button === 0 && !event.ctrlKey && !event.met
     canvasRunning = false;
     if (rafId !== null) { window.cancelAnimationFrame(rafId); rafId = null; }
   }
+
+  function pointFor(id) { return threats.filter(function (d) { return d.threat.key === id; })[0]; }
+  // For hero-finds.js, on the same page.
+  window.heroNet = {
+    plant: plant,
+    at: pointFor,
+    waves: function (t) { return pings.map(function (p) { return [p.x, p.y, radius(p, t), p.far]; }); },
+    ping: function (x, y) { lastPing = 0; ping(x, y, performance.now()); },
+    quiet: function (on) { quiet = on; },
+    find: function (id, x, y) {
+      var d = pointFor(id);
+      if (!d) { return; }
+      if (!hover) { tap = { x: x, y: y, t: performance.now() }; }
+      if (!d.threat.found && !(hunt && hunt.s === d)) { startHunt(d, performance.now()); }
+    }
+  };
 
   initCanvas();
   for (var n = 0; n < (compactCanvas ? 11 : 20); n++) { var b0 = spawn(); b0.x = rand(0, W); b0.y = rand(0, H); balls.push(b0); }
