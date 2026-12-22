@@ -7,11 +7,22 @@ async function settled(page, stems) {
   await expect(page.locator(openPage)).toHaveAttribute('data-stems', stems);
   await expect(page.locator('#stage > .turning, .inside img')).toHaveCount(0);
 }
+// Jump the turn, swing or lean that is under way to its end, as the thickness test in site-smoke.spec.cjs
+// does. Each of them ends on the finish event of one of its own animations, so finish() runs the same
+// ending a full run would, without the 0.5 to 0.9 s of watching (23 Dec 2026). It leaves a page under a
+// hand alone: a drag holds its animations paused and a loop seeks them.
+const land = page => page.evaluate(() => new Promise(done => {
+  for (const a of document.querySelector('.table').getAnimations({ subtree: true }))
+    if (a.constructor === Animation && a.playState === 'running' && Number.isFinite(a.effect.getComputedTiming().endTime)) a.finish();
+  requestAnimationFrame(() => done());
+}));
 
 for (const [width, height] of [[390, 844], [1440, 900]]) {
   test('the cover opens and closes at either end at ' + width, async ({ page }) => {
     await page.setViewportSize({ width, height });
-    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    // The laptop turns every page with motion. The phone reads with less motion until the replay, which is
+    // the part that needs the animation: the same walk without the waits (23 Dec 2026).
+    await page.emulateMedia({ reducedMotion: width === 390 ? 'reduce' : 'no-preference' });
     await page.goto('/prewed');
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
@@ -20,15 +31,20 @@ for (const [width, height] of [[390, 844], [1440, 900]]) {
       for (let i = 0; i < 8; i++)
         window.dispatchEvent(new WheelEvent('wheel', { deltaY: 48, cancelable: true }));
     });
+    await land(page);
     await settled(page, width === 390 ? '0012 0023' : '0012');
     await page.locator('.turn.prev').click();
+    await land(page);
     await expect(page.locator('#book')).toHaveClass(/shut/);
     await expect(page.locator('#strip')).toBeHidden();
     await page.locator(width === 390 ? '#begin' : '#browse').click();
+    await land(page);
     await page.locator('#strip button').last().click();
+    await land(page);
     const last = width === 390 ? '0201 0194' : '0194';
     await settled(page, last);
     await page.locator('.turn.next').click();
+    await land(page);
     await expect(page.locator('#onward')).toBeVisible();
     await expect(page.locator('.back-cover')).toBeVisible();
     await expect(page.locator('.jacket')).toBeHidden();
@@ -36,11 +52,14 @@ for (const [width, height] of [[390, 844], [1440, 900]]) {
     await expect(page.locator('.way-back a').first()).toBeHidden();
     await expect(page.locator('.keepsake')).toBeVisible();
     await page.locator(width === 390 ? '.turn.prev' : '#last-page').click();
+    await land(page);
     await settled(page, last);
     await page.locator('.turn.next').click();
+    await land(page);
     await expect(page.locator('#again')).toBeVisible();
     await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }));
     expect(await page.evaluate(() => scrollY)).toBeGreaterThan(0);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
     // Replay turns both covers together, without exposing a spread in between.
     const flip = await page.evaluate(() => {
       document.querySelector('#again').click();
@@ -56,6 +75,7 @@ for (const [width, height] of [[390, 844], [1440, 900]]) {
     expect(flip.open).toBe(false);
     expect(flip.edge).toBe(true);
     expect(flip.end).toContain('rotateY(180deg)');
+    await land(page);
     await expect(page.locator('#begin')).toBeVisible();
     await expect(page.locator('.back-cover')).toBeHidden();
     await expect(page.locator('.jacket')).toBeVisible();
@@ -63,10 +83,18 @@ for (const [width, height] of [[390, 844], [1440, 900]]) {
     await page.mouse.move(width / 2, height / 2);
     // A new upward wheel gesture undoes the flip. Replay once more, then read.
     await page.mouse.wheel(0, -120);
+    await expect(page.locator('#book')).toHaveClass(/rolling|at-end/);
+    await land(page);
     await expect(page.locator('#again')).toBeVisible();
     await page.locator('#again').click();
+    await land(page);
     await expect(page.locator('#begin')).toBeVisible();
+    // A wheel within 220 ms of the last one is the tail of the same gesture, and the turns between the two
+    // no longer take that long.
+    await page.waitForTimeout(300);
     await page.mouse.wheel(0, 120);
+    await expect(page.locator('#book')).not.toHaveClass(/shut/);
+    await land(page);
     await settled(page, width === 390 ? '0012 0023' : '0012');
     await expect(page.locator('#book img')).toHaveCount(25);
     expect(errors).toEqual([]);
@@ -180,6 +208,10 @@ for (const reducedMotion of ['reduce', 'no-preference']) {
       baseURL, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion
     });
     try {
+      // A page let go falls frame by frame on the page's own clock (fall() in prewed.html), about half a
+      // second each time. With the clock in hand those frames run at once after each swipe (23 Dec 2026).
+      const moving = reducedMotion === 'no-preference';
+      if (moving) await phone.clock.install();
       await phone.goto('/prewed');
       // Use real pointer capture. A dispatched event misses the transfer from
       // the picture or jacket to the book after the first move.
@@ -194,6 +226,7 @@ for (const reducedMotion of ['reduce', 'no-preference']) {
         await client.send('Input.dispatchTouchEvent', {
           type: cancel ? 'touchCancel' : 'touchEnd', touchPoints: []
         });
+        if (moving) await phone.clock.runFor(700);
       }
       await swipe(false);
       await settled(phone, '0012 0023');
@@ -206,9 +239,11 @@ for (const reducedMotion of ['reduce', 'no-preference']) {
       await swipe(true);
       await expect(phone.locator('#book')).toHaveClass(/shut/);
       await phone.keyboard.press('End');
+      await land(phone);
       await settled(phone, '0201 0194');
       await swipe(false);
       await phone.locator('#again').tap();
+      await land(phone);
       await expect(phone.locator('#begin')).toBeVisible();
       await swipe(true);
       await expect(phone.locator('#again')).toBeVisible();
@@ -396,11 +431,22 @@ const lean = async (page, n = 0) => {
   await expect(page.locator('.lean')).toBeVisible();
 };
 const atRest = page => page.evaluate(() => !document.getAnimations().some(a => a.effect.target && a.effect.target.id === 'book'));
-// Looked at every 50 ms: the default schedule (after 100, 250, 500 ms, then every second) first
-// saw a 760 ms lean at rest 850 ms in (22 Dec 2026).
-const arrived = page => expect.poll(() => atRest(page), { intervals: [50] }).toBe(true);
+// The eye's flight (760 ms in, 640 ms out, 260 to 620 ms to settle) is landed, not watched; this polled
+// every 50 ms until 23 Dec 2026.
+const arrived = async page => {
+  await land(page);
+  expect(await atRest(page)).toBe(true);
+};
+// A press within 350 ms of leaning in counts as the second tap of a double tap, and the wheel is ignored
+// for 500 ms. The lean itself used to outlast both.
+const leaningFor = (page, ms) => page.waitForFunction(ms => Date.now() - document.querySelector('.lean').opened > ms, ms);
 // Nothing of the close view may outlast it.
+const leaningOut = page => page.evaluate(() => { const on = document.documentElement.classList; return on.contains('leaning-out') || !on.contains('leaning'); });
 const steppedBack = async page => {
+  // Back and a pinch reach the page a moment after the call that sent them, so land the way out only once
+  // it has begun (or is already over, as with less motion or a turned phone).
+  await expect.poll(() => leaningOut(page), { intervals: [20] }).toBe(true);
+  await land(page);
   await expect(page.locator('.lean')).toBeHidden();
   expect(await page.evaluate(() => ({ book: document.getElementById('book').style.cssText.includes('transform'), far: document.querySelector('.table').style.getPropertyValue('--far'),
     parts: document.querySelectorAll('.sheen,.lustre').length, root: /lean/.test(document.documentElement.className) }))).toEqual({ book: false, far: '', parts: 0, root: false });
@@ -412,6 +458,7 @@ for (const [width, height, closer] of [[1920, 1080, 1.3], [1440, 900, 1.3], [820
     await moving(page);
     await page.goto('/prewed');
     await page.locator('.jacket').click();
+    await land(page);
     await settled(page, width <= 1024 && height > width || width < 737 ? '0012 0023' : '0012');
     const before = await printBox(page);
     await lean(page);
@@ -424,6 +471,7 @@ for (const [width, height, closer] of [[1920, 1080, 1.3], [1440, 900, 1.3], [820
     await expect.poll(() => image.evaluate(img => img.naturalWidth >= Math.min(1600, img.getBoundingClientRect().width * .98))).toBe(true);
     // The table shows no edge: it still covers the window behind the book.
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await leaningFor(page, 350);
     await page.mouse.click(width / 2, height / 2);
     await steppedBack(page);
     expect(await printBox(page)).toEqual(before);
@@ -440,6 +488,7 @@ test('a finger leans in where it taps, looks around, pinches closer and never tu
   page.on('pageerror', error => errors.push(String(error)));
   await page.goto('/prewed');
   await page.locator('.jacket').tap();
+  await land(page);
   await settled(page, '0012 0023');
   const cdp = await context.newCDPSession(page);
   const touch = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
@@ -477,9 +526,10 @@ test('a finger leans in where it taps, looks around, pinches closer and never tu
 
 test('Back steps back from the page and stays on the album', async ({ page }) => {
   await moving(page);
-  await page.goto('/personal');
+  await page.goto('/personal', { waitUntil: 'commit' });
   await page.goto('/prewed');
   await page.locator('.jacket').click();
+  await land(page);
   await settled(page, '0012');
   await lean(page);
   await page.goBack();
@@ -488,6 +538,7 @@ test('Back steps back from the page and stays on the album', async ({ page }) =>
   // Closed by hand, a lean leaves nothing behind for Back to undo, even when the next one follows at once.
   await lean(page);
   await page.keyboard.press('Escape');
+  await land(page);
   await expect(page.locator('.lean')).toBeHidden();
   await lean(page);
   await page.goBack();
@@ -501,6 +552,7 @@ test('keys and the wheel: closer, back, and an arrow leans back before it turns 
   await moving(page);
   await page.goto('/prewed');
   await page.locator('.jacket').click();
+  await land(page);
   await settled(page, '0012');
   await page.locator(openPage + ' img').first().focus();
   await page.keyboard.press('Enter');
@@ -515,14 +567,19 @@ test('keys and the wheel: closer, back, and an arrow leans back before it turns 
   expect((await printBox(page))[2]).toBeGreaterThan(near[2] * 1.3);
   await page.keyboard.press('ArrowRight');
   await steppedBack(page);
+  // Stepping back hands the arrow on to the book in the same breath, and the book turns its page: land that too.
+  await land(page);
   await expect(page.locator('#position')).toHaveText(/^02/);
   await settled(page, '0021 0037');
   await lean(page);
-  // The wheel is ignored for 500 ms after leaning in; the 760 ms lean that arrived() waits out
-  // is longer, so nothing more is needed here (22 Dec 2026; this waited another 500 ms).
   await arrived(page);
+  await leaningFor(page, 500);
   await page.mouse.move(640, 400);
-  for (let i = 0; i < 8 && await page.locator('.lean').isVisible(); i += 1) await page.mouse.wheel(0, 240);
+  // Wheel until the eye starts back, then once more on the way out: the tail of the gesture is swallowed.
+  // This sent all eight while the view was still visible, 640 ms after it began to leave; on a busy
+  // computer the last of them came after that and turned the page (23 Dec 2026).
+  for (let i = 0; i < 8 && !(await leaningOut(page)); i += 1) await page.mouse.wheel(0, 240);
+  await page.mouse.wheel(0, 240);
   await steppedBack(page);
   await expect(page.locator('#position')).toHaveText(/^02/);
 });
@@ -532,6 +589,7 @@ test('leaning in from further down the page starts where the page stood', async 
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto('/prewed');
   await page.locator('.jacket').click();
+  await land(page);
   await settled(page, '0012');
   await page.evaluate(() => scrollTo({ top: 90, behavior: 'instant' }));
   const before = await printBox(page);
@@ -551,6 +609,7 @@ test('turning the phone while close goes straight back to the book', async ({ pa
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/prewed');
   await page.locator('.jacket').click();
+  await land(page);
   await settled(page, '0012 0023');
   await lean(page);
   await page.setViewportSize({ width: 390, height: 780 });
@@ -586,6 +645,7 @@ test('a closer file that fails keeps the page file on show', async ({ page }) =>
   page.on('requestfailed', request => { if (closer.test(request.url())) refused.push(request.url()); });
   await page.route(closer, route => route.abort());
   await page.locator('.jacket').click();
+  await land(page);
   await settled(page, '0012');
   const image = page.locator(openPage + ' img').first();
   await expect.poll(() => image.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
