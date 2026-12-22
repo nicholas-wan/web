@@ -13,7 +13,7 @@ function between(from, to) {
   assert.ok(end > start, `gallery-viewer.js no longer declares "${to.trim()}" after "${from.trim()}"`);
   return source.slice(start, end);
 }
-const retry = between('  var retryHouseImage =', '  if (isResidence) viewerImage.onerror');
+const retry = between('  var retryHouseImage =', '  if (count) viewerImage.onerror');
 const code = retry + between('  var responsiveCandidate =', '  var lightboxSource =') +
   between('  var fittedImages =', '  var clamp =');
 
@@ -33,7 +33,7 @@ function setup() {
   const state = vm.createContext({ Image, Promise, window: { devicePixelRatio: 2,
     setTimeout: fn => { timers.set(++timer, fn); return timer; }, clearTimeout: id => timers.delete(id)
   }, viewport: { clientWidth: 390, clientHeight: 650 }, galleryMedia: media, current: 1,
-  currentSource: media[1], currentIsVideo: false, isResidence: false, travel: true, zoomLevel: 1, navigationDirection: 1,
+  currentSource: media[1], currentIsVideo: false, isResidence: false, isBook: false, count: null, travel: true, zoomLevel: 1, navigationDirection: 1,
   imageRequest: 0, upgradeTimer: undefined, overlay: { classList: { contains: () => true } }, viewerImage: { src: 'thumbnail' }
   });
   vm.runInContext(code, state);
@@ -53,6 +53,7 @@ function setup() {
 test('House fits the turned axis once, without downshifting a loaded photo or rotating neighbours', () => {
   const { state: s, media } = setup();
   s.isResidence = true;
+  s.count = {};
   s.viewport.clientWidth = 375;
   s.viewport.clientHeight = 712;
   s.window.devicePixelRatio = 3;
@@ -71,6 +72,26 @@ test('House fits the turned axis once, without downshifting a loaded photo or ro
     assert.equal(s.fittedSource(media[0]), '0-800.jpg');
     s.window.devicePixelRatio = 3;
   }
+});
+
+test('Pre-wedding fits its picture AVIFs, or the image files once its cover has fallen back', () => {
+  const { state: s, media } = setup();
+  s.isBook = true;
+  s.count = {};
+  s.rotation = 0;
+  s.window.devicePixelRatio = 3;
+  const m = media[1];
+  m.parentNode = { querySelector: () => ({ getAttribute: () => 'p-480.avif 480w, p-800.avif 800w, p-1200.avif 1200w, p-1600.avif 1600w' }) };
+  m.currentSrc = 'https://example.org/p-800.avif';
+  media[0].currentSrc = 'https://example.org/cover-800.avif';
+  assert.equal(s.fittedSource(m), 'p-1200.avif');
+  assert.equal(s.responsiveCandidate(m, Infinity), 'p-1600.avif');
+  media[0].currentSrc = 'https://example.org/cover-min.jpg';
+  assert.equal(s.fittedSource(m), '1-1600.jpg');
+  const image = { src: 'https://example.org/p-1200.avif' };
+  assert.equal(s.retryHouseImage(image), true);
+  assert.equal(image.src, 'https://example.org/p-min.jpg');
+  assert.equal(s.retryHouseImage(image), false);
 });
 
 test('reuse requests, promote current-image priority, and cap retained images at five', async () => {
@@ -164,7 +185,7 @@ test('zoom returning to fit cancels its original and rejects a late decode; fail
     decode() { requests.push(this); return new Promise((resolve, reject) => { this.finish = resolve; this.fail = reject; }); }
   }
   const s = vm.createContext({ Image, currentSource: { src: 'original' }, viewerImage: { src: 'preview' },
-    zoomLevel: 1, imageRequest: 0, isJournal: true, isResidence: false, count: null, clamp: (n, lo, hi) => Math.min(hi, Math.max(lo, n)),
+    zoomLevel: 1, imageRequest: 0, isJournal: true, isResidence: false, isBook: false, count: null, clamp: (n, lo, hi) => Math.min(hi, Math.max(lo, n)),
     fitUpgrade() {}, renderMediaTransform() {} });
   vm.runInContext(retry + between('  var zoomImage =', '  var resetMediaTransform =') +
     between('  var setZoom =', '  var toggleLandscapeView ='), s);
@@ -184,7 +205,8 @@ test('zoom returning to fit cancels its original and rejects a late decode; fail
   assert.equal(s.viewerImage.src, 'original');
   s.setZoom(1);
   s.isResidence = true;
-  s.currentSource = { src: 'bed.avif' };
+  s.count = {};
+  s.currentSource = s.shownPhoto = { src: 'bed.avif' };
   s.setZoom(2);
   requests[3].fail(new Error('AVIF failed')); await Promise.resolve();
   assert.equal(requests[4].src, 'bed.webp');
@@ -247,6 +269,7 @@ test('journals reuse sufficient loaded sources, and House defers a second neighb
   media[1].naturalWidth = 1600;
   assert.equal(s.fittedSource(media[1]), '1-1600.jpg');
   s.isResidence = true;
+  s.count = {};
   s.travel = false;
   s.rotation = 0;
   media[3].naturalWidth = 480;

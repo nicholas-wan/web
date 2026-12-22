@@ -386,3 +386,56 @@ test('print keeps the jacket plus all twenty-four inside photos', async ({ page 
   await page.emulateMedia({ media: 'screen' });
   await expect(viewer).toBeVisible();
 });
+
+for (const [width, height, least] of [[1920, 1080, 1500], [1440, 900, 1280], [820, 1180, 790], [844, 390, 540], [390, 844, 370]]) {
+  test('the viewer shows a large, sharp, numbered print on paper at ' + width + ' x ' + height, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/prewed');
+    await page.locator('.jacket').click();
+    await page.locator(openPage + ' img').first().click();
+    const viewer = page.locator('.lightbox.is-visible');
+    const photo = viewer.locator('img.lightbox__image');
+    await expect(viewer.locator('.lightbox__count')).toHaveText('02 / 25');
+    await expect(viewer).toHaveCSS('background-color', 'rgb(231, 227, 220)');
+    await expect(photo).toHaveCSS('border-radius', '0px');
+    expect(await photo.evaluate(img => img.currentSrc)).toMatch(/\/0012-\d+\.avif$/);
+    // The page's own file shows first; the one with the pixels to fill the box replaces it. No control sits on the photo.
+    await expect.poll(() => photo.evaluate(img => img.naturalWidth >= Math.min(1600, img.getBoundingClientRect().width * .98))).toBe(true);
+    const drawn = await photo.evaluate(img => ({ box: img.getBoundingClientRect().toJSON() }));
+    expect(drawn.box.width).toBeGreaterThanOrEqual(least);
+    for (const control of await viewer.locator('button:visible, .lightbox__count').all()) {
+      const box = await control.boundingBox();
+      const apart = box.x >= drawn.box.right || box.x + box.width <= drawn.box.left || box.y >= drawn.box.bottom || box.y + box.height <= drawn.box.top;
+      expect(apart, await control.getAttribute('class')).toBe(true);
+    }
+    await viewer.locator('.lightbox__zoom-in').click();
+    await expect.poll(() => photo.evaluate(img => img.currentSrc)).toMatch(/\/0012-1600\.avif$/);
+  });
+}
+
+test('a viewer AVIF that fails falls back to the original JPEG', async ({ page }) => {
+  await page.goto('/prewed');
+  await page.locator('.jacket').click();
+  await expect(page.locator(openPage + ' img').first()).toBeVisible();
+  await page.route(/prewed\/0075-\d+\.avif/, route => route.abort());
+  await page.locator(openPage + ' img').first().click();
+  const photo = page.locator('.lightbox.is-visible img.lightbox__image');
+  await expect(photo).toBeVisible();
+  for (let i = 0; i < 24; i++) {
+    if (/\/0075-/.test(await photo.evaluate(img => img.src))) break;
+    await page.keyboard.press('ArrowRight');
+  }
+  await expect.poll(() => photo.evaluate(img => img.naturalWidth > 0 && img.currentSrc)).toMatch(/\/0075-min(-\d+)?\.(jpg|webp)$/);
+});
+
+test('a full-size AVIF that fails on zoom falls back to the original JPEG', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 600 });
+  await page.goto('/prewed');
+  await page.route(/prewed\/0012-1600\.avif/, route => route.abort());
+  await page.locator('.jacket').click();
+  await page.locator(openPage + ' img').first().click();
+  const photo = page.locator('.lightbox.is-visible img.lightbox__image');
+  await expect.poll(() => photo.evaluate(img => img.naturalWidth > 0 && img.currentSrc)).toMatch(/\/0012-\d+\.avif$/);
+  await page.locator('.lightbox__zoom-in').click();
+  await expect.poll(() => photo.evaluate(img => img.currentSrc)).toMatch(/\/0012-min\.jpg$/);
+});

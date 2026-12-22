@@ -9,6 +9,7 @@ window.galleryViewer = function (g) {
   var mediaSections = g.mediaSections;
   var isJournal = g.isJournal;
   var isResidence = document.body.classList.contains('album-residence');
+  var isBook = document.body.classList.contains('album-prewed');
   var travel = document.body.classList.contains('page-travel-journal');
   var reducedMotion = g.reducedMotion;
   var playQuietly = g.playQuietly;
@@ -28,7 +29,10 @@ window.galleryViewer = function (g) {
      their smallest preview; other galleries pick by width times pixels. */
   var responsiveCandidate = function (media, targetWidth, loaded) {
     var fallback = media.getAttribute('src');
-    var srcset = media.getAttribute('srcset');
+    // Pre-wedding keeps its AVIFs on the picture. Its cover, always loaded first,
+    // shows whether this browser paints them.
+    var avif = isBook && galleryMedia[0].currentSrc.endsWith('.avif') && media.parentNode.querySelector('source');
+    var srcset = (avif || media).getAttribute('srcset');
     if (!srcset) return fallback;
     var fit = null;
     var largest = null;
@@ -73,8 +77,8 @@ window.galleryViewer = function (g) {
     '<figure class="lightbox__figure"><div class="lightbox__viewport"><img class="lightbox__image" alt="" draggable="false"><video class="lightbox__image lightbox__video" role="button" tabindex="0" aria-label="Pause animation" loop muted playsinline hidden></video></div><figcaption id="lightbox-caption" class="lightbox__caption" aria-live="polite" aria-atomic="true"></figcaption><div class="lightbox__place" hidden></div></figure>' +
     '<button class="lightbox__next" type="button" aria-label="Next media">&#8594;</button>';
   document.body.appendChild(overlay);
-  // House numbers each photo as its Index does (07 / 10).
-  var count = isResidence && overlay.appendChild(document.createElement('div'));
+  // House numbers each photo as its Index does (07 / 10). Pre-wedding counts its prints.
+  var count = (isResidence || isBook) && overlay.appendChild(document.createElement('div'));
   if (count) { count.className = 'lightbox__count'; count.setAttribute('aria-hidden', 'true'); }
   var pad = function (n) { return (n < 10 ? '0' : '') + n; };
 
@@ -85,12 +89,13 @@ window.galleryViewer = function (g) {
   viewerImage.decoding = 'async';
   // A swipe can reach a cold House photo before its tile has fallen back.
   // Every AVIF width in the album has a matching WebP (checked at build).
+  // Pre-wedding falls back to the original JPEG each of its pictures names.
   var retryHouseImage = function (image) {
-    if (!isResidence || !image.src.endsWith('.avif')) return false;
-    image.src = image.src.replace(/\.avif$/, '.webp');
+    if (!count || !image.src.endsWith('.avif')) return false;
+    image.src = image.src.replace(isBook ? /-\d+\.avif$/ : /\.avif$/, isBook ? '-min.jpg' : '.webp');
     return true;
   };
-  if (isResidence) viewerImage.onerror = function () {
+  if (count) viewerImage.onerror = function () {
     if (overlay.classList.contains('is-visible')) retryHouseImage(viewerImage);
   };
   var viewerVideo = overlay.querySelector('.lightbox__video');
@@ -121,10 +126,10 @@ window.galleryViewer = function (g) {
   var fittedSource = function (source) {
     var width = Number(source.getAttribute('width')) || source.naturalWidth || 1;
     var height = Number(source.getAttribute('height')) || source.naturalHeight || 1;
-    // House has no caption. Measure the original image's horizontal axis, even
+    // The two albums have no caption. Measure the original image's horizontal axis, even
     // when turned upright, and allow a 2% tolerance (1680 for a 1689px fit).
     // Neighbours always open unrotated. Both AVIF and WebP use width descriptors.
-    if (isResidence) {
+    if (count) {
       var turned = source === currentSource && rotation;
       var across = turned ? viewport.clientHeight : viewport.clientWidth;
       var along = turned ? viewport.clientWidth : viewport.clientHeight;
@@ -331,11 +336,12 @@ window.galleryViewer = function (g) {
     if (count && shownPhoto !== currentSource) return;
     zoomLevel = clamp(nextZoom, 1, 3);
     if (zoomLevel > 1) ++imageRequest;
-    if (zoomLevel > 1 && currentSource && currentSource.src && viewerImage.src !== currentSource.src && !zoomImage) {
+    var full = currentSource && (isBook ? new URL(responsiveCandidate(currentSource, Infinity), document.baseURI).href : currentSource.src);
+    if (zoomLevel > 1 && full && viewerImage.src !== full && !zoomImage) {
       var source = currentSource;
       var image = zoomImage = new Image();
       image.fetchPriority = 'high';
-      image.src = source.src;
+      image.src = full;
       var decodeZoom = function () {
         image.decode().then(function () {
           if (zoomImage === image && currentSource === source && zoomLevel > 1) viewerImage.src = image.src;
@@ -697,7 +703,7 @@ window.galleryViewer = function (g) {
   var paintDismiss = function (deltaX, deltaY) {
     var progress = Math.min(1, Math.max(0, deltaY) / window.innerHeight);
     figure.style.transform = 'translate3d(' + deltaX + 'px,' + (deltaY > 0 ? deltaY : deltaY / 4) + 'px,0) scale(' + Math.max(0.75, 1 - progress * 0.4) + ')';
-    overlay.style.backgroundColor = 'rgba(8, 10, 14, ' + (0.98 * Math.max(0, 1 - progress * 2)).toFixed(3) + ')';
+    overlay.style.backgroundColor = (isBook ? 'rgba(231, 227, 220, ' : 'rgba(8, 10, 14, ') + (0.98 * Math.max(0, 1 - progress * 2)).toFixed(3) + ')';
   };
   var resetDismiss = function () {
     clearTimeout(dismissTimer);
