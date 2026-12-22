@@ -60,8 +60,11 @@ test('each picture for a mouse is fetched at its first hover, and the plain one 
     // The mouse is the amber point, so its arrow hides. The plain picture keeps it.
     if (id === 'travel') await expect(page.locator('.hero-find').nth(i)).not.toHaveCSS('cursor', 'none');
     else if (id !== 'projects') await expect(page.locator('.hero-find').nth(i)).toHaveCSS('cursor', 'none');
+    // The squash game keeps its score in the caption, and gives the line back when the mouse leaves.
+    else await expect(open(page, i).locator('small')).toHaveText(/^(You \d|Game over)/);
     await page.mouse.move(720, 60, { steps: 4 });
     await expect(page.locator('.hero-find__caption.is-on')).toHaveCount(0);
+    if (id === 'projects') await expect(open(page, i).locator('small')).toHaveText('Court bookings in Telegram');
   }
   expect(asked).toHaveLength(4);
   expect(errors).toEqual([]);
