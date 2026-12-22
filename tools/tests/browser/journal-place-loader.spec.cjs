@@ -7,6 +7,12 @@ const { test, expect } = require('@playwright/test');
 const journal = '/travel_2026_chengdu_zhangjiajie';
 const cardScript = /place-card[^/]*\.js/;
 const route = (page, day) => page.locator('#trip-section-' + day + ' ~ .guangzhou-day__route');
+// The card starts in the load event of place-card.js, or of gallery-viewer.js when that arrives
+// later, and a tap that was waiting is answered in that same step (gallery.js: startCard,
+// cardArrived). So once both scripts have run and a frame has passed, a card that was going to
+// open has opened. The tests below waited 300 ms after the card's script instead (23 Dec 2026).
+const cardStarted = page => page.waitForFunction(() => typeof window.travelPlaceCard === 'function' && typeof window.galleryViewer === 'function'
+  && new Promise(done => requestAnimationFrame(() => done(true))));
 
 test('a failed load opens the stop\'s photos, a priced stop waits, and the next tap retries', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -25,9 +31,12 @@ test('a failed load opens the stop\'s photos, a priced stop waits, and the next 
 
   // A stop with a price and no photos has nothing to fall back to.
   const tried = requests;
-  await route(page, 5).locator('.has-card', { hasText: 'Bailong Elevator' }).click();
+  const priced = route(page, 5).locator('.has-card', { hasText: 'Bailong Elevator' });
+  await priced.click();
   await expect.poll(() => requests).toBeGreaterThan(tried);
-  await page.waitForTimeout(300);
+  // The tap dims its stop until the failed load is handled, and whatever that opens, it opens in
+  // the same step (gallery.js, cardArrived). This waited 300 ms (23 Dec 2026).
+  await expect(priced).not.toHaveClass(/is-loading/);
   await expect(viewer).not.toHaveClass(/is-visible/);
   await expect(page.locator('.place-card')).toHaveCount(0);
 
@@ -50,8 +59,7 @@ test('a card still loading never opens over a lightbox opened meanwhile, nor onc
   const viewer = page.locator('.lightbox');
   await expect(viewer).toHaveClass(/is-visible/);
   release();
-  await expect.poll(() => page.evaluate(() => typeof window.travelPlaceCard)).toBe('function');
-  await page.waitForTimeout(300);
+  await cardStarted(page);
   await expect(page.locator('.place-card.is-visible')).toHaveCount(0);
   expect(await page.evaluate(() => history.length)).toBe(length + 1);
   await page.goBack();
@@ -71,8 +79,7 @@ test('a card still loading never opens over a lightbox opened meanwhile, nor onc
   await page.evaluate(() => window.scrollTo(0, 0));
   late();
   await expect(waiting).not.toHaveClass(/is-loading/);
-  await expect.poll(() => page.evaluate(() => typeof window.travelPlaceCard)).toBe('function');
-  await page.waitForTimeout(300);
+  await cardStarted(page);
   await expect(page.locator('.place-card.is-visible')).toHaveCount(0);
   // The dropped tap leaves nothing stuck: the next tap opens its card at once.
   await route(page, 6).locator('.has-card', { hasText: 'Tianmen Cave' }).click();
@@ -95,8 +102,7 @@ test('a card still loading never opens after a lightbox was opened and closed me
   await page.keyboard.press('Escape');
   await expect(viewer).not.toHaveClass(/is-visible/);
   release();
-  await expect.poll(() => page.evaluate(() => typeof window.travelPlaceCard)).toBe('function');
-  await page.waitForTimeout(300);
+  await cardStarted(page);
   await expect(page.locator('.place-card.is-visible')).toHaveCount(0);
   await expect(viewer).not.toHaveClass(/is-visible/);
 });
@@ -127,8 +133,9 @@ test('closing the card or its photos returns focus to the stop', async ({ browse
   await stop.click();
   const card = page.locator('.place-card');
   await expect(card).toHaveClass(/is-visible/);
-  // The card ignores clicks for 350 ms after it opens (a double click's second click).
-  await page.waitForTimeout(400);
+  // The card ignores clicks for 350 ms after it opens (a double click's second click). It
+  // compares Date.now() readings (place-card.js), so the page's clock steps past that.
+  await page.evaluate(() => { const now = Date.now; Date.now = () => now() + 400; });
   await card.locator('.place-card__view').click();
   const viewer = page.locator('.lightbox');
   await expect(viewer).toHaveClass(/is-visible/);

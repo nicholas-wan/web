@@ -119,10 +119,12 @@ test('at 320px All stays in view once the place chips scroll, and every chip is 
 
 // Fix round 3 (18 Nov 2026 review): a chosen tab could sit half off-screen (Day 6's Tianmen Cave).
 test('a chosen place tab scrolls wholly into view, clear of the fade at All', async ({ browser }) => {
+  // One phone for both sizes, loaded afresh at each (23 Dec 2026; it was a new context a size).
+  const context = await browser.newContext({ baseURL: test.info().project.use.baseURL,
+    viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
+  const page = await context.newPage();
   for (const [width, height] of [[390, 844], [320, 640]]) {
-    const context = await browser.newContext({ baseURL: test.info().project.use.baseURL,
-      viewport: { width, height }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
-    const page = await context.newPage();
+    await page.setViewportSize({ width, height });
     await page.goto('/travel_2026_chengdu_zhangjiajie');
     const shell = day6(page);
     await shell.locator('.journal-place-filter').scrollIntoViewIfNeeded();
@@ -142,8 +144,8 @@ test('a chosen place tab scrolls wholly into view, clear of the fade at All', as
       });
       expect(fit, width + 'px tab ' + at).toEqual({ left: true, right: true });
     }
-    await context.close();
   }
+  await context.close();
 });
 
 // Fix round 3: a gallery of one photo showed "1 / 1" beside two dead arrows.

@@ -104,3 +104,27 @@ test('photo changes update a polite atomic caption without moving navigation foc
   await page.getByRole('button', { name: 'Previous media', exact: true }).click();
   await expect(caption).toHaveText(original);
 });
+
+// WebKit's default Tab skips links, so a trap that waits for the last link let focus out. This
+// was in journal-route-photos.spec.cjs, where the Chromium test launched WebKit itself to run it
+// a second time; this file runs in both engines (23 Dec 2026).
+test('Tab and Shift+Tab stay inside the place card in Chromium and WebKit', async ({ page, browserName }) => {
+  await page.goto('/travel_2026_chengdu_zhangjiajie');
+  const route = page.locator('#trip-section-4 ~ .guangzhou-day__route');
+  const more = route.locator('.travel-route__more');
+  if (await more.isVisible()) await more.click();
+  await route.locator('.has-card', { hasText: '72 Wonder Tower' }).click();
+  const sheet = page.locator('.place-card__sheet');
+  await expect(page.locator('.place-card')).toHaveClass(/is-visible/);
+  const focused = () => page.evaluate(() => {
+    const node = document.activeElement;
+    return node.closest('.place-card__sheet') ? node.getAttribute('aria-label') || node.textContent.trim() : 'outside: ' + node.tagName;
+  });
+  const forward = [];
+  for (let i = 0; i < 6; i++) { await page.keyboard.press('Tab'); forward.push(await focused()); }
+  expect(forward, browserName).toEqual(['View 4 photos', 'View 4 photos', 'Google Maps', '高德地图', 'Close place card', 'View 4 photos']);
+  const back = [];
+  for (let i = 0; i < 6; i++) { await page.keyboard.press('Shift+Tab'); back.push(await focused()); }
+  expect(back, browserName).toEqual(['Close place card', '高德地图', 'Google Maps', 'View 4 photos', 'View 4 photos', 'Close place card']);
+  await expect(sheet).toBeVisible();
+});

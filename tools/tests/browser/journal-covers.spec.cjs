@@ -19,22 +19,33 @@ const scenes = {
 
 // The content column loses its outer gutters below 481px. Check the
 // narrowest inset layout as well as the switch to a panoramic cover.
-for (const width of [320, 360, 390, 481, 841, 1366]) {
-  test(`journal covers stay legible and reach their chapters at ${width}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 844 });
-    for (const [slug, [id, chapter]] of Object.entries(scenes)) {
-      await test.step(slug, async () => {
-        await page.goto('/' + slug);
-        const cover = page.locator('.travel-journal__hero');
-        const link = cover.locator('.story-scene');
-        const target = '#trip-section-' + id;
-        const isJapan = slug === 'travel_2025_japan';
-        await expect(link).toHaveAttribute('href', isJapan ? fuji : target);
-        await expect(link).toHaveAccessibleName(/^See /);
-        await cover.locator('img.journal-banner').evaluate(async img => {
-          await Promise.all([img.decode(), document.fonts.ready]);
+// One load a journal, resized through every width (23 Dec 2026): each width
+// loaded all ten journals afresh, sixty loads for assertions that a resize
+// reaches just as well. Each width starts as a new visit does: at the top, with
+// no fragment, and the pointer off the cover. Checks that only read the page
+// are asked for together, so a width costs a few round trips, not twenty.
+const widths = [320, 360, 390, 481, 841, 1366];
+for (const [slug, [id, chapter]] of Object.entries(scenes)) {
+  test(`the ${slug} cover stays legible and reaches its chapter at every width`, async ({ page }) => {
+    await page.setViewportSize({ width: widths[0], height: 844 });
+    await page.goto('/' + slug);
+    const cover = page.locator('.travel-journal__hero');
+    const link = cover.locator('.story-scene');
+    const target = '#trip-section-' + id;
+    const isJapan = slug === 'travel_2025_japan';
+    const { theme } = journals.find(entry => entry.slug === slug);
+    const shortIntro = await cover.locator('.intro-short').count();
+    const heading = page.locator(target);
+    for (const width of widths) {
+      await test.step(width + 'px', async () => {
+        await page.mouse.move(0, 0);
+        await page.setViewportSize({ width, height: 844 });
+        await page.evaluate(() => {
+          history.replaceState(history.state, '', location.pathname);
+          window.scrollTo(0, 0);
         });
-        const layout = await cover.evaluate(el => {
+        const measured = cover.evaluate(async el => {
+          await Promise.all([el.querySelector('img.journal-banner').decode(), document.fonts.ready]);
           const bounds = sel => el.querySelector(sel).getBoundingClientRect();
           const lede = el.querySelector('.travel-journal__lede');
           const lines = lede ? Math.round(lede.offsetHeight / parseFloat(getComputedStyle(lede).lineHeight)) : 0;
@@ -47,6 +58,7 @@ for (const width of [320, 360, 390, 481, 841, 1366]) {
           const smallestLabel = Math.min(...Array.from(el.querySelectorAll('.journal-intro__eyebrow, .date'),
             node => parseFloat(getComputedStyle(node).fontSize)));
           return {
+            scrollY: window.scrollY,
             hit: !!point?.closest('.story-scene'),
             sketchFits: sketch.width > 0 && (sketch.right <= title.left || sketch.left >= title.right + 4 || sketch.bottom <= title.top),
             date: el.querySelector('.date').textContent,
@@ -57,6 +69,17 @@ for (const width of [320, 360, 390, 481, 841, 1366]) {
             overlaps: intro.some(r => r.right > scene.left && r.left < scene.right && r.bottom > scene.top && r.top < scene.bottom)
           };
         });
+        const [layout] = await Promise.all([
+          measured,
+          expect(link).toHaveAttribute('href', isJapan ? fuji : target),
+          expect(link).toHaveAccessibleName(/^See /),
+          expect(heading).toContainText(chapter),
+          shortIntro && expect(cover.locator('.intro-short')).toBeVisible({ visible: width <= 736 }),
+          shortIntro && expect(cover.locator('.intro-full')).toBeVisible({ visible: width > 736 }),
+          expect(page.locator('.travel-section-nav a.is-active').first()).toHaveCSS('background-color', rgb(theme.accent)),
+          expect(page.locator('.read-progress__fill')).toHaveCSS('background-color', rgb(theme.accent))
+        ]);
+        expect(layout.scrollY).toBe(0);
         expect(Math.abs(layout.left)).toBeLessThan(1);
         expect(Math.abs(layout.right - width)).toBeLessThan(1);
         expect(layout.gap).toBeGreaterThanOrEqual(-1);
@@ -69,20 +92,11 @@ for (const width of [320, 360, 390, 481, 841, 1366]) {
           expect(layout.smallestLabel).toBeGreaterThanOrEqual(12);
           expect(layout.lines).toBeLessThanOrEqual(width < 360 ? 2 : 1);
         }
-        if (await cover.locator('.intro-short').count()) {
-          await expect(cover.locator('.intro-short')).toBeVisible({ visible: width <= 736 });
-          await expect(cover.locator('.intro-full')).toBeVisible({ visible: width > 736 });
-        }
         expect(layout.overlaps).toBe(false);
         if (width > 840) await link.hover();
-        const { theme } = journals.find(entry => entry.slug === slug);
         const lightLink = width <= 840 && theme.tone === 'light';
         await expect(link).toHaveCSS('color', rgb(lightLink ? theme.accent : theme.ink));
-        await expect(page.locator('.travel-section-nav a.is-active').first()).toHaveCSS('background-color', rgb(theme.accent));
-        await expect(page.locator('.read-progress__fill')).toHaveCSS('background-color', rgb(theme.accent));
         await link.click();
-        const heading = page.locator(target);
-        await expect(heading).toContainText(chapter);
         if (isJapan) {
           const photo = page.locator('img.lightbox__image');
           await expect(photo).toBeVisible();
@@ -92,13 +106,18 @@ for (const width of [320, 360, 390, 481, 841, 1366]) {
           await link.click();
           await expect(photo).toBeVisible();
           await expect(photo).toHaveAttribute('src', /day14_hakone\/fuji2(?:-\d+)?\./);
+          // Closed again, so the next width starts from the cover.
+          await page.locator('.lightbox__close').click();
+          await expect(page.locator('.lightbox')).toBeHidden();
           return;
         }
-        await expect(heading).toBeInViewport();
-        await expect.poll(() => heading.evaluate(h => {
-          const nav = document.querySelector('.travel-section-nav');
-          return h.getBoundingClientRect().top - nav.getBoundingClientRect().bottom;
-        })).toBeGreaterThanOrEqual(-1);
+        await Promise.all([
+          expect(heading).toBeInViewport(),
+          expect.poll(() => heading.evaluate(h => {
+            const nav = document.querySelector('.travel-section-nav');
+            return h.getBoundingClientRect().top - nav.getBoundingClientRect().bottom;
+          })).toBeGreaterThanOrEqual(-1)
+        ]);
       });
     }
   });
