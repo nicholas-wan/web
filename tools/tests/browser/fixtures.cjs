@@ -27,12 +27,37 @@ function hideJournalMap() {
 
 let seed = true;
 
+// While PW_RECORD names a file (quick.cjs --record sets it), note each of the
+// site's own files a test asks for. quick.cjs turns that into
+// test-resources.json, which picks the tests to run for a change. A missing
+// address counts as the 404 page, which is what the reader is served.
+function recordLoads(context) {
+  let info;
+  try { info = base.test.info(); } catch (error) { return; }
+  const fs = require('fs');
+  const origin = new URL(info.project.use.baseURL).origin;
+  const seen = new Set();
+  const note = pathname => {
+    if (seen.has(pathname)) return;
+    seen.add(pathname);
+    fs.appendFileSync(process.env.PW_RECORD, JSON.stringify([info.titlePath[0], info.titlePath.slice(1), pathname]) + '\n');
+  };
+  context.on('request', request => {
+    const url = new URL(request.url());
+    if (url.origin === origin) note(url.pathname);
+  });
+  context.on('response', response => {
+    if (response.status() === 404 && response.request().resourceType() === 'document' && new URL(response.url()).origin === origin) note('/404.html');
+  });
+}
+
 const test = base.test.extend({
   browser: [async ({ browser }, use) => {
     const newContext = browser.newContext.bind(browser);
     browser.newContext = async (options, ...rest) => {
       const context = await newContext(options, ...rest);
       if (seed && (!options || options.storageState === undefined)) await context.addInitScript(hideJournalMap);
+      if (process.env.PW_RECORD) recordLoads(context);
       return context;
     };
     await use(browser);
