@@ -163,21 +163,31 @@ test('Personal reserves the sketches, defers distant art and honours reduced mot
   await expect(page.locator('.paper-light')).toBeHidden();
 });
 
+/* A sketch draws frame by frame on the page's own clock: 1.8 s of pen, each frame counting for 50 ms at
+   most, so a busy computer took several seconds over one. The sketch tests take the clock in hand and
+   step it 50 ms a frame, some 37 frames for a sketch (23 Dec 2026). Fetching the sketch and noticing that
+   it is on screen keep real time. */
+// A mark is unfinished while it is hidden or still carries its dash. -1: the sketch is not laid out yet.
+const unfinished = art => art.evaluate(el => {
+  const marks = [...el.querySelectorAll('.memory-art__drawing :is(path, circle)')];
+  return marks.length ? marks.filter(m => m.style.display === 'none' || m.style.strokeDasharray).length : -1;
+});
+async function drawn(page, art, limit) {
+  for (let frames = 0; frames < 80 && await unfinished(art) !== 0; frames += 1) await page.clock.fastForward(50);
+  await expect.poll(() => unfinished(art), limit).toBe(0);
+}
+
 test('Personal sketches draw once on arrival and stay', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'no-preference' });
   const page = await context.newPage();
+  await page.clock.install();
   const requested = [];
   page.on('request', request => {
     if (request.url().includes('/personal/sketches/')) requested.push(request.url());
   });
   await page.goto(BASE + '/personal');
   const arts = page.locator('.memory-art');
-  // A mark is unfinished while it is hidden or still carries its dash.
-  const unfinished = art => art.evaluate(el => {
-    const marks = [...el.querySelectorAll('.memory-art__drawing :is(path, circle)')];
-    return marks.length ? marks.filter(m => m.style.display === 'none' || m.style.strokeDasharray).length : -1;
-  });
-  await expect.poll(() => unfinished(arts.first())).toBe(0);
+  await drawn(page, arts.first());
   await expect(arts.first().locator('img')).toHaveCSS('opacity', '0');
   expect(requested.some(url => url.endsWith('/diving.svg'))).toBe(false);
   // The 2024 sketch sits whole at the foot of this screen, inside the bottom
@@ -188,13 +198,15 @@ test('Personal sketches draw once on arrival and stay', async ({ browser }) => {
     return marks.length > 0 && marks.every(m => m.style.display === 'none');
   });
   await expect.poll(() => notStarted(arts.nth(1))).toBe(true);
-  await page.waitForTimeout(400);
+  // Both sketches were watched from the same moment and the first has drawn, so this one has had its
+  // turn to start. 400 ms of frames would show its first marks.
+  await page.clock.runFor(400);
   expect(await notStarted(arts.nth(1))).toBe(true);
   await page.evaluate(() => window.scrollBy(0, 300));
-  await expect.poll(() => unfinished(arts.nth(1))).toBe(0);
+  await drawn(page, arts.nth(1));
 
   await arts.last().scrollIntoViewIfNeeded();
-  await expect.poll(() => unfinished(arts.last())).toBe(0);
+  await drawn(page, arts.last());
   const box = await arts.last().evaluate(el => [el, el.querySelector('svg')].map(n => {
     const r = n.getBoundingClientRect();
     return [r.x, r.y, r.width, r.height].map(Math.round);
@@ -218,14 +230,12 @@ test('the last Personal sketch still draws on a screen too tall to lift it', asy
   // quarter, so it draws once whole on screen instead of staying empty.
   const context = await browser.newContext({ viewport: { width: 1440, height: 2400 }, reducedMotion: 'no-preference' });
   const page = await context.newPage();
+  await page.clock.install();
   await page.goto(BASE + '/personal');
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   const last = page.locator('.memory-art').last();
   await expect(last).toBeInViewport({ ratio: 1 });
-  await expect.poll(() => last.evaluate(el => {
-    const marks = [...el.querySelectorAll('.memory-art__drawing :is(path, circle)')];
-    return marks.length > 0 && marks.every(m => m.style.display !== 'none' && !m.style.strokeDasharray);
-  }), { timeout: 8000 }).toBe(true);
+  await drawn(page, last, { timeout: 8000 });
   await context.close();
 });
 
@@ -261,18 +271,22 @@ test('a printed Personal page shows every sketch whole', async ({ browser }) => 
 test('a stalled Personal sketch pauses instead of skipping to the end', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'no-preference' });
   const page = await context.newPage();
+  await page.clock.install();
   await page.goto(BASE + '/personal');
   const cats = page.locator('.memory-art').first();
   const waiting = () => cats.evaluate(el => el.querySelectorAll('.memory-art__drawing [style*="display: none"]').length);
   await expect.poll(waiting).toBeGreaterThan(20);
-  // Block the page for 2.5s, longer than the whole draw, as a hidden tab would.
-  const after = await page.evaluate(() => new Promise(done => {
-    const start = performance.now();
-    while (performance.now() - start < 2500) { /* stall */ }
-    requestAnimationFrame(() => requestAnimationFrame(() => done(
-      document.querySelector('.memory-art').querySelectorAll('.memory-art__drawing [style*="display: none"]').length)));
-  }));
-  expect(after).toBeGreaterThan(0);
-  await expect.poll(waiting, { timeout: 6000 }).toBe(0);
+  // The pen is down: a frame has drawn, so the next one has a gap to measure.
+  const begun = () => cats.evaluate(el => el.querySelectorAll('.memory-art__drawing :is(path, circle):not([style*="display: none"])').length);
+  for (let t = 0; t < 2000 && !(await begun()); t += 16) await page.clock.runFor(16);
+  expect(await begun()).toBeGreaterThan(0);
+  expect(await waiting()).toBeGreaterThan(20);
+  // No frame for 2.5 s, longer than the whole draw, as in a hidden tab: the clock jumps and the next
+  // frame sees the whole gap. (This blocked the page for a real 2.5 s until 23 Dec 2026.)
+  await page.clock.fastForward(2500);
+  await page.clock.runFor(32);
+  expect(await waiting()).toBeGreaterThan(0);
+  await drawn(page, cats, { timeout: 6000 });
+  expect(await waiting()).toBe(0);
   await context.close();
 });
