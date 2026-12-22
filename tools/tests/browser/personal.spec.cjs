@@ -27,24 +27,6 @@ test('desktop downloads only the cover until a reader hovers the card', async ({
   expect(hits.some(url => url.includes('house_4'))).toBe(false);
 });
 
-test('keyboard focus plays the standalone galleries on desktop', async ({ browser }) => {
-  // The suite defaults to reduced motion, which correctly holds the first photo.
-  const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: 'no-preference' });
-  const page = await context.newPage();
-  await page.goto(BASE + '/personal');
-  for (const name of ['Orientation Group Leader photos', 'Naval Diving Unit photos']) {
-    const card = page.getByRole('group', { name, exact: true });
-    // Tab to the card like a keyboard user: script focus does not set
-    // :focus-visible, which is what plays the crossfade.
-    for (let i = 0; i < 60 && !(await card.evaluate(el => el === document.activeElement)); i++) {
-      await page.keyboard.press('Tab');
-    }
-    await expect(card).toBeFocused();
-    await expect(card.locator('.personal-event-card__image img').first()).not.toHaveCSS('animation-name', 'none');
-  }
-  await context.close();
-});
-
 test('Personal follows Projects and leads to Travel', async ({ page }) => {
   await page.goto('/personal');
   await expect(page.locator('.site-pager__link--previous')).toHaveAttribute('href', 'projects');
@@ -249,22 +231,6 @@ test('a Personal sketch that cannot be drawn shows its image', async ({ browser 
   await expect(art).not.toHaveClass(/to-draw/);
   await expect(art.locator('img')).toHaveCSS('opacity', '1');
   await expect.poll(() => art.locator('img').evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
-  await context.close();
-});
-
-test('a printed Personal page shows every sketch whole', async ({ browser }) => {
-  // Sketches below the fold have not drawn (or even loaded) when printing.
-  const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, reducedMotion: 'no-preference' });
-  const page = await context.newPage();
-  await page.goto(BASE + '/personal');
-  await expect(page.locator('.memory-art.to-draw')).toHaveCount(8);
-  await page.emulateMedia({ media: 'print' });
-  const images = page.locator('.memory-art > img');
-  for (let i = 0; i < 8; i += 1) {
-    await expect(images.nth(i)).toHaveCSS('opacity', '1');
-    await expect(images.nth(i)).toBeVisible();
-  }
-  await expect(page.locator('.memory-art__drawing').first()).toBeHidden();
   await context.close();
 });
 

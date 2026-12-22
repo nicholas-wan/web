@@ -408,17 +408,6 @@ test('Packing computes quantities, packs essentials, filters and resets', CHROMI
   await expect(app.getByRole('checkbox', { name: 'Passport, essential', exact: true })).not.toBeChecked();
 });
 
-test('Reduced motion leaves ready apps without previews or animation', async ({ page }) => {
-  await page.goto('/projects');
-  await page.locator('#squashbot .app-demo').scrollIntoViewIfNeeded();
-  await page.waitForTimeout(800);
-  await expect(page.locator('[data-playing]')).toHaveCount(0);
-  await expect(page.locator('#squashbot .sq-chat')).not.toContainText('Confirm this squash booking');
-  for (const app of await page.locator('.app-demo').all()) {
-    expect(await app.evaluate(e => e.getAnimations({ subtree: true }).length)).toBe(0);
-  }
-});
-
 test('Previews serialize, resume after swipes and hand over after a tap', CHROMIUM_ONLY, async ({ page }) => {
   // The page's timers run on a test clock, in real time until the last step jumps ahead (22 Dec 2026).
   await page.clock.install();

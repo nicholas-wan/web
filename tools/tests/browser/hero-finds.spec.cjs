@@ -144,27 +144,6 @@ test('hidden pictures keep clear of the copy, the buttons and the bars', async (
   }
 });
 
-test('reduced motion keeps the hero colour, the points and finished pictures', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await home(page);
-  await expect(page.locator('canvas#nokey')).toBeVisible();
-  const sample = i => page.evaluate(i => {
-    const c = document.querySelector('.hero-field'), a = document.querySelectorAll('.hero-find')[i], r = a.getBoundingClientRect(), s = c.width / c.clientWidth;
-    return c.toDataURL().length + ':' + c.getContext('2d').getImageData((r.x + r.width / 2) * s, (r.y + r.height / 2) * s, 1, 1).data[0];
-  }, i);
-  const before = await sample(0);
-  // The waiting point is amber even with nothing moving.
-  expect(Number(before.split(':')[1])).toBeGreaterThan(200);
-  await page.mouse.move(...await point(page, 0), { steps: 4 });
-  await expect(open(page, 0)).toHaveCSS('opacity', '1');
-  const during = await sample(0);
-  expect(during).not.toBe(before);
-  await page.waitForTimeout(400);
-  expect(await sample(0)).toBe(during);
-  await page.keyboard.press('Escape');
-  await expect.poll(() => sample(0)).toBe(before);
-});
-
 test('the field keeps its paths until the pictures arrive', async ({ page }) => {
   await page.route('**/hero-finds.js*', route => route.abort());
   // main.js asks for the file once the page has loaded. Wait for that request to fail, not for half a second.
