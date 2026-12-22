@@ -432,12 +432,13 @@ const isPlainClick = event => event.button === 0 && !event.ctrlKey && !event.met
   if (!field) return;
   var phone = window.matchMedia('(max-width: 736px)');
   function drawContours() {
-    var count = phone.matches ? 27 : 34;
+    // Sample the same points as hero-finds so the handoff is continuous.
+    var count = phone.matches ? 27 : 34, steps = phone.matches ? 168 : 288;
     var paths = document.createDocumentFragment();
     for (var j = 0; j < count; j++) {
       var i = 13 + 34 * j / (count - 1), d = '';
-      for (var k = 0; k < 480; k++) {
-        var a = k * Math.PI / 240;
+      for (var k = 0; k < steps; k++) {
+        var a = k * Math.PI * 2 / steps;
         var r = 21 + i * 4 + Math.sin(a * 3 + i * .065) * i * .7 + Math.cos(a * 5 - i * .03) * i * .25;
         d += (k ? 'L' : 'M') + (260 + r * Math.cos(a)).toFixed(2) + ' ' + (260 + r * Math.sin(a)).toFixed(2);
       }
@@ -697,7 +698,7 @@ const isPlainClick = event => event.button === 0 && !event.ctrlKey && !event.met
   // A waiting point is always just visible, and brightens for a moment now and then.
   function waiting(d, t) {
     if (!d.threat || d.threat.found) { return 0; }
-    return (0.8 + 0.2 * Math.pow(Math.max(0, Math.sin(t / 900 + d.threat.ph)), 6)) * smooth(0, 900, t - d.threat.born);
+    return (0.8 + 0.2 * Math.pow(Math.max(0, Math.sin(t / 900 + d.threat.ph)), 6)) * (0.75 + 0.25 * smooth(0, 280, t - d.threat.born));
   }
   function hintAt(d, t) { return d.threat && !d.threat.found && d.threat.hint ? 1 - smooth(500, 3200, t - d.threat.hint) : 0; }
 

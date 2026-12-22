@@ -1,0 +1,56 @@
+# Desktop squash and homepage motion review
+
+23 December 2026 · Local review of the changes after `2f397a9d`
+
+[Open the working homepage in Chrome](http://localhost:4682/index?review=aim). Hover the lower-right amber point and choose **Play game**. The paired replays below use a separate localhost review server on port 4682. They are local inspection aids. The game itself ships with the homepage.
+
+## What to inspect
+
+| Scene | Where to look | What changed and why |
+| --- | --- | --- |
+| [Match view](http://localhost:4682/compare#layout) | Upper left, lower corners, below the baseline | Server, scores and rally count stay together. The call has a dedicated space. The player can read the keys without looking through the court. After the last point, T time and volleys replace the movement hints. |
+| [Aim](http://localhost:4682/compare#aim) | Slow to 0.5× and watch the back corners | J selects a drive. Switching from D to A moves the red diamond across the court. The amber ring belongs to the incoming ball. The diamond predicts where your shot would first bounce if it went unreturned. A volley can take it away. |
+| [Keyboard](http://localhost:4682/compare#keys) | Highlighted key and call | Change J to K before contact. The last chosen shot wins. A tap arms one return. Holding A or D keeps the direction available for the next ball. Shift and mouse swings have no role. |
+| [Lob](http://localhost:4682/compare#lob) | Height above the T and distance from back glass | Both sides select L on the same feed. A good lob buys recovery time. Lift and speed now depend on contact position. The trajectory still comes from wall collisions, gravity, spin and drag. |
+| [Tactics](http://localhost:4682/compare#tactics) | Right wall, then mint’s route back | The first bot drive aims about 12 cm from the side on this feed, previously about 40 cm. Mint clears the approach and hunts the T. A second predictable drive invites an earlier interception. A loose high ball can invite a kill or drop. |
+| [Hover](http://localhost:4682/compare#preview) and [opening](http://localhost:4682/compare#startup) | Amber points, then the court | The dark loading cover delayed the field. Match its colour and shorten its fade. Let the four masks follow point brightness. Build line geometry on first use. The court preview uses a sampled serve. Only Play game fetches the engine. |
+| [Globe](http://localhost:4682/compare#globe) | Hold near Tokyo, move vertically through the rim and reverse | Route selection no longer redirects the camera. The light stays on the sphere while the camera uses independent pointer axes. In the 35-step upward test, stalls or reversals fell from 29 to zero. |
+| [Work](http://localhost:4682/compare#work), [Travel](http://localhost:4682/compare#travel) and [Cats](http://localhost:4682/compare#personal) | Switch to Full hero and step through each transition | Watch the field lend its lines, leave space for the picture, then take the same lines back. The court borrows nine contours including tin and service. |
+
+## Reference and design decisions
+
+I opened [Pro Squash Series](https://squashtour.itch.io/pro-squash-series) in desktop Chrome and inspected its match settings, serve toss, court, corner score display, key grouping and between-game statistics. The reference input session timed out during a drive attempt. I could inspect the subsequent results screen but could not verify that particular drive. The layout observations and its published controls informed this review. Direction and impact results below come from the local game.
+
+- Keep the line figures and the amber and mint palette. Reserve red for your target. WASD moves. A and D also aim all five shots. J drives, K drops, L lobs, U boasts and I kills. A drive aimed to the opposite side becomes a crosscourt.
+- A selected stroke starts assisted pursuit. Players can change their minds until contact. A late reach extends to 1.56 m in the last 140 ms before a second bounce. Contact quality still matters. A stretched kill can hit the tin.
+- One game to 11, win by two. A let replays the same serve. A stroke awards a point. Calls stay visible for 2.45 seconds between rallies. The speaker controls the game only. Escape exits. The separate SquashBot link opens Projects.
+- The simplified referee considers approach, swing clearance and access to the front wall. It cannot assess intent, appeals or every turning case. Steering into an opponent can still create close encounters. Well-timed drives are deliberately effective. An initial repeated-drive strategy exposed easy wins and very long rallies. The final anticipation trial completed 25 simulated games, with a longest rally of 104 shots. Human play can differ.
+
+## Court and flight checks
+
+The [WSF singles specification, Appendix 1 and section 5](https://polskisquash.pl/wp-content/uploads/2018/04/170118-court-specifications-small.1485261194.pdf#page=20) defines the geometry. Distances are in metres from the back glass toward the front. Perspective makes the back look wider. The important comparison is in court coordinates.
+
+| Measurement | Applied value |
+| --- | --- |
+| Width × length | 6.40 × 9.75 m |
+| Front and rear out lines | 4.57 m and 2.13 m, joined by sloping sides |
+| Tin | Standard 0.48 m top edge. A lower professional tin is a separate option in the specification. |
+| Service line | 1.78 m lower edge, serve clears 1.83 m |
+| Short line and service boxes | 4.26 m to the near edge, 1.60 m internal squares |
+| Line width and headroom | 50 mm stripe centres offset 25 mm from the measured edges, 5.64 m clear height |
+| Ball | 40 mm physics diameter. A 2.8 px minimum core in drawing coordinates plus glow and trail keep it visible. |
+
+The drawing uses thin strokes for legibility, so pixel stroke widths vary from a literal scale drawing. The figures share the court projection. Changes to lob height preserve the out lines and ceiling.
+
+**Lob trial.** A reviewer evaluated 4,200 seeded contacts split evenly across A, neutral and D. Median first bounce moved from 3.43 m to 1.67 m from the back glass. Median height crossing the T rose from 1.28 m to 3.38 m. The measurement uses the first flight sample beyond the short line on the return, assigning zero when the ball lands earlier. All revised shots cleared the T above reach. A player already at the front can still cut off an unusually low rising ball. The committed test checks 135 combinations of position, height and aim. On the paired feed the first-bounce predictions are 3.39 m and 1.46 m from the glass. At 2.3 seconds compare the bot’s feet against the short line.
+
+## Verification and handoff
+
+1. Run `powershell.exe -NoProfile -File tools/site.ps1 check` on Windows. The clean verification covered 18 generated pages. Keep the existing budgets. The game is near its 30 KiB limit and the common hero script is near 60 KiB.
+2. From `tools/tests/browser`, run `npm run test:unit`. The local equivalent passed 49 tests. Start a server serving the built site, then run the desktop cases in `hero-squash.spec.cjs` and `hero-finds.spec.cjs`. All 11 desktop Chrome checks passed. The final review is desktop only. Touch retains the illustration and link.
+3. In Chrome Network, hover the court, tab to the button, then activate it. Check for one request for `hero-projects.js` only at activation. Re-enter without another request. Force a failed download and verify Retry game. The original dark cover was reproducible. Four solid black circles were not independently reproduced.
+4. Test all ten shot and side combinations with direction selected both before and after the shot. The 20 opening-return trials at 1440 × 900 put the predicted bounce within four screen pixels of the unreturned trajectory. Treat this as an opening-feed check. A moving or stretched receiver can change the forecast.
+5. Try the speaker at rest, during a rally, while paused and after re-entry. In desktop Chrome a tab-local Web Audio analyser confirmed racket, wall, floor, glass and tin output, silence on mute and pause, and context closure on exit. The sounds are synthesized. No device volume changes are required.
+6. The Chrome run missed eleven serves, reached 0–11 and restarted at 0–0. Repeat to check both totals, game ball, final call and Play again. Use the unit fixtures for deuce, lets and strokes. T time counts live rally time within one metre of the T, excluding pauses. Volleys count actual player strikes before the first bounce.
+
+**Code map.** `assets/js/hero-finds.js` owns the shared geometry, launch, focus and exit. `assets/js/hero-projects.js` owns flight, contact, tactics, score, sound and painting. `hero-travel.js` separates steering from selection. `main.js` and `assets/css/custom.css` govern startup and presentation. The current decisions are also recorded in `docs/contracts/home.md`.

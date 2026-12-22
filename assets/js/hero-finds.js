@@ -6,8 +6,8 @@
    spread out and bend round the picture, and all of them go home when it
    closes. main.js loads this file after the page and owns the network behind
    it (window.heroNet, absent under reduced motion).
-   With a mouse each picture is a livelier one that follows it, from a file of
-   its own (hero-work.js and so on), fetched at the first hover. */
+   The desktop court uses the plain preview until Play game. Other mouse
+   pictures fetch their own scene on first hover. */
 (function () {
   'use strict';
 
@@ -156,15 +156,30 @@
       project.append(...b.childNodes);
       s.play = document.createElement('button');
       s.play.type = 'button';
-      s.play.hidden = true;
+      s.link.setAttribute('aria-label', 'Squash preview. Tab to Play game.');
       s.play.className = 'court-play';
       s.play.textContent = 'Play game';
-      s.play.onclick = () => full ? exitCourt() : play(s);
+      s.play.onclick = () => {
+        if (full) return exitCourt();
+        if (s.loading) return;
+        s.loading = true;
+        s.play.textContent = 'Loading…';
+        ready(s, () => {
+          s.loading = false;
+          if (!matchScene) {
+            delete loads[s.id];
+            s.play.textContent = 'Retry game';
+            return;
+          }
+          s.play.textContent = 'Play game';
+          if (focus === s) play(s);
+        }, true);
+      };
       b.append(s.play, project);
       tag.addEventListener('focusout', e => {
         if (!full && focus === s && !tag.contains(e.relatedTarget) && e.relatedTarget !== link) show(null);
       });
-      link.addEventListener('dragstart', e => { if (SCENES[s.id].ball) e.preventDefault(); });
+      link.addEventListener('dragstart', e => e.preventDefault());
     }
     link.style.left = s.x + 'px';
     link.style.top = s.y + 'px';
@@ -200,20 +215,16 @@
       // A hand that rests still trembles, so only a real move or a lively wiggle counts.
       if (s.mouse) s.stir = (s.stir || 0) + Math.hypot(at[0] - s.mouse[0], at[1] - s.mouse[1]);
       s.mouse = at;
-      const scene = SCENES[s.id];
-      if (s.held && scene.move) scene.move(s, at, e.timeStamp);
       if (s.stir > 16 || !s.parked || Math.hypot(s.mouse[0] - s.parked[0], s.mouse[1] - s.parked[1]) > 14) { s.parked = s.mouse; s.idle = 0; }
       if (s.k) wake();
     }
-    s.track = track;
     link.addEventListener('pointermove', track);
     function leave(ms) {
       if (full) return;
       s.over = s.held = false;
       clearTimeout(wait);
       if (focus !== s) return;
-      s.away = !!(s.game && s.game.active);
-      later(s.away ? 1800 : ms, null);
+      later(ms, null);
     }
     mouse(link, 'pointerleave', () => leave(260));
     mouse(tag, 'pointerenter', () => { if (focus === s) clearTimeout(wait); });
@@ -223,31 +234,29 @@
     // With a finger the first tap shows the picture and the second follows it.
     link.addEventListener('click', e => {
       if (court && (pressed === 'mouse' || !pressed)) {
-        if (SCENES[s.id].ball) { e.preventDefault(); play(s); return; }
-        if (!loads[s.id] || !s.k) {
-          e.preventDefault();
-          ready(s, () => { if (SCENES[s.id].ball) play(s); else show(s); });
-          return;
-        }
+        e.preventDefault();
+        show(s);
+        s.tag.classList.add('is-on');
+        s.play.focus({ preventScroll: true });
+        return;
       }
       if (focus !== s && (pressed ? pressed !== 'mouse' : !fine)) { e.preventDefault(); show(s); }
     });
   }
 
-  // The same canvas and running rally move into a modal. Its backing store
-  // grows with the viewport, while input is mapped back to the original court.
-  let full;
+  // Only Play game fetches the match. Both scenes share the same nine lines.
+  let full, matchScene, muted = false;
   function play(s) {
-    if (full || !SCENES[s.id].ball) return;
+    if (full || !matchScene) return;
+    SCENES.projects = matchScene;
     clearTimeout(wait);
     s.held = s.led = true;
     s.keyed = s.over = false;
     show(s);
-    s.match = true;
+    s.caption = s.tag.querySelector('small').textContent;
     s.k = 1;
     s.v = 0;
     s.idle = s.dark = 0;
-    patch = null;
     borrow();
     s.lines.forEach((f, i) => carry(s, f, i, base[s.taken[i]]));
     const d = document.createElement('dialog'), scene = SCENES[s.id];
@@ -264,18 +273,39 @@
     again.type = 'button';
     again.textContent = 'Play again';
     s.play.textContent = 'Exit game';
+    const mute = s.mute = document.createElement('button');
+    mute.type = 'button';
+    mute.className = 'court-play';
+    function volume() {
+      s.silent = muted;
+      mute.title = muted ? 'Unmute sound' : 'Mute sound';
+      mute.setAttribute('aria-label', mute.title);
+      const waves = muted ? 'M15 9l6 6m0-6-6 6' : 'M15 8q4 4 0 8m3-11q7 7 0 14';
+      mute.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" style="width:20px;height:20px;margin:0;vertical-align:middle"><path d="M3 9h4l5-4v14l-5-4H3z ' + waves + '" stroke="currentColor" stroke-linejoin="round"/></svg>';
+      s.audio?.mute(muted || s.away);
+    }
+    volume();
+    mute.onmousedown = e => e.preventDefault();
+    mute.onclick = () => {
+      muted = !muted;
+      volume();
+      if (!s.game?.over) canvas.focus({ preventScroll: true });
+    };
+    s.play.before(mute);
     s.tag.classList.add('is-on');
     canvas.removeAttribute('aria-hidden');
     canvas.tabIndex = 0;
-    canvas.setAttribute('aria-label', 'Squash court. Meet the ring to return. Escape exits.');
+    canvas.setAttribute('aria-label', 'Squash court. Choose a shot to play. Escape exits.');
     canvas.setAttribute('aria-describedby', help.id);
     intro.append(d);
-    full = { s, d, keys: new Set(), start: performance.now(), zoom: true };
+    full = { s, d, keys: new Set(), start: performance.now() };
     d.append(canvas, s.tag, help);
     d.showModal();
     function startGame() {
       s.game = null;
-      s.mouse = [s.x, s.y];
+      s.aim = s.heldAim = 0;
+      s.next = s.dir = null;
+      s.seed = 1 + Math.floor(Math.random() * 2147483646);
       s.away = s.waiting = true;
       full.keys.clear();
       s.status.textContent = '';
@@ -286,34 +316,6 @@
     startGame();
     sizeCourt();
     d.oncancel = e => { e.preventDefault(); exitCourt(); };
-    d.onpointermove = e => {
-      if (!full || e.pointerType !== 'mouse' || !e.movementX && !e.movementY && e.target !== canvas) return;
-      // Keep the latest pointer position through the zoom. Camera movement
-      // alone must never start play or count as a swing.
-      if (full.zoom) { full.pending = e; return; }
-      const { x, y, scale } = full;
-      const dx = (e.clientX - x) / scale, dy = (e.clientY - y) / scale;
-      if (e.target !== canvas || Math.max(Math.abs(dx), Math.abs(dy)) > 1.18 * s.r) return pauseCourt();
-      if (document.activeElement !== canvas) canvas.focus({ preventScroll: true });
-      if (s.away && s.game) s.game.path.length = 0;
-      s.away = s.waiting = false;
-      s.mouse = [s.x + dx, s.y + dy];
-      s.idle = 0;
-      scene.move(s, s.mouse, e.timeStamp);
-    };
-    d.onpointerdown = e => {
-      if (e.target !== canvas || e.button) return;
-      canvas.focus({ preventScroll: true });
-      d.onpointermove(e);
-      if (full.zoom) full.charging = true;
-      else if (!s.away) scene.power(s, true);
-    };
-    d.onpointerup = () => {
-      full.charging = false;
-      scene.power(s, false);
-    };
-    d.onpointerleave = pauseCourt;
-    d.onpointercancel = pauseCourt;
     scene.keyboard(full, canvas);
     canvas.onblur = pauseCourt;
     wake();
@@ -321,8 +323,8 @@
   function sizeCourt() {
     const { s, d } = full, w = d.clientWidth, h = d.clientHeight;
     full.x = w / 2;
-    full.y = (h - 80) / 2;
-    full.scale = Math.max(35, Math.min((w - 44) / 2.12, (h - 208) / 1.8, 490)) / s.r;
+    full.y = (h - 30) / 2;
+    full.scale = Math.max(35, Math.min(Math.max(w * .54, w - 426) / 2.1, (h - 133) / 1.8, 570)) / s.r;
     canvas.width = w * DPR;
     canvas.height = h * DPR;
   }
@@ -330,11 +332,11 @@
   function pauseCourt() {
     if (!full) return;
     const { s, keys } = full;
-    full.pending = null;
-    full.charging = false;
     s.away = true;
+    s.audio?.mute(true);
+    s.heldAim = 0;
     keys.clear();
-    if (s.game) s.game.charge = s.game.power = null;
+    s.next = s.dir = null;
   }
   function exitCourt() {
     if (!full) return;
@@ -342,8 +344,18 @@
     // Closing a native dialog restores its opener synchronously. Keep that
     // focus event from immediately reopening the picture.
     s.returning = true;
-    full = patch = null;
-    s.match = s.waiting = s.away = s.held = false;
+    full = null;
+    s.audio?.close();
+    s.audio = null;
+    s.mute.remove();
+    s.mute = null;
+    SCENES.projects = preview;
+    s.game = null;
+    s.tag.querySelector('small').textContent = s.caption;
+    s.tag.classList.remove('is-playing');
+    delete s.tag.dataset.call;
+    delete s.tag.dataset.decision;
+    s.waiting = s.away = s.held = s.led = false;
     s.play.textContent = 'Play game';
     s.note = s.again = s.help = s.status = null;
     canvas.onblur = null;
@@ -366,76 +378,41 @@
     }
     requestAnimationFrame(() => { if (point) point.returning = false; });
   }
-  function drawCourt(t, dt) {
+  function drawCourt(t) {
     const { s, scale, x, y, start } = full;
-    SCENES[s.id].steer(full, dt);
     const u = smooth(0, 1, (t - start) / 340), k = mix(1, scale, u);
-    if (full.zoom && u === 1) {
-      full.zoom = false;
-      if (full.pending) full.d.onpointermove(full.pending);
-      if (full.charging) SCENES[s.id].power(s, true);
-      full.pending = null;
-    }
     cx.resetTransform();
     cx.clearRect(0, 0, canvas.width, canvas.height);
     cx.setTransform(DPR * k, 0, 0, DPR * k, (mix(s.x, x, u) - k * s.x) * DPR, (mix(s.y, y, u) - k * s.y) * DPR);
     cx.lineJoin = 'round';
-    canvas.style.cursor = s.away || s.game?.over ? '' : 'none';
+    canvas.style.cursor = '';
     foreground(t, [s], 0, () => 0, () => 1);
   }
 
-  // Let a swing run past the picture without enlarging its clickable link.
-  // Beyond the margin, freeze the rally until re-entry or a deliberate exit.
-  if (LOOP) {
-    document.addEventListener('pointermove', e => {
-      const s = focus;
-      if (full || !s || s.over || !s.game || !s.game.active || e.pointerType !== 'mouse') return;
-      if (s.tag.contains(e.target) || e.target.closest('a,button')) return;
-      const rect = intro.getBoundingClientRect();
-      const delta = Math.max(Math.abs(e.clientX - rect.left - s.x), Math.abs(e.clientY - rect.top - s.y));
-      const near = delta < s.r * 1.12 + Math.max(48, s.r * .45);
-      if (near) {
-        s.held = true;
-        s.away = false;
-        s.track(e);
-        clearTimeout(wait);
-        wait = setTimeout(() => {
-          if (focus !== s || s.over) return;
-          s.held = false;
-          s.away = true;
-          later(1800, null);
-        }, 320);
-      } else if (!s.away) {
-        s.held = false;
-        s.away = true;
-        later(1800, null);
-      }
-    });
-    window.addEventListener('scroll', () => {
-      if (!full && focus && focus.game) { clearTimeout(wait); show(null); }
-    }, { passive: true });
-    window.addEventListener('blur', pauseCourt);
-  }
+  window.addEventListener('blur', pauseCourt);
 
-  // Fetch the picture for a mouse, then run. If it is slow or missing, the plain one opens instead.
+  // A hover can request an illustration. Only an explicit activation can
+  // upgrade the court, and a failed download leaves a working preview.
   const parts = window.heroPictures = {}, loads = {};
-  function ready(s, run) {
+  function ready(s, run, launch = false) {
     const id = s.id, src = LOOP && files && files.dataset[id];
-    if (!src) return run();
+    if (!src || (s.play && (!launch || matchScene))) return run();
     loads[id] = loads[id] || new Promise(done => {
       const script = document.createElement('script');
       script.onload = script.onerror = done;
       script.src = src;
       document.body.append(script);
     });
-    Promise.race([loads[id], new Promise(done => setTimeout(done, 900))]).then(() => {
+    const request = launch ? loads[id] : Promise.race([loads[id], new Promise(done => setTimeout(done, 900))]);
+    request.then(() => {
       if (!finds.includes(s)) return;
-      // Only a closed picture can change.
-      if (parts[id] && !s.k) { parts[id](HERO); delete parts[id]; fit(s); }
-      if (s.play && SCENES[id].ball) {
-        s.play.hidden = false;
-        s.link.setAttribute('aria-label', 'Play squash');
-        s.link.setAttribute('aria-haspopup', 'dialog');
+      if (parts[id] && (launch || !s.k)) {
+        parts[id](HERO);
+        delete parts[id];
+        if (launch) {
+          matchScene = SCENES.projects;
+          SCENES.projects = preview;
+        } else fit(s);
       }
       run();
     });
@@ -443,6 +420,7 @@
 
   function show(s) {
     if (full || s === focus) return;
+    if (s && !s.lines) fit(s);
     const now = performance.now();
     focus = s;
     touched = now;
@@ -554,7 +532,7 @@
     owner = new Array(N).fill(null);
     weight = new Array(N).fill(1);
     place = base.map((_, j) => j);
-    finds.forEach(fit);
+    // Closed pictures don't need their paths or contour matching yet.
   }
   // Give a closed picture its lines.
   function fit(s) {
@@ -778,7 +756,11 @@
     // A squash court seen from the back wall, and one serve.
     projects: {
       make(s) {
-        const P = court(s), near = 0, { length: far, width: w, short, front, rear, tin, service, box } = COURT;
+        const P = court(s), near = 0, { length: far, width: w, tin, service } = COURT;
+        // Dimensions specify the edges of the 50 mm stripes. Draw their
+        // centre lines, keeping the legal edges for collisions and serves.
+        const half = .025, front = COURT.front + half, rear = COURT.rear + half;
+        const short = COURT.short + half, box = COURT.box + half, boxBack = COURT.short - box;
         const F = (x, z) => P(x, 0, z), G = (x, y) => P(x, y, far);
         const nest = (q, k) => { const x = q.reduce((a, b) => a + b[0], 0) / 4, y = q.reduce((a, b) => a + b[1], 0) / 4; return q.map(p => [x + (p[0] - x) * k, y + (p[1] - y) * k]); };
         // Walked corner by corner, so a frame closes on its line like a blind.
@@ -788,10 +770,10 @@
         const mark = (frame, k, to, a) => ({ from: corners(nest(frame, k)), p: corners(to), a, w: 1 });
         const flat = y => [G(0, y), G(w, y), G(w, y), G(0, y)];
         return [
-          mark(wall, 0.7, flat(tin), 1),
-          mark(wall, 0.85, flat(service + 0.025), 0.65),
-          mark(floor, 0.58, [F(0, short - box), F(box, short - box), F(box, short), F(0, short)], 0.5),
-          mark(floor, 0.68, [F(w - box, short - box), F(w, short - box), F(w, short), F(w - box, short)], 0.5),
+          mark(wall, 0.7, flat(tin - half), 1),
+          mark(wall, 0.85, flat(service + half), 0.65),
+          mark(floor, 0.58, [F(0, boxBack), F(box, boxBack), F(box, short), F(0, short)], 0.5),
+          mark(floor, 0.68, [F(w - box, boxBack), F(w, boxBack), F(w, short), F(w - box, short)], 0.5),
           mark(floor, 0.78, [F(w / 2, near), F(w / 2, near), F(w / 2, short), F(w / 2, short)], 0.85),
           mark(floor, 0.89, [F(0, short), F(w, short), F(w, short), F(0, short)], 0.85),
           { p: polygon(wall), a: 0.7, w: 1 },
@@ -806,7 +788,9 @@
         // The quarter it was served into lights as it lands.
         const landed = smooth(1.37, 1.54, u) * v;
         if (landed) {
-          trace([P(3.2, 0, 0), P(6.4, 0, 0), P(6.4, 0, 4.26), P(3.2, 0, 4.26)]);
+          const side = s.flip ? 0 : COURT.width;
+          const mid = COURT.width / 2;
+          trace([P(mid, 0, 0), P(side, 0, 0), P(side, 0, COURT.short), P(mid, 0, COURT.short)]);
           cx.closePath();
           cx.fillStyle = `rgba(${AMBER},${0.07 * landed})`;
           cx.fill();
@@ -825,6 +809,8 @@
     }
   };
 
+  const preview = SCENES.projects;
+
   // A sitting cat in profile, feet at 0,0, about 70 tall.
   const CAT = new Path2D('M-15 0C-20 -14 -17 -30 -8 -41C-10 -47 -10 -53 -8 -60L-7 -70L0 -63C3 -64 7 -64 10 -63L17 -69L17 -58C20 -53 19 -46 14 -42C15 -32 17 -22 17 -12L18 0ZM-13 0C-24 1 -31 -5 -30 -14C-30 -18 -26 -19 -25 -15C-25 -8 -21 -5 -14 -6Z');
 
@@ -839,10 +825,18 @@
   // Keep the plain picture light. Interpolate between the actual contacts
   // from strike('Serve', [1.1, 1.15, 3.35], 5.3) without fetching the game.
   function serve(s, t) {
-    const P = court(s), legs = [.4, .97, .82], stops = [[1.1, 1.15, 3.35], [2.8, 3.02, 9.73], [5.13, .02, 3.61], [6.26, .02, 1.12]];
+    const P = court(s), legs = [.4, .97, .82];
+    const elapsed = clock(s, t) - 1.3, cycle = Math.floor(Math.max(0, elapsed) / 3.1);
+    if (s.play && (s.cycle !== cycle || elapsed < 0)) {
+      s.cycle = cycle;
+      s.flip = s.mouse && s.mouse[0] < s.x;
+    }
+    const stops = [[1.1, 1.15, 3.35], [2.8, 3.02, 9.73], [5.13, .02, 3.61], [6.26, .02, 1.12]];
+    if (s.flip) stops.forEach(p => p[0] = COURT.width - p[0]);
     const leg = w => { let i = 0; while (i < 2 && w > legs[i]) w -= legs[i++]; return [stops[i], stops[i + 1], clamp(w / legs[i]), legs[i]]; };
     const at = w => { const [a, b, k, d] = leg(w); return P(mix(a[0], b[0], k), mix(a[1], b[1], k) + 9.81 * d * d / 2 * k * (1 - k), mix(a[2], b[2], k)); };
-    const u = clamp((clock(s, t) - 1.3) / (2.19 * 1.15)) * 2.19, [a, b, k] = leg(u);
+    const u = 2.19 * clamp((s.play && elapsed > 0 ? elapsed % 3.1 : elapsed) / 2.52);
+    const [a, b, k] = leg(u);
     return { P, u, at, p: at(u), size: 9 / (6.15 + mix(a[2], b[2], k)) };
   }
 
@@ -1030,26 +1024,11 @@
     cx.restore();
   }
 
-  // Once the court has settled, the surrounding contours only need the
-  // normal resting refresh. Between refreshes restore just the patch behind
-  // play. Never cache a morph, sonar wave, resized field or second picture.
-  let patch;
   function draw(t) {
     const open = finds.filter(s => s.k > 0), any = open.length > 0, lift = Math.max(0, ...open.map(s => s.k));
     const waves = net ? net.waves(t) : [];
     const night = Math.max(0, ...finds.map(s => ease(s.dark || 0))), calm = j => (1 - 0.62 * night) * 1.08 * (still ? 0.21 : 0.235 - 0.065 * Math.cos((t / 8000 + j * 0.0175) * TAU));
     cx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    const single = open.length === 1 && open[0].k === 1 && !waves.length && SCENES[open[0].id].ball && open[0];
-    if (single && patch && patch.s === single && t - patch.t < 95 && t >= patch.t) {
-      const { image, x, y } = patch;
-      cx.resetTransform();
-      cx.clearRect(x, y, image.width, image.height);
-      cx.drawImage(image, x, y);
-      cx.setTransform(DPR, 0, 0, DPR, 0, 0);
-      foreground(t, open, night, calm, () => 1);
-      return;
-    }
-    if (!single) patch = null;
     cx.clearRect(0, 0, W, H);
     cx.lineJoin = 'round';
     cx.lineCap = 'butt';
@@ -1088,7 +1067,7 @@
       cx.fillStyle = g;
       cx.fillRect(0, box.bar - 90, W, 90);
     }
-    finds.forEach(s => rub(s.x, s.y, 13, 13, 0.23, 0.9 * (1 - s.push)));
+    finds.forEach(s => rub(s.x, s.y, 13, 13, 0.23, (net ? net.at(s.id)?.w || 0 : .9) * (1 - s.push)));
     // The soft centre that .hero-contour has as a mask.
     cx.globalCompositeOperation = 'destination-in';
     cx.save();
@@ -1109,17 +1088,6 @@
     });
 
     cx.globalCompositeOperation = 'source-over';
-    if (single) {
-      if (!patch || patch.s !== single) {
-        const image = document.createElement('canvas'), radius = Math.ceil((1.2 * single.r + 30) * DPR);
-        image.width = image.height = 2 * radius;
-        patch = { s: single, image, x: Math.floor(single.x * DPR) - radius, y: Math.floor(single.y * DPR) - radius };
-      }
-      const { image, x, y } = patch, back = image.getContext('2d');
-      back.clearRect(0, 0, image.width, image.height);
-      back.drawImage(canvas, -x, -y);
-      patch.t = t;
-    }
     foreground(t, open, night, calm, above);
   }
 
@@ -1157,7 +1125,7 @@
     const dt = last ? Math.min(60, t - last) : 0;
     last = t;
     if (full) {
-      drawCourt(t, dt);
+      drawCourt(t);
       raf = requestAnimationFrame(tick);
       return;
     }
@@ -1200,9 +1168,8 @@
     window.addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(build, 150); });
     new IntersectionObserver(entries => { onScreen = entries[entries.length - 1].isIntersecting; wake(); }).observe(intro);
   }
-  // Measure the copy once its entrance has settled. A return visit starts at rest.
-  const settled = still || document.documentElement.classList.contains('hero-seen') ? 60 : Math.max(60, 1500 - performance.now());
-  document.fonts.ready.then(() => setTimeout(begin, settled));
+  // The title and CTA boxes can be measured as soon as their fonts settle.
+  document.fonts.ready.then(() => requestAnimationFrame(begin));
 
   // Dots of land as latitude and longitude in tenths of a degree, evenly spread
   // over the sphere. Written by tools/maps/hero-globe.py from the site's own world map.
