@@ -951,8 +951,10 @@ Assert-FileSizeBudget 'assets\js\canvas-background.js' 25
 # The hidden pictures load after the page (22 Dec 2026), outside the 80 KB ceiling. 12 KB of it is the globe's land.
 # 56 -> 60 (22 Dec 2026): the mouse leads the pictures, and each picture for a mouse is fetched at its first hover.
 Assert-FileSizeBudget 'assets\js\hero-finds.js' 60
+# work 30 -> 34 (23 Dec 2026): after the find the hunt goes on (linked entries, threads from other screens, the chain,
+# the verdict), and two look-alikes can be ruled out. Fetched at the first hover, about 10 KB gzipped.
 foreach ($picture in @('work', 'travel', 'personal', 'projects')) {
-    Assert-FileSizeBudget "assets\js\hero-$picture.js" 30
+    Assert-FileSizeBudget "assets\js\hero-$picture.js" $(if ($picture -eq 'work') { 34 } else { 30 })
     if (-not $homeHtml.Contains("data-$picture=`"" + (Get-DistAssetRef "assets/js/hero-$picture.js") + '"')) { throw "Home must name hero-$picture.js for hero-finds.js to fetch at the first hover." }
 }
 $heroFindsJs = Get-Content -LiteralPath (Join-Path $dist 'assets\js\hero-finds.js') -Raw -Encoding UTF8
