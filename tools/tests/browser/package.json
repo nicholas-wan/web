@@ -2,7 +2,7 @@
   "private": true,
   "scripts": {
     "test": "playwright test",
-    "test:unit": "node --test ../photo-search.test.cjs ../lightbox-cache.test.cjs"
+    "test:unit": "node --test ../photo-search.test.cjs ../lightbox-cache.test.cjs ../squash.test.cjs"
   },
   "devDependencies": { "@playwright/test": "1.64.0" }
 }

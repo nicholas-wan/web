@@ -31,6 +31,8 @@
   const EDGE = { work: [1, 1], travel: [1, 1], personal: [0.8, 0.87], projects: [1.04, 0.87] };
   if (LOOP) Object.assign(EDGE, { work: [1, 0.92], personal: [1.04, 1] });
 
+  // World Squash singles dimensions, in metres. The glass back is z = 0.
+  const COURT = { width: 6.4, length: 9.75, front: 4.57, rear: 2.13, tin: 0.48, service: 1.78, short: 4.26, box: 1.6 };
   const TAU = Math.PI * 2, RAD = Math.PI / 180;
   const INK = [92, 220, 204], PALE = [157, 244, 222], AMBER = '255,184,84', DARK = '6,20,22';
   const clamp = v => v < 0 ? 0 : v > 1 ? 1 : v;
@@ -161,7 +163,9 @@
     mouse(link, 'pointerenter', () => {
       const came = performance.now();
       s.over = true;
+      s.away = false;
       clearTimeout(wait);
+      if (focus === s && s.led) { s.held = true; return; }
       ready(s, () => {
         if (!s.over) return;
         s.held = LOOP && !!SCENES[s.id].live && (s.led || s.k < 0.06);
@@ -169,24 +173,67 @@
         later(Math.max(0, 90 - performance.now() + came), s);
       });
     });
-    link.addEventListener('pointermove', e => {
-      if (e.pointerType !== 'mouse') return;
+    function track(e) {
+      if (still || e.pointerType !== 'mouse') return;
       const o = intro.getBoundingClientRect(), at = [e.clientX - o.left, e.clientY - o.top];
       // A hand that rests still trembles, so only a real move or a lively wiggle counts.
       if (s.mouse) s.stir = (s.stir || 0) + Math.hypot(at[0] - s.mouse[0], at[1] - s.mouse[1]);
       s.mouse = at;
+      const scene = SCENES[s.id];
+      if (s.held && scene.move) scene.move(s, at, e.timeStamp);
       if (s.stir > 16 || !s.parked || Math.hypot(s.mouse[0] - s.parked[0], s.mouse[1] - s.parked[1]) > 14) { s.parked = s.mouse; s.idle = 0; }
       if (s.k) wake();
-    });
-    mouse(link, 'pointerleave', () => { s.over = s.held = false; clearTimeout(wait); if (focus === s) later(260, null); });
+    }
+    s.track = track;
+    link.addEventListener('pointermove', track);
+    function leave(ms) {
+      s.over = s.held = false;
+      clearTimeout(wait);
+      if (focus !== s) return;
+      s.away = !!(s.game && s.game.active);
+      later(s.away ? 1800 : ms, null);
+    }
+    mouse(link, 'pointerleave', () => leave(260));
     mouse(tag, 'pointerenter', () => { if (focus === s) clearTimeout(wait); });
-    mouse(tag, 'pointerleave', () => { if (focus === s) later(220, null); });
+    mouse(tag, 'pointerleave', () => leave(220));
     link.addEventListener('focus', () => { if (link.matches(':focus-visible')) { s.keyed = true; ready(s, () => { if (s.keyed) show(s); }); } });
     link.addEventListener('blur', () => { if (focus === s && s.keyed) show(null); s.keyed = false; });
     // With a finger the first tap shows the picture and the second follows it.
     link.addEventListener('click', e => {
       if (focus !== s && (pressed ? pressed !== 'mouse' : !fine)) { e.preventDefault(); show(s); }
     });
+  }
+
+  // Let a swing run past the picture without enlarging its clickable link.
+  // Beyond the margin, freeze the rally until re-entry or a deliberate exit.
+  if (LOOP) {
+    document.addEventListener('pointermove', e => {
+      const s = focus;
+      if (!s || s.over || !s.game || !s.game.active || e.pointerType !== 'mouse') return;
+      if (s.tag.contains(e.target) || e.target.closest('a,button')) return;
+      const rect = intro.getBoundingClientRect();
+      const delta = Math.max(Math.abs(e.clientX - rect.left - s.x), Math.abs(e.clientY - rect.top - s.y));
+      const near = delta < s.r * 1.12 + Math.max(48, s.r * .45);
+      if (near) {
+        s.held = true;
+        s.away = false;
+        s.track(e);
+        clearTimeout(wait);
+        wait = setTimeout(() => {
+          if (focus !== s || s.over) return;
+          s.held = false;
+          s.away = true;
+          later(1800, null);
+        }, 320);
+      } else if (!s.away) {
+        s.held = false;
+        s.away = true;
+        later(1800, null);
+      }
+    });
+    window.addEventListener('scroll', () => {
+      if (focus && focus.game) { clearTimeout(wait); show(null); }
+    }, { passive: true });
   }
 
   // Fetch the picture for a mouse, then run. If it is slow or missing, the plain one opens instead.
@@ -222,6 +269,7 @@
         o.link.style.borderRadius = o.led ? '22%' : '';
       } else {
         o.tag.classList.remove('is-on');
+        if (o.game) { o.held = false; o.away = false; }
         // A mouse that slips off a picture can catch it again until it has mostly gone.
         o.wide = !s && o.led && o.k > 0.3;
         if (!o.wide) shrink(o);
@@ -269,7 +317,7 @@
       }
       // The caption arrives once the shape can be read.
       if (on && s.k > (s.id === 'personal' || s.id === 'projects' ? 0.72 : 0.64)) s.tag.classList.add('is-on');
-      if (on && was < 0.02) s.t0 = now;
+      if (on && was === 0) s.t0 = now;
     });
   }
 
@@ -544,25 +592,25 @@
     // A squash court seen from the back wall, and one serve.
     projects: {
       make(s) {
-        const P = court(s), near = 0.3, far = 9.75, short = 4.26;
+        const P = court(s), near = 0, { length: far, width: w, short, front, rear, tin, service, box } = COURT;
         const F = (x, z) => P(x, 0, z), G = (x, y) => P(x, y, far);
         const nest = (q, k) => { const x = q.reduce((a, b) => a + b[0], 0) / 4, y = q.reduce((a, b) => a + b[1], 0) / 4; return q.map(p => [x + (p[0] - x) * k, y + (p[1] - y) * k]); };
         // Walked corner by corner, so a frame closes on its line like a blind.
         const corners = q => loop(a => { const u = a / TAU * 4, i = Math.min(3, Math.floor(u + 1e-9)), b = q[i], c = q[(i + 1) % 4]; return [mix(b[0], c[0], u - i), mix(b[1], c[1], u - i)]; });
-        const wall = [G(0, 0), G(6.4, 0), G(6.4, 4.57), G(0, 4.57)], floor = [F(0, near), F(6.4, near), F(6.4, far), F(0, far)];
+        const wall = [G(0, 0), G(w, 0), G(w, front), G(0, front)], floor = [F(0, near), F(w, near), F(w, far), F(0, far)];
         // from: where the loop waits. p: the court line it then folds on to.
         const mark = (frame, k, to, a) => ({ from: corners(nest(frame, k)), p: corners(to), a, w: 1 });
-        const flat = y => [G(0, y), G(6.4, y), G(6.4, y), G(0, y)];
+        const flat = y => [G(0, y), G(w, y), G(w, y), G(0, y)];
         return [
-          mark(wall, 0.7, flat(0.48), 0.42),
-          mark(wall, 0.85, flat(1.78), 0.7),
-          mark(floor, 0.58, [F(0, 2.66), F(1.6, 2.66), F(1.6, short), F(0, short)], 0.5),
-          mark(floor, 0.68, [F(4.8, 2.66), F(6.4, 2.66), F(6.4, short), F(4.8, short)], 0.5),
-          mark(floor, 0.78, [F(3.2, near), F(3.2, near), F(3.2, short), F(3.2, short)], 0.85),
-          mark(floor, 0.89, [F(0, short), F(6.4, short), F(6.4, short), F(0, short)], 0.85),
+          mark(wall, 0.7, flat(tin), 1),
+          mark(wall, 0.85, flat(service + 0.025), 0.65),
+          mark(floor, 0.58, [F(0, short - box), F(box, short - box), F(box, short), F(0, short)], 0.5),
+          mark(floor, 0.68, [F(w - box, short - box), F(w, short - box), F(w, short), F(w - box, short)], 0.5),
+          mark(floor, 0.78, [F(w / 2, near), F(w / 2, near), F(w / 2, short), F(w / 2, short)], 0.85),
+          mark(floor, 0.89, [F(0, short), F(w, short), F(w, short), F(0, short)], 0.85),
           { p: polygon(wall), a: 0.7, w: 1 },
           { p: polygon(floor), a: 0.8, w: 1.1 },
-          { p: polygon([P(0, 0, near), P(0, 2.9, near), P(0, 4.57, far), P(6.4, 4.57, far), P(6.4, 2.9, near), P(6.4, 0, near)]), a: 0.95, w: 1.25 }
+          { p: polygon([P(0, 0, near), P(0, rear, near), P(0, front, far), P(w, front, far), P(w, rear, near), P(w, 0, near)]), a: 0.95, w: 1.25 }
         ];
       },
       amber(s, t) { const { p, size } = serve(s, t); return [p[0], p[1], (s.r > 60 ? 3.6 : 2.8) * size]; },
@@ -570,9 +618,9 @@
         const { P, u, at, p } = serve(s, t), v = smooth(0.8, 1, s.k);
         if (!v || u <= 0) return;
         // The quarter it was served into lights as it lands.
-        const landed = smooth(1.24, 1.42, u) * v;
+        const landed = smooth(1.37, 1.54, u) * v;
         if (landed) {
-          trace([P(3.2, 0, 0.3), P(6.4, 0, 0.3), P(6.4, 0, 4.26), P(3.2, 0, 4.26)]);
+          trace([P(3.2, 0, 0), P(6.4, 0, 0), P(6.4, 0, 4.26), P(3.2, 0, 4.26)]);
           cx.closePath();
           cx.fillStyle = `rgba(${AMBER},${0.07 * landed})`;
           cx.fill();
@@ -585,7 +633,7 @@
         cx.lineWidth = 1.2;
         trace(Array.from({ length: n + 1 }, (_, i) => at(u * i / n)));
         cx.stroke();
-        const last = smooth(1.55, 1.74, u) * v;
+        const last = smooth(2, 2.19, u) * v;
         ring(p[0], p[1], (s.r > 60 ? 5 : 4) + 5 * last, 0.55 * last);
       }
     }
@@ -596,15 +644,20 @@
 
   // The court in metres: 6.4 wide, 9.75 long. P gives a point on screen, seen from behind the back wall.
   function court(s) {
-    return (x, y, z) => { const k = s.r * 1.4 / (z + 4); return [s.x + (x - 3.2) * k, s.y - s.r * 0.83 - (y - 5.2) * k]; };
+    const scale = z => s.r * 1.97 / (z + 6.15), horizon = s.y - s.r * 1.08;
+    const P = (x, y, z) => [s.x + (x - COURT.width / 2) * scale(z), horizon + (6.05 - y) * scale(z)];
+    P.scale = scale;
+    P.depth = (y, height) => s.r * 1.97 * (6.05 - height) / Math.max(1, y - horizon) - 6.15;
+    return P;
   }
-  // One serve, in real metres and seconds, slowed down. Gravity sets every arc, and it leaves the front wall at the angle it came in.
+  // Keep the plain picture light. Interpolate between the actual contacts
+  // from strike('Serve', [1.1, 1.15, 3.35], 5.3) without fetching the game.
   function serve(s, t) {
-    const P = court(s), legs = [0.5, 0.74, 0.5], stops = [[0.9, 1.2, 3.4], [2.967, 3, 9.75], [5.1, 0, 3.2], [5.7, 0, 0.95]];
+    const P = court(s), legs = [.4, .97, .82], stops = [[1.1, 1.15, 3.35], [2.8, 3.02, 9.73], [5.13, .02, 3.61], [6.26, .02, 1.12]];
     const leg = w => { let i = 0; while (i < 2 && w > legs[i]) w -= legs[i++]; return [stops[i], stops[i + 1], clamp(w / legs[i]), legs[i]]; };
     const at = w => { const [a, b, k, d] = leg(w); return P(mix(a[0], b[0], k), mix(a[1], b[1], k) + 9.81 * d * d / 2 * k * (1 - k), mix(a[2], b[2], k)); };
-    const u = clamp((clock(s, t) - 1.3) / (1.74 * 1.45)) * 1.74, [a, b, k] = leg(u);
-    return { P, u, at, p: at(u), size: 7 / (4 + mix(a[2], b[2], k)) };
+    const u = clamp((clock(s, t) - 1.3) / (2.19 * 1.15)) * 2.19, [a, b, k] = leg(u);
+    return { P, u, at, p: at(u), size: 9 / (6.15 + mix(a[2], b[2], k)) };
   }
 
   // The globe. HOME is Singapore, and PLACES are the trips in the journals, as latitude and longitude.
@@ -635,7 +688,7 @@
   }
 
   // What a picture's own file may use.
-  const HERO = { AMBER, DARK, HOME, INK, PALE, PLACES, RAD, SCENES, TAU, LOOP, clamp, court, cx, dot, ease, land, light, match, mix, onGlobe, onSphere, polygon, ring, smooth, still, trace, turned, get K() { return K; } };
+  const HERO = { AMBER, COURT, DARK, HOME, INK, PALE, PLACES, RAD, SCENES, TAU, LOOP, clamp, court, cx, dot, ease, land, light, match, mix, onGlobe, onSphere, polygon, ring, smooth, still, trace, turned, get K() { return K; } };
 
   /* ---------- drawing ---------- */
 
@@ -747,21 +800,24 @@
   // The same line on its way to being line i of a picture: it winds in to a
   // ring round the middle, then takes its shape.
   function carry(s, f, i, p) {
-    const n = s.lines.length, lag = 0.16 * i / n, wind = clamp((s.k - lag * 0.5) / 0.56);
-    const form = ease(clamp((s.k - 0.4 - lag * 0.4) / (f.from ? 0.3 : 0.42))), fold = f.from ? ease(clamp((s.k - 0.62) / 0.3)) : 1;
+    const n = s.lines.length, lag = 0.16 * i / n, wind = (s.k - lag * 0.48) / 0.6;
+    // Overlap travel, shaping and folding. A smoothstep here halves the
+    // peak speed of the old cubic ease as the rings turn into corners.
+    const form = smooth(.4 + lag * .38, (f.from ? .75 : .84) + lag * .38, s.k);
+    const fold = f.from ? smooth(.61, .965, s.k) : 1;
     const r = s.r * (i + 1.2) / (n + 0.2), from = f.from || f.p, q = f.now;
     for (let k = 0; k < K; k++) {
-      const ex = p[k * 2] - s.x, ey = p[k * 2 + 1] - s.y, d = Math.min(1, Math.hypot(ex, ey) / s.far), w = ease(clamp(wind * 1.45 - d * 0.45));
+      const ex = p[k * 2] - s.x, ey = p[k * 2 + 1] - s.y, d = Math.min(1, Math.hypot(ex, ey) / s.far), w = smooth(0, 1, wind * 1.17 - d * .17);
       const m = along(f, k) * 2, a = k * TAU / K, twist = (1 - w) * w * 0.5, c = Math.cos(twist), n2 = Math.sin(twist);
       const X = mix(s.x + r * Math.cos(a), mix(from[m], f.p[m], fold), form), Y = mix(s.y + r * Math.sin(a), mix(from[m + 1], f.p[m + 1], fold), form);
       q[k * 2] = mix(s.x + ex * c - ey * n2, X, w);
       q[k * 2 + 1] = mix(s.y + ex * n2 + ey * c, Y, w);
     }
     f.t = clamp((s.k - lag) / 0.78);
-    f.done = ease(clamp((f.t - 0.75) / 0.25));
+    f.done = smooth(.66, 1, f.t);
   }
   function pictureLine(s, f, calm, share) {
-    const a = mix(calm, f.a, ease(f.t)) * share, done = f.done;
+    const a = mix(calm, f.a, smooth(0, 1, f.t)) * share, done = f.done;
     if (a < 0.004) return;
     const colour = INK.map((v, i) => Math.round(mix(v, PALE[i], done)));
     cx.lineWidth = mix(ink, f.w * (s.r < 60 ? 0.85 : 1.1), f.t);
@@ -788,11 +844,26 @@
     cx.restore();
   }
 
+  // Once the court has settled, the surrounding contours only need the
+  // normal resting refresh. Between refreshes restore just the patch behind
+  // play. Never cache a morph, sonar wave, resized field or second picture.
+  let patch;
   function draw(t) {
     const open = finds.filter(s => s.k > 0), any = open.length > 0, lift = Math.max(0, ...open.map(s => s.k));
     const waves = net ? net.waves(t) : [];
     const night = Math.max(0, ...finds.map(s => ease(s.dark || 0))), calm = j => (1 - 0.62 * night) * 1.08 * (still ? 0.21 : 0.235 - 0.065 * Math.cos((t / 8000 + j * 0.0175) * TAU));
     cx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    const single = open.length === 1 && open[0].k === 1 && !waves.length && SCENES[open[0].id].ball && open[0];
+    if (single && patch && patch.s === single && t - patch.t < 95 && t >= patch.t) {
+      const { image, x, y } = patch;
+      cx.resetTransform();
+      cx.clearRect(x, y, image.width, image.height);
+      cx.drawImage(image, x, y);
+      cx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      foreground(t, open, night, calm, () => 1);
+      return;
+    }
+    if (!single) patch = null;
     cx.clearRect(0, 0, W, H);
     cx.lineJoin = 'round';
     cx.lineCap = 'butt';
@@ -852,10 +923,26 @@
     });
 
     cx.globalCompositeOperation = 'source-over';
+    if (single) {
+      if (!patch || patch.s !== single) {
+        const image = document.createElement('canvas'), radius = Math.ceil((1.2 * single.r + 30) * DPR);
+        image.width = image.height = 2 * radius;
+        patch = { s: single, image, x: Math.floor(single.x * DPR) - radius, y: Math.floor(single.y * DPR) - radius };
+      }
+      const { image, x, y } = patch, back = image.getContext('2d');
+      back.clearRect(0, 0, image.width, image.height);
+      back.drawImage(canvas, -x, -y);
+      patch.t = t;
+    }
+    foreground(t, open, night, calm, above);
+  }
+
+  function foreground(t, open, night, calm, above) {
+    open.forEach(s => { const scene = SCENES[s.id]; if (scene.before) scene.before(s, t); });
     open.forEach(s => s.lines.forEach((f, i) => pictureLine(s, f, calm(s.taken[i]), above(s))));
     // Lines on their way pass behind the copy.
     const passing = 1 - smooth(0.62, 0.8, Math.min(1, ...open.map(s => s.k)));
-    if (any && passing > 0) {
+    if (open.length && passing > 0) {
       cx.globalCompositeOperation = 'destination-out';
       rub((box.l + box.r) / 2, (box.t + box.b) / 2, (box.r - box.l) * 0.74, (box.b - box.t) * 0.72, 0.74, 0.96 * passing);
       cx.globalCompositeOperation = 'source-over';
@@ -866,7 +953,7 @@
       if (!s.k && (net || s.hush === Infinity)) return;
       const scene = SCENES[s.id], glow = small ? 12 : 17, size = small ? 1.9 : 2.5;
       if (s.k) scene.after(s, t);
-      const to = s.k ? scene.amber(s, t) : [s.x, s.y, size], u = ease(clamp((s.k - 0.4) / 0.46)), h = ease(s.hold || 0);
+      const to = s.k ? scene.amber(s, t) : [s.x, s.y, size], u = smooth(.34, .9, s.k), h = scene.ball ? 0 : ease(s.hold || 0);
       // Without the mouse the point goes where the scene puts it, or home as the picture closes.
       const X = mix(s.x, to[0], u), Y = mix(s.y, to[1], u), x = mix(X, s.mouse ? s.mouse[0] : X, h), y = mix(Y, s.mouse ? s.mouse[1] : Y, h);
       const ember = ease((s.led && to[4] !== undefined ? to[4] : s.dark) || 0), lit = s.k ? 1 - 0.72 * ember : 1 - 0.6 * night;

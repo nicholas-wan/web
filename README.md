@@ -218,6 +218,18 @@ Each page's contracts live in its own file under `docs/contracts/` (moved word f
 - [`personal.md`](docs/contracts/personal.md): The Personal timeline and its House and Pre-wedding pages.
 - [`travel.md`](docs/contracts/travel.md): The Travel page: the journals archive, the atlas, photo search and Discovery.
 
+### Homepage squash
+
+The mouse game had dropped the tin and service lines from the plain court. Its rackets could cross without the players clearing each other, and a wide swing could close the picture. The homepage now uses the shared court for both versions, two line-drawn players, a landing ring tied to the trajectory and a separate decision line below a stable score. The four pictures use the same gentler transition from contours to outlines. See [Home](docs/contracts/home.md) for controls and behaviour.
+
+- On the [local homepage](http://localhost:4682/index), hover the bottom-right point. Move the amber player to the ring. Hold still for a drop or push upward to volley. Sweep past the left edge, then farther away and back within 1.8 seconds. Check that the ball pauses and resumes with the same score. A click still opens SquashBot. On a phone, tap once for the plain serve and again for Projects.
+- In the local [paired review](http://localhost:4682/compare), try [mouse control](http://localhost:4682/compare#practice), the [tin](http://localhost:4682/compare#tin), a [let](http://localhost:4682/compare#clear) and a [stroke](http://localhost:4682/compare#stroke). Compare all four reveals at quarter speed and switch to Full hero to see where the lines come from. These URLs use the local review server only.
+- Run the Windows PowerShell 5.1 clean check above, then from `tools/tests/browser` run `npm run test:unit` and `npx playwright test hero-finds.spec.cjs hero-squash.spec.cjs`. The squash tests exercise the drop height, court limits, both serving sides, seven strokes, interference, pointer timing, pause and second bounce.
+
+The [WSF court specification, sections 4 and 5](https://polskisquash.pl/wp-content/uploads/2018/04/170118-court-specifications-small.1485261194.pdf) sets the 9.75 × 6.40 m court, standard 480 mm tin, 1.78 m service line and 4.57 to 2.13 m slope. [World Squash rules 5, 6 and 8](https://worldsquashofficiating.com/rules-of-squash/) inform service, returns, the second bounce and interference. Covering the middle draws on [research on the T area](https://pubmed.ncbi.nlm.nih.gov/19551552/).
+
+The [WSF competition ball specification](https://www.klubben.no/media/multicase/documents/wsf_ball-specifications.pdf) gives 40 mm, 24 g and 25–30% rebound height from 2.54 m at 45 °C. The regression fixture rebounds about 28.2%. Normal restitution falls with impact speed, guided by [Berencsi and Kossa, figure 6](https://pp.bme.hu/me/article/download/18381/9200). Flight uses gravity and [quadratic drag](https://www.physics.usyd.edu.au/~cross/TRAJECTORIES/Sports%20Balls.pdf) with a smooth-sphere estimate of 0.47. The fitted restitution curve, tangential friction, cut, reaction times, reach and assistance are gameplay estimates. The simplified player model can call a let or stroke but cannot reproduce a referee's judgement.
+
 ### Dead ends and hidden dependencies
 
 - **No SEO, analytics or resume-PDF work (owner decision, Jul 2026):** no og tags, structured data or tracking. The League "1 year internship" note is intentional.

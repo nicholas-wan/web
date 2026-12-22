@@ -11620,6 +11620,36 @@ body.page-home #intro h1 em { font: normal .86em Book,serif; letter-spacing: -.0
   #intro .hero-find__caption { font-size: 18px; }
   #intro .hero-find__caption small { font-size: 14.5px; }
 }
+/* Squash stays within the caption. Keep the numbers fixed while the call changes. */
+#intro .hero-find__caption.is-playing {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: -7px;
+  font-variant-numeric: tabular-nums;
+}
+#intro .hero-find__caption.is-playing b { font-size: 14px; color: #adcec9; }
+#intro .hero-find__caption.is-playing small {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin: 1px 0;
+  font: 600 15px/1.2 Display,Arial,sans-serif;
+}
+#intro .is-playing .court-score { font-size: 19px; color: #ffca83; }
+#intro .is-playing .court-rally { color: #e2faf7; }
+#intro .hero-find__caption.is-playing::after {
+  content: attr(data-call);
+  font: 500 14px/1.25 Display,Arial,sans-serif;
+  color: #afe5d6;
+}
+#intro .hero-find__caption.is-playing[data-decision]::after { color: #ffe1b4; font-weight: 600; }
+@media (max-height: 700px), (max-width: 980px) {
+  #intro .hero-find__caption.is-playing small { font-size: 13px; gap: 8px; }
+  #intro .is-playing .court-score { font-size: 16px; }
+  #intro .hero-find__caption.is-playing b { font-size: 12px; }
+  #intro .hero-find__caption.is-playing::after { font-size: 13px; }
+}
 #intro .portfolio-hero__scramble-support { margin-top: 14px; color: #83d9c7 }
 .portfolio-hero__caption { display: none }
 #intro .portfolio-hero__actions li:first-child .portfolio-hero__cta {

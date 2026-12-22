@@ -1,304 +1,674 @@
-/* Home's hidden picture for a mouse: A game of squash against an AI racket. The mouse holds the racket, and how it moves at the hit decides the shot.
-   hero-finds.js fetches it at the first hover and lends it the drawing tools in HERO. See docs/contracts/home.md. */
+/* The hidden squash game. The field supplies its lines, its amber ball and the clock.
+   Court coordinates: x across, y up, z from the glass towards the front wall.
+   See docs/contracts/home.md for sources, approximations and controls. */
 window.heroPictures.projects = function (HERO) {
-'use strict';
-const { AMBER, DARK, HOME, PALE, RAD, SCENES, TAU, clamp, court, cx, ease, mix, smooth, still, trace } = HERO;
-const was = SCENES.projects;
-{
-const { max, min, sin, cos, hypot, abs, exp, sqrt } = Math, G = 9.81, HIT = .6, WALL = 9.75, LEFT = .04, RIGHT = 6.36, TRAIL = .42, HOME = [3.2, .8, 4.5];
-// Speed kept at a bounce: off the wall and the floor, and along them.
-const OFF = .48, UP = .54, SLIDE = .85, SKID = .75;
-// Seconds from its hit to yours, at first and at the fastest. PACE: a plain drive in real life.
-const FIRST = 1.5, LAST = .6, QUICKER = .95, PACE = 1.45;
-let c = cx, best = 0;
-const spin = (x, y, turn, a, b) => { c.save(); c.translate(x, y); c.rotate(turn * RAD); c.scale(a, b); };
-const hold = (v, a = -1, b = 1) => max(a, min(b, v));
-const room = P => [P(0, 0, .3), P(0, 2.9, .3), P(0, 4.57, WALL), P(6.4, 4.57, WALL), P(6.4, 2.9, .3), P(6.4, 0, .3)];
-const glow = (g, l, a, b) => { g.addColorStop(0, rgba(l, a)); g.addColorStop(1, rgba(l, b)); return g; };
-const NIGHT = '3,11,30', rgba = (l, a) => `rgba(${l},${a})`, mid = (a, b, k = .5) => a.map((v, i) => mix(v, b[i], k));
-const tone = (l, gold = 0) => `rgb(${DARK.split(',').map((d, i) => mix(+d, mix(PALE[i], +AMBER.split(',')[i], gold), min(1, l)))})`;
-// Every bounce of a hit. on: 1 front wall, 2 floor, 3 side, 4 back.
-const fly = (p, v) => {
-  const out = [];
-  for (let i = 0, t = 0, on = 0; i < 18; i++) {
-    const [x, y, z] = p, [a, b, d] = v, roll = on === 2 && b < .5;
-    out.push({ t, p, v, on, roll });
-    if (roll) break;
-    const to = [9, d > 0 ? (WALL - z) / d : 9, (b + sqrt(b * b + 2 * G * max(0, y))) / G, a > 0 ? (RIGHT - x) / a : a < 0 ? (LEFT - x) / a : 9, d < 0 ? (.35 - z) / d : 9];
-    on = 0;
-    for (let n = 1; n < 5; n++) if (to[n] < to[on] && (to[n] > 1e-6 || n === 2 && b < 0)) on = n;
-    const s = to[on], e = b - G * s;
-    t += s;
-    p = [x + a * s, on === 2 ? 0 : y + b * s - G * s * s / 2, z + d * s];
-    v = on === 2 ? [a * SKID, -e * UP, d * SKID] : on === 3 ? [-a * OFF, e * SLIDE, d * SLIDE] : [a * SLIDE, e * SLIDE, -d * OFF];
+  'use strict';
+  const { AMBER, COURT, PALE, RAD, SCENES, TAU, clamp, court, cx: c, ease, mix, smooth, trace } = HERO;
+  const { min, max, abs, hypot, sqrt, exp, sin, cos } = Math;
+  const { width: W, length: L, rear, front, tin, service, short } = COURT;
+  const C = W / 2, T = [C, .85, short], R = .02, G = 9.81;
+  const limit = (n, lo, hi) => min(hi, max(lo, n));
+  const between = (a, b, u) => a.map((x, i) => mix(x, b[i], u));
+  const distance = (a, b) => hypot(a[0] - b[0], a[2] - b[2]);
+
+  // A warm double yellow dot. Approximate the fall in normal restitution with
+  // speed, anchored at the WSF drop test and the high-speed camera measurements.
+  const drag = .5 * 1.2 * .47 * Math.PI * R * R / .024;
+  const restitution = speed => .18 + .44 / (1 + (speed / 19) ** 1.55);
+
+  // Spin is radius times angular velocity. Limit grip by both sliding friction
+  // and the impulse that would stop slip at the contact patch (I = .6 m r²).
+  function rebound(v, spin, axis, sign) {
+    const i = (axis + 1) % 3, j = (axis + 2) % 3;
+    const a = v[i] - sign * spin[j], b = v[j] + sign * spin[i];
+    const speed = abs(v[axis]), e = restitution(speed);
+    const grip = min(.375, (axis === 1 ? .32 : .23) * speed * (1 + e) / (hypot(a, b) || 1));
+    v[axis] *= -e;
+    v[i] -= grip * a;
+    v[j] -= grip * b;
+    spin[i] -= sign * grip * b / .6;
+    spin[j] += sign * grip * a / .6;
   }
-  return out;
-};
-const place = (f, t) => {
-  const { p, v, roll, t: at } = f.findLast(e => e.t <= t) || f[0], s = max(0, t - at), k = roll ? .4 * (1 - exp(-s / .4)) : s;
-  return [hold(p[0] + v[0] * k, LEFT, RIGHT), roll ? 0 : max(0, p[1] + v[1] * s - G * s * s / 2), hold(p[2] + v[2] * k, .35, WALL)];
-};
-// The hit that meets the front wall at a height and lands at x, z. side: that side wall comes first.
-const aim = (p, high, x, z, side) => {
-  let vx = 9, vy, vz = 14;
-  const fall = v => (v + sqrt(v * v + 2 * G * high)) / G;
-  if (p[2] > WALL - .01) return [(x - p[0]) / fall(1), 1, (z - WALL) / fall(1)];
-  const S = side < 0 ? LEFT : RIGHT, keep = side ? SLIDE : 1;
-  for (let i = 0; i < 40; i++) {
-    const lead = side ? min(abs(S - p[0]) / vx, .8 * (WALL - p[2]) / vz) : 0;
-    const rest = (WALL - p[2] - vz * lead) / (keep * vz);
-    vy = (high - p[1] + G * lead * lead / 2 + keep * G * lead * rest + G * rest * rest / 2) / (lead + keep * rest);
-    const up = (keep * (vy - G * lead) - G * rest) * SLIDE;
-    if (up > 0 && high + up * up / 2 / G > 4.45) high *= .96;
-    const down = fall(up);
-    vz = mix(vz, (WALL - z) / (OFF * keep * down), .5);
-    if (vz > 24) { vz = 24; high *= 1.02; }
-    vx = side ? min(24, mix(vx, abs(x - S) / OFF / (rest + SLIDE * down), .5)) : (x - p[0]) / (rest + SLIDE * down);
-  }
-  return [side ? side * vx : vx, vy, vz];
-};
-// Height on the front wall and landing place, for a hardness from 0 to 1.
-const SHOTS = {
-  drive: q => [1.65 + .4 * q, 4.6 - 2.1 * q], cross: q => [1.8 + .35 * q, 4.2 - 1.6 * q], volley: q => [1.35, 4 - .8 * q],
-  kill: () => [.64, 6.8], drop: () => [.72, 8.2], lob: () => [3.9, 2.1], boast: () => [.95, 7.9]
-};
-// How much faster than life a shot runs. Slow ones to you are hurried a little.
-const clock = (g, shot, yours) => yours ? min(1.8, PACE / g.tempo) : sqrt(PACE * shot.at) / g.tempo;
-const strike = (name, p, x, q = .5, side = 0) => {
-  const [h, z] = SHOTS[name](q), f = fly(p, aim(p, h, hold(x, .4, 6), z, side)), n = f.findIndex(e => e.on === 2), floor = f[n];
-  // Best met at the top of its first bounce.
-  let twice = f.slice(n + 1).find(e => e.on === 2).t, at = floor.t + floor.v[1] / G;
-  while (place(f, at)[2] < .75 && at > floor.t + .06) at -= .02;
-  return { f, name, q, floor, twice, at, wall: f.find(e => e.on === 1) || f[0], spot: place(f, at) };
-};
-// How the mouse moved in the last 120 ms: sideways and up, in radii of the picture a second.
-const hand = (g, r) => {
-  const l = g.path, n = l.length, m = [0, 1, 2].map(i => l.reduce((a, p) => a + p[i], 0) / n);
-  let a = 0, b = 0, d = 0;
-  for (const p of l) { const u = (p[2] - m[2]) / 1000; a += u * (p[0] - m[0]); b -= u * (p[1] - m[1]); d += u * u; }
-  return n > 2 && d ? [a / d / r, b / d / r] : [0, 0];
-};
-// Up is pace and depth, hardly any a drop, back a lob. Sideways is the angle; very wide goes off the side wall.
-const mine = ([w, up], p, early) => {
-  const wide = abs(w), side = w < 0 ? -1 : 1, over = wide > 1 && wide > .45 * up;
-  if (wide > 3 && wide > 1.4 * abs(up)) return strike('boast', p, 3.2 - side * 2.3, .5, side);
-  const name = up < -1 ? 'lob' : early ? 'volley' : up > 2.8 && p[2] > 3.8 ? 'kill' : up < 1 && wide < 1.5 ? 'drop' : over ? 'cross' : 'drive';
-  return strike(name, p, p[0] + (over && name !== 'drop' ? side * (1.7 + .8 * wide) : (p[0] < 3.2 ? -.35 : .35) + w * .3), clamp((up - 1) / 3));
-};
-const say = (s, text) => {
-  const small = s.tag && s.tag.querySelector('small');
-  if (!small) return;
-  if (s.said === undefined) { s.said = small.textContent; s.tag.style.width = s.tag.getBoundingClientRect().width + 'px'; }
-  if (small.textContent !== (text || s.said)) small.textContent = text || s.said;
-};
-const game = (s, t) => {
-  if (s.back) s.back();
-  const P = court(s), r = s.r;
-  if (!s.game || s.game.t0 !== s.t0 && s.k < .08) s.game = { t, w: 0, dim: 0, in: 0, hit: -9, side: 0, tip: 0, seed: 1234567890, tail: [], touch: [0, 0, 0, -9], at: [s.x, s.y], mouse: [s.x, s.y], lean: [0, 0], path: [], mode: 0, gone: 0, out: 1, foe: { p: HOME, in: 0, hit: -9, side: 1, turn: 1, tip: 0 } };
-  const g = s.game, dt = min(50, t - g.t) / 1000, foe = g.foe;
-  g.t0 = s.t0;
-  if (dt <= 0 && g.spot) return g;
-  g.t = t;
-  const ease = lag => 1 - exp(-dt / lag), old = g.mouse, any = (a, b) => a + (b - a) * ((g.seed = g.seed * 16807 % 2147483647) / 2147483647);
-  g.over = false;
-  if (s.held && s.mouse) {
-    const a = P(0, 2.9, .3), b = P(0, 4.57, WALL), y = hold(s.mouse[1], b[1] + 6, P(0, 0, .3)[1] - 6), w = s.x - 7 - mix(a[0], b[0], clamp((a[1] - y) / (a[1] - b[1]))), x = hold(s.mouse[0], s.x - w, s.x + w);
-    g.out = hypot(x - s.mouse[0], y - s.mouse[1]) < 8 ? 0 : g.out + dt;
-    // A swing may start a little outside.
-    g.over = !g.out || g.mode > 0 && g.out < .4;
-    if (g.over) g.mouse = [x, y];
-    g.path = [...g.path, [...s.mouse, t]].filter(p => t - p[2] < 115);
-  }
-  // Where you stand, with the racket .6 m above the floor.
-  const depth = hold(r * 1.4 * 4.6 / max(1, g.mouse[1] - s.y + .83 * r) - 4, .5, 8.6), me = 3.2 + (g.mouse[0] - s.x) * (depth + 4) / r / 1.4;
-  const start = leg => {
-    if (!leg || !g.free) g.free = [any(2, 4.9), any(.5, 1.6), HIT];
-    g.leg = leg;
-    const y = g.free[1];
-    if (!leg) { g.d = [max(.2, any(.43, .52) * (WALL - g.ball[2]) / 9.15)]; g.p = g.ball; g.wall = any(-1.5, 1.5); }
-    if (leg < 2) { g.floor = min(8, 2.9 + y); g.d[1] = .24 + .037 * (WALL - g.floor); }
-    if (!leg) g.high = (max(.3, g.p[1]) / g.d[0] + G * (g.d[0] + g.d[1]) / 2) / (1 / g.d[0] + 1 / g.d[1]);
-    g.d[2] = .4 + .06 * y;
-  };
-  const alone = () => { g.mode = 0; g.shot = null; g.serve = 0; g.begun = g.w; g.tail = []; g.free = null; start(0); say(s); };
-  // T is the shot's own clock, so a faster one keeps its true shape.
-  const send = (shot, yours) => {
-    g.shot = shot; g.T = 0; g.seen = 0; g.yours = yours; g.tail = []; g.born = g.w; g.air = false; g.next = 9;
-    if (yours) plan(shot);
-  };
-  // The other racket runs to a place it can reach in time, or lunges and misses.
-  const plan = ({ f, at, twice, wall, floor }) => {
-    const late = .36, away = b => hypot(b[0] - foe.p[0], b[2] - foe.p[2]), speed = min(3.6, 2.5 + .05 * g.hits), gap = u => away(place(f, u)) - .55 - speed * (u - late);
-    const times = [at];
-    for (let u = at; u < twice - .05; u += .03) times.push(u);
-    for (let u = floor.t; u > wall.t + .2 && place(f, u)[1] < 1.9; u -= .04) times.push(u);
-    let u = times.find(u => gap(u) <= 0);
-    foe.miss = u === undefined;
-    foe.stretch = !foe.miss && gap(u) > -.35;
-    if (foe.miss) u = twice - .06;
-    const b = place(f, u);
-    Object.assign(foe, { from: foe.p, to: mid(foe.p, b, foe.miss ? clamp((speed * (u - late) + .1) / away(b)) : 1), late, u });
-  };
-  // Deep when you are in front, short when you are back, as far from you as is still fair.
-  const reply = p => {
-    const trip = f => f.at / clock(g, f), far = f => { const q = P(...f.spot); return hypot(q[0] - g.mouse[0], q[1] - g.mouse[1]) / r; };
-    const easy = () => [0, 1, 2, 3, 4, 5, 6, 7].map(z => strike('drive', p, me, z / 5 - .7)).reduce((a, b) => far(b) < far(a) ? b : a);
-    if (!g.hits || g.fresh) { g.fresh = false; return easy(); }
-    const back = depth < 3.4, front = depth > 5.2, away = me < 3.2 ? 1 : -1, spread = min(1, .3 + .09 * g.hits);
-    let top = null, gap = 9;
-    for (let i = 0; i < 5; i++) {
-      const luck = any(0, 1), x = me + away * any(.4, 5) * spread * (any(0, 1) < .75 ? 1 : -1), name = foe.stretch && luck < .6 ? 'lob' : back ? luck < .4 ? 'drop' : luck < .52 ? 'boast' : 'drive' : front ? luck < .25 ? 'lob' : 'drive' : luck < .2 ? 'drop' : luck < .3 ? 'lob' : 'drive';
-      const f = name === 'boast' ? strike(name, p, 3.2 + away * 2, .5, -away) : strike(name === 'drive' && abs(x - p[0]) > 2 ? 'cross' : name, p, x, any(.2, 1)), d = far(f), most = min(.6 + .12 * g.hits, 4.2 * (trip(f) - .2));
-      if (d < most && abs(d - .8 * most) < gap) { gap = abs(d - .8 * most); top = f; }
-    }
-    return top || easy();
-  };
-  const begin = () => { g.mode = 1; g.points = g.hits = 0; g.tempo = FIRST; g.fresh = true; say(s, 'You 0'); };
-  if (!g.go) {
-    const from = [2.6, 1, HIT];
-    g.ball = g.ball ? mid(g.ball, from, ease(.05)) : from;
-    if (s.k > .9) { g.go = true; g.begun = 0; start(0); }
-  } else g.w += dt;
-  if (g.go) {
-    if (g.mode && !g.over) {
-      if (g.mode === 2 || g.serve || g.T > g.shot.at) { g.serve = 0; g.gone = min(1, g.gone + dt / .2); if (g.gone === 1) { g.ball = [2.6, 1, HIT]; alone(); } }
-      else g.mode = -1;
-      say(s);
-    }
-    if (g.mode < 0 && g.T >= g.shot.at) alone();
-    if (!g.mode) {
-      const end = () => [[mix(3.2, (g.p[0] + g.free[0]) / 2, .65) + g.wall, g.high, WALL], [mix(g.p[0], g.free[0], (WALL - g.floor) / 9.15), 0, g.floor], g.free][g.leg];
-      while (!g.mode && g.w >= g.begun + g.d[g.leg]) {
-        g.ball = end(); g.begun += g.d[g.leg];
-        if (g.leg < 2) {
-          g.p = g.ball; g.touch = [...g.p, g.begun]; start(g.leg + 1);
-          // The first ball comes off the wall, to the mouse.
-          if (g.leg === 1 && g.over && s.k === 1) { begin(); send(reply(g.ball)); }
-        } else { g.begun = g.w; g.tail = []; start(0); }
+
+  // Advance at up to 1/100 s per step. Resolve the time of contact *inside*
+  // the step, so a fast shot cannot cut a corner or skip the tin at low fps.
+  const low = [R, R, R], high = [W - R, 5.64 - R, L - R];
+  function flight(origin, launch, slice = 0, serve = false) {
+    const v = launch.slice(), spin = [slice, 0, 0], path = [], hits = [];
+    let p = origin, t = 0, wall, floor, fault;
+    path.push({ p, t });
+    while (t < 4 && hits.length < 16) {
+      const k = drag * hypot(...v), a = [-k * v[0], -G - k * v[1], -k * v[2]];
+      let dt = .01, axis = -1, sign;
+      for (let i = 0; i < 3; i++) {
+        const end = p[i] + (v[i] + a[i] * dt / 2) * dt;
+        if (end > low[i] && end < high[i]) continue;
+        const n = end <= low[i] ? 1 : -1, d = n * (p[i] - (n > 0 ? low[i] : high[i]));
+        const approach = -n * v[i], root = sqrt(max(0, approach ** 2 - 2 * n * a[i] * d));
+        dt = limit(approach + root > 1e-9 ? 2 * d / (approach + root) : 2 * v[i] / -a[i], 0, dt);
+        axis = i;
+        sign = n;
       }
-      if (!g.mode) { const d = g.d[g.leg], u = (g.w - g.begun) / d; g.ball = mid(g.p, end(), u); g.ball[1] += G * d * d / 2 * u * (1 - u); }
+      p = p.map((x, i) => x + dt * (v[i] + .5 * a[i] * dt));
+      for (let i = 0; i < 3; i++) v[i] += a[i] * dt;
+      t += dt;
+      const sample = { t, p };
+      path.push(sample);
+      if (axis < 0) continue;
+      p[axis] = sign > 0 ? low[axis] : high[axis];
+      const [x, y, z] = p;
+      sample.axis = axis;
+      hits.push(sample);
+      if (axis === 1 && sign > 0) {
+        if (!wall) fault = 'Down';
+        else if (floor) break;
+        else if (serve && (z >= short || (origin[0] - C) * (x - C) >= 0 || abs(x - C) <= .025)) fault = 'Fault';
+        floor = sample;
+      } else if (axis === 1 || y >= (axis === 0 ? mix(rear, front, z / L) : sign > 0 ? rear : front)) {
+        fault = 'Out';
+      } else if (axis === 2 && sign < 0) {
+        if (y <= tin) fault = 'Tin';
+        else if (serve && !wall && (y <= service + .05 || x <= R || x >= W - R)) fault = 'Fault';
+        wall = wall || sample;
+      } else if (serve && !wall) fault = 'Fault';
+      if (fault) break;
+      rebound(v, spin, axis, sign);
     }
-    if (!g.mode || g.mode > 0 && !g.serve) g.gone = max(0, g.gone - dt / .2);
-    if (g.mode && g.shot && !g.serve) {
-      const { f, at, twice, floor, wall } = g.shot, rate = clock(g, g.shot, g.yours);
-      g.T += dt * rate;
-      g.ball = place(f, g.T);
-      while (g.seen < f.length - 1 && f[g.seen + 1].t <= g.T) { const e = f[++g.seen]; if (!e.roll) g.touch = [...e.p, g.w]; }
-      if (g.mode === 1 && !g.yours) {
-        // It swings by itself when nearest, at the ball or its ring. Before the bounce only a push meets it.
-        const reach = (g.hits ? max(.18, .32 - .009 * g.hits) : .42) * r, [w, up] = hand(g, r), last = min(at + .34, twice - .04), early = up > 1.6 && g.ball[2] < 7 && g.T > wall.t && g.T < floor.t - .02 && g.ball[1] < 2.1;
-        let u = 0, near = reach;
-        for (let i = early ? g.T : max(g.T, at - .16); i <= (early ? g.T : last + .001); i += .02) {
-          const b = place(f, i), [x, y] = P(...b), [mx, my] = g.mouse, d = hypot(x - mx, max(0, y - my, my - P(b[0], 0, b[2])[1])) + (early ? 0 : abs(i - at) * .8 * r);
-          if (d < near) { near = d; u = i; }
-        }
-        g.next = u ? (u - g.T) / rate : 9;
-        g.meet = u ? P(...place(f, u)) : null;
-        if (u && u - g.T < .012) {
-          g.hits++; g.tempo = max(LAST, g.tempo * QUICKER); g.hit = g.w;
-          g.lean = [g.meet[0] - g.mouse[0], g.meet[1] - g.mouse[1]]; g.hand = [w, up];
-          send(mine(g.hand, g.ball, early), true);
-        } else if (g.T > last && !g.air) {
-          g.air = true; g.hit = g.w; g.mode = 2; g.ended = g.w; g.next = 9; best = max(best, g.points);
-          say(s, `Game over: ${g.points} point${g.points === 1 ? '' : 's'}. Best ${best}`);
-        }
-      } else if (g.mode === 1) {
-        if (g.T >= foe.u && !g.air) { g.air = true; foe.hit = g.w; if (!foe.miss) send(reply(g.ball)); }
-              if (g.air && g.yours && g.T > twice + .12) { g.points++; say(s, 'You ' + g.points); g.serve = .001; g.fresh = true; }
+    return { path, hits, wall, floor, fault, end: t };
+  }
+
+  function place(shot, t) {
+    const path = shot.path;
+    if (t <= 0) return path[0].p;
+    if (t >= shot.end) return path[path.length - 1].p;
+    let a = 0, b = path.length - 1;
+    while (b > a + 1) {
+      const i = (a + b) >> 1;
+      if (path[i].t <= t) a = i;
+      else b = i;
+    }
+    return between(path[a].p, path[b].p, (t - path[a].t) / (path[b].t - path[a].t));
+  }
+
+  // Each gesture chooses one launch, never a sequence of forced waypoints.
+  // Forward speed (m/s), intended height, cut (m/s at the surface).
+  const shots = {
+    Serve: () => [16.8, 3.02, 0],
+    Drive: q => [16 + 15 * q, 1.88 - .54 * q, 0],
+    Crosscourt: q => [18 + 12 * q, 1.88 - .41 * q, 0],
+    Volley: q => [19 + 8 * q, 1.4 - .32 * q, 0],
+    Kill: q => [23 + 8 * q, .69 - .08 * q, 1.8],
+    Drop: () => [8, .72, 2],
+    Lob: () => [11, 3.85, .6],
+    Boast: () => [16, 1, 0]
+  };
+  function strike(name, p, x, q = .5, edge = 0) {
+    const [pace, height, cut] = shots[name](q), d = max(.05, L - R - p[2]);
+    const bank = name === 'Boast', soft = name === 'Drop', serving = name === 'Serve';
+    // Under a low ball near the front wall there is less room for a full
+    // drive. Ease off to keep enough elevation to clear the board.
+    const vz = soft ? 5.5 + d * .45 : name === 'Lob' ? 10 + d * .45
+      : serving ? pace : min(pace, max(6, d * (name === 'Kill' ? 7.5 : 5.5) / max(.4, .86 - p[1])));
+    const side = x < C ? 1 : -1, gap = side > 0 ? W - R - p[0] : p[0] - R;
+    const width = soft ? 2.4 : name === 'Kill' ? 4 : 6;
+    const vx = bank ? side * min(28, (gap + 2.8) * vz / (d + 1.5)) : (x - p[0]) * vz / (d + width * 1.56);
+    // Lower an ambitious, off-centre finish. A clean soft shot clears the tin.
+    const h = height - edge * (soft || name === 'Kill' ? .29 : .08);
+    const u = d / vz, time = u * (1 + .4 * drag * hypot(d, vx * u));
+    let vy = (h - p[1] + G * time ** 2 / 2) / u;
+    const ceiling = name === 'Lob' ? 8.8 : name === 'Kill' ? 3.5 : 5.2;
+    const shoot = () => flight(p, [vx, limit(vy, -15, ceiling + G * u), vz], cut, serving);
+    let f = shoot();
+    if (bank && f.wall) {
+      vy += (h - f.wall.p[1]) / u;
+      f = shoot();
+    }
+    f.name = name;
+    return f;
+  }
+
+  // The pointer is the racket aim. Feet move separately, including clearing
+  // after striking. All collision tests below are in court space, not pixels.
+  const stance = (p, side) => [limit(p[0] - side * .83, .42, W - .42), 0, limit(p[2] - .24, .4, L - .55)];
+  const fore = p => p[0] < C ? -1 : 1;
+  const player = p => ({ p, vx: 0, vz: 0, step: 0, hit: -4, side: fore(p), next: 9 });
+  function gap(p, a, b) {
+    const x = b[0] - a[0], z = b[2] - a[2];
+    const u = clamp(((p[0] - a[0]) * x + (p[2] - a[2]) * z) / (x * x + z * z || 1));
+    return hypot(p[0] - a[0] - x * u, p[2] - a[2] - z * u);
+  }
+  // Keep both the approach and the fan from the ball to the front wall free.
+  function blocks(p, ball, margin = .31) {
+    const u = (p[2] - ball[2]) / (L - ball[2]);
+    return u > 0 && p[0] > ball[0] * (1 - u) - margin && p[0] < mix(ball[0], W, u) + margin;
+  }
+  function clearSpot(a, other, ball) {
+    let best = Infinity, spot = T;
+    for (const z of [short, short - 1.1, short + 1, other[2] - 1]) {
+      for (const x of [C, C - 1.2, C + 1.2, 1, W - 1]) {
+        const p = [x, 0, max(.5, z)];
+        const cost = distance(p, T) + .4 * distance(a, p) + (blocks(p, ball, .63) ? 9 : 0)
+          + 5 * max(0, 1.05 - gap(p, other, ball)) + 3 * max(0, 1.4 - distance(p, ball))
+          + 3 * max(0, .85 - gap(other, a, p));
+        if (cost < best) { best = cost; spot = p; }
       }
     }
-    if (g.mode === 2 && !g.serve && g.over) {
-      // The lights stay down until the mouse moves again.
-      if (g.w - g.ended > 1.2 && s.idle < 5) { begin(); g.serve = .001; } else s.idle = 9;
-    }
-    if (g.serve && g.mode === 1) {
-      // The ball fades out, and in at the other racket, which serves.
-      g.serve += dt;
-      g.gone = g.serve < .5 ? min(1, g.gone + dt / .2) : max(0, g.gone - dt / .2);
-      if (g.serve > .45) g.ball = foe.p;
-      if (g.serve > .85) { g.serve = 0; foe.hit = g.w; send(reply(g.ball)); }
-    }
-    if (g.mode === 1) s.idle = 0;
+    return spot;
   }
-  const was = foe.p;
-  foe.in = hold(foe.in + (g.mode > 0 ? dt : -dt) / .3, 0);
-  if (g.mode === 1 && g.yours && !g.serve && !g.air) foe.p = mid(foe.from, foe.to, smooth(foe.late, foe.u, g.T));
-  else if (g.w - foe.hit > .12 && !(g.air && g.yours && !g.serve)) foe.p = mid(was, HOME, min(ease(.3), 3 * dt * PACE / (g.tempo || 1) / (hypot(HOME[0] - was[0], HOME[2] - was[2]) + .001)));
-  foe.at = P(...foe.p);
-  foe.next = g.mode === 1 && g.yours && !g.air ? (foe.u - g.T) / clock(g, 0, true) : g.serve ? .85 - g.serve : 9;
-  if (g.yours && foe.to && abs(foe.to[0] - foe.from[0]) > .3) foe.turn = foe.to[0] < foe.from[0] ? -1 : 1;
-  foe.side = mix(foe.side, foe.turn, ease(.09)); foe.tip = mix(foe.tip, hold((foe.p[0] - was[0]) / (dt + .001) / 9), ease(.08));
-  // In the last moment yours leans to the ball.
-  const lean = g.meet && [g.meet[0] - g.mouse[0], g.meet[1] - g.mouse[1]], near = !g.yours && g.mode === 1 && lean && clamp(1 - g.next / .12);
-  g.lean = near ? mid(g.lean, lean, max(near * near, ease(.05))) : mid(g.lean, [0, 0], g.w - g.hit < .02 ? 0 : ease(.07));
-  g.at = [g.mouse[0] + g.lean[0], g.mouse[1] + g.lean[1]];
-  g.in = hold(g.in + (g.over ? dt : -dt) / .22, 0);
-  const off = (g.at[0] - s.x) / r;
-  g.turn = abs(off) < .04 && g.turn || (off < 0 ? -1 : 1); g.side = g.in > .1 ? mix(g.side, g.turn, ease(.07)) : g.turn;
-  g.tip = mix(g.tip, g.in < 1 ? 0 : hold((g.mouse[0] - old[0]) / (dt + .001) / 900), ease(.08));
-  g.z = mix(g.z || depth, depth, ease(.06));
-  g.dim = min(s.dark || 0, g.dim + dt); g.spot = P(...g.ball);
-  if (g.gone > .9) g.tail = [];
-  // Your own trail stays longer.
-  const life = g.life = g.mode === 1 && g.yours ? 1.8 : TRAIL;
-  g.tail = [...g.tail, [...g.spot, g.w]].filter(p => still || g.w - p[2] < life && s.k === 1);
-  return g;
-};
-const pen = (pts, colour, width) => { if (pts) trace(pts); c.strokeStyle = colour; c.lineWidth = width; c.stroke(); };
-// o: whose it is, z: how far away, gold: 1 yours, 0 the other.
-const racket = (s, g, o, z, gold, v, night) => {
-  const u = (s.r > 100 ? 1.35 : .84) * (4.6 / (z + 4)) ** .7, q = o.next < .2 ? -o.next : g.w - o.hit, low = clamp((o.at[1] - s.y) / s.r + .3);
-  const swing = q < -.065 ? -26 * ease(clamp((q + .2) / .135)) : q < .09 ? 400 * q : 36 * (1 - ease(clamp((q - .09) / .26)));
-  const lit = 1 - .62 * night * (1 - 1 / (1 + (g.ball[2] - z) ** 2 * .3)), hoop = () => { c.beginPath(); c.ellipse(0, 0, 11, 14.5, 0, 0, TAU); }, hue = l => tone(l * lit, gold);
-  spin(...o.at, o.side * (34 + 34 * low) + 16 * o.tip, u, u);
-  c.translate(0, 54); c.rotate(-o.side * swing * RAD); c.translate(0, -54); c.scale(.4 + .6 * abs(o.side), 1);
-  c.globalAlpha = v * o.in * (gold ? 1 : .8); c.save(); hoop(); c.clip();
-  for (let i = -11; i < 12; i += 3.1) { pen([[i, -15], [i, 15]], hue(.42), .55); pen([[-12, i * 1.25], [12, i * 1.25]], hue(.42), .55); }
-  c.restore(); hoop(); pen(0, hue(.92), 1.25);
-  pen([[-6.2, 12], [-1.4, 24], [-1.4, 36], [-2.7, 37], [-2.7, 54], [2.7, 54], [2.7, 37], [1.4, 36], [1.4, 24], [6.2, 12]], hue(.92), 1.15);
-  pen([[-3.9, 16.6], [3.9, 16.6]], hue(.7), .9);
-  for (let y = 40; y < 53; y += 3.4) pen([[-2.7, y + 1.6], [2.7, y]], hue(.6), .8);
-  c.restore();
-};
-const play = (s, t, v) => {
-  const g = game(s, t), P = court(s), night = ease(clamp(g.dim * 1.3)), [bx, by, bz] = g.ball, scale = z => s.r * 1.4 / (4 + z), big = s.r > 100, lit = v * (1 - g.gone);
-  if (s.held && !g.over) s.link.style.cursor = '';
-  const walls = room(P), wide = max(big ? 3.5 : 2.8, (34 / (4 + bz) - .4) * (big ? 1 : .7)), near = scale(bz), high = clamp(by / 3.4), [x, y, z, at] = g.touch, old = clamp((g.w - at) / .32);
-  const shade = ([x, y], r, colour, a, flat = .36) => {
-    spin(x, y, 0, r, r * flat);
-    c.fillStyle = glow(c.createRadialGradient(0, 0, .1, 0, 0, 1), colour, a * lit, 0); c.fillRect(-1, -1, 2, 2); c.restore();
-  };
-  c.save();
-  if (night) { trace(walls); c.closePath(); c.fillStyle = rgba(NIGHT, .7 * night * v); c.fill(); pen([...walls, walls[0]], rgba(NIGHT, .6 * night * v), 2); }
-  trace(walls); c.clip();
-  const ellipse = (p, r, a) => { c.beginPath(); c.ellipse(...p, r, r * .36, 0, 0, TAU); pen(0, rgba(AMBER, a * lit), 1.2); };
-  if (night) { shade(P(bx, 0, bz), near * 1.8, AMBER, .3 * night * (1 - high)); shade(P(bx, by, WALL), s.r * .34, AMBER, .22 * night * clamp((bz - 4) / 5.5), 1); }
-  ellipse(P(bx, 0, bz), near * (.1 + .16 * high), .5 * (1 - .7 * high));
-  if (old < 1) { if (y) shade(P(x, y, z), 9, AMBER, (1 - old) ** 2, 1); else ellipse(P(x, 0, z), 4 + scale(z) * .55 * sqrt(old), .85 * (1 - old)); }
-  // The ball is coming to you: this ring grows where it will be.
-  if (g.mode === 1 && !g.yours && !g.serve) {
-    const [a, , b] = g.shot.spot, u = clamp(g.T / g.shot.at);
-    ellipse(P(a, 0, b), scale(b) * mix(.12, .8, u), smooth(0, .12, u) * (.45 + .45 * u));
+  // With a reachable legal return, replay a contested approach. Stop before
+  // swinging if the other player prevents the swing or blocks the front wall.
+  function call(p, ball, shot) {
+    if (shot.fault) return '';
+    if (distance(p, ball) < .72 || blocks(p, ball)) return 'Stroke';
+    if (distance(p, ball) < .99) return 'Let';
+    return '';
   }
-  c.restore();
-  if (g.foe.in) racket(s, g, g.foe, g.foe.p[2], 0, v, night);
-  g.tail.forEach((p, i) => { if (i) pen([g.tail[i - 1], p], rgba(AMBER, .8 * (still ? .7 : 1 - (g.w - p[2]) / g.life) * lit), 1.3); });
-  if (g.in) racket(s, g, g, g.z, 1, v, night);
-  if (g.in && min(g.next, g.w - g.hit) < .12) { c.beginPath(); c.arc(...g.spot, 2 + wide, 0, TAU); c.fillStyle = rgba(DARK, .85 * v); c.fill(); }
-  g.size = wide;
-};
-// Reduced motion: one frame, the ball on its way back.
-const frame = (s, t) => { if (!still) return t; if (!s.shot) { s.shot = 1; s.t0 = 0; for (let i = 0; i < 74; i++) game(s, i * 16); } return s.game.t; };
-SCENES.projects = Object.assign({}, was, {
-  live: true,
-  // The front wall stays bare.
-  make: s => was.make(s).slice(2),
-  amber(s, t) {
-    const g = game(s, frame(s, t)), real = s.mouse, at = g.spot;
-    if (s.led && real) { s.mouse = at; queueMicrotask(s.back = () => { if (s.mouse === at) s.mouse = real; }); }
-    return [...at, g.size || 3.5, g.gone, 0];
-  },
-  after(s, t) { const v = smooth(.8, 1, s.k); if (v) play(s, frame(s, t), v); else if (s.said !== undefined) say(s); }
-});
-}
+  function run(o, goal, other, speed, dt) {
+    const p = o.p, d = distance(p, goal), pace = min(speed, sqrt(26 * d)) / (d || 1);
+    let x = (goal[0] - p[0]) * pace, z = (goal[2] - p[2]) * pace;
+    // Side-step a crossing player instead of walking through them.
+    const dx = p[0] - other[0], dz = p[2] - other[2], close = hypot(dx, dz);
+    if (close < 1.3 && dx * x + dz * z < 0) {
+      const side = dx * z > dz * x ? 1 : -1;
+      x += side * dz * (1.3 - close) * 4;
+      z -= side * dx * (1.3 - close) * 4;
+    }
+    const k = min(1, 16 * dt / (hypot(x - o.vx, z - o.vz) || 1));
+    o.vx = mix(o.vx, x, k);
+    o.vz = mix(o.vz, z, k);
+    const step = dt * min(1, speed / (hypot(o.vx, o.vz) || 1));
+    const to = [limit(p[0] + step * o.vx, .28, W - .28), 0, limit(p[2] + step * o.vz, .28, L - .28)];
+    const sep = distance(to, other);
+    const obstructed = sep < .78 && sep < close;
+    if (obstructed) {
+      const turn = dx * z > dz * x ? .9 : -.9;
+      const angle = Math.atan2(to[2] - other[2], to[0] - other[0]) + turn * dt;
+      to[0] = other[0] + .78 * cos(angle);
+      to[2] = other[2] + .78 * sin(angle);
+      if (to[0] < .2 || to[0] > W - .2 || to[2] < .2 || to[2] > L - .2) return false;
+    }
+    o.step += distance(p, to) * 3.1;
+    o.p = to;
+    return !obstructed;
+  }
+
+  // Keep flicks that start and end between animation frames. A sample at
+  // rest still ages the gesture out, even if there is no new mouse event.
+  function move(s, point, time) {
+    const g = s.game;
+    if (!g) return;
+    const last = g.path[g.path.length - 1];
+    if (last && time - last[2] < 2) g.path.pop();
+    g.path.push([...point, time]);
+    while (g.path[0][2] < time - 100) g.path.shift();
+  }
+  // Fit the last 100 ms, in picture radii per second.
+  function gesture(g, r) {
+    const l = g.path, n = l.length, m = [0, 1, 2].map(i => l.reduce((a, p) => a + p[i], 0) / n);
+    let a = 0, b = 0, d = 0;
+    for (const p of l) {
+      const u = (p[2] - m[2]) / 1000;
+      a += u * (p[0] - m[0]); b -= u * (p[1] - m[1]); d += u * u;
+    }
+    return n > 2 && d ? [a / d / r, b / d / r] : [0, 0];
+  }
+  function mine([w, up], p, early, edge) {
+    const wide = abs(w), side = w < 0 ? -1 : 1, cross = wide > 1 && wide > .45 * up;
+    const name = early ? 'Volley' : wide > 3 && wide > 1.4 * abs(up) ? 'Boast' : up < -1 ? 'Lob'
+      : up < 1 && wide < 1.5 ? 'Drop' : cross ? 'Crosscourt' : up > 2.8 && p[2] > 3.8 ? 'Kill' : 'Drive';
+    const x = name === 'Boast' ? C - side * 2.6 : cross ? C + 2.78 * side : p[0] + fore(p) * .45 + w * .26;
+    return strike(name, p, limit(x, .17, W - .17), clamp((up - 1) / 3), edge);
+  }
+  // A reachable early interception beats the bounce. If stretched, chase
+  // through the first bounce, including returns off the glass.
+  function plan(g) {
+    const f = g.shot, start = g.foe.p;
+    let best = Infinity, target;
+    for (const b of f.path) {
+      if (b.t < f.wall.t + .13 || b.p[1] > 1.93 || b.t >= f.end - .02 || b.p[2] > L - .45) continue;
+      const air = b.t < f.floor.t, cost = distance(start, stance(b.p, fore(b.p))) / g.speed + .32 - b.t;
+      if (air && (g.hits < 2 || cost > -.11 || b.p[1] < .45)) continue;
+      if (cost < best) { best = cost; target = b; }
+      if (cost < -.04 && b.p[1] > .14) break;
+    }
+    return target || f.floor;
+  }
+  function reply(g, p, P, r) {
+    const away = g.you.p[0] < C ? 1 : -1, deep = g.you.p[2] < short - .4;
+    const stretched = distance(g.foe.p, p) > 1.22;
+    const volley = g.time < g.shot.floor.t;
+    const choices = [volley ? 'Volley' : 'Drive', 'Crosscourt', deep ? 'Drop' : 'Drive',
+      stretched || !deep ? 'Lob' : 'Boast', deep ? 'Kill' : 'Crosscourt'];
+    let best = Infinity, shot;
+    for (const [i, name] of choices.entries()) {
+      const q = clamp(.15 + g.hits * .07 + g.random() * .38);
+      const x = name === 'Drive' ? p[0] + .54 * fore(p) : C + away * (i === 1 ? 1.1 : 2.5);
+      const s = strike(name, p, limit(x, .32, W - .32), q);
+      if (s.fault || !s.floor) continue;
+      const [a, b] = P(...s.floor.p), span = hypot(a - g.mouse[0], b - g.mouse[1]) / r;
+      const difficulty = span / max(.38, s.floor.t - .14);
+      const cost = abs(difficulty - min(.92, .32 + g.hits * .086)) + .34 * g.random()
+        + (name === g.last ? .62 : 0) - (stretched && name === 'Lob' ? .15 : 0);
+      if (cost < best) { best = cost; shot = s; }
+    }
+    return shot || strike('Drop', p, p[0]);
+  }
+
+  let best = 0;
+  // Stable totals and a separate call. No layout reads during a rally.
+  function say(s, text, decision = false) {
+    const tag = s.tag, small = tag.querySelector('small'), g = s.game;
+    if (!text) {
+      if (s.said) small.textContent = s.said;
+      tag.classList.remove('is-playing');
+      delete tag.dataset.call;
+      delete tag.dataset.decision;
+      return;
+    }
+    if (!s.said) { s.said = small.textContent; tag.style.width = s.box.w + 'px'; }
+    tag.classList.add('is-playing');
+    if (!small.firstElementChild) small.innerHTML = '<span class="court-score"></span><span class="court-rally"></span><span></span>';
+    const stats = ['You ' + g.points, 'Rally ' + (g.rally || 0), 'Best ' + best];
+    stats.forEach((label, i) => {
+      if (small.children[i].textContent !== label) small.children[i].textContent = label;
+    });
+    tag.dataset.call = text;
+    tag.toggleAttribute('data-decision', decision);
+  }
+  const startBall = side => [C + side * 2.1, 1.15, 3.35];
+  function fresh(s, t, side) {
+    let seed = 1731;
+    const ball = startBall(side);
+    return { t, t0: s.t0, w: 0, time: 0, ball, side, points: 0, hits: 0, gone: 0, path: [],
+      you: player([C - side * .85, 0, 3.6]), foe: player(stance(ball, side)),
+      random: () => (seed = seed * 16807 % 2147483647) / 2147483647 };
+  }
+  function game(s, t) {
+    const P = court(s), r = s.r, raw = s.mouse || [s.x, s.y];
+    const roof = P(0, front, L), glass = P(0, rear, 0);
+    const width = s.x - mix(roof[0], glass[0], clamp((raw[1] - roof[1]) / (glass[1] - roof[1])));
+    const mouse = [limit(raw[0], s.x - width, s.x + width), limit(raw[1], roof[1], P(0, 0, 0)[1])];
+    const inside = s.held && hypot(raw[0] - mouse[0], raw[1] - mouse[1]) < 10;
+    if (!s.game || s.game.t0 !== s.t0 && s.k < .08) s.game = fresh(s, t, mouse[0] < s.x ? 1 : -1);
+    const g = s.game, dt = limit((t - g.t) / 1000, 0, .08), { you, foe } = g;
+    if (!dt && g.spot) return g;
+    g.dt = dt;
+    g.t = t;
+    g.t0 = s.t0;
+    if (s.away && g.active) {
+      if (!g.away) {
+        g.away = s.tag.dataset.call;
+        say(s, 'Paused · Move back to play');
+        g.path.length = 0;
+      }
+      g.dt = 0;
+      return g;
+    }
+    if (g.away) { say(s, g.away, !!g.pause); g.away = ''; }
+    g.mouse = mouse;
+    const over = inside || s.held && g.active;
+    move(s, raw, t);
+    const hand = gesture(g, r), y = limit(P.depth(mouse[1], .45), .45, 9.2);
+    const cursor = [limit(C + (mouse[0] - s.x) / P.scale(y), .15, W - .15), .45, y];
+    const score = word => say(s, word, !!g.pause);
+    const send = (shot, yours) => {
+      const hitter = yours ? you : foe, receiver = yours ? foe : you;
+      hitter.hit = g.w;
+      hitter.contact = g.ball;
+      hitter.side = fore(g.ball);
+      g.previous = shot.name !== 'Serve' && { shot: g.shot, time: g.time };
+      g.shot = shot;
+      g.rally = shot.name === 'Serve' ? 1 : g.rally + 1;
+      g.time = 0;
+      g.yours = yours;
+      g.blocked = 0;
+      g.speed = min(5.2, 3.75 + .14 * g.hits);
+      g.target = shot.fault ? null : yours ? plan(g) : shot.floor;
+      const meeting = g.target && (yours ? g.target.p : place(shot, g.target.t + .07));
+      g.clear = meeting ? clearSpot(hitter.p, receiver.p, meeting) : T;
+      if (!yours) g.last = shot.name;
+      if (g.active) score(shot.name === 'Serve' ? yours ? 'Your serve' : 'Meet the ring' : (yours ? 'You' : 'Bot') + ' · ' + shot.name);
+    };
+    const finish = (won, reason) => {
+      g.pause = g.w;
+      g.let = reason === 'Let';
+      if (!g.active) return;
+      if (g.let) { score('Let · No point, replay'); return; }
+      if (won) {
+        g.points++;
+        best = max(best, g.points);
+        g.side = g.server ? -g.side : fore(you.p);
+        g.server = true;
+        score(reason + ' · You +1');
+      } else {
+        g.over = true;
+        score(reason + ' · Bot +1');
+      }
+    };
+    const serve = () => {
+      g.ball = startBall(g.side);
+      const to = clamp(abs(cursor[0] - C) / 2.5);
+      send(strike('Serve', g.ball, C - g.side * (g.server ? 2.5 : .64 + 1.95 * to)), !!g.server);
+    };
+    if (!over && g.active) { g.active = false; say(s); }
+    if (s.held && (!over || g.over)) s.link.style.cursor = '';
+    if (s.k < .95 && !g.shot) { g.spot = P(...g.ball); return g; }
+    g.w += dt;
+    if (g.over && g.active) {
+      if (g.w - g.pause > 2.35 && s.idle < .15) {
+        s.game = null;
+        return game(s, t);
+      }
+      if (g.w - g.pause > 2.35 && !g.ended) { g.ended = true; score('Game over · Move to play'); }
+      s.idle = 9;
+    } else if (!g.shot || g.pause) {
+      const wait = g.pause ? g.w - g.pause : 0;
+      if (over && !g.active) { g.active = true; g.over = false; g.server = false; g.hits = g.points = 0; }
+      if (g.pause) {
+        g.gone = smooth(.12, .38, wait) * (1 - smooth(.55, .85, wait));
+        const ball = startBall(g.side);
+        if (wait > .48) g.ball = ball;
+        run(g.server ? you : foe, stance(ball, g.side), (g.server ? foe : you).p, 5.3, dt);
+        run(g.server ? foe : you, [C - g.side * 1.2, 0, 3.5], (g.server ? you : foe).p, 5, dt);
+      }
+      if (!g.pause && s.k === 1 || wait > (g.active ? 2.45 : 1) && distance((g.server ? you : foe).p, g.ball) < 1.3) {
+        g.pause = 0; g.gone = 0; serve();
+      }
+    } else {
+      if (!g.active && over && !g.over) {
+        g.active = true;
+        score(g.yours ? 'Your shot' : 'Meet the ring');
+      }
+      const f = g.shot, a = g.yours ? foe : you, b = g.yours ? you : foe;
+      const target = g.target || f.path[f.path.length - 1];
+      // Follow the ball or its first landing. Only an upward push volleys it.
+      const miss = p => {
+        const [x, top] = P(...p), bottom = P(p[0], 0, p[2])[1];
+        return hypot(x - mouse[0], max(0, top - mouse[1], mouse[1] - bottom)) / r;
+      };
+      const reach = g.hits ? max(.155, .265 - .008 * g.hits) : .34;
+      const auto = g.yours || !g.active;
+      const near = !auto && miss(target.p) < reach;
+      // Use short substeps for moving bodies and the contact window, even
+      // when a frame was delayed. The shot's clock stays in real seconds.
+      for (let left = dt; left > .00001 && !g.pause && f === g.shot;) {
+        const step = min(left, .012);
+        left -= step;
+        g.time = min(f.end, g.time + step);
+        g.ball = place(f, g.time);
+        const p = g.ball, air = !f.floor || g.time < f.floor.t;
+        const early = !auto && air && hand[1] > 1.6 && p[1] < 1.95 && p[2] < 7.8 && g.time > f.wall?.t
+          && hypot(g.mouse[0] - P(...p)[0], g.mouse[1] - P(...p)[1]) < r * reach;
+        const at = auto ? target.t : target.t + .07;
+        const aim = g.time > at || early ? p : target.p;
+        const linedUp = auto || miss(aim) < reach || near && g.time < at + .075;
+        const commit = auto || linedUp && (early || at - g.time < .38);
+        // A tiny movement across centre must not swap the feet by two
+        // racket lengths. Follow continuously until preparing a real hit.
+        const goal = commit ? stance(aim, fore(aim)) : stance(cursor, limit((cursor[0] - C) * .62, -1, 1));
+        a.next = linedUp ? max(0, at - g.time) : 9;
+        a.aim = aim;
+        if (g.time > .08) {
+          let recovery = g.clear;
+          if (g.yours && g.active && g.target && g.time > .15) {
+            const shift = between(g.clear, cursor, .38);
+            if (gap(shift, a.p, target.p) > 1.12 && distance(shift, target.p) > 1.5 && !blocks(shift, target.p, .55)) recovery = shift;
+          }
+          run(b, recovery, a.p, 4.9, step);
+        }
+        if (!auto || g.time > .16) {
+          const free = run(a, goal, b.p, auto ? g.speed : 5.7, step);
+          if (!free && distance(a.p, goal) > .35) g.blocked += step;
+          else g.blocked = max(0, g.blocked - step);
+        }
+        if (g.time >= f.end) {
+          if (!f.fault && g.blocked > .1 && distance(a.p, p) < 2 && (auto || miss(p) < reach)) finish(false, 'Let');
+          else finish(f.fault ? !g.yours : g.yours, f.fault || 'Two bounces');
+          break;
+        }
+        if (f.fault || (g.time < at && !early) || p[1] > 2.02 || p[2] > L - .42) continue;
+        const error = auto ? 0 : min(miss(p), !air && g.time < at + .075 ? miss(target.p) : 2) / reach;
+        if (error > 1 || distance(a.p, p) > 1.43) continue;
+        const shot = g.yours ? reply(g, p, P, r) : mine(auto ? [0, 2] : hand, p, early, smooth(.65, 1, error));
+        const stop = call(b.p, p, shot);
+        if (stop) finish(!g.yours, stop);
+        else {
+          if (!g.yours) g.hits++;
+          send(shot, !g.yours);
+        }
+      }
+    }
+    if (g.active && !g.over) s.idle = 0;
+    if (g.previous && g.time > .22) g.previous = null;
+    g.spot = P(...g.ball);
+    return g;
+  }
+
+  const mint = PALE.join(','), navy = '4,16,30';
+  const ink = (colour, alpha = 1) => 'rgba(' + colour + ',' + alpha + ')';
+  function line(points, colour, width) {
+    if (points) trace(points);
+    c.lineWidth = width;
+    c.strokeStyle = colour;
+    c.stroke();
+  }
+  function fill(points, colour) {
+    if (points) trace(points);
+    c.fillStyle = colour;
+    c.fill();
+  }
+  function fade(a, b, ...colours) {
+    const g = c.createLinearGradient(...a, ...b);
+    colours.forEach((col, i) => g.addColorStop(i / (colours.length - 1), col));
+    return g;
+  }
+  function glow([x, y], w, h, col, opacity) {
+    c.save();
+    c.translate(x, y);
+    c.scale(w, h);
+    const g = c.createRadialGradient(0, 0, 0, 0, 0, 1);
+    g.addColorStop(0, ink(col, opacity));
+    g.addColorStop(1, ink(col, 0));
+    c.fillStyle = g;
+    c.fillRect(-1, -1, 2, 2);
+    c.restore();
+  }
+  function oval([x, y], rx, ry, col, width) {
+    c.beginPath();
+    c.ellipse(x, y, rx, ry, 0, 0, TAU);
+    if (width) line(null, col, width);
+    else fill(null, col);
+  }
+
+  // A thin band below the borrowed tin line. Everything outside the court
+  // stays transparent, including the space above the sloped side lines.
+  function glass(s, t) {
+    const g = game(s, t), P = court(s), v = smooth(.78, 1, s.k);
+    if (!v) return;
+    const [x, y, z] = g.ball, back = P(C, 0, 0), wall = P(C, 0, L);
+    c.save();
+    c.globalAlpha = v * (1 - .64 * (s.dark || 0));
+    const band = [P(0, 0, L), P(W, 0, L), P(W, tin, L), P(0, tin, L)];
+    fill(band, fade(P(C, tin, L), wall, ink(mint, .26), ink(mint, .03)));
+    for (const i of [0, W]) {
+      c.save();
+      const a = P(i, 0, L), b = P(i, 0, 0), u = P(i, rear, 0), h = P(i, front, L);
+      fill([a, b, u, h], fade(a, b, ink(mint, .048), ink(mint, 0)));
+      c.clip();
+      glow(P(i, y, z), 36, 40, AMBER, .28 * clamp(1 - abs(i - x)));
+      c.restore();
+    }
+    fill([P(0, 0, 0), P(W, 0, 0), P(W, 0, L), P(0, 0, L)],
+      fade(wall, back, ink(mint, 0), ink(mint, .06), ink(mint, 0)));
+    c.restore();
+  }
+
+  // A rear view in court space. The stride advances by distance travelled.
+  // The planted lead foot and bent knees carry the lunge. On contact the
+  // racket's sweet spot, rather than the hand, meets the actual ball.
+  function figure(P, g, o, v) {
+    const gold = o === g.you, light = gold ? '255,197,111' : mint;
+    const [x, , z] = o.p, k = P.scale(z), running = min(1, hypot(o.vx, o.vz) / 3.8);
+    const age = g.w - o.hit, receive = !g.pause && (gold !== g.yours);
+    const serving = g.pause && !!g.server === gold && g.w - g.pause > .45;
+    const manual = gold && g.active && !g.over && !serving;
+    const release = manual ? .12 : .32;
+    const aim = age < release ? o.contact : serving || !g.shot ? g.ball : receive && o.aim;
+    const strike = age < release ? 1 - smooth(.018, release, age) : serving ? .7
+      : receive ? 1 - smooth(0, manual ? .065 : .23, o.next) : 0;
+    const offset = g.mouse[0] - P(x, .9, z)[0];
+    const turn = manual && age > release && strike < .2 && abs(offset) > k * .18 ? Math.sign(offset)
+      : aim ? (aim[0] < x ? -1 : 1) : o.side;
+    const side = o.facing = mix(o.facing ?? turn, turn, 1 - exp(-g.dt / (manual ? .035 : .07)));
+    const lunge = strike * (aim ? clamp(1 - aim[1]) : 0), stride = sin(o.step) * running;
+    const h = .9 - .26 * lunge - .065 * abs(stride);
+    const point = (a, b, d = 0) => P(x + a * side, b, z + d);
+    const hip = point(.08 * lunge, h), chest = point(.08 + .22 * lunge, h + .44 - .1 * lunge, .09);
+    const head = point(.12 + .29 * lunge, h + .72 - .15 * lunge, .16);
+    const edge = ink(light), shade = ink(navy, .94), fine = limit(k * .037, .78, 1.23);
+    const limb = (points, width, alpha = 1) => {
+      line(points, ink(light, alpha), width * k + fine * 1.6);
+      line(points, shade, max(.5, width * k));
+    };
+    c.save();
+    c.globalAlpha = v;
+    c.lineCap = 'round';
+    glow(P(x, 0, z), k * .87, k * .25, light, .13);
+    for (const j of [-1, 1]) {
+      const step = stride * j, spread = .24 + .32 * lunge + .11 * abs(step);
+      const foot = P(x + j * spread + .08 * step, .045 + .16 * max(0, -step), z + .32 * step + j * side * .13 * lunge);
+      const knee = P(x + j * (.22 + .25 * lunge), h * .54, z + .15 + .17 * step);
+      const hem = between(hip, knee, .6);
+      limb([hem, knee, foot], .078, .85);
+      limb([hip, hem], .155);
+      line([foot, [foot[0] + j * .13 * k, foot[1] - .025 * k]], edge, .08 * k);
+    }
+    const shoulder = point(.23 + .19 * lunge, h + .42 - .1 * lunge, .07);
+    const free = point(-.4 - .15 * lunge, h + .19 + .1 * lunge, -.16);
+    const neck = between(chest, head, .62);
+    limb([chest, free, point(-.55 - .16 * lunge, h + .34, .02)], .054, .76);
+    limb([chest, neck], .098);
+    const at = (p, a, b) => [p[0] + a * k, p[1] + b * k];
+    c.beginPath();
+    c.moveTo(...at(hip, -.16, 0));
+    c.quadraticCurveTo(...at(chest, -.18, .24), ...at(chest, -.25, .02));
+    c.quadraticCurveTo(...at(chest, 0, -.19), ...at(chest, .25, .02));
+    c.quadraticCurveTo(...at(chest, .17, .26), ...at(hip, .16, 0));
+    c.quadraticCurveTo(...at(hip, 0, .05), ...at(hip, -.16, 0));
+    fill(null, shade);
+    fill(null, fade(chest, hip, ink(light, .25), ink(light, .025)));
+    line(null, edge, fine);
+    line([at(chest, -.15, .085), at(chest, 0, .12), at(chest, .15, .085)], ink(light, .7), fine);
+    oval(head, .132 * k, .156 * k, shade);
+    oval(head, .132 * k, .156 * k, edge, fine);
+    line([at(head, -.13, -.03), at(head, .13, -.039)], ink(light, .74), fine);
+
+    const follow = 1.45 * smooth(0, .15, age);
+    const prepare = receive ? -.52 - .28 * (1 - smooth(.11, .27, o.next)) : -.52;
+    const swing = mix(follow, prepare, smooth(.15, .46, age));
+    const rest = point(.75 - .4 * swing, 1.12 + .34 * abs(swing), .1);
+    // Follow the mouse between swings, limited to the arm and racket span.
+    // When the feet are still catching up, the small ring stays at the aim.
+    const stretch = 1.16 * k / (hypot(g.mouse[0] - shoulder[0], g.mouse[1] - shoulder[1]) || 1);
+    const hand = between(shoulder, g.mouse, min(1, stretch));
+    const ready = manual ? hand : rest;
+    const target = aim ? P(...aim) : ready;
+    const centre = between(ready, target, strike * min(1, 1.43 / (distance(o.p, aim || o.p) || 1)));
+    const angle = Math.atan2(centre[1] - shoulder[1], centre[0] - shoulder[0]) - side * (.63 - .45 * lunge);
+    const grip = [centre[0] - .46 * k * cos(angle), centre[1] - .46 * k * sin(angle)];
+    const elbow = between(shoulder, grip, .49);
+    elbow[1] += k * (.18 - .12 * lunge);
+    limb([shoulder, elbow, grip], .06);
+    line([grip, centre], edge, fine * 1.18);
+    line([grip, between(grip, centre, .28)], edge, fine * 2.2);
+    c.translate(...centre);
+    c.rotate(angle);
+    const u = max(22, k * 1.12);
+    oval([0, 0], u * .195, u * .128, ink(navy, .84));
+    oval([0, 0], u * .195, u * .128, edge, max(1.1, .042 * u));
+    c.clip();
+    for (let i = -2; i <= 2; i++) {
+      const j = i * u * .054;
+      line([[-u, j], [u, j]], ink(light, .55), .55);
+      line([[j, -u], [j, u]], ink(light, .55), .55);
+    }
+    c.restore();
+  }
+
+  function paint(s, t) {
+    const g = game(s, t), v = smooth(.81, 1, s.k);
+    if (!v) return;
+    const P = court(s), [x, y, z] = g.ball, k = P.scale(z), f = g.shot;
+    const lit = v * (1 - g.gone), night = ease(s.dark || 0);
+    c.save();
+    const walls = [P(0, 0, 0), P(0, rear, 0), P(0, front, L), P(W, front, L), P(W, rear, 0), P(W, 0, 0)];
+    if (night) fill(walls, ink(navy, night * .65 * v));
+    c.globalAlpha = lit;
+    glow(P(x, 0, z), k * (.29 + .18 * y), k * (.1 + .07 * y), navy, .9 / (1 + y));
+    glow(P(x, 0, z), k * .61, k * .2, AMBER, .44 / (1 + 4 * y));
+    glow(P(x, y, L), k * 1.15, k * .85, AMBER, .45 * clamp(1 - (L - z) / 1.65));
+    if (f) {
+      if (f.fault === 'Tin' && g.pause) {
+        const a = 1 - smooth(0, .55, g.w - g.pause);
+        line([P(0, tin, L), P(W, tin, L)], ink(AMBER, a), 2);
+      }
+      for (const hit of f.hits) {
+        const age = (g.time - hit.t + (g.pause ? g.w - g.pause : 0)) / .31;
+        if (age < 0 || age >= 1) continue;
+        const size = (.11 + .59 * sqrt(age)) * P.scale(hit.p[2]);
+        const spot = P(...hit.p), floor = hit.axis === 1;
+        glow(spot, size * 2, size * (floor ? .65 : 2), AMBER, .62 * (1 - age) ** 2);
+        oval(spot, size * (hit.axis ? 1 : .45), size * (floor ? .35 : 1), ink(AMBER, .85 * (1 - age)), 1.25);
+      }
+      // A fixed landing mark and a contracting clock. Both disappear on
+      // the actual bounce or an earlier volley.
+      if (f.floor && !g.yours && !g.pause && !f.fault && g.time < f.floor.t) {
+        const [a, , b] = f.floor.p, mark = P(a, 0, b), u = g.time / f.floor.t;
+        const r = max(6, P.scale(b) * .33);
+        glow(mark, r * 2.6, r, AMBER, .29);
+        oval(mark, r, r * .47, ink(AMBER, .98), 1.55);
+        oval(mark, r * .22, r * .1, ink(AMBER));
+        const d = r * (2 - u);
+        oval(mark, d, d * .47, ink(AMBER, .2 + u * .48), 1);
+      }
+    }
+    const players = g.you.p[2] > g.foe.p[2] ? [g.you, g.foe] : [g.foe, g.you];
+    for (const o of players) figure(P, g, o, v * (1 - .68 * night));
+    // Sample the trajectory itself: even between frames the ribbon turns
+    // exactly at every wall. Keep the head visible over either shirt.
+    function ribbon(shot, time, tail, fade) {
+      const from = time - tail + (g.pause ? g.w - g.pause : 0);
+      c.lineCap = 'round';
+      let prev;
+      for (const e of shot.path) {
+        if (e.t < from) continue;
+        const end = e.t >= time, here = end ? P(...place(shot, time)) : P(...e.p);
+        const a = min(1, (e.t - from) / tail) * fade;
+        if (prev) {
+          line([prev, here], ink(AMBER, a * .15), 6 * a);
+          line([prev, here], ink(AMBER, a * .93), .45 + 2.1 * a);
+        }
+        if (end) break;
+        prev = here;
+      }
+    }
+    if (g.previous) ribbon(g.previous.shot, g.previous.time, .22, .75 * (1 - g.time / .22));
+    if (f) ribbon(f, g.time, g.yours ? .39 : .29, 1);
+    if (s.held && !g.over) {
+      oval(g.mouse, 4, 4, ink(navy, .78), 2.6);
+      oval(g.mouse, 4, 4, '#fff1c8', 1.15);
+    }
+    g.size = max(2.7, k * .118);
+    oval(g.spot, g.size + 1.1, g.size + 1.1, ink(navy, .76));
+    glow(g.spot, g.size * 4, g.size * 4, AMBER, .47);
+    c.restore();
+  }
+
+  SCENES.projects = Object.assign({}, SCENES.projects, {
+    live: true, ball: true, move, before: glass, after: paint,
+    amber(s, t) {
+      const g = game(s, t);
+      return [...g.spot, g.size || 3.5, g.gone, 0];
+    }
+  });
 };
