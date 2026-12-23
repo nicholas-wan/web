@@ -251,17 +251,15 @@ test.describe('Travel opening photos', () => {
   }
 });
 
-test('both Home actions fit on short landscape phones', async ({ page }) => {
+test('the hint about the lights fits on short landscape phones', async ({ page }) => {
   await page.setViewportSize({ width: 568, height: 320 });
   await page.goto('/');
-  const buttons = page.locator('.portfolio-hero__actions .portfolio-hero__cta');
-  await expect(buttons).toHaveCount(2);
+  const hint = page.locator('#intro .hero-hint');
+  await expect(hint).toHaveText('Hover over a light to see what it hides');
   for (const [width, height] of [[568, 320], [667, 375], [736, 414], [737, 414]]) {
     await page.setViewportSize({ width, height });
     await page.evaluate(() => document.fonts.ready);
-    for (const button of await buttons.all()) {
-      await expect(button).toBeInViewport({ ratio: .99 });
-      expect(await button.evaluate(b => b.scrollWidth - b.clientWidth)).toBeLessThanOrEqual(1);
-    }
+    await expect(hint).toBeInViewport({ ratio: .99 });
+    expect(await hint.evaluate(b => b.scrollWidth - b.clientWidth)).toBeLessThanOrEqual(1);
   }
 });

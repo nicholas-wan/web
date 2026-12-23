@@ -13,7 +13,7 @@ const setup = [
   ...['TAU', 'clamp', 'mix', 'smooth', 'ease'].map(n => common.match(new RegExp('const ' + n + ' = .*;'))[0]),
   common.match(/const HOME = [\s\S]*?const onGlobe = .*;/)[0],
   hero('travel'),
-  'window.heroPictures.travel({SCENES, LOOP: true, TAU, RAD, clamp, mix, smooth, ease, HOME, PLACES, angle, arc, projectGlobe, onSphere, turned, onGlobe})'
+  'window.heroPictures.travel({SCENES, LOOP: true, TAU, RAD, clamp, mix, smooth, ease, lean, HOME, PLACES, angle, arc, projectGlobe, onSphere, turned, onGlobe})'
 ].join('\n');
 const SCENES = {};
 vm.runInNewContext(setup, { window: { heroPictures: {} }, SCENES });
@@ -35,7 +35,7 @@ test('the plain globe and tour keep even the longest routes above the sphere', (
 
 test('the globe follows vertical movement and immediate reversals through a selected route and past the rim', () => {
   for (const hz of [30, 60, 120]) {
-    const s = { x: 0, y: 0, r: 150, k: 1, led: true, held: true, idle: 0, t0: 1000, wires: [7, 6], lines: [] };
+    const s = { x: 0, y: 0, r: 150, k: 1, led: true, held: true, idle: 0, t0: 1000, wires: [7, 6], lines: [], swing: [0, 0] };
     let time = s.t0;
     const move = (x, y) => {
       s.mouse = [x * s.r, y * s.r];
@@ -52,6 +52,49 @@ test('the globe follows vertical movement and immediate reversals through a sele
       assert.ok(step <= 35 ? s.tilt > tilt : s.tilt < tilt, 'tilt must follow the pointer on every frame');
       assert.equal(s.spin, longitude, 'the selected city must not pull the view sideways');
     }
+  }
+});
+
+test('a drag holds the steering still, letting go does not jump, and the tilt stops short of the poles', () => {
+  const s = { x: 0, y: 0, r: 150, k: 1, led: true, held: true, idle: 0, t0: 1000, wires: [7, 6], lines: [], swing: [0, 0] };
+  let time = s.t0;
+  const frame = (x, y) => { s.mouse = [x * s.r, y * s.r]; SCENES.travel.tick(s, time += 1000 / 60); return [-s.spin, s.tilt].map(v => v * 180 / Math.PI); };
+  for (let i = 0; i < 30; i++) frame(.2, 0);
+  const start = frame(.2, 0);
+  s.grab = { on: true };
+  // The hand goes left. Only the drag's own turn may move the view, not the pointer's place.
+  for (let i = 1; i <= 20; i++) { s.swing = [2 * i, i / 2]; frame(.2 - i * .035, 0); }
+  const held = frame(-.5, 0);
+  assert.ok(Math.abs(held[0] - start[0] - 40) < 1e-6 && Math.abs(held[1] - start[1] - 10) < 1e-6);
+  s.grab = null;
+  const loose = frame(-.5, 0);
+  assert.ok(Math.hypot(loose[0] - held[0], loose[1] - held[1]) < 1e-6, 'no jump on letting go');
+  assert.ok(frame(-.45, 0)[0] > loose[0], 'the pointer steers again');
+  s.grab = { on: true };
+  s.swing = [0, 300];
+  assert.ok(Math.abs(frame(-.45, 0)[1] - 78) < 1e-6);
+  s.swing = [0, -300];
+  assert.ok(Math.abs(frame(-.45, 0)[1] + 65) < 1e-6);
+});
+
+test('on its caption the globe goes back to the last city it met, unless that was some time ago', () => {
+  for (const [wait, kept] of [[20, true], [150, false]]) {
+    const s = { x: 0, y: 0, r: 150, k: 1, led: true, held: true, idle: 0, t0: 1000, wires: [7, 6], lines: [], swing: [0, 0] };
+    let time = s.t0, last;
+    const frame = (x, y) => { s.mouse = [x * s.r, y * s.r]; SCENES.travel.tick(s, time += 1000 / 60); const v = [s.spin, s.tilt], far = last ? Math.hypot(v[0] - last[0], v[1] - last[1]) : 0; last = v; return far; };
+    for (let i = 0; i < 60; i++) frame(.35, -.31);
+    const city = s.globe.to;
+    assert.ok(s.globe.near);
+    for (let i = 1; i <= 15; i++) frame(.35 * (1 - i / 15), -.31 + 1.25 * i / 15);
+    for (let i = 0; i < wait; i++) frame(0, .94);
+    assert.ok(!s.globe.near, 'the sea lets go of the city');
+    s.onTag = true;
+    let step = 0;
+    for (let i = 0; i < 60; i++) step = Math.max(step, frame(0, .94));
+    assert.equal(s.globe.near && s.globe.to === city, kept);
+    s.onTag = false;
+    for (let i = 0; i < 60; i++) step = Math.max(step, frame(0, .94));
+    assert.ok(step < .2, 'it eases there and back');
   }
 });
 
@@ -94,7 +137,7 @@ test('each place draws its landmark beside it, clear of the rim and of the other
   const rests = [[.35, -.309], [.057, -.245], [.168, .489], [.435, .512], [.152, -.16], [.251, -.322], [-.585, -.517], [-.547, -.54], [.79, -.525], [-.232, -.96]];
   // 34: the globe in a small desktop window.
   for (const r of [34, 74, 124, 168]) rests.forEach((rest, i) => {
-    const s = { x: 600, y: 300, r, k: 1, led: true, held: true, idle: 0, dark: 0, hold: 1, t0: 1000, wires: [7, 6], lines: [] };
+    const s = { x: 600, y: 300, r, k: 1, led: true, held: true, idle: 0, dark: 0, hold: 1, t0: 1000, wires: [7, 6], lines: [], swing: [0, 0] };
     let time = s.t0;
     const frame = (dark, n) => {
       // A resting hand trembles: the pointer is never quite still.
@@ -135,7 +178,7 @@ test('each place draws its landmark beside it, clear of the rim and of the other
 
 test('a hidden landmark expires even when another city stays lit', () => {
   const { draw, inked } = landmarks();
-  const s = { x: 0, y: 0, r: 150, k: 1, led: true, held: true, idle: 0, dark: 0, hold: 1, t0: 1000, wires: [7, 6], lines: [] };
+  const s = { x: 0, y: 0, r: 150, k: 1, led: true, held: true, idle: 0, dark: 0, hold: 1, t0: 1000, wires: [7, 6], lines: [], swing: [0, 0] };
   let t = s.t0;
   function hold(x, y, ms) {
     for (let i = 0; i < ms; i += 40) {
@@ -161,7 +204,7 @@ test('a hidden landmark expires even when another city stays lit', () => {
 
 test('the tour draws a landmark on every trip, on the globe', () => {
   const { inked, draw } = landmarks();
-  const s = { x: 600, y: 300, r: 124, k: 1, led: false, idle: 0, dark: 0, hold: 1, t0: 1000, wires: [7, 6], lines: [] };
+  const s = { x: 600, y: 300, r: 124, k: 1, led: false, idle: 0, dark: 0, hold: 1, t0: 1000, wires: [7, 6], lines: [], swing: [0, 0] };
   draw(s, s.t0);
   for (let n = 0; n < 12; n++) {
     // Each trip starts 4.1 s after the last, the first after 3 s; the point has landed 2.7 s in.
