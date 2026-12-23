@@ -50,17 +50,17 @@
   // The hero copy and the space round it. Nothing is ever drawn across the copy.
   function measure() {
     const o = intro.getBoundingClientRect();
-    let left = 1e5, top = 1e5, right = -1e5, bottom = -1e5;
+    let left = 1e5, top = 1e5, right = -1e5;
     const textRect = e => { const range = document.createRange(); range.selectNodeContents(e); return range.getBoundingClientRect(); };
-    intro.querySelectorAll('h1, [data-scramble-source], .portfolio-hero__scramble-support, .hero-hint').forEach(e => {
-      // The hint may not have its words yet, but its height is set.
-      if (e === guide) { bottom = e.getBoundingClientRect().bottom; return; }
+    intro.querySelectorAll('h1, [data-scramble-source], .portfolio-hero__scramble-support').forEach(e => {
       const rect = textRect(e);
       if (!rect.width) return;
       left = Math.min(left, rect.left);
       right = Math.max(right, rect.right);
       if (e.tagName === 'H1') top = rect.top;
     });
+    // Its place in the layout: for its first 240ms the copy is held above the screen (a-hold in custom.css).
+    const copy = intro.querySelector('.portfolio-hero__summary');
     const about = intro.querySelector('.hero-about'), aboutText = textRect(about), aboutBox = about.getBoundingClientRect();
     const nav = document.getElementById('nav').getBoundingClientRect();
     const docked = nav.height && nav.top > innerHeight / 2;
@@ -68,7 +68,7 @@
     if (docked) foot = Math.min(foot, nav.top - o.top);
     if (aboutBox.width) foot = Math.min(foot, aboutBox.top - o.top);
     return {
-      l: left - o.left, t: top - o.top, r: right - o.left, b: bottom - o.top, w: o.width, h: o.height, foot,
+      l: left - o.left, t: top - o.top, r: right - o.left, b: copy.offsetTop + copy.offsetHeight, w: o.width, h: o.height, foot,
       al: aboutText.left - o.left, ar: aboutText.right - o.left, bar: docked ? nav.top - o.top : 0
     };
   }
@@ -160,7 +160,6 @@
     finds.forEach(s => { s.link.remove(); s.tag.remove(); });
     const box = measure();
     finds = spots(box).map(s => Object.assign(s, { k: 0, v: 0, found: opened.has(s.id), hush: 0, swing: [0, 0] }));
-    tally();
     SCENES.work = !still && wall && wideEnough(finds[0]) ? wall : dial;
     finds.forEach(s => addLink(s, box));
     if (net) { net.quiet(false); net.plant(finds); }
@@ -645,21 +644,6 @@
     s.link.style.borderRadius = s.play ? '5%' : s.led ? '22%' : '';
   }
 
-  // The line under the copy: what the lights are for, then how many have been opened. Pressing it opens the next one.
-  const guide = intro.querySelector('.hero-hint');
-  function tally() {
-    const n = finds.filter(s => s.found).length, all = finds.length;
-    if (guide.firstChild?.children.length !== all) guide.innerHTML = '<span class="hero-hint__lights">' + '<i></i>'.repeat(all) + '</span><span></span>';
-    [...guide.firstChild.children].forEach((light, i) => light.classList.toggle('is-found', i < n));
-    guide.lastChild.textContent = focus?.id === 'travel' && !still ? 'Drag the globe to spin it' : n === all ? 'All ' + all + ' found' : n ? n + ' of ' + all + ' found, try another' : (fine ? 'Hover over' : 'Tap') + ' a light to see what it hides';
-  }
-  guide.addEventListener('click', () => {
-    if (full || focus?.loading) return;
-    const from = finds.indexOf(focus) + 1, round = finds.map((s, i) => finds[(from + i) % finds.length]), s = round.find(o => !o.found) || round[0];
-    if (!LOOP) return reveal(s, [s.x, s.y]);
-    finds.forEach(o => { o.keyed = o === s; });
-    ready(s, () => { if (s.keyed) show(s); });
-  });
   // With a finger the light goes where it was tapped.
   function reveal(s, at) {
     s.touch = [...at, performance.now()];
@@ -712,7 +696,6 @@
       net.quiet(!!s);
       if (s) net.find(s.id, s.x, s.y);
     }
-    tally();
     wake();
   }
 
@@ -1682,7 +1665,7 @@
   document.addEventListener('pointerdown', e => {
     pressed = e.pointerType;
     touched = performance.now();
-    if ((pressed !== 'mouse' || focus?.keyed) && !e.target.closest('.hero-find, .hero-find__caption, .hero-hint')) { asked++; show(null); }
+    if ((pressed !== 'mouse' || focus?.keyed) && !e.target.closest('.hero-find, .hero-find__caption')) { asked++; show(null); }
   });
   // Cancel pending reveals but keep the downloaded scenes for a fresh hover.
   function dismiss() {

@@ -545,12 +545,12 @@ const isPlainClick = event => event.button === 0 && !event.ctrlKey && !event.met
     return b;
   }
 
-  // The hero text (name to hint), from the glyphs and the button, not their block
-  // boxes: nothing is drawn across it. HB: the hero's foot (the desktop bar is below).
+  // The hero text (name to role), from the glyphs, not their block boxes:
+  // nothing is drawn across it. HB: the hero's foot (the desktop bar is below).
   var box = null, about = null;
   function measureText() {
     var intro = document.getElementById('intro');
-    var parts = intro ? intro.querySelectorAll('h1, [data-scramble-source], .portfolio-hero__scramble-support, .hero-hint') : [];
+    var parts = intro ? intro.querySelectorAll('h1, [data-scramble-source], .portfolio-hero__scramble-support') : [];
     var c = canvas.getBoundingClientRect();
     HB = intro ? Math.min(H || c.height, intro.getBoundingClientRect().bottom - c.top) : H;
     // Keep tappable points clear of the small portrait without extending
@@ -567,7 +567,7 @@ const isPlainClick = event => event.button === 0 && !event.ctrlKey && !event.met
     held = held && parseFloat((getComputedStyle(held).translate || '').split(' ')[1]) || 0;
     Array.prototype.forEach.call(parts, function (el) {
       var range = document.createRange(); range.selectNodeContents(el);
-      var q = el.classList.contains('hero-hint') ? el.getBoundingClientRect() : range.getBoundingClientRect();
+      var q = range.getBoundingClientRect();
       if (!q.width) { return; }
       var up = held && el.closest('.portfolio-hero__summary') ? held : 0;
       l = Math.min(l, q.left); t = Math.min(t, q.top - up); r = Math.max(r, q.right); btm = Math.max(btm, q.bottom - up);
