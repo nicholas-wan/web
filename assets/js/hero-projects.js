@@ -259,7 +259,7 @@ window.heroPictures.projects = function (HERO) {
   const REACH = 1.56;
   const stance = (p, side) => [limit(p[0] - side * .83, .42, W - .42), 0, limit(p[2] - .24, .4, L - .55)];
   const fore = p => p[0] < C ? -1 : 1;
-  const player = p => ({ p, vx: 0, vz: 0, step: 0, hit: -4, side: fore(p), next: 9, legs: 1 });
+  const player = p => ({ p, vx: 0, vz: 0, step: 0, hit: -4, next: 9, legs: 1 });
   // Every metre run costs legs and standing gives a little back. Tired legs
   // are slower to the ball and looser on it.
   const pace = o => .7 + .3 * o.legs;
@@ -703,7 +703,6 @@ window.heroPictures.projects = function (HERO) {
       hitter.vx *= .25;
       hitter.vz *= .25;
       hitter.contact = g.ball;
-      hitter.side = fore(g.ball);
       if (!s.away) s.audio?.hit('racket', name === 'Drop' ? .4 : .5 + shot.kmh / 220);
       g.impact = 0;
       g.previous = name !== 'Serve' && { shot: g.shot, time: g.time };
@@ -975,18 +974,16 @@ window.heroPictures.projects = function (HERO) {
     c.restore();
   }
 
-  // Solve the two arm segments in screen space so perspective never
-  // stretches the forearm when the ball is low against the back glass.
-  function racket(shoulder, to, side, k) {
-    const dx = to[0] - shoulder[0], dy = to[1] - shoulder[1], span = hypot(dx, dy) / k;
-    const centre = span > 1.15 ? between(shoulder, to, 1.15 / span) : to;
-    const angle = Math.atan2(dy, dx) - side * max(0, 3.3 - 4 * span);
-    const grip = [centre[0] - .46 * k * cos(angle), centre[1] - .46 * k * sin(angle)];
-    // Offset the elbow perpendicular to the shoulder-to-grip axis.
-    const a = grip[0] - shoulder[0], b = grip[1] - shoulder[1];
-    const bend = side * sqrt(max(0, (.345 * k) ** 2 / (a * a + b * b || 1) - .25));
-    const elbow = [grip[0] - a / 2 - b * bend, grip[1] - b / 2 + a * bend];
-    return { centre, angle, grip, elbow };
+  // A limb of two parts from `a` towards `end`, folded to the `pole` side.
+  // Returns the middle joint and the end it reaches. An arm never
+  // stretches. A leg (`give`) straightens and then lengthens, so its foot
+  // stays on the floor.
+  function fold(a, end, la, lb, pole, give) {
+    const v = end.map((n, i) => n - a[i]), d = hypot(...v) || 1e-6, u = v.map(n => n / d);
+    const far = d > la + lb, s = far && give ? d / (la + lb) : 1, r = far ? la + lb : max(d, abs(la - lb));
+    const along = far ? la * s : (la * la - lb * lb + r * r) / (2 * r), out = sqrt(max(0, la * la * s * s - along * along));
+    const dot = pole[0] * u[0] + pole[1] * u[1] + pole[2] * u[2], q = pole.map((n, i) => n - dot * u[i]), ql = hypot(...q) || 1;
+    return [a.map((n, i) => n + u[i] * along + q[i] / ql * out), far && !give || d < r ? a.map((n, i) => n + u[i] * r) : end];
   }
 
   // A last-second change of contact must not move both feet in one frame.
@@ -995,11 +992,14 @@ window.heroPictures.projects = function (HERO) {
     return o.feet = d > 9 * dt ? between(from, step, 9 * dt / d) : step;
   }
 
-  // A rear view in court space, drawn from match photographs: a crouch
-  // with the knees outside the hips, and a lunge on one long step with the
-  // lead knee over its foot, the trail leg stretched and the chest low.
-  // The stride advances by distance travelled. On contact the racket's
-  // sweet spot, rather than the hand, meets the actual ball.
+  // Both players are right-handed, and each is a jointed body standing in
+  // the court, seen from behind. Waiting, it is square to the front wall.
+  // For a ball on its right it turns to the right wall and plays a
+  // forehand with the near arm. For a ball on its left it turns to the
+  // left wall and plays a backhand: the right shoulder leads and the right
+  // arm swings from the far side of the body. The feet, the cap's peak and
+  // the shoulders all turn with it. The stride advances by distance
+  // travelled. On contact the racket's sweet spot meets the actual ball.
   function figure(P, g, o, v) {
     const gold = o === g.you, light = gold ? '255,197,111' : mint;
     const age = g.w - o.hit, wait = g.pause && g.w - g.pause, receive = g.time && wait < .2 && gold !== g.yours;
@@ -1011,117 +1011,187 @@ window.heroPictures.projects = function (HERO) {
     // Step into a wide contact. Taper the step beyond reach, and unwind
     // after a miss before the players walk back to their service positions.
     const d = aim && distance(o.p, aim);
-    const step = d > .5 && !plant ? between(o.p, aim, strike * min(1, d - .5, 4 / d ** 3) / d) : o.p;
+    const step = d > .85 && !plant ? between(o.p, aim, strike * min(1, d - .85, 4 / d ** 3) / d) : o.p;
     const [x, , z] = plantFeet(o, step, g.dt);
     const k = P.scale(z), running = min(1, hypot(o.vx, o.vz) / 3.8);
-    const turn = aim ? (aim[0] < x ? -1 : 1) : o.side;
-    const side = o.facing = mix(o.facing ?? turn, turn, 1 - exp(-g.dt / .065));
+    // -1 is turned to the left wall, 1 to the right wall, 0 square on. A
+    // ball in line with the body stays on the side already chosen.
+    const turn = aim ? aim[0] < x - .1 * (o.facing || 0) ? -1 : 1 : 0;
+    const side = o.facing = mix(o.facing ?? turn, turn, 1 - exp(-g.dt / .09));
     const bend = strike * (aim ? clamp(1 - aim[1]) : 0), last = o.bend || 0;
-    const lunge = o.bend = last + limit(bend - last, -7 * g.dt, 7 * g.dt), stride = sin(o.step) * running;
+    const lunge = o.bend = last + limit(bend - last, -2.2 * g.dt, 7 * g.dt), stride = sin(o.step) * running;
     const h = .86 - .3 * lunge - .05 * abs(stride) + .014 * sin(g.t / 420 + gold * 2);
-    const point = (a, b, d = 0) => P(x + (a - .12 * plant) * side, b, z + d);
-    const hip = point(.1 * lunge, h), chest = point(.07 + .3 * lunge, h + .52 - .16 * lunge, .09);
-    const head = point(.1 + .46 * lunge, h + .77 - .24 * lunge, .16);
-    const edge = ink(light), shade = ink(navy, .94), fine = limit(k * .037, .78, 1.23);
+    const ready = receive ? -.52 - .28 * smooth(.27, .11, o.next) : -.52;
+    const swing = mix(1.45 * smooth(0, .15, age), ready, smooth(.15, .46, age));
+    // The swing in three numbers: how far the racket is taken back, how
+    // far it has followed through, and which stroke it is.
+    const back = clamp(-swing / .8) * (1 - strike), through = smooth(0, .12, age) * smooth(.6, .34, age), fore = clamp(side), hand = clamp(-side);
+    // The hips turn with the feet. The shoulders coil further for the
+    // backswing and open to the front wall on the follow-through.
+    const yaw = -1.2 * side, coil = yaw * (1 + .3 * back - .8 * through * (1 - strike));
+    const frame = a => [[cos(a), 0, sin(a)], [-sin(a), 0, cos(a)]];
+    const [hipsR] = frame(yaw), [R, F] = frame(coil);
+    // A point given as right, up and forward of `p` in the shoulders' frame.
+    const from = (p, r, u, f) => [p[0] + r * R[0] + f * F[0], p[1] + u, p[2] + r * R[2] + f * F[2]];
+    const blend = (...pairs) => [0, 1, 2].map(i => pairs.reduce((sum, [w, p]) => sum + w * p[i], 0));
+    const flat = p => P(p[0], p[1], max(.04, p[2]));
+    const lean = (.22 * lunge - .12 * plant) * side, tip = cos(yaw);
+    const hip = [x + (.15 * lunge - .12 * plant) * side, h, z];
+    let chest = [x + lean + .04 * side, h + .5 - .16 * lunge, z + .09 * tip];
+    let head = [x + lean + (.07 + .16 * lunge) * side, h + .7 - .24 * lunge, z + .16 * tip];
+    // Where the racket's sweet spot is when no ball is being met: out to
+    // the right while waiting, back over a shoulder before a stroke, and
+    // high in front after it.
+    // After a stroke the racket comes down to where it waits, not back to
+    // the backswing.
+    const local = (dx, u, dz) => [dx * R[0] + dz * R[2], u, dx * F[0] + dz * F[2]];
+    const idle = 1 - fore - hand, early = smooth(.28, .6, age), spent = (1 - through) * (1 - early), taken = (1 - through) * early;
+    const key = blend([idle + (fore + hand) * spent, [.58, .2, .2]],
+      [fore * taken, [.4, .56 + .16 * back, -.55]], [fore * through, local(.55, .3, .6)],
+      [hand * taken, [-.25, .54 + .12 * back, -.55]], [hand * through, local(-.85, .22, .45)]);
+    let to = from(chest, ...key);
+    if (aim && strike) {
+      // The racket head lags: it stays back until late, then comes round
+      // low and behind the ball. After the ball it leaves faster than the
+      // body does, out towards the front wall.
+      const way = hand - fore, s = strike * strike;
+      const round = age < .28 ? between(to, aim, .5) : from(chest, key[0], -.3, key[2]);
+      to = to.map((n, i) => (1 - s) * (1 - s) * n + 2 * s * (1 - s) * round[i] + s * s * aim[i]);
+      // At full stretch the hitting shoulder goes with the racket.
+      const reach = from(chest, .2, 0, 0), gap = hypot(...to.map((n, i) => n - reach[i])), more = min(.45, max(0, gap - 1.1)) / gap;
+      chest = chest.map((n, i) => n + (to[i] - reach[i]) * more);
+      head = head.map((n, i) => n + (to[i] - reach[i]) * more * .7);
+    }
+    const shoulder = from(chest, .2, 0, 0), other = from(chest, -.2, 0, 0);
+    const span = hypot(...to.map((n, i) => n - shoulder[i]));
+    const [grip, centre] = fold(shoulder, to, limit(span - .3, .34, .66), .46, [.7 * F[0], -1, .7 * F[2]]);
+    const [elbow] = fold(shoulder, grip, .36, .33, [-.5 * F[0], -1, -.5 * F[2]]);
+    // The free hand: forward in a forehand's backswing, behind the body for
+    // balance in a backhand, low and loose otherwise.
+    const palm = from(chest, ...blend([idle, [-.36, -.3, .16]],
+      [fore * (1 - through), [-.3 - .15 * strike, -.25 + .1 * strike, .45 - .8 * strike]], [fore * through, [-.34, -.3, .1]],
+      [hand * (1 - through), [-.2 - .3 * strike, -.5 + .4 * strike, .1 - .55 * strike]], [hand * through, [-.5, -.12, -.3]]));
+    const [crook] = fold(other, palm, .36, .33, [-.5 * F[0], -1, -.5 * F[2]]);
+
+    const edge = ink(light), fine = limit(k * .037, .78, 1.23);
+    // The player's colour laid over the dark body, as one solid colour.
+    const tone = a => 'rgb(' + light.split(',').map((n, i) => mix(+navy.split(',')[i], +n, a) | 0) + ')';
+    // The page's own line art: dark limbs with a lit outline, and a shirt,
+    // shorts and cap in tints of the player's colour.
+    const skin = tone(.05), big = 1.1, cloth = tone(.2);
     // Outline every part of a group, then fill every part, so the parts
-    // join as one silhouette with no seam at a hip, a knee or an elbow.
+    // join as one silhouette with no seam at a knee or an elbow.
     const body = (parts, alpha = 1) => {
-      for (const [points, width] of parts) line(points, ink(light, alpha), width * k + fine * 1.7);
-      for (const [points, width] of parts) line(points, shade, max(.5, width * k));
+      for (const [points, width] of parts) line(points, ink(light, alpha), width * big * k + fine * 1.7);
+      for (const [points, width] of parts) line(points, skin, max(.5, width * big * k));
     };
-    const at = (p, a, b) => [p[0] + a * k, p[1] + b * k];
-    const cloth = ink(light, .2);
     c.save();
     c.globalAlpha = v;
     c.lineCap = c.lineJoin = 'round';
     const ground = P(x, 0, z);
     oval(ground, k * (.58 + .26 * lunge), k * .12, ink(navy, .48));
     glow(ground, k * .87, k * .25, light, .13);
-    const across = .3 * lunge, high = h + .5 - .16 * lunge;
-    const shoulder = point(.24 + across, high, .07), far = point(across - .22, high, .07);
-    const free = point(.16 * lunge - .4, h + .26), palm = point(.1 * lunge - .6, h + .34);
-    // The free arm trails out for balance. Thighs are thicker than calves
-    // and calves than ankles, so the legs read as legs and not as sticks.
-    const parts = [[[far, free], .08], [[free, palm], .058]], hems = [], shoes = [];
-    for (const j of [-1, 1]) {
-      const lead = lunge * clamp(.5 + j * side), trail = lunge - lead;
-      const step = stride * j, spread = .31 + .12 * plant + .5 * lead + .3 * trail + .11 * abs(step);
-      const fx = limit(x + j * spread + .08 * step, .16, W - .16);
-      const depth = max(.04, z + .32 * step + j * side * .13 * lunge);
-      const foot = P(fx, .045 + .16 * max(0, -step), depth);
-      oval(P(fx, 0, depth), k * .19, k * .045, ink(navy, .8 - .5 * max(0, -step)));
-      const knee = P(x + j * (.23 + .08 * plant + .3 * lead + .07 * trail), h * .56 + .1 * lead - .03 * trail, z + .15 + .17 * step);
-      const top = at(hip, j * .075, 0), calf = between(knee, foot, .42);
-      parts.push([[top, knee], .118], [[knee, calf], .098], [[calf, foot], .062]);
-      hems.push(top, between(top, knee, .56));
-      shoes.push([foot, [foot[0] + j * .15 * k, foot[1] - .03 * k]]);
+    // Legs. Turned to a side wall, the far leg steps across to the ball
+    // and the near leg trails. Thighs are thicker than calves and calves
+    // than ankles, so the legs read as legs and not as sticks.
+    const legs = [-1, 1].map(j => {
+      const lead = lunge * clamp(.5 - j * side), trail = lunge - lead, pace = stride * j;
+      const spread = .28 + .15 * plant + .11 * abs(pace), turned = abs(side);
+      const fz = max(.04, z + j * spread * sin(yaw) * .5 + .32 * pace + .1 * lead);
+      const [, toes] = frame(yaw - .35 * j * (1 - abs(side))), lift = .16 * max(0, -pace) + .07 * trail;
+      const socket = hip.map((n, i) => n + j * .09 * hipsR[i]);
+      // The trailing foot goes back until its leg is all but straight, so
+      // the knee only ever bends forwards. The leading foot stops short of
+      // the ball.
+      const far = sqrt(max(.01, .8 - (h - .07 - lift) ** 2 - (fz - socket[2]) ** 2)) - side * (socket[0] - x);
+      const out = min(.25 + .12 * plant + .5 * lead + max(0, far - .25) * clamp(2 * trail), lead && aim ? max(.25, abs(aim[0] - x) - .42) : 9);
+      const fx = limit(x + j * (spread * (1 - turned) - turned * out) + .08 * pace, .16, W - .16);
+      const ankle = [fx, .07 + lift, fz];
+      const [knee] = fold(socket, ankle, .47, .45, [toes[0] + j * .22 * hipsR[0], .3, toes[2] + j * .22 * hipsR[2]], true);
+      return { fx, fz, lift, toes, top: flat(socket), knee: flat(knee), foot: flat(ankle), far: fz };
+    }).sort((a, b) => b.far - a.far);
+    for (const { fx, fz, lift } of legs) oval(P(fx, 0, fz), k * .19, k * .045, ink(navy, .8 - 3 * lift));
+    legs.forEach(({ fx, fz, lift, toes, top, knee, foot }, n) => {
+      const calf = between(knee, foot, .42);
+      body([[[top, knee], .118], [[knee, calf], .1], [[calf, foot], .076]], n ? .95 : .6);
+      // Bright trainers that point the way the player faces.
+      const sole = P(fx, .045 + lift, fz), toe = [sole[0] + .14 * toes[0] * k, sole[1] - .045 * toes[2] * k];
+      line([[sole[0] - .05 * toes[0] * k, sole[1] + .016 * toes[2] * k], toe], edge, .08 * big * k);
+      oval(toe, .052 * big * k, .042 * big * k, edge);
+    });
+    // Shorts: one cut of cloth over both thighs.
+    for (const colour of [edge, cloth]) {
+      for (const { top, knee } of legs) line([top, between(top, knee, .42)], colour, .15 * big * k + (colour === edge ? fine * 1.7 : 0));
     }
-    body(parts, .85);
-    // White trainers, then shorts: one cut of cloth with square hems.
-    for (const shoe of shoes) line(shoe, edge, .1 * k);
-    const shorts = [hems[1], hems[0], hems[2], hems[3]];
-    c.lineCap = 'butt';
-    line(shorts, edge, .19 * k + fine * 1.7);
-    shorts[0] = between(hems[0], hems[1], .95);
-    shorts[3] = between(hems[2], hems[3], .95);
-    line(shorts, shade, .19 * k);
-    line(shorts, cloth, .19 * k);
-    c.lineCap = 'round';
-    line([far, between(far, free, .55)], cloth, .08 * k);
-    oval(palm, .036 * k, .036 * k, edge);
-    body([[[chest, between(chest, head, .55)], .08]]);
-    c.beginPath();
-    c.moveTo(...at(hip, -.16, 0));
-    c.quadraticCurveTo(...at(chest, -.17, .26), ...at(chest, -.27, .02));
-    c.quadraticCurveTo(...at(chest, 0, -.2), ...at(chest, .27, .02));
-    c.quadraticCurveTo(...at(chest, .17, .26), ...at(hip, .16, 0));
-    c.quadraticCurveTo(...at(hip, 0, .05), ...at(hip, -.16, 0));
-    fill(null, shade);
-    fill(null, fade(chest, hip, ink(light, .27), ink(light, .06)));
-    line(null, edge, fine);
-    line([at(chest, -.15, .085), at(chest, 0, .12), at(chest, .15, .085)], ink(light, .7), fine);
-    // A smaller head with hair above a headband.
-    oval(head, .105 * k, .125 * k, shade);
-    c.beginPath();
-    c.ellipse(...head, .105 * k, .125 * k, 0, TAU / 2, 0);
-    fill(null, ink(light, .34));
-    oval(head, .105 * k, .125 * k, edge, fine);
-    line([at(head, -.105, 0), at(head, .105, 0)], edge, fine * 1.5);
-
-    const ready = receive ? -.52 - .28 * smooth(.27, .11, o.next) : -.52;
-    const swing = mix(1.45 * smooth(0, .15, age), ready, smooth(.15, .46, age));
-    const rest = point(.75 - .4 * swing, 1.12 + .34 * abs(swing), .1);
-    const to = aim ? between(rest, P(...aim), strike) : rest;
-    const { centre, angle, grip, elbow } = racket(shoulder, to, side, k);
-    body([[[shoulder, elbow], .08], [[elbow, grip], .058]]);
-    line([shoulder, between(shoulder, elbow, .55)], cloth, .08 * k);
-    // A wristband and a hand, then a squash racket: a wrapped handle, a
-    // thin shaft and a slim teardrop head that is widest near the tip.
-    line([between(elbow, grip, .7), between(elbow, grip, .84)], edge, .066 * k);
-    oval(grip, .04 * k, .04 * k, edge);
-    c.translate(...centre);
-    c.rotate(angle);
-    const u = max(22, k * 1.12), hand = -.46 * k;
-    line([[hand, 0], [-.2 * u, 0]], edge, fine * 1.15);
-    line([[hand - .07 * k, 0], [hand + .12 * k, 0]], edge, fine * 2.5);
-    c.beginPath();
-    c.moveTo(-.24 * u, 0);
-    c.bezierCurveTo(-.04 * u, -.05 * u, .19 * u, -.19 * u, .17 * u, 0);
-    c.bezierCurveTo(.19 * u, .19 * u, -.04 * u, .05 * u, -.24 * u, 0);
-    fill(null, ink(navy, .84));
-    line(null, edge, max(1.1, .04 * u));
-    c.clip();
-    // Both sets of strings share the clip, colour and stroke width.
-    c.beginPath();
-    for (let i = -6; i <= 6; i++) {
-      const j = i * u * .036;
-      c.moveTo(-u, j);
-      c.lineTo(u, j);
-      c.moveTo(j, -u);
-      c.lineTo(j, u);
-    }
-    line(null, ink(light, .55), .5);
+    const arm = (a, b, e, band, dim) => {
+      body([[[a, b], .08], [[b, e], .058]], dim ? .55 : 1);
+      if (band) line([between(b, e, .7), between(b, e, .9)], edge, .066 * big * k);
+      line([a, between(a, b, .55)], tone(dim ? .3 : .42), .08 * big * k);
+      oval(e, (band ? .04 : .032) * big * k, (band ? .04 : .032) * big * k, edge);
+    };
+    const trunk = () => {
+      const [l, r] = [-.16, .16].map(n => flat(from(chest, n, -.05, 0)));
+      const [a, b] = [-.06, .06].map(n => flat(hip.map((m, i) => m + n * hipsR[i] + (i === 1 ? .07 : 0))));
+      const shape = [l, r, b, a, l, r], top = flat(chest), low = flat(hip);
+      line(shape, edge, .2 * k + fine * 1.7);
+      const shirt = fade(top, low, tone(.5), tone(.3));
+      line(shape, shirt, .2 * k);
+      fill(shape, shirt);
+      if (F[2] > .5) line([-.13, .13].map(n => flat(from(chest, n, -.07, 0))), ink(light, (F[2] - .5) * 1.1), fine * 1.6);
+      // A head with hair above a headband, and a cap's peak that shows
+      // which way the player is looking.
+      const at = flat(head), [, look] = frame(yaw * .9), size = 1.1;
+      const peak = () => line([flat(head.map((n, i) => n + .08 * look[i] + (i === 1 ? .025 : 0))), flat(head.map((n, i) => n + .23 * look[i] + (i === 1 ? .015 : 0)))], tone(1), .06 * size * k);
+      body([[[top, between(top, at, .55)], .08]]);
+      if (look[2] > 0) peak();
+      const rx = .105 * size * k, ry = .125 * size * k, brim = at[1] + ry * .6 * max(0, look[2]);
+      oval(at, rx, ry, skin);
+      c.save();
+      c.beginPath();
+      c.ellipse(...at, rx, ry, 0, 0, TAU);
+      c.clip();
+      c.fillStyle = tone(.8);
+      c.fillRect(at[0] - rx, at[1] - ry, 2 * rx, brim - at[1] + ry);
+      line([[at[0] - rx, brim], [at[0] + rx, brim]], edge, fine * 1.5);
+      c.restore();
+      oval(at, rx, ry, edge, fine);
+      if (look[2] <= 0) peak();
+    };
+    // The racket: a wristband, a wrapped handle, a thin shaft and a slim
+    // teardrop head that is widest near the tip.
+    const bat = () => {
+      const a = flat(grip), b = flat(centre);
+      c.save();
+      c.translate(...b);
+      c.rotate(Math.atan2(b[1] - a[1], b[0] - a[0]));
+      const u = max(22, k * 1.12), end = -hypot(b[0] - a[0], b[1] - a[1]);
+      line([[end, 0], [-.2 * u, 0]], edge, fine * 1.15);
+      line([[end - .07 * k, 0], [min(-.2 * u, end + .12 * k), 0]], edge, fine * 2.5);
+      c.beginPath();
+      c.moveTo(-.24 * u, 0);
+      c.bezierCurveTo(-.04 * u, -.05 * u, .19 * u, -.19 * u, .17 * u, 0);
+      c.bezierCurveTo(.19 * u, .19 * u, -.04 * u, .05 * u, -.24 * u, 0);
+      fill(null, ink(navy, .84));
+      line(null, edge, max(1.1, .04 * u));
+      c.clip();
+      // Both sets of strings share the clip, colour and stroke width.
+      c.beginPath();
+      for (let i = -6; i <= 6; i++) {
+        const j = i * u * .036;
+        c.moveTo(-u, j);
+        c.lineTo(u, j);
+        c.moveTo(j, -u);
+        c.lineTo(j, u);
+      }
+      line(null, ink(light, .55), .5);
+      c.restore();
+    };
+    // Far parts first, so a near arm crosses the body and a far one is
+    // hidden by it.
+    [[elbow[2], () => arm(flat(shoulder), flat(elbow), flat(grip), 1, elbow[2] > chest[2] + .05)], [centre[2], bat], [chest[2], trunk],
+      [crook[2], () => arm(flat(other), flat(crook), flat(palm), 0, crook[2] > chest[2] + .05)]].sort((a, b) => b[0] - a[0]).forEach(part => part[1]());
     c.restore();
+    return { grip, centre, elbow, shoulder, palm, side };
   }
 
   function paint(s, t) {

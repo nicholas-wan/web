@@ -247,6 +247,40 @@ One shot on repeat (kill, drop, boast or lob, 24 games each) won 2 of 96 games a
 
 **Drop retunes tried and left out.** Half the cut, a wall height of 0.68 m with half the cut, and a wall height of 0.66 m. Coach drop winners at Competitive were 138 with no retune and 137, 165 and 147 with the three, against 204 before the fix. With slow hands they were 159, then 183, 152 and 164. That spread is the noise between runs. The lower heights raised drop faults from the back from 1.7% to 4.0% and 5.7%.
 
+### Right-handed players
+
+[Before and after](http://localhost:4830/#hand) · [Working game](http://localhost:4830/after/index#squash)
+
+The owner saw the bot change racket hand between shots: the whole flat figure mirrored whenever the ball changed side, so both wings were forehands. Two redraws failed first. One reached the racket arm flat across the body ("is the player right or left handed? cant tell"). One narrowed the flat body side-on, which he called "still weird" because "the feet and head cant tell which direction the bot facing". He then asked for new figures in several variants, scored blind, and for consistency with the rest of the home page.
+
+The figure is now a jointed body in the court's own space: hips and shoulders that turn, arms and legs solved in three dimensions, parts drawn far to near. It was drawn in three looks and scored blind by three fresh reviewers a round, from unlabelled sheets of stills. They were not told which figure was old or which hand the player uses.
+
+| Overall, out of 10 | Round 1 | Round 2 | Round 3, in the real game beside the home page | Fit with the page |
+|---|---|---|---|---|
+| Line art: lit outline, tints of the player's colour (shipped) | | | 7.2 | 7.8 |
+| Glass: the old look on the new body | 5.4 | 5.9 | 6.6 | 7.8 |
+| Kit: skin, shirt, slate shorts, white shoes | 6.6 | 6.8 | 6.2 | 4.2 |
+| Solid cut-out in the player's colour | 6.0 | | | |
+| Flat body narrowed side-on | 4.4 | | | |
+| Before | 3.5 | 3.6 | 4.0 | 6.7 |
+
+Every reviewer in every round read the new body as right-handed with a backhand on the left and a forehand on the right, and said the figure before changes hands. The kit won while it was judged alone on a dark sheet. In round 3 each figure was shown on the court with a picture of the home page, and all three reviewers chose the line art: skin, navy and white appear nowhere else on the page. Stills cannot judge how a swing feels in motion.
+
+**Faults fixed between rounds.** A backswing hugged to the chest; a racket that crossed the face on the way down (it now drops behind the body); a follow-through that came back over the head; a racket head on the lead foot at a low wide ball; a frog-legged ready stance; a blank head from behind (the cap now covers it); oversized shoes. After the rounds the owner caught one the reviewers missed: the trailing leg of a lunge bent backwards at the knee ("leg looks broken"). It now goes back until nearly straight. **Still listed in round 3:** at backhand contact the hitting arm is the far one and the body hides part of it, and the forehand finishes upright on the hitting side where a real one wraps across.
+
+**Measured.** 48 scripted games, on the first drawn frame after each hit. The games play out hit for hit as before (6,413 rally hits: 3,129 on the right, 3,284 on the left; 836 serves), so only the drawing changed.
+
+| Racket's sweet spot within 5 cm of the ball | Before | After |
+|---|---|---|
+| Ball on the right | 98.2% | 100% |
+| Ball on the left | 97.7% | 100% |
+| Serves | | 100% |
+| Body turned the wrong way at contact | | 0% |
+
+The arm and racket keep their lengths (0.69 m and 0.46 m). The game script is 57 KB at most (it was 53). The study is local: `lab/squash-realism/rig.js` holds all three looks, `ship.py` writes the source from it, `reach3.cjs` measures, `blind/` holds the reviewers' sheets and keys.
+
+**Left for the owner.** A serve from the left box is drawn as a backhand, because the ball is held on the wall side. Real right-handers mostly serve forehand from both boxes.
+
 ## Verification and handoff
 
 1. Run `powershell.exe -NoProfile -File tools/site.ps1 check` on Windows. The clean verification covered 18 generated pages. Keep the existing budgets. The game is near its 30 KiB limit and the common hero script is near 60 KiB.

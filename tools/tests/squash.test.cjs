@@ -8,16 +8,19 @@ const path = require('node:path');
 const hero = name => fs.readFileSync(path.join(__dirname, '../../assets/js/hero-' + name + '.js'), 'utf8');
 const common = hero('finds');
 const source = hero('projects').replace('  SCENES.projects =', `
-  return { game, flight, strike, playerShot, COURT, R, blocks, call, restitution, place, rebound, run, player, court, keyboard, reply, recover, clearSpot, racket, T, REACH, slip, advise, pace, tire, plantFeet };
+  return { game, flight, strike, playerShot, COURT, R, blocks, call, restitution, place, rebound, run, player, court, keyboard, reply, recover, clearSpot, fold, T, REACH, slip, advise, pace, tire, plantFeet, figure };
   SCENES.projects =`);
 const setup = [
   common.match(/const COURT = .*;/)[0],
   ...['clamp', 'mix', 'smooth'].map(n => common.match(new RegExp('const ' + n + ' = .*;'))[0]),
   common.match(/function court\(s\) \{[\s\S]*?\n  \}/)[0],
   source,
-  'window.heroPictures.projects({COURT, clamp, mix, smooth, court, PALE: []})'
+  'window.heroPictures.projects({COURT, clamp, mix, smooth, court, PALE: [], cx: pen, rgba: () => "", trace: points => pen.trace(points)})'
 ].join('\n');
-const api = vm.runInNewContext(setup, { window: { heroPictures: {} } });
+// A canvas that draws nothing.
+const stop = { addColorStop() {} };
+const pen = new Proxy({}, { get: (own, name) => name in own ? own[name] : () => stop, set: (own, name, value) => (own[name] = value, true) });
+const api = vm.runInNewContext(setup, { window: { heroPictures: {} }, pen });
 const { game, flight, strike } = api;
 
 test('a warm double yellow dot returns 25 to 30 percent of a 2.54 m drop', () => {
@@ -371,20 +374,59 @@ test('WASD movement follows the court axes and releases with a modifier held', (
   assert.deepEqual([...s.dir], [0,1]);
 });
 
-test('the elbow folds without stretching either arm segment at any depth', () => {
-  for (const side of [-1, 1]) {
-    for (const scale of [12, 32, 100]) {
-      const shoulder = [120, 80];
-      const length = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) / scale;
-      for (let i = 0; i < 250; i++) {
-        const ball = shoulder.map((v, j) => v + scale * i / 100 * Math.sin(i + j * Math.PI / 2));
-        const { elbow, grip, centre } = api.racket(shoulder, ball, side, scale);
-        assert.ok(Math.abs(length(shoulder, elbow) - .345) < 1e-6);
-        assert.ok(Math.abs(length(elbow, grip) - .345) < 1e-6);
-        assert.ok(Math.abs(length(grip, centre) - .46) < 1e-6);
-        if (i <= 115) assert.ok(length(centre, ball) < 1e-6);
-      }
+test('an arm folds without stretching either part, and a leg lengthens to keep its foot down', () => {
+  const length = (a, b) => Math.hypot(...a.map((n, i) => n - b[i]));
+  const shoulder = [1, 1.3, 4];
+  for (let i = 1; i < 250; i++) {
+    const ball = shoulder.map((n, j) => n + i / 100 * Math.sin(i + j * 2.1));
+    const [elbow, hand] = api.fold(shoulder, ball, .36, .33, [0, -1, .4]);
+    assert.ok(Math.abs(length(shoulder, elbow) - .36) < 1e-6);
+    assert.ok(Math.abs(length(elbow, hand) - .33) < 1e-6);
+    const far = length(shoulder, ball);
+    if (far > .03 && far < .69) assert.ok(length(hand, ball) < 1e-6);
+  }
+  const [knee, foot] = api.fold([0, .6, 0], [1, 0, 0], .47, .45, [0, 1, 0], true);
+  assert.deepEqual([...foot], [1, 0, 0]);
+  assert.ok(Math.abs(length([0, .6, 0], knee) / length(knee, foot) - .47 / .45) < 1e-6);
+});
+
+test('both players are right-handed: a ball on the left is a backhand from a body turned to the left wall', () => {
+  const spot = [3.2, 0, 4], P = api.court({ x: 0, y: 0, r: 150 });
+  const gap = (a, b) => Math.hypot(...a.map((n, i) => n - b[i]));
+  // Half a second of waiting for your shot, then the frame of contact.
+  // A late ball is one the feet and the backswing had no warning of.
+  const swing = (ball, late) => {
+    const o = api.player(spot.slice());
+    const g = { you: {}, w: 10, pause: 0, time: 1, server: true, shot: { name: 'Drive' }, dt: 1 / 60, t: 0, yours: true };
+    for (let i = 30; i > 0; i--) {
+      g.w += g.dt;
+      o.aim = ball;
+      o.next = late ? 9 : i / 60;
+      api.figure(P, g, o, 1);
     }
+    Object.assign(o, { hit: g.w, contact: ball });
+    g.yours = false;
+    g.w += g.dt;
+    return { o, g, at: api.figure(P, g, o, 1) };
+  };
+  for (const x of [2.4, 4]) {
+    const ball = [x, .9, 4.1], { o, g, at } = swing(ball);
+    assert.ok(gap(at.centre, ball) < 1e-6, 'the sweet spot meets the ball at ' + x);
+    assert.ok(Math.abs(gap(at.grip, at.centre) - .46) < 1e-6 && Math.abs(gap(at.shoulder, at.elbow) + gap(at.elbow, at.grip) - .69) < 1e-6, 'nothing stretches at ' + x);
+    // The body turns to the wall the ball is on. The racket arm hangs from
+    // the right shoulder: the far one in a backhand, the near one in a forehand.
+    assert.equal(at.side < -.9, x < 3.2);
+    assert.equal(at.side > .9, x > 3.2);
+    assert.equal(at.shoulder[2] > o.feet[2], x < 3.2);
+    // A second later the player waits square on, racket on the right and the free hand on the left.
+    for (let i = 0; i < 60; i++) { g.w += g.dt; api.figure(P, g, o, 1); }
+    const rest = api.figure(P, g, o, 1);
+    assert.ok(Math.abs(rest.side) < .01 && rest.centre[0] > rest.shoulder[0] && rest.shoulder[0] > o.feet[0] && rest.palm[0] < o.feet[0], 'ready after ' + x);
+  }
+  // A late backhand reaches as far as a late forehand.
+  for (const x of [2.05, 4.35]) {
+    const ball = [x, 1, 4], { at } = swing(ball, true);
+    assert.ok(gap(at.centre, ball) < .05, 'a late ball at ' + x);
   }
 });
 

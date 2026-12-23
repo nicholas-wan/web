@@ -963,7 +963,9 @@ Assert-FileSizeBudget 'assets\js\hero-finds.js' 71
 # bot errors, an end card and its own styles (3 KB moved out of home.css). Only Play game fetches it, about 16 KB gzipped.
 # projects 50 -> 53 (23 Dec 2026): players and rackets redrawn from match photographs, and the floating T.
 # work 36 -> 37 (23 Dec 2026): a phone's wall has its own grid of six larger screens.
-$pictureBudget = @{ work = 37; travel = 30; personal = 30; projects = 53 }
+# projects 53 -> 57 (23 Dec 2026): both players are right-handed. Each is a jointed body that turns to the side
+# wall for a backhand or a forehand, with arms and legs solved in the court's own space. About 20 KB gzipped.
+$pictureBudget = @{ work = 37; travel = 30; personal = 30; projects = 57 }
 foreach ($picture in @('work', 'travel', 'personal', 'projects')) {
     Assert-FileSizeBudget "assets\js\hero-$picture.js" $pictureBudget[$picture]
     if (-not $homeHtml.Contains("data-$picture=`"" + (Get-DistAssetRef "assets/js/hero-$picture.js") + '"')) { throw "Home must name hero-$picture.js for hero-finds.js to fetch at the first hover." }
