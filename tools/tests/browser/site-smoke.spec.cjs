@@ -219,6 +219,8 @@ test('phone About fits the album, bio and all three links', async ({ browser }) 
 });
 
 test('hero keeps the stacked phone name, caps desktop type and holds contours still under reduced motion', async ({ page }) => {
+  // The paths are the stand-in for the canvas, drawn only while it is missing.
+  await page.route('**/hero-finds.js*', route => route.abort());
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/index');
   const name = page.locator('#intro h1');
@@ -234,28 +236,6 @@ test('hero keeps the stacked phone name, caps desktop type and holds contours st
   expect(await fontSize(name)).toBeCloseTo(100.8);
   await page.setViewportSize({ width: 1920, height: 1080 });
   expect(await fontSize(name)).toBeCloseTo(112);
-});
-
-// Each hero circle opens outwards from a fixed slot, so its icon and its neighbour stay where they are.
-test('hero buttons open outwards without moving each other', { tag: '@chromium-only' }, async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/index');
-  const buttons = page.locator('#intro .portfolio-hero__cta');
-  await expect(buttons).toHaveCount(2);
-  expect(await buttons.evaluateAll(items => items.map(a => new URL(a.href).pathname + new URL(a.href).hash))).toEqual(['/work#selected-work', '/projects']);
-  const rest = await buttons.evaluateAll(items => items.map(a => a.getBoundingClientRect().toJSON()));
-  for (const index of [0, 1]) {
-    await buttons.nth(index).hover();
-    await expect(buttons.nth(index).locator('.portfolio-hero__cta-label')).toHaveCSS('opacity', '1');
-    const open = await buttons.evaluateAll(items => items.map(a => a.getBoundingClientRect().toJSON()));
-    expect(open[index].width).toBeGreaterThan(rest[index].width + 80);
-    // The inner edge (and so the icon) of the open one holds, and the other does not move at all.
-    const inner = index === 0 ? 'right' : 'left';
-    expect(Math.abs(open[index][inner] - rest[index][inner])).toBeLessThan(1);
-    expect(Math.abs(open[1 - index].left - rest[1 - index].left)).toBeLessThan(1);
-    await page.mouse.move(5, 5);
-    await expect.poll(() => buttons.nth(index).evaluate(a => a.getBoundingClientRect().width)).toBeLessThan(rest[index].width + 1);
-  }
 });
 
 test('phone gallery prepares hidden neighbours before horizontal navigation', async ({ page }) => {
@@ -442,43 +422,24 @@ const pressArtwork = icon => icon.evaluate(el => {
   return el.getAnimations({ subtree: true }).filter(a => !(a instanceof CSSTransition)).length;
 });
 
-test('hero icons reuse the Work and Projects gestures on desktop and phones', async ({ page }) => {
+test('navigation icons play their gesture on hover in both engines', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/index');
   await expect(page.locator('body')).not.toHaveClass(/is-preload/);
-  const buttons = page.locator('#intro .portfolio-hero__cta');
-  for (const [i, [part, name]] of [['.case-paper', 'nav-paper'], ['.code-left', 'nav-spread']].entries()) {
-    const button = buttons.nth(i), desktop = button.locator('.nav-icon');
-    await button.hover();
-    await expect(desktop.locator(part)).toHaveCSS('animation-name', name);
+  for (const [name, part, track] of [['work', '.case-paper', 'nav-paper'], ['projects', '.code-left', 'nav-spread']]) {
+    const icon = page.locator('#nav [data-icon=' + name + ']');
+    await icon.locator('..').hover();
+    await expect(icon.locator(part)).toHaveCSS('animation-name', track);
     // Run the 670 ms gesture to its end instead of sitting it out. The icon must still come to rest by itself.
-    await desktop.evaluate(icon => icon.getAnimations({ subtree: true }).forEach(track => track.finish()));
-    await expect(desktop).not.toHaveClass(/is-moving/);
-    await expect(button.locator('.portfolio-hero__cta-label')).toHaveCSS('opacity', '1');
+    await icon.evaluate(el => el.getAnimations({ subtree: true }).forEach(track => track.finish()));
+    await expect(icon).not.toHaveClass(/is-moving/);
     await page.mouse.move(5, 5);
   }
-  // A keyboard user gets the same response without moving the pointer.
-  await page.keyboard.press('Tab');
-  await buttons.nth(1).focus();
-  await expect(buttons.nth(1).locator('.nav-icon .code-slash')).toHaveCSS('animation-name', 'nav-type');
-  await page.setViewportSize({ width: 390, height: 844 });
-  for (const [i, name] of ['work', 'projects'].entries()) {
-    const button = buttons.nth(i);
-    const icon = button.locator('.nav-icon[data-icon="' + name + '"]');
-    await expect(icon).toBeVisible();
-    const label = await button.locator('.portfolio-hero__cta-label').boundingBox();
-    expect((await icon.boundingBox()).x).toBeGreaterThan(label.x + label.width);
-    await expect(icon).not.toHaveClass(/is-moving/);
-    expect(await pressArtwork(icon)).toBeGreaterThan(1);
-  }
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await expect(buttons.locator('.is-moving')).toHaveCount(0);
-  expect(await pressArtwork(buttons.first().locator('.nav-icon'))).toBe(0);
 });
 
 // Chromium only (23 Dec 2026): this walks one state machine (hover timer, is-moving, animationend) over every icon.
-// WebKit still runs the same machinery through 'hero icons reuse the Work and Projects gestures on desktop and phones'.
+// WebKit still runs the same machinery through 'navigation icons play their gesture on hover in both engines'.
 test('header artwork responds once per hover or press, respects reduced motion and keeps labels still', { tag: '@chromium-only' }, async ({page}) => {
   await page.setViewportSize({width: 1366, height: 768});
   await page.emulateMedia({reducedMotion: 'no-preference'});
@@ -1259,7 +1220,7 @@ test('The phone portrait opens the album and the caption opens its chapter', asy
     const face = portrait.locator('.hero-about__portrait');
     await expect(face).toHaveCSS('border-radius', '50%');
     expect(await face.boundingBox()).toMatchObject({ width: 32, height: 32 });
-    const actions = await page.locator('.portfolio-hero__actions').boundingBox();
+    const actions = await page.locator('#intro .hero-hint').boundingBox();
     expect(target.y).toBeGreaterThan(actions.y + actions.height);
     await portrait.click();
     await expect(page.locator('html')).toHaveCSS('scroll-behavior', 'auto');

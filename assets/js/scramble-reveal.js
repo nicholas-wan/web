@@ -237,8 +237,17 @@
       observeAfterPageReveal();
     }
 
+    // A page kept for Back stops its timers. A line already in view would
+    // come back as noise, so finish it. One not reached yet waits again.
+    function leave() {
+      if (hasPlayed || startTimeout) { finishImmediately(); return; }
+      clearTimers();
+      if (observer) observer.disconnect();
+    }
+
     return {
-      clearTimers: clearTimers,
+      leave: leave,
+      observe: observeTrigger,
       finishImmediately: finishImmediately,
       hasPlayed: function () { return hasPlayed; }
     };
@@ -264,7 +273,13 @@
 
   window.addEventListener("pagehide", function () {
     contexts.forEach(function (context) {
-      context.clearTimers();
+      context.leave();
+    });
+  });
+  window.addEventListener("pageshow", function (event) {
+    if (!event.persisted) return;
+    contexts.forEach(function (context) {
+      context.observe();
     });
   });
 })();

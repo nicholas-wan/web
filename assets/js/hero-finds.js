@@ -52,14 +52,14 @@
     const o = intro.getBoundingClientRect();
     let left = 1e5, top = 1e5, right = -1e5, bottom = -1e5;
     const textRect = e => { const range = document.createRange(); range.selectNodeContents(e); return range.getBoundingClientRect(); };
-    intro.querySelectorAll('h1, [data-scramble-source], .portfolio-hero__scramble-support, .portfolio-hero__cta').forEach(e => {
-      const cta = e.matches('.portfolio-hero__cta');
-      const rect = cta ? e.getBoundingClientRect() : textRect(e);
+    intro.querySelectorAll('h1, [data-scramble-source], .portfolio-hero__scramble-support, .hero-hint').forEach(e => {
+      // The hint may not have its words yet, but its height is set.
+      if (e === guide) { bottom = e.getBoundingClientRect().bottom; return; }
+      const rect = textRect(e);
       if (!rect.width) return;
       left = Math.min(left, rect.left);
       right = Math.max(right, rect.right);
       if (e.tagName === 'H1') top = rect.top;
-      if (cta) bottom = Math.max(bottom, rect.bottom);
     });
     const about = intro.querySelector('.hero-about'), aboutText = textRect(about), aboutBox = about.getBoundingClientRect();
     const nav = document.getElementById('nav').getBoundingClientRect();
@@ -127,6 +127,9 @@
   /* ---------- finding one: mouse, tap, keyboard ---------- */
 
   let finds = [], focus = null, touched = 0, builtW = 0, builtH = 0, wait = 0, pressed = '', clue = 0, clues = 0, asked = 0;
+  // Which pictures this visitor has opened, kept while the tab is open.
+  const opened = new Set();
+  try { (sessionStorage.heroFound || '').split(' ').forEach(id => id && opened.add(id)); } catch {}
   const spot = e => { const o = intro.getBoundingClientRect(); return [e.clientX - o.left, e.clientY - o.top]; };
   const reach = s => s.r < 46 ? Math.max(60, s.r * 2) : Math.max(88, Math.min(150, s.r * 1.1));
   const resize = (s, d) => { s.link.style.width = s.link.style.height = d + 'px'; };
@@ -154,10 +157,10 @@
     clearTimeout(closing);
     dropLayer();
     focus = null;
-    const found = finds.filter(s => s.found).map(s => s.id);
     finds.forEach(s => { s.link.remove(); s.tag.remove(); });
     const box = measure();
-    finds = spots(box).map(s => Object.assign(s, { k: 0, v: 0, found: found.includes(s.id), hush: 0 }));
+    finds = spots(box).map(s => Object.assign(s, { k: 0, v: 0, found: opened.has(s.id), hush: 0, swing: [0, 0] }));
+    tally();
     SCENES.work = !still && wall && wideEnough(finds[0]) ? wall : dial;
     finds.forEach(s => addLink(s, box));
     if (net) { net.quiet(false); net.plant(finds); }
@@ -233,16 +236,18 @@
     const w = tag.offsetWidth, h = tag.offsetHeight, gap = s.r * edge[0] + 13;
     const x = s.place === 'under' ? s.x - w / 2 : s.place === 'right' ? s.x + gap : s.x - gap - w;
     let y = above ? Math.max(8, s.y - s.r - 14 - h) : s.place === 'under' ? s.y + s.r * edge[1] + 14 : (s.cy || s.y) - h / 2;
-    // Beside the small dial the second line can reach the top of the name.
-    if (s.id === 'work' && s.place === 'right' && box.w > 480 && x + w > box.l) y = Math.max(8, Math.min(y, box.t - h - 6));
+    // Beside a small picture the second line can reach the top of the name.
+    if (s.id === 'work' && s.place === 'right' && x + w > box.l) y = Math.max(8, Math.min(y, box.t - h - 6));
     tag.style.textAlign = s.place === 'under' ? 'center' : s.place === 'left' ? 'right' : 'left';
     tag.style.left = Math.max(8, Math.min(innerWidth - w - 8, x)) + 'px';
     tag.style.top = y + 'px';
     s.box = { x: tag.offsetLeft, y: tag.offsetTop, w, h };
 
-    const mouse = (el, type, run) => el.addEventListener(type, e => { if (e.pointerType === 'mouse') run(); });
-    mouse(link, 'pointerenter', () => {
+    const mouse = (el, type, run) => el.addEventListener(type, e => { if (e.pointerType === 'mouse') run(e); });
+    mouse(link, 'pointerenter', e => {
       if (full || s.returning) return;
+      // A page that scrolls under a still hand sends no move, so the picture learns here where the hand is.
+      s.mouse = spot(e);
       const came = performance.now();
       s.over = came;
       s.away = false;
@@ -266,6 +271,7 @@
     });
     function track(e) {
       if (still) return;
+      drag(e);
       if (e.pointerType !== 'mouse') {
         // A finger drawn across the picture leads the light too.
         if (focus === s && s.goal) { s.goal = spot(e); s.idle = 0; }
@@ -292,6 +298,39 @@
       } else if (travel && s.dark === 1) return;
       if (s.k && !layer) wake();
     }
+    // The globe turns under a hand that drags it, and runs on a little when let go. s.swing: how far it has been turned,
+    // in degrees. A finger that starts upwards or downwards still scrolls the page.
+    function drag(e) {
+      const g = s.grab, at = spot(e), now = performance.now();
+      if (!g || e.pointerId !== g.id) return;
+      if (!g.on) {
+        if (Math.hypot(at[0] - g.at[0], at[1] - g.at[1]) < 5) return;
+        g.on = s.spun = true;
+        link.setPointerCapture(g.id);
+      } else {
+        const by = [g.at[0] - at[0], at[1] - g.at[1]].map(d => d / s.r / RAD), dt = Math.max(4, now - g.t);
+        s.swing = s.swing.map((v, i) => v + by[i]);
+        s.fling = s.fling.map((v, i) => Math.max(-0.14, Math.min(0.14, mix(v, by[i] / dt, 0.35))));
+      }
+      g.at = at;
+      g.t = now;
+      s.idle = 0;
+      wake();
+    }
+    if (s.id === 'travel') {
+      link.draggable = false;
+      link.addEventListener('pointerdown', e => {
+        s.spun = false;
+        if (focus !== s || still || e.button) return;
+        s.grab = { id: e.pointerId, at: spot(e), t: performance.now() };
+        s.fling = [0, 0];
+      });
+      ['pointerup', 'pointercancel'].forEach(type => link.addEventListener(type, () => {
+        // A hand that stopped before it let go leaves the globe where it is.
+        if (s.grab && performance.now() - s.grab.t > 60) s.fling = [0, 0];
+        s.grab = null;
+      }));
+    }
     link.addEventListener('pointermove', track);
     function leave(ms) {
       if (full) return;
@@ -309,7 +348,8 @@
       if (s.led && (s.id === 'travel' || s.id === 'work')) s.held = true;
       // The cats park the point between the paws as before. Let them doze
       // there without treating the caption as mouse input to the picture.
-      s.onTag = s.id === 'personal';
+      // The globe goes back to the last city it met.
+      s.onTag = s.id === 'personal' || s.id === 'travel';
     });
     mouse(tag, 'pointerleave', () => leave(220));
     link.addEventListener('focus', () => { if (!s.returning && link.matches(':focus-visible')) { s.keyed = true; ready(s, () => { if (s.keyed) show(s); }); } });
@@ -319,6 +359,7 @@
     // The cats and the wall follow the finger: the light goes where it taps.
     if (!LOOP) link.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') ready(s, () => {}); });
     link.addEventListener('click', e => {
+      if (s.spun) return e.preventDefault();
       if (court) {
         e.preventDefault();
         show(s);
@@ -329,18 +370,8 @@
       const at = pressed ? spot(e) : [s.x, s.y], now = performance.now();
       if (focus !== s && (pressed ? pressed !== 'mouse' : !fine)) {
         e.preventDefault();
-        if (LOOP) return show(s);
-        s.touch = [...at, now];
-        const mine = ++asked;
-        ready(s, () => {
-          if (mine !== asked) return;
-          if (SCENES[s.id].live && (s.led || s.k < 0.06)) {
-            s.led = s.held = true;
-            s.goal = at;
-            s.idle = 0;
-          }
-          show(s);
-        });
+        if (LOOP) show(s);
+        else reveal(s, at);
       } else if (focus === s && !LOOP && !still && pressed && pressed !== 'mouse') {
         e.preventDefault();
         const scene = SCENES[s.id];
@@ -587,7 +618,7 @@
   // upgrade the court, and a failed download leaves a working preview.
   const parts = window.heroPictures;
   // A smaller screen cannot fit the projected verdict. Keep the dial there.
-  const wideEnough = s => s.r >= (fine ? 96 : 56);
+  const wideEnough = s => s.r >= (fine ? 96 : 48);
   function ready(s, run, launch = false) {
     const id = s.id, src = rich(id) && files && files.dataset[id];
     if (!src || (s.play && (!launch || matchScene)) || (id === 'work' && (!wideEnough(s) || wall))) return run();
@@ -614,6 +645,36 @@
     s.link.style.borderRadius = s.play ? '5%' : s.led ? '22%' : '';
   }
 
+  // The line under the copy: what the lights are for, then how many have been opened. Pressing it opens the next one.
+  const guide = intro.querySelector('.hero-hint');
+  function tally() {
+    const n = finds.filter(s => s.found).length, all = finds.length;
+    if (guide.firstChild?.children.length !== all) guide.innerHTML = '<span class="hero-hint__lights">' + '<i></i>'.repeat(all) + '</span><span></span>';
+    [...guide.firstChild.children].forEach((light, i) => light.classList.toggle('is-found', i < n));
+    guide.lastChild.textContent = focus?.id === 'travel' && !still ? 'Drag the globe to spin it' : n === all ? 'All ' + all + ' found' : n ? n + ' of ' + all + ' found, try another' : (fine ? 'Hover over' : 'Tap') + ' a light to see what it hides';
+  }
+  guide.addEventListener('click', () => {
+    if (full || focus?.loading) return;
+    const from = finds.indexOf(focus) + 1, round = finds.map((s, i) => finds[(from + i) % finds.length]), s = round.find(o => !o.found) || round[0];
+    if (!LOOP) return reveal(s, [s.x, s.y]);
+    finds.forEach(o => { o.keyed = o === s; });
+    ready(s, () => { if (s.keyed) show(s); });
+  });
+  // With a finger the light goes where it was tapped.
+  function reveal(s, at) {
+    s.touch = [...at, performance.now()];
+    const mine = ++asked;
+    ready(s, () => {
+      if (mine !== asked) return;
+      if (SCENES[s.id].live && (s.led || s.k < 0.06)) {
+        s.led = s.held = true;
+        s.goal = at;
+        s.idle = 0;
+      }
+      show(s);
+    });
+  }
+
   function show(s) {
     if (full || s === focus || (s && focus?.loading)) return;
     clearTimeout(closing);
@@ -624,7 +685,11 @@
     finds.forEach(o => {
       if (o === s) {
         o.wide = false;
-        o.found = true;
+        if (!o.found) {
+          o.found = true;
+          opened.add(o.id);
+          try { sessionStorage.heroFound = [...opened].join(' '); } catch {}
+        }
         // Caught while it is still closing, a picture carries on from where it was.
         if (o.k < 0.05) o.t0 = now;
         o.act = now;
@@ -647,6 +712,7 @@
       net.quiet(!!s);
       if (s) net.find(s.id, s.x, s.y);
     }
+    tally();
     wake();
   }
 
@@ -673,7 +739,12 @@
       s.stir = (s.stir || 0) * Math.exp(-dt / 300);
       const dusk = s.led ? +(s.k === 1 && (s.held || s.onTag) && s.idle > 1.3) : s.k ? s.dusk || 0 : 0;
       s.dark = !s.k ? 0 : s.led ? clamp((s.dark || 0) + (dusk ? dt / 1500 : -dt / 260)) : dusk;
-      s.link.style.cursor = s === focus && s.held && s.hold > 0.5 ? 'none' : '';
+      if (s.fling && !s.grab) {
+        s.swing = s.swing.map((v, i) => v + s.fling[i] * dt);
+        s.fling = Math.hypot(...s.fling) < 0.002 ? null : s.fling.map(v => v * Math.exp(-dt / 320));
+      }
+      if (s.fling) s.act = now;
+      s.link.style.cursor = s !== focus ? '' : s.id === 'travel' ? s.grab?.on ? 'grabbing' : 'grab' : s.held && s.hold > 0.5 ? 'none' : '';
       if (s.wide && s.k < 0.3) shrink(s);
       const on = s === focus, was = s.k;
       if (still) s.k = +on;
@@ -684,6 +755,7 @@
         s.k = clamp(s.k + s.v * dt);
         if (!s.k || s.k === 1) s.v = 0;
       }
+      if (!s.k) { s.swing = [0, 0]; s.fling = s.grab = null; }
       // Fade Play in during the fold so it is ready when the court settles.
       const reveal = s.play ? .55 : s.id === 'personal' || s.id === 'projects' ? .72 : .64;
       if (on && s.k > reveal) s.tag.classList.add('is-on');
@@ -923,6 +995,10 @@
         if (to === s.stop?.to) to = undefined;
         to ??= TOUR[(TOUR.indexOf(s.stop?.to) + 1) % 10];
         s.stop = { to, was: s.stop?.to, from: [-s.spin / RAD, s.tilt / RAD] };
+        // The short way round, from wherever a finger has turned it to.
+        s.stop.from[0] -= 360 * Math.round((s.stop.from[0] - STOPS[to][1]) / 360);
+        s.swing = [0, 0];
+        s.fling = null;
         // The place takes the caption's second line, as it does on a small globe with a mouse.
         s.tag.style.width = s.box.w + 'px';
         s.tag.lastChild.textContent = STOPS[to][0];
@@ -936,8 +1012,10 @@
       },
       tick(s, t) {
         const go = s.n ? ease(clamp(beat(s, t) / 1.2)) : 0, to = s.n && STOPS[s.stop.to];
-        s.spin = to ? -mix(s.stop.from[0], to[1], go) * RAD : (-86 + 6 * (still ? 1 : 1 - Math.exp(-Math.max(0, t - (s.t0 || t)) / 2600)) - (1 - ease(clamp((s.k - 0.4) / 0.6))) * 46) * RAD;
-        s.tilt = (to ? mix(s.stop.from[1], to[2], go) : 14) * RAD;
+        s.spin = to ? -mix(s.stop.from[0], to[1], go) * RAD : (-86 + 6 * (still ? 1 : 1 - Math.exp(-Math.max(0, t - (s.t0 || t)) / 2600)) - (1 - ease(clamp((s.k - 0.4) / 0.6))) * 46) * RAD - s.swing[0] * RAD;
+        const tilt = to ? mix(s.stop.from[1], to[2], go) : 14;
+        s.swing[1] = lean(tilt + s.swing[1]) - tilt;
+        s.tilt = (tilt + s.swing[1]) * RAD;
         projectGlobe(s);
       },
       after(s, t) {
@@ -1176,6 +1254,8 @@
   const TOUR = [0, 2, 1, 3, 4, 6, 5, 7, 8, 9];
   const land = [];
   // Keep the unit sphere on the lines. Only the rotation changes as the globe turns.
+  // How far the globe tips, in degrees: never over a pole.
+  const lean = v => Math.max(-65, Math.min(78, v));
   function projectGlobe(s) {
     if (s.spin === s.lon && s.tilt === s.lat && s.lines[0]?.grid) return;
     s.lon = s.spin;
@@ -1241,7 +1321,7 @@
   }
 
   // What a picture's own file may use.
-  const HERO = { AMBER, COURT, DARK, HOME, INK, PALE, PLACES, RAD, SCENES: live, TAU, get LOOP() { return !still; }, angle, arc, clamp, court, cx, dot, ease, land, light, match, mix, onGlobe, onSphere, polygon, projectGlobe, rgba, ring, smooth, get still() { return still; }, trace, turned, get K() { return K; } };
+  const HERO = { AMBER, COURT, DARK, HOME, INK, PALE, PLACES, RAD, lean, SCENES: live, TAU, get LOOP() { return !still; }, angle, arc, clamp, court, cx, dot, ease, land, light, match, mix, onGlobe, onSphere, polygon, projectGlobe, rgba, ring, smooth, get still() { return still; }, trace, turned, get K() { return K; } };
 
   /* ---------- drawing ---------- */
 
@@ -1470,7 +1550,7 @@
       cx.fillStyle = g;
       cx.fillRect(0, box.bar - 90, W, 90);
     }
-    finds.forEach(s => rub(s.x, s.y, 13, 13, 0.23, (net ? net.at(s.id)?.w || 0 : .9) * (1 - s.push)));
+    finds.forEach(s => rub(s.x, s.y, 22, 22, 0.2, (net ? net.at(s.id)?.w || 0 : .9) * (1 - s.push)));
     // The soft centre that .hero-contour has as a mask.
     cx.globalCompositeOperation = 'destination-in';
     cx.save();
@@ -1508,13 +1588,13 @@
     (full ? open : finds).forEach(s => {
       // A point under an open caption stays hidden here too.
       if (!s.k && (net || s.hush === Infinity)) return;
-      const scene = SCENES[s.id], glow = small ? 12 : 17, size = small ? 1.9 : 2.5;
+      const scene = SCENES[s.id], glow = small ? 20 : 34, size = small ? 3.2 : 4.2;
       if (s.k) scene.after(s, t, cx);
       const to = s.k ? scene.amber(s, t) : [s.x, s.y, size], u = smooth(.34, .9, s.k), h = scene.ball ? 0 : ease(s.hold || 0);
       // Without the mouse the point goes where the scene puts it, or home as the picture closes.
       const X = mix(s.x, to[0], u), Y = mix(s.y, to[1], u), x = mix(X, s.mouse ? s.mouse[0] : X, h), y = mix(Y, s.mouse ? s.mouse[1] : Y, h);
       const ember = ease((s.led && to[4] !== undefined ? to[4] : s.dark) || 0), lit = s.k ? 1 - 0.72 * ember : 1 - 0.6 * night;
-      light(x, y, glow, (small ? 0.2 : 0.26) * (1 - 0.55 * smooth(0.3, 0.9, s.k)) * lit * (s.led ? 1 - (to[3] || 0) : 1));
+      light(x, y, mix(glow, small ? 12 : 17, u), 0.32 * (1 - 0.55 * smooth(0.3, 0.9, s.k)) * lit * (s.led ? 1 - (to[3] || 0) : 1));
       dot(x, y, mix(size, to[2], u) * (1 - 0.35 * ember), 0.95 * (1 - 0.45 * ember) * (1 - (to[3] || 0) * smooth(0.68, 0.8, s.k)));
     });
     // A finger is answered at once, even when the picture has to finish first.
@@ -1602,7 +1682,7 @@
   document.addEventListener('pointerdown', e => {
     pressed = e.pointerType;
     touched = performance.now();
-    if (pressed !== 'mouse' && !e.target.closest('.hero-find, .hero-find__caption')) { asked++; show(null); }
+    if ((pressed !== 'mouse' || focus?.keyed) && !e.target.closest('.hero-find, .hero-find__caption, .hero-hint')) { asked++; show(null); }
   });
   // Cancel pending reveals but keep the downloaded scenes for a fresh hover.
   function dismiss() {

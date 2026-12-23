@@ -418,7 +418,7 @@ test('Travel is clear of Menu on short screens and a resting touch preview slows
   const context = await browser.newContext({ viewport: { width: 844, height: 540 }, isMobile: true, hasTouch: true, reducedMotion: 'no-preference' });
   const page = await context.newPage();
   await home(page);
-  for (const [width, height] of [[844, 540], [375, 480]]) {
+  for (const [width, height] of [[844, 540], [800, 520], [375, 480]]) {
     const link = page.locator('.hero-find').nth(1);
     if (width !== 844) {
       await link.evaluate(el => el.dataset.old = '1');
@@ -428,7 +428,8 @@ test('Travel is clear of Menu on short screens and a resting touch preview slows
     await page.touchscreen.tap(...await point(page, 1));
     await revealed(page, 1);
     const menu = await page.locator('#navPanelToggle').boundingBox(), box = await link.boundingBox();
-    expect(box.x + box.width).toBeLessThanOrEqual(menu.x);
+    // Beside Menu, or below it.
+    expect(box.x + box.width <= menu.x || box.y >= menu.y + menu.height, `${width}x${height}`).toBe(true);
   }
   await page.waitForFunction(() => window.heroNet.resting);
   await open(page, 1).tap();
@@ -616,7 +617,7 @@ test('hidden pictures keep clear of the copy, the buttons and the bars', async (
   // This loaded the page nine times. The clock is in hand for the two timers on the way: those 150 ms, and
   // the 90 ms a mouse must rest on a point before its picture opens. With less motion nothing else moves.
   await page.clock.install();
-  for (const [width, height, count] of [[390, 844, 4], [360, 640, 4], [320, 568, 4], [430, 932, 4], [844, 390, 2], [820, 1180, 4], [1024, 768, 4], [1440, 900, 4], [1920, 1080, 4]]) {
+  for (const [width, height, count] of [[390, 844, 4], [360, 640, 4], [320, 568, 4], [375, 553, 4], [375, 548, 4], [390, 560, 4], [430, 932, 4], [844, 390, 2], [820, 1180, 4], [1024, 768, 4], [1440, 900, 4], [1920, 1080, 4]]) {
     await page.setViewportSize({ width, height });
     if (width === 390) await home(page);
     else {
@@ -636,7 +637,7 @@ test('hidden pictures keep clear of the copy, the buttons and the bars', async (
         const caption = document.querySelectorAll('.hero-find__caption')[i].getBoundingClientRect();
         const hit = document.querySelectorAll('.hero-find')[i].getBoundingClientRect();
         const others = [text(document.querySelector('#intro h1')), text(document.querySelector('[data-scramble-source]')),
-          ...[...document.querySelectorAll('#intro .portfolio-hero__cta, #intro .hero-about, #navPanelToggle, #nav')].map(e => e.getBoundingClientRect())].filter(r => r.width && r.height);
+          ...[...document.querySelectorAll('#intro .hero-hint, #intro .hero-about, #navPanelToggle, #nav')].map(e => e.getBoundingClientRect())].filter(r => r.width && r.height);
         const meets = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
         const middle = { left: hit.left + hit.width / 2 - 20, right: hit.left + hit.width / 2 + 20, top: hit.top + hit.height / 2 - 20, bottom: hit.top + hit.height / 2 + 20 };
         return { caption: others.filter(r => meets(caption, r)).length, picture: others.filter(r => meets(middle, r)).length,
@@ -810,4 +811,221 @@ test('the field keeps its paths until the pictures arrive', { tag: '@chromium-on
   await refused;
   await expect(page.locator('#intro .hero-contour')).toHaveCSS('visibility', 'visible');
   await expect(page.locator('#intro .hero-contour path')).toHaveCount(34);
+});
+
+test('a visitor who scrolls at once finds the page under the hero already drawn', { tag: '@chromium-only' }, async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  // Hold the opening on its first frame, so the wait does not depend on the runner's speed.
+  await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => {
+    window.waits = () => document.querySelector('#main').getAnimations().filter(a => a.animationName === 'a-below');
+    window.waits().forEach(a => a.pause());
+  }));
+  await page.goto('/index');
+  const main = page.locator('#main');
+  expect(await page.evaluate(() => window.waits().length)).toBe(1);
+  await expect(main).toHaveCSS('visibility', 'hidden');
+  await page.mouse.wheel(0, 200);
+  await expect(main).toHaveCSS('visibility', 'visible');
+});
+
+// The pictures' own state, for what only the canvas shows.
+async function inside(page) {
+  await page.route('**/hero-finds.js*', async route => {
+    const answer = await route.fetch(), code = await answer.text(), at = /finds = spots\(box\)\.map\([^;]*;/;
+    expect(code).toMatch(at);
+    await route.fulfill({ response: answer, body: code.replace(at, line => line + ' window.heroFinds = finds;') });
+  });
+}
+const view = page => page.evaluate(() => { const s = window.heroFinds[1]; return [-s.spin, s.tilt].map(v => v * 180 / Math.PI); });
+
+test('the hint counts the lights, opens the next one and remembers them for the visit', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
+  const page = await context.newPage(), hint = page.locator('#intro .hero-hint'), lit = page.locator('.hero-hint__lights .is-found');
+  await home(page);
+  await expect(page.locator('#intro .button')).toHaveCount(0);
+  await expect(hint).toHaveText('Tap a light to see what it hides');
+  await expect(page.locator('.hero-hint__lights i')).toHaveCount(4);
+  const rest = await hint.evaluate(e => getComputedStyle(e).color);
+  for (const i of [0, 1]) {
+    await hint.tap();
+    await expect(open(page, i)).toHaveClass(/is-on/);
+    await expect(lit).toHaveCount(i + 1);
+  }
+  await expect(hint).toHaveText('2 of 4 found, try another');
+  // A finger's hover must not leave the theme's blue behind. The test browser may report a mouse, whose hover is white.
+  expect([rest, 'rgb(255, 255, 255)']).toContain(await hint.evaluate(e => getComputedStyle(e).color));
+  await page.reload();
+  await expect(page.locator('#intro')).toHaveClass(/has-finds/);
+  await expect(lit).toHaveCount(2);
+  // The hint skips what has been found, and a light counts however it is opened.
+  await hint.tap();
+  await expect(open(page, 2)).toHaveClass(/is-on/);
+  // The fourth light lies under the open caption, so close that first.
+  await page.touchscreen.tap(200, 60);
+  await expect(open(page, 2)).not.toHaveClass(/is-on/);
+  await page.touchscreen.tap(...await point(page, 3));
+  await expect(hint).toHaveText('All 4 found');
+  await context.close();
+});
+
+test('taps leave no colour behind on About me or the album arrows', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
+  const page = await context.newPage(), about = page.locator('.hero-about'), arrow = page.locator('.album-controls button').last();
+  await home(page);
+  // Polled: a press may still be fading out.
+  const look = e => e.evaluate(e => [getComputedStyle(e).color, getComputedStyle(e).backgroundColor].join());
+  const before = [await look(about), await look(arrow)];
+  await about.tap();
+  await expect.poll(() => look(about)).toBe(before[0]);
+  if (await page.evaluate(() => matchMedia('(hover: none)').matches)) {
+    await arrow.tap();
+    await expect.poll(() => look(arrow)).toBe(before[1]);
+  }
+  await context.close();
+});
+
+test('a mouse drags the globe without opening Travel, and a click still opens it', { tag: '@chromium-only' }, async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await inside(page);
+  await home(page);
+  const [x, y] = await point(page, 1), link = page.locator('.hero-find').nth(1);
+  await page.mouse.move(x + 20, y, { steps: 4 });
+  await revealed(page, 1);
+  await page.waitForFunction(() => window.heroFinds[1].k === 1);
+  await expect(page.locator('#intro .hero-hint')).toHaveText('Drag the globe to spin it');
+  await expect(link).toHaveCSS('cursor', 'grab');
+  const before = await view(page);
+  await page.mouse.down();
+  await page.mouse.move(x - 80, y + 30, { steps: 12 });
+  await expect(link).toHaveCSS('cursor', 'grabbing');
+  // Dragging left brings the east round, and dragging down tips the north into view.
+  await expect.poll(async () => (await view(page))[0] - before[0]).toBeGreaterThan(20);
+  expect((await view(page))[1] - before[1]).toBeGreaterThan(4);
+  await page.waitForTimeout(120);
+  const held = await view(page);
+  await page.mouse.up();
+  await expect(link).toHaveCSS('cursor', 'grab');
+  // A hand that had stopped leaves it where it is: no jump back to where the pointer would steer it.
+  const after = await view(page);
+  expect(Math.hypot(after[0] - held[0], after[1] - held[1])).toBeLessThan(2);
+  await expect(page).toHaveURL(/\/index$/);
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(page).toHaveURL(/\/travel$/);
+});
+
+test('a finger drags the globe, a tap still flies to a place and a swipe up scrolls', { tag: '@chromium-only' }, async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'no-preference' });
+  const page = await context.newPage(), cdp = await context.newCDPSession(page);
+  await inside(page);
+  await home(page);
+  const [x, y] = await point(page, 1);
+  const stroke = async (dx, dy) => {
+    const at = (type, u) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: x - dx / 2 + dx * u, y: y - dy / 2 + dy * u }] });
+    await at('touchStart', 0);
+    // At a finger's speed: a stroke with no time in it makes the headless shell swallow the next tap.
+    for (let i = 1; i <= 10; i++) { await at('touchMove', i / 10); await page.waitForTimeout(16); }
+    await at('touchEnd');
+  };
+  await page.touchscreen.tap(x, y);
+  await revealed(page, 1);
+  await page.waitForFunction(() => window.heroFinds[1].k === 1);
+  const before = await view(page);
+  await stroke(-90, 0);
+  await expect.poll(async () => (await view(page))[0] - before[0]).toBeGreaterThan(25);
+  await expect(open(page, 1)).toContainText('Ten trips, mapped');
+  await expect(page).toHaveURL(/\/index$/);
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+  await page.waitForFunction(() => !window.heroFinds[1].fling && performance.now() - window.heroFinds[1].t0 > 2000);
+  await page.touchscreen.tap(x, y);
+  await expect(open(page, 1)).not.toContainText('Ten trips, mapped');
+  await stroke(0, -140);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(40);
+  await context.close();
+});
+
+test('the globe keeps its last city on the caption and does not jump when it scrolls back under a still hand', { tag: '@chromium-only' }, async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await inside(page);
+  await home(page);
+  const [x, y] = await point(page, 1);
+  await page.evaluate(() => scrollTo({ top: innerHeight, behavior: 'instant' }));
+  await page.mouse.move(x + 40, y + 10);
+  await page.evaluate(() => {
+    window.seen = [];
+    (function look() { const g = window.heroFinds[1].globe; if (g) window.seen.push([g.see[0], g.bend.some(Number.isNaN)]); requestAnimationFrame(look); })();
+    scrollTo({ top: 0, behavior: 'instant' });
+  });
+  await revealed(page, 1);
+  await page.waitForFunction(() => window.heroFinds[1].k === 1);
+  await page.mouse.move(x + 44, y + 10, { steps: 2 });
+  await page.waitForTimeout(150);
+  const back = await page.evaluate(() => ({ broken: seen.filter(s => s[1]).length, jump: Math.max(...seen.slice(1).map((s, i) => Math.abs(s[0] - seen[i][0]))) }));
+  expect(back.broken).toBe(0);
+  expect(back.jump).toBeLessThan(12);
+  // Feel round for a city, then go down over the sea to the caption.
+  const city = () => page.evaluate(() => { const g = window.heroFinds[1].globe; return g.near ? g.to : -1; });
+  for (let i = 0; i < 40 && await city() < 0; i++) { await page.mouse.move(x + 2.5 * i * Math.cos(i), y - 30 + 2.5 * i * Math.sin(i)); await page.waitForTimeout(110); }
+  await page.waitForTimeout(300);
+  const met = await city();
+  expect(met).toBeGreaterThanOrEqual(0);
+  const caption = await open(page, 1).boundingBox();
+  await page.mouse.move(caption.x + caption.width / 2, caption.y + 12, { steps: 16 });
+  await expect.poll(city).toBe(met);
+  await page.waitForTimeout(500);
+  expect(await city()).toBe(met);
+});
+
+test('a phone hunts on six large screens that stand still, a desktop on fifteen', { tag: '@chromium-only' }, async ({ browser }) => {
+  for (const [width, height, screens] of [[390, 844, 6], [375, 553, 6], [1440, 900, 15]]) {
+    const phone = width < 500, context = await browser.newContext({ viewport: { width, height }, isMobile: phone, hasTouch: phone, reducedMotion: 'no-preference' });
+    const page = await context.newPage();
+    await inside(page);
+    await home(page);
+    if (phone) await page.touchscreen.tap(...await point(page, 0)); else await page.mouse.move(...await point(page, 0), { steps: 4 });
+    await revealed(page, 0);
+    await page.waitForFunction(() => window.heroFinds[0].wall && window.heroFinds[0].k === 1);
+    expect(await page.evaluate(() => window.heroFinds[0].wall.length), `${width}x${height}`).toBe(screens);
+    const rows = () => page.evaluate(() => window.heroFinds[0].m.pos.slice()), first = await rows();
+    await page.waitForTimeout(400);
+    const moved = (await rows()).filter((v, i) => v !== first[i]).length;
+    if (phone) expect(moved).toBeLessThanOrEqual(1); else expect(moved).toBeGreaterThan(8);
+    await context.close();
+  }
+});
+
+test('the amber lights come up gently and stay lit', { tag: '@chromium-only' }, async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.clock.install();
+  await page.goto('/index');
+  await page.clock.runFor(400);
+  await expect.poll(async () => { await page.clock.runFor(100); return page.evaluate(() => !!window.heroNet?.at('work')); }).toBe(true);
+  await page.evaluate(() => {
+    window.lights = [];
+    (function look() { window.lights.push(['work', 'travel', 'personal', 'projects'].map(id => window.heroNet.at(id)?.w || 0)); requestAnimationFrame(look); })();
+  });
+  await page.clock.runFor(2000);
+  await advanceHero(page, 550);
+  const { rise, low, frames } = await page.evaluate(() => ({ frames: lights.length,
+    rise: Math.max(...lights.slice(1).flatMap((l, i) => l.map((w, k) => w - lights[i][k]))),
+    low: Math.min(...lights.slice(-400).flat()) }));
+  expect(frames).toBeGreaterThan(400);
+  expect(rise).toBeLessThan(0.3);
+  expect(low).toBeGreaterThan(0.7);
+});
+
+test('leaving Home before the headline has settled leaves it readable on the way back', { tag: '@chromium-only' }, async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/index');
+  const line = page.locator('#intro [data-scramble-source]');
+  const event = type => page.evaluate(type => dispatchEvent(new PageTransitionEvent(type, { persisted: true })), type);
+  await event('pagehide');
+  await event('pageshow');
+  await expect(line).toHaveText(/I build agentic AI products\s*for real-world security operations\./);
+  await page.waitForTimeout(300);
+  await expect(line).toHaveText(/I build agentic AI products\s*for real-world security operations\./);
 });

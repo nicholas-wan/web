@@ -2,7 +2,7 @@
    hero-finds.js fetches it at the first hover and lends it the drawing tools in HERO. See docs/contracts/home.md. */
 window.heroPictures.travel = function (HERO) {
 'use strict';
-const { AMBER, HOME, PALE, PLACES, RAD, SCENES, TAU, angle, arc, clamp, cx, dot, ease, land, light, LOOP, mix, onGlobe, onSphere, projectGlobe, ring, smooth, still, turned } = HERO;
+const { AMBER, HOME, PALE, PLACES, RAD, SCENES, TAU, angle, arc, clamp, cx, dot, ease, land, lean, light, LOOP, mix, onGlobe, onSphere, projectGlobe, ring, smooth, still, turned } = HERO;
 // Keep moving: from the third second the amber point flies trip after trip from Singapore, and the globe turns to face each.
 const was = SCENES.travel;
 if (LOOP && !still) {
@@ -150,7 +150,7 @@ if (LOOP && !still) {
   const led = (s, t) => {
     const none = () => PLACES.map(() => 0);
     if (s.back) s.back();
-    if (!s.globe || s.globe.t0 !== s.t0 && s.k < 0.08) s.globe = { see: [86, 14], t, loose: 0, night: 0, wait: 0, bend: [], tags: {}, sights: {}, kept: [], a: none(), n: none(), u: none() };
+    if (!s.globe || s.globe.t0 !== s.t0 && s.k < 0.08) s.globe = { see: [86, 14], t, dt: 0, back: 0, loose: 0, night: 0, wait: 0, bend: [], tags: {}, sights: {}, kept: [], a: none(), n: none(), u: none() };
     const g = s.globe, dt = Math.min(50, t - g.t) / 1000;
     g.t0 = s.t0;
     if (dt <= 0) return g;
@@ -161,7 +161,20 @@ if (LOOP && !still) {
       const x = (s.mouse[0] - s.x) / s.r, y = (s.mouse[1] - s.y) / s.r, d = Math.max(1, Math.hypot(x, y));
       g.m = [x / d, y / d];
       const far = v => v * (0.42 + 0.58 * Math.abs(v));
-      g.view = [98 + far(x) * 74, 10 - far(y) * (y < 0 ? 50 : 37)];
+      const want = [98 + far(x) * 74, 10 - far(y) * (y < 0 ? 50 : 37)];
+      // A drag turns the globe under the hand (s.swing), and the steering waits. Let go, it carries on from that view.
+      if (s.grab?.on) g.turned = true;
+      else {
+        if (g.turned) s.swing = s.swing.map((v, i) => v + g.steer[i] - want[i]);
+        g.turned = false;
+        g.steer = want;
+      }
+      s.swing[1] = lean(g.steer[1] + s.swing[1]) - g.steer[1];
+      // On the way to the caption the hand crosses the sea. There the globe goes back to the last city it met.
+      g.rests = s.onTag && g.keep && (g.rests || t - g.keep.t < 1500);
+      g.back += (!!g.rests - g.back) * (1 - Math.exp(-dt / 0.16));
+      g.view = g.steer.map((v, i) => mix(v + s.swing[i], g.keep ? g.keep.view[i] : 0, g.back));
+      if (g.keep) g.m = g.m.map((v, i) => mix(v, g.keep.m[i], g.back));
     }
     const m = g.m;
     if (!m) return g;
@@ -170,7 +183,7 @@ if (LOOP && !still) {
     // pointer alone sets the camera, with no momentum on a reversal.
     g.night = dark && g.night + dt;
     const [, lon, lat] = g.last > 5 ? TRIPS[Math.max(7, g.last)] : [0, 113, 5];
-    const rest = [lon + 8 * Math.sin(g.night / 7), lat];
+    const rest = [lon + 8 * Math.sin(g.night / 7) + 360 * Math.round((g.see[0] - lon) / 360), lat];
     const reveal = smooth(0.25, 0.85, s.k);
     if (s.held) g.see = g.view.map((v, i) => mix(mix(i ? 14 : 86, v, reveal), rest[i], dark));
     const look = { spin: -g.see[0] * RAD, tilt: g.see[1] * RAD };
@@ -197,7 +210,10 @@ if (LOOP && !still) {
     const aim = g.near ? onGlobe(look, PLACES[g.to]) : [m[0], -m[1], Math.sqrt(Math.max(0, 1 - m[0] * m[0] - m[1] * m[1]))];
     g.end = g.near && g.end ? g.end.map((v, i) => mix(v, aim[i], 1 - Math.exp(-dt / 0.05))) : aim;
     const landed = g.near && g.best === g.to && g.wait > 0.12, met = landed && !dark;
-    if (met) g.last = g.to;
+    if (met) {
+      g.last = g.to;
+      if (!g.rests) g.keep = { t, m: g.m, view: g.view };
+    }
     g.dt = dt;
     PLACES.forEach((c, i) => {
       g.a[i] = clamp(g.a[i] + (dark < 0.3 && i === g.to && g.near ? dt / 0.15 : -dt / 0.45));

@@ -949,7 +949,6 @@ $cssSegments = @(
     [pscustomobject]@{ Bundle = 'home.css'; Name = 'home-about' },
     [pscustomobject]@{ Bundle = 'home.css'; Name = 'home-actions' },
     [pscustomobject]@{ Bundle = 'home.css'; Name = 'home-links' },
-    [pscustomobject]@{ Bundle = 'home.css'; Name = 'home-buttons' },
     [pscustomobject]@{ Bundle = 'home.css'; Name = 'home-phone' },
     [pscustomobject]@{ Bundle = 'home.css'; Name = 'home-narrow' },
     [pscustomobject]@{ Bundle = 'home.css'; Name = 'home-entrance' },
@@ -1483,8 +1482,6 @@ foreach ($page in $pages) {
         $introEnd = $html.IndexOf('<a href="javascript:" id="return-to-top">')
         if ($introStart -ge 0 -and $introEnd -gt $introStart) {
             $intro = $html.Substring($introStart, $introEnd - $introStart).Trim()
-            $intro = Replace-Marker $intro '<!-- HERO_WORK_ICON -->' (Get-NavigationArt 'work') $slug
-            $intro = Replace-Marker $intro '<!-- HERO_PROJECTS_ICON -->' (Get-NavigationArt 'projects') $slug
         }
     }
 

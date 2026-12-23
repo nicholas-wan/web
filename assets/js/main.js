@@ -426,7 +426,7 @@ const isPlainClick = event => event.button === 0 && !event.ctrlKey && !event.met
 })();
 
 /*Canvas*/
-// Draw the contour field once per layout. Only opacity changes during playback.
+// The stand-in contour field, drawn once per layout. Only opacity changes during playback.
 (function () {
   var field = document.querySelector('.hero-contour');
   if (!field) return;
@@ -450,11 +450,16 @@ const isPlainClick = event => event.button === 0 && !event.ctrlKey && !event.met
     }
     field.replaceChildren(paths);
   }
-  drawContours();
-  phone.addEventListener('change', drawContours);
-  // The pictures hidden in the field come after the page has loaded. Until
-  // then, and if they never arrive, these paths are the field.
+  // The pictures hidden in the field come after the page has loaded, with
+  // their own lines. These paths stand in when that takes a while, and if
+  // they never arrive. Drawing both cost a first visit about 40ms a frame.
   var finds = document.currentScript && document.currentScript.getAttribute('data-finds');
+  setTimeout(function () {
+    if (field.parentNode.classList.contains('has-finds')) return;
+    drawContours();
+    phone.addEventListener('change', drawContours);
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) field.animate({ opacity: [0, 1] }, 500);
+  }, finds ? 700 : 0);
   if (finds) {
     // Share the same loader for the field and its optional pictures. A slow
     // script can finish for the next hover. A failed one can be retried.
@@ -540,12 +545,12 @@ const isPlainClick = event => event.button === 0 && !event.ctrlKey && !event.met
     return b;
   }
 
-  // The hero text (name to CTA), from the glyphs and buttons, not their block
+  // The hero text (name to hint), from the glyphs and the button, not their block
   // boxes: nothing is drawn across it. HB: the hero's foot (the desktop bar is below).
   var box = null, about = null;
   function measureText() {
     var intro = document.getElementById('intro');
-    var parts = intro ? intro.querySelectorAll('h1, [data-scramble-source], .portfolio-hero__scramble-support, .portfolio-hero__cta') : [];
+    var parts = intro ? intro.querySelectorAll('h1, [data-scramble-source], .portfolio-hero__scramble-support, .hero-hint') : [];
     var c = canvas.getBoundingClientRect();
     HB = intro ? Math.min(H || c.height, intro.getBoundingClientRect().bottom - c.top) : H;
     // Keep tappable points clear of the small portrait without extending
@@ -556,11 +561,16 @@ const isPlainClick = event => event.button === 0 && !event.ctrlKey && !event.met
       top: bounds.top - c.top - 8, bottom: bounds.bottom - c.top + 8 } : null;
     if (!parts.length) { box = null; return; }
     var l = 1e5, t = 1e5, r = -1e5, btm = -1e5;
+    // For its first 240ms the summary waits above the screen (a-hold in
+    // custom.css). Measured there, the box would cover the upper points.
+    var held = intro.querySelector('.portfolio-hero__summary');
+    held = held && parseFloat((getComputedStyle(held).translate || '').split(' ')[1]) || 0;
     Array.prototype.forEach.call(parts, function (el) {
       var range = document.createRange(); range.selectNodeContents(el);
-      var q = el.classList.contains('portfolio-hero__cta') ? el.getBoundingClientRect() : range.getBoundingClientRect();
+      var q = el.classList.contains('hero-hint') ? el.getBoundingClientRect() : range.getBoundingClientRect();
       if (!q.width) { return; }
-      l = Math.min(l, q.left); t = Math.min(t, q.top); r = Math.max(r, q.right); btm = Math.max(btm, q.bottom);
+      var up = held && el.closest('.portfolio-hero__summary') ? held : 0;
+      l = Math.min(l, q.left); t = Math.min(t, q.top - up); r = Math.max(r, q.right); btm = Math.max(btm, q.bottom - up);
     });
     box = { x: l - c.left - 20, y: t - c.top - 20, w: r - l + 40, h: btm - t + 40 };
   }
@@ -611,8 +621,8 @@ const isPlainClick = event => event.button === 0 && !event.ctrlKey && !event.met
     dust = dust.filter(function (d) { return !d.threat; });
     hunt = null;
     pictures = list;
-    threats = list.map(function (s) {
-      return { x: s.x, y: s.y, px: s.x, py: s.y, hv: 0, ht: 0, threat: { key: s.id, found: s.found ? 1 : 0, seen: 0, hint: 0, ph: rand(0, 6000), born: seeded ? now - 1000 : now } };
+    threats = list.map(function (s, i) {
+      return { x: s.x, y: s.y, px: s.x, py: s.y, hv: 0, ht: 0, threat: { key: s.id, of: s, turn: i, found: s.found ? 1 : 0, seen: 0, hint: 0, ph: rand(0, 6000), born: seeded ? now - 1000 : now } };
     });
     dust = dust.concat(threats);
     seeded = true;
@@ -721,12 +731,12 @@ const isPlainClick = event => event.button === 0 && !event.ctrlKey && !event.met
     });
     return w;
   }
-  // A waiting point is always just visible, and brightens for a moment now and then.
+  // A point is always visible, found or not, and brightens for a moment now and then. It fades in once.
   function waiting(d, t) {
-    if (!d.threat || d.threat.found) { return 0; }
-    return (0.8 + 0.2 * Math.pow(Math.max(0, Math.sin(t / 900 + d.threat.ph)), 6)) * (0.75 + 0.25 * smooth(0, 280, t - d.threat.born));
+    if (!d.threat) { return 0; }
+    return (0.8 + 0.2 * Math.pow(Math.max(0, Math.sin(t / 900 + d.threat.ph)), 6)) * smooth(0, 900, t - d.threat.born);
   }
-  function hintAt(d, t) { return d.threat && !d.threat.found && d.threat.hint ? 1 - smooth(500, 3200, t - d.threat.hint) : 0; }
+  function hintAt(d, t) { var e = t - d.threat.hint; return !d.threat.found && d.threat.hint ? smooth(0, 180, e) * (1 - smooth(500, 3200, e)) : 0; }
 
   function stepSignal(t) {
     if (!signal) {
@@ -786,13 +796,17 @@ const isPlainClick = event => event.button === 0 && !event.ctrlKey && !event.met
       dot(pt.x, pt.y, k === 0 ? 2.6 : 1.8, 'rgba(200,255,252,' + (k === 0 ? 1 : 0.45 * (1 - k / tr.length)).toFixed(3) + ')');
     });
   }
-  // A find, for good: a steady amber point breathing slowly, its teal ring closing once.
-  function drawFind(d, t) {
-    var c = t - d.threat.found, settle = smooth(0, 1600, c), breathe = 0.5 + 0.5 * Math.sin((t + d.threat.ph) / 1000);
-    glow(d.px, d.py, 12 - 3 * settle, AMBER, 0.3 + (0.1 + 0.06 * breathe - 0.3) * settle);
-    dot(d.px, d.py, 1.9, 'rgba(' + AMBER + ',0.88)');
-    var sweep = ease(smooth(0, 1100, c));
-    ring(d.px, d.py, 6.5 + 3 * (1 - sweep), 'rgba(' + TEAL + ',' + (0.5 - 0.18 * smooth(1100, 3200, c)).toFixed(3) + ')', -Math.PI / 2, -Math.PI / 2 + PI2 * sweep);
+  // An amber point. One the visitor has not opened yet sends out a slow ring, the four of them in turn. An opened one
+  // rests inside a teal ring. lift: how much brighter it is for now. hero-finds.js continues it at the same size.
+  function amber(d, t, lift) {
+    var s = d.threat.of, size = compactCanvas ? 3.2 : 4.2;
+    glow(d.px, d.py, compactCanvas ? 20 : 34, AMBER, 0.32 * d.w + 0.12 * lift);
+    if (s.found) { ring(d.px, d.py, size + 5, 'rgba(' + TEAL + ',' + (0.4 * d.w).toFixed(3) + ')'); }
+    else {
+      var u = (t / 3600 + 1 - d.threat.turn / 4) % 1 * 1.7;
+      if (u < 1) { ring(d.px, d.py, size + (compactCanvas ? 22 : 38) * (1 - Math.pow(1 - u, 2)), 'rgba(' + AMBER + ',' + (0.6 * smooth(0, 0.12, u) * (1 - u) * d.w).toFixed(3) + ')'); }
+    }
+    dot(d.px, d.py, size, 'rgba(' + AMBER + ',' + (0.95 * d.w).toFixed(3) + ')');
   }
 
   function render(t) {
@@ -817,7 +831,7 @@ const isPlainClick = event => event.button === 0 && !event.ctrlKey && !event.met
     for (var i = 0; i < dust.length; i++) {
       var d = dust[i];
       d.hv += (d.ht - d.hv) * 0.1;
-      d.w = Math.max(fall(d.x, d.y), d.hv * 0.8, pings.length ? waveAt(d.x, d.y, t) : 0, 0.9 * hintAt(d, t), waiting(d, t));
+      d.w = Math.max(fall(d.x, d.y), d.hv * 0.8, d.threat ? Math.max(waiting(d, t), 0.9 * hintAt(d, t)) : pings.length ? waveAt(d.x, d.y, t) : 0);
       if (d.w > 0.01 || d.threat) { place(d); }
       if (d.w > 0.01) { shown.push(d); }
     }
@@ -833,23 +847,9 @@ const isPlainClick = event => event.button === 0 && !event.ctrlKey && !event.met
       }
     }
     shown.forEach(function (d) {
-      // Waiting points stay points, not specks, while another picture is open.
-      ctx.globalAlpha = d.threat ? Math.max(dim, 0.42) : dim;
+      if (d.threat) { return; } // drawn last, above the network and its soft edge
       if (d.glow > 0.02) { glow(d.px, d.py, 10, TEAL, 0.4 * d.glow); d.glow *= 0.94; }
-      if (d.threat && d.threat.mute) { return; }
-      if (!d.threat) { dot(d.px, d.py, 1.2, 'rgba(170,215,215,' + (0.7 * d.w).toFixed(3) + ')'); return; }
-      if (d.threat.found) { return; } // drawn with the finds, above the network
-      if (hunt && d === hunt.s) {
-        var warm = smooth(0, WARM, t - hunt.start), steady = Math.max(d.w, warm);
-        glow(d.px, d.py, 12, AMBER, (0.12 + 0.18 * warm) * steady);
-        dot(d.px, d.py, 1.6 + 0.3 * warm, 'rgba(' + AMBER + ',' + ((0.85 + 0.15 * warm) * steady).toFixed(3) + ')');
-        return;
-      }
-      // Waiting: a small amber point, brighter for a moment after a wave.
-      var hk = hintAt(d, t), age = t - d.threat.hint;
-      if (hk > 0 && age < 900) { var o = ease(age / 900); ring(d.px, d.py, 4 + 12 * o, 'rgba(' + AMBER + ',' + (0.35 * (1 - o)).toFixed(3) + ')'); }
-      glow(d.px, d.py, compactCanvas ? 12 : 17, AMBER, (compactCanvas ? 0.2 : 0.26) * d.w + 0.12 * hk);
-      dot(d.px, d.py, compactCanvas ? 1.9 : 2.5, 'rgba(' + AMBER + ',' + (0.95 * d.w).toFixed(3) + ')');
+      dot(d.px, d.py, 1.2, 'rgba(170,215,215,' + (0.7 * d.w).toFixed(3) + ')');
     });
 
     ctx.globalAlpha = dim;
@@ -872,7 +872,6 @@ const isPlainClick = event => event.button === 0 && !event.ctrlKey && !event.met
       dot(b.px, b.py, R, 'rgba(' + TEAL + ',' + (calm * Math.min(1, Math.max(b.alpha + 0.15 * b.lw, b.glow))).toFixed(3) + ')');
     });
 
-    threats.forEach(function (d) { if (d.threat.found && !d.threat.mute) { drawFind(d, t); } });
     if (signal && signal.trail.length) { drawTrail(signal.trail); }
     if (hunt && hunt.trail.length) { drawTrail(hunt.trail); }
     ctx.restore();
@@ -899,6 +898,14 @@ const isPlainClick = event => event.button === 0 && !event.ctrlKey && !event.met
       }
       ctx.restore();
     }
+
+    // The points stay points, not specks, while a picture is open. One is brighter for a moment after a wave, or as the lens finds it.
+    ctx.globalAlpha = Math.max(dim, 0.42);
+    threats.forEach(function (d) {
+      var f = d.threat.found;
+      if (!d.threat.mute) { amber(d, t, f ? 1 - smooth(0, 1600, t - f) : Math.max(hintAt(d, t), hunt && d === hunt.s ? smooth(0, WARM, t - hunt.start) : 0)); }
+    });
+    ctx.globalAlpha = 1;
   }
   function erase(x, y, r0, r1, a) {
     var g = ctx.createRadialGradient(x, y, r0, x, y, r1);

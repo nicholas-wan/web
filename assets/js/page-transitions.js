@@ -1,10 +1,16 @@
 // Page changes: custom.css names the active-tab mark and, on desktop tab
 // pages, the title; a view transition glides each to its place. Each sits
 // out a change where it would fly: off-screen on either page, an #anchor
-// landing, an event page (nav higher), or home under its intro fade. In
+// landing, an event page (nav higher), home under its intro fade, or (the
+// mark) home's bar at the foot of the screen. In
 // <head> so pagereveal is heard and hero-seen set before paint.
 (function () {
   try { if (sessionStorage.heroSeen) document.documentElement.classList.add('hero-seen'); } catch (e) {}
+  // On a first visit to Home what lies under the hero waits a moment to be drawn (a-below in custom.css).
+  // The first scroll, touch or key shows it at once.
+  ['scroll', 'wheel', 'touchstart', 'pointerdown', 'keydown'].forEach(function (type) {
+    addEventListener(type, function () { document.documentElement.classList.add('is-touched'); }, { once: true, passive: true, capture: true });
+  });
 
   // Native lazy loading can run before main.js reaches the journal tiles.
   // Release them even if the footer script never loads.
@@ -42,7 +48,8 @@
       (body.contains('page-home') && body.contains('is-preload'));
     els.forEach(function (el) {
       var box = el.getBoundingClientRect();
-      if (skip || box.bottom <= 0 || box.top >= window.innerHeight) {
+      if (skip || box.bottom <= 0 || box.top >= window.innerHeight ||
+          (el.className === 'nav-active-mark' && box.top > window.innerHeight / 2)) {
         el.style.viewTransitionName = 'none';
       }
     });

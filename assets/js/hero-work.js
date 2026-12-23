@@ -19,9 +19,10 @@ const glass = (s, u, v, z = 0) => {
 };
 const chance = n => { const q = sin(n * 127.1 + 3.7) * 43758.5453; return q - floor(q); };
 // An entry: each dash's start, end and brightness. Time and host in columns, then the message.
-const entry = n => {
+// wide: 2 on a phone's wall, for half as many dashes of twice the length.
+const entry = (n, wide = 1) => {
   const out = [[-0.74, -0.6, 0.5], [-0.55, -0.42, 0.7]];
-  for (let u = -0.34, i = 0; i < 2 + 3 * chance(n * 5) && u < 0.7; i++) { const e = min(0.74, u + 0.08 + 0.24 * chance(n * 11 + i)); out.push([u, e, 0.55 + 0.45 * chance(n * 7 + i * 5)]); u = e + 0.045; }
+  for (let u = -0.34, i = 0; i < (2 + 3 * chance(n * 5)) / wide && u < 0.7; i++) { const e = min(0.74, u + (0.08 + 0.24 * chance(n * 11 + i)) * wide); out.push([u, e, 0.55 + 0.45 * chance(n * 7 + i * 5)]); u = e + 0.045; }
   return out;
 };
 // The one that does not belong: one long run of code.
@@ -47,28 +48,37 @@ function query(s, T) {
     flow: 8 * (n + ease(clamp((q + 0.3) / 3.2)))
   };
 }
-// Led by a mouse: a control room. Fifteen screens curve round the visitor, whose light sweeps them. One entry, on any
+// Led by a mouse or a finger: a control room. Fifteen screens (six on a phone) curve round the visitor, whose light sweeps them. One entry, on any
 // row of any screen, is the threat: its screen flies to the front and the rest go out in a wave. There the hunt goes
 // on: earlier entries from the same host come in from other screens, a chain forms and a signal runs along it.
 // Holding still puts the lights out.
-const size = s => max(3.6, s.r * 0.032), TURN = 0.3927, RISE = 0.42, LENS = 0.7, TOP = -0.6, FLOOR = 0.86;
+const size = s => max(3.6, s.r * 0.032), LENS = 0.7, TOP = -0.6, FLOOR = 0.86;
 // After the find, in seconds: the entry is marked, three more come in, the signal runs, the verdict.
 const LOCK = 0.8, PIVOT = 1.2, RUN = 2.95, SEAL = 3.45, SENT = 5.2, END = 2.7, RAIL = -0.93, SLOT = 0.058;
 // What a hunt sets out to answer.
 const ASKS = ['lateral movement?', 'credential access?', 'data exfiltration?', 'privilege escalation?', 'C2 beaconing?'];
 const any = list => list[floor(Math.random() * list.length)], shuffled = list => list.map(v => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map(v => v[1]);
 // What each screen shows over its rows: 0 nothing, 1 bars, 2 heat, 3 a trace.
-const KIND = [0, 1, 2, 0, 3, 2, 0, 3, 1, 0, 0, 3, 1, 0, 2];
+const WALL = [0, 1, 2, 0, 3, 2, 0, 3, 1, 0, 0, 3, 1, 0, 2];
+// A phone's wall is small: three screens by two, with four thick rows each, that stand still until something is found.
+// bold: how much coarser everything on a screen is drawn. turn and rise: the angle and height from one screen to the next.
+let bold = 1, KIND = WALL, cols = 5, lanes = 3, turn = 0.3927, rise = 0.42, wide = 0.182, high = 0.19, cache = [];
+function lay(small) {
+  [bold, KIND, cols, lanes, turn, rise, wide, high] = small ? [2, [3, 0, 0, 0, 0, 1], 3, 2, 0.6, 0.61, 0.3, 0.29] : [1, WALL, 5, 3, 0.3927, 0.42, 0.182, 0.19];
+  cache = KIND.map(() => []);
+}
+// A screen's place, counted from the middle of the wall.
+const across = i => i % cols - (cols - 1) / 2, lane = i => floor(i / cols) - (lanes - 1) / 2, outer = i => i % cols % (cols - 1) === 0;
 // Every screen's place just now. P puts (across, down, out of the glass) on the page.
 function wall(s, flat) {
   const m = s.m, [ex, ey] = [0.06 * m.lean[0], 0.05 * m.lean[1]];
   return KIND.map((kind, i) => {
-    const c = i % 5 - 2, row = floor(i / 5) - 1, own = !flat && !m.clean && i === m.hot, F = own ? m.fly : 0, far = hypot(c - m.hot % 5 + 2, row - floor(m.hot / 5) + 1);
+    const c = across(i), row = lane(i), own = !flat && !m.clean && i === m.hot, F = own ? m.fly : 0, far = hypot(c - across(m.hot), row - lane(m.hot));
     const from = !flat && m.chain && m.chain.find(c => c.from === i), call = from ? from.call : 0, out = !flat && m.decoys.find(d => d.i === i && d.clear);
     const wave = clamp((m.since - 0.12 - 0.13 * far) / 0.3), again = clamp((m.end - 0.25 - 0.13 * far) / 0.35), gone = m.found && !own && !flat ? wave * (1 - again) * (1 - 0.75 * call) : 0;
-    const L = flat ? 0 : m.lit[i] * (1 - F), R = 1 - 0.09 * L + 0.14 * ease(gone), a = c * TURN, dx = clamp((m.at[0] - s.x) / s.r - LENS * Math.tan(a) + 0.5) - 0.5, dy = clamp((m.at[1] - s.y) / s.r + 0.08 - LENS * row * RISE / cos(a) + 0.5) - 0.5;
+    const L = flat ? 0 : m.lit[i] * (1 - F), R = 1 - 0.09 * L + 0.14 * ease(gone), a = c * turn, dx = clamp((m.at[0] - s.x) / s.r - LENS * Math.tan(a) + 0.5) - 0.5, dy = clamp((m.at[1] - s.y) / s.r + 0.08 - LENS * row * rise / cos(a) + 0.5) - 0.5;
     const yaw = mix(a - 0.8 * L * dx, -0.12 * m.lean[0], F) - 0.7 * sin(PI * clamp(F)) * Math.sign(c), tip = mix(0.7 * L * dy, -0.05 + 0.08 * m.lean[1], F);
-    const Z = R * cos(a), near = 1 / mix(1 / Z, 4, F), C = [ex * F + mix(R * sin(a) / Z, 0, F) * near, ey * F + mix(row * RISE / Z, 0.08, F) * near, near], hw = mix(0.182, front(s), F), hh = 0.19, [sy, cy, sp, cp] = [sin(yaw), cos(yaw), sin(tip), cos(tip)];
+    const Z = R * cos(a), near = 1 / mix(1 / Z, 4, F), C = [ex * F + mix(R * sin(a) / Z, 0, F) * near, ey * F + mix(row * rise / Z, 0.08, F) * near, near], hw = mix(wide, front(s), F), hh = mix(high, 0.19, F), [sy, cy, sp, cp] = [sin(yaw), cos(yaw), sin(tip), cos(tip)];
     const P = (u, v, z = 0) => {
       u *= hw; v *= hh;
       const d = LENS / (C[2] - u * sy + v * cy * sp - z * cy * cp);
@@ -82,30 +92,31 @@ function wall(s, flat) {
 // wall. The screens come up behind them.
 const REACH = [0.2, 0.5, 0.5, 1, 1.5, 1.85, 2.2, 2.5, 2.54];
 function frame(all, i) {
-  const x = REACH[i], e = 1 + 0.02 * i, edge = (row, v) => [0, 1, 2, 3, 4].flatMap(c => {
-    const ends = [-1, 1].map(k => (k * min(x, abs(c - 2) === 2 && (c - 2) * k > 0 ? 3 : (c - 2) * k + 0.5) - c + 2) * 2);
-    return abs(c - 2) < x + 0.5 && ends[1] > ends[0] ? ends.map(u => all[row * 5 + c].P(u, v)) : [];
+  const x = REACH[i] * cols / 5, e = 1 + 0.02 * i, edge = (row, v) => Array.from({ length: cols }, (_, i) => i).flatMap(i => {
+    const c = across(i), ends = [-1, 1].map(k => (k * min(x, i % (cols - 1) === 0 && c * k > 0 ? 3 : c * k + 0.5) - c) * 2);
+    return abs(c) < x + 0.5 && ends[1] > ends[0] ? ends.map(u => all[row * cols + i].P(u, v)) : [];
   });
-  return i < 2 ? [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => all[7].P(u * x * 2, v * x * 2)) : [...edge(0, -e), ...edge(2, e).reverse()];
+  // With two rows the first two frames lie across the gap between them.
+  if (i < 2) return lanes === 2 ? [...edge(0, 0.2 - i), ...edge(1, i - 0.2).reverse()] : [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => all[7].P(u * x * 2, v * x * 2));
+  return [...edge(0, -e), ...edge(lanes - 1, e).reverse()];
 }
 // Half the width of the screen at the front. On a phone its words need more of the picture.
-const front = s => s.r < 100 ? 0.3 : 0.262;
+const front = () => bold > 1 ? 0.3 : 0.262;
 const rim = (P, z) => [P(-1, -1, z), P(1, -1, z), P(1, 1, z), P(-1, 1, z)];
 // A screen has this many rows. They make room for a chart as it flies. Then its pitch, and where its row j is.
-const rows = s => s.r < 100 ? 6 : 9, crown = (m, i) => i === m.hot ? mix(TOP, -0.26, m.fly) : TOP, step = (s, m, i) => (FLOOR - crown(m, i)) / rows(s), height = (s, m, i, j) => crown(m, i) + (j - m.pos[i]) * step(s, m, i);
+const rows = () => bold > 1 ? 4 : 9, crown = (m, i) => i === m.hot ? mix(TOP, -0.26, m.fly) : TOP, step = (s, m, i) => (FLOOR - crown(m, i)) / rows(s), height = (s, m, i, j) => crown(m, i) + (j - m.pos[i]) * step(s, m, i);
 // Rows scroll indefinitely. Keep only a little more than one screenful per
 // panel, shared by both brightness passes, reflections and the linked entries.
-const cache = KIND.map(() => []);
 const dashes = (i, j) => {
   const list = cache[i], k = j & 15;
-  if (list[k]?.j !== j) list[k] = { j, data: entry(j * 17 + 1000 * i).map(([a, e, b]) => [a * 1.16, e * 1.16, b]) };
+  if (list[k]?.j !== j) list[k] = { j, data: entry(j * 17 + 1000 * i, bold).map(([a, e, b]) => [a * 1.16, e * 1.16, b]) };
   return list[k].data;
 };
 // The block a linked entry sits on: at the outer end of its row, which the screen at the front never covers.
-const link = (i, j) => { const d = dashes(i, j); return d[i % 5 ? d.length - 1 : 1]; };
+const link = (i, j) => { const d = dashes(i, j); return d[i % cols ? d.length - 1 : 1]; };
 function hunt(s, t) {
   const to = s.mouse || [s.x, s.y], apart = (p, q) => hypot(p[0] - q[0], p[1] - q[1]) / s.r, fresh = n => ({ n, hot: -1, glow: 0, found: 0, since: 0, hunt: 0, idle: 0, end: 0, alarm: 0, fly: 0, chain: null, decoys: [], clean: 0, done: 0 });
-  if (!s.m || s.k < 0.05) s.m = { t, T: 2, up: 0, at: to, pool: 1, go: 0, dark: 0, lean: [0, 0], lit: KIND.map(() => 0), pos: KIND.map((_, i) => 9 * chance(i)), asks: shuffled(ASKS), new: 0, ...fresh(0) };
+  if (!s.m || s.k < 0.05) s.m = { t, T: 2, up: 0, at: to, pool: 1, go: 0, dark: 0, lean: [0, 0], lit: KIND.map(() => 0), pos: KIND.map((_, i) => bold > 1 ? floor(9 * chance(i)) : 9 * chance(i)), asks: shuffled(ASKS), new: 0, ...fresh(0) };
   const m = s.m, dt = min(0.12, (t - m.t) / 1000), wake = s.dark < m.dark, rest = s.dark > 0.12 && !wake, open = s.held && s.k === 1, go = (k, to, secs) => { m[k] += max(-dt / secs, min(dt / secs, to - m[k])); };
   m.t = t;
   m.T += dt;
@@ -117,7 +128,7 @@ function hunt(s, t) {
   m.up = s.k > 0.7 ? m.up + dt : 0;
   m.lean = m.lean.map((a, i) => a + ((to[i] - [s.x, s.y][i]) / s.r * s.hold * (1 - ease(s.dark)) - a) * (1 - Math.exp(-dt / 0.22)));
   // A screen that hides something stops scrolling.
-  KIND.forEach((_, i) => { if (i !== m.hot && !(m.found ? m.chain && m.chain.some(c => c.from === i) : m.decoys.some(d => d.i === i))) m.pos[i] += dt * (0.5 + 0.9 * chance(i * 3 + 1)); });
+  if (bold < 2) KIND.forEach((_, i) => { if (i !== m.hot && !(m.found ? m.chain && m.chain.some(c => c.from === i) : m.decoys.some(d => d.i === i))) m.pos[i] += dt * (0.5 + 0.9 * chance(i * 3 + 1)); });
   let all = wall(s);
   // The entry: a long run on any row of any screen, but not where the light is, nor where the last one was. Two more
   // screens (one to three) each hide a run that only looks like one. All are marked to check, one after another.
@@ -131,7 +142,7 @@ function hunt(s, t) {
       const long = runs.filter(([, d]) => d[1] - d[0] > 0.2);
       return any(long.length ? long : runs);
     };
-    const own = any(all.filter(p => p.i !== m.last && apart(p.mid, to) > 0.36)), others = shuffled(all.filter(p => p !== own)).slice(0, 1 + floor(Math.random() * 3));
+    const own = any(all.filter(p => p.i !== m.last && apart(p.mid, to) > 0.36)), others = shuffled(all.filter(p => p !== own)).slice(0, 1 + floor(Math.random() * 3 / bold + 0.25 * (bold - 1)));
     const order = [own, ...others].map(p => p.i).sort((a, b) => a - b), wait = p => 0.3 + 0.22 * order.indexOf(p.i);
     m.hot = own.i;
     [m.row, m.dash] = hide(own);
@@ -178,13 +189,14 @@ function hunt(s, t) {
   if (m.found) {
     // The hunt goes on. Three earlier entries, each from a screen at the side, and their places on the strip of time.
     if (!m.chain) {
-      const N = rows(s), sides = shuffled([0, 4, 5, 9, 10, 14].filter(i => i !== m.hot));
+      const N = rows(s), sides = shuffled(KIND.map((_, i) => i).filter(i => outer(i) && i !== m.hot));
       // Never three rows in a block.
       let up;
-      do up = shuffled(N > 6 ? [1, 2, 3, 4, 5] : [1, 2, 3, 4]).slice(0, 3).sort(); while (up[2] - up[0] < 3);
-      m.mid = N > 6 ? 6 : 4;
-      m.spike = max(9, min(28, Math.round(((m.dash[0] + m.dash[1]) / 2 + 0.841) / SLOT)));
-      m.chain = up.map((o, k) => ({ row: m.row - o, from: sides[k], far: ceil(m.pos[sides[k]]) + N - 3, tick: m.spike - max(k + 1, Math.round(m.spike * [0.2, 0.48, 0.8][k])), t: PIVOT + 0.5 * k }));
+      if (bold > 1) up = any([[1, 2], [1, 3], [2, 3]]);
+      else do up = shuffled([1, 2, 3, 4, 5]).slice(0, 3).sort(); while (up[2] - up[0] < 3);
+      m.mid = bold > 1 ? 3 : 6;
+      m.spike = max(ceil(9 / bold), min(28 / bold, Math.round(((m.dash[0] + m.dash[1]) / 2 + 0.841) / SLOT / bold)));
+      m.chain = up.map((o, k) => ({ row: m.row - o, from: sides[k], far: ceil(m.pos[sides[k]]) + (bold > 1 ? 2 : N - 3), tick: m.spike - max(k + 1, Math.round(m.spike * [0.2, 0.48, 0.8][k])), t: PIVOT + 0.5 * k }));
     }
     // Going back, the screens that held the chain show their entries once more.
     const live = 1 - smooth(0, 0.5, m.end);
@@ -256,7 +268,7 @@ function show(s) {
   const bow = (A, B) => u => [0, 1].map(i => (1 - u) * (1 - u) * A[i] + 2 * u * (1 - u) * [(A[0] + B[0]) / 2, min(A[1], B[1]) - min(s.r * 0.16, 0.4 * hypot(A[0] - B[0], A[1] - B[1]))][i] + u * u * B[i]);
   const slab = (P, a, e, y, h) => { [[a, y], [e, y], [e, y + h], [a, y + h]].forEach(([u, w], i) => cx[i ? 'lineTo' : 'moveTo'](...P(u, w))); cx.closePath(); };
   const content = (p, P, paint) => {
-    const { i, kind } = p, shut = p.own ? clamp(2 * p.F) : 0, from = kind ? mix(0.02, crown(m, i), shut) : crown(m, i), pitch = step(s, m, i);
+    const { i, kind } = p, shut = p.own ? clamp(2 * p.F) : 0, live = bold > 1 ? 0 : m.T, from = kind ? mix(0.02, crown(m, i), shut) : crown(m, i), pitch = step(s, m, i);
     for (const bright of [0, 1]) {
       cx.beginPath();
       for (let j = floor(m.pos[i]); j <= m.pos[i] + N; j++) {
@@ -265,16 +277,16 @@ function show(s) {
         dashes(i, j).forEach(([a, e, b]) => { if (b > 0.72 === !!bright) slab(P, a, e, y0, y1 - y0); });
       }
       if (!bright) slab(P, -0.86, -0.5, -0.82, 0.07 * (1 - shut));
-      if (kind === 1) for (let k = 0; k < 14; k++) { if (k % 3 === 0 === !!bright) { const h = (0.12 + 0.4 * chance(k + i * 20) * (0.8 + 0.2 * sin(m.T * 1.3 + k * 2))) * (1 - shut); slab(P, -0.86 + k * 0.125, -0.78 + k * 0.125, -0.12 - h, h); } }
-      if (kind === 2) for (let k = 0; k < 40; k++) if (chance(k * 3 + i) > 0.55 && chance(k + i * 9) > 0.6 === !!bright) slab(P, -0.86 + k % 10 * 0.175, -0.72 + k % 10 * 0.175, -0.62 + floor(k / 10) * 0.14, 0.1 * (1 - shut));
+      if (kind === 1) for (let k = 0; k < 14 / bold; k++) { if (k % 3 === 0 === !!bright) { const h = (0.12 + 0.4 * chance(k + i * 20) * (0.8 + 0.2 * sin(live * 1.3 + k * 2))) * (1 - shut); slab(P, -0.86 + k * 0.125 * bold, -0.86 + (k * 0.125 + 0.08) * bold, -0.12 - h, h); } }
+      if (kind === 2) for (let k = 0, n = 10 / bold; k < 4 / bold * n; k++) if (chance(k * 3 + i) > 0.55 / bold && chance(k + i * 9) > 0.6 === !!bright) slab(P, -0.86 + k % n * 0.175 * bold, -0.86 + (k % n * 0.175 + 0.14) * bold, -0.62 + floor(k / n) * 0.14 * bold, 0.1 * bold * (1 - shut));
       paint(bright ? 0.95 : 0.5);
     }
     // The waveform lies beyond the transparent end of the floor reflection.
-    if (kind === 3 && P === p.P && shut < 1) { trace(Array.from({ length: 15 }, (_, k) => P(-0.86 + k * 0.122, -0.34 + 0.2 * (1 - shut) * sin(k * 0.9 + i + m.T * 0.8) * chance(k + i * 5)))); cx.lineWidth = 1.2 * (1 - shut); cx.strokeStyle = cx.fillStyle; cx.stroke(); }
+    if (kind === 3 && P === p.P && shut < 1) { trace(Array.from({ length: 15 }, (_, k) => P(-0.86 + k * 0.122, -0.34 + 0.2 * (1 - shut) * sin(k * 0.9 + i + live * 0.8) * chance(k + i * 5)))); cx.lineWidth = 1.2 * (1 - shut); cx.strokeStyle = cx.fillStyle; cx.stroke(); }
   };
   const screen = p => {
     const { P, F, b } = p, [q, k] = [0, -0.022].map(z => rim(P, z)), warm = p.own ? m.glow * 0.5 * (1 - F) : 0;
-    if (p.row === 1 && F < 0.2) {
+    if (bold < 2 && p.row === 1 && F < 0.2) {
       // On the floor.
       const M = (u, y) => P(u, 2.16 - y), [a, z] = [P(0, 1.12), P(0, 2.1)];
       box([P(-1, 1.12), P(1, 1.12), P(1, 2.2), P(-1, 2.2)]);
@@ -334,7 +346,7 @@ function show(s) {
     }
     if (!p.own) return;
     const [a, e] = m.dash, y = height(s, m, p.i, m.row), h = tall, g = m.glow * (1 - smooth(END - 0.6, END - 0.05, m.end)), [x0, y0] = P(a, y), [x1, y1] = P(e, y + h), burn = 0.85 + 0.15 * cos(PI * m.since) + 0.5 * flash, w = x1 - x0, puff = mix(0.12, 0.3, F) * s.r, X = (x0 + x1) / 2, Y = (y0 + y1) / 2;
-    const U = k => -0.841 + k * SLOT, middle = j => height(s, m, p.i, j) + h / 2, seen = j => height(s, m, p.i, j) > crown(m, p.i) - 0.01, disc = (q, r) => { cx.beginPath(); cx.arc(...q, r, 0, TAU); };
+    const U = k => -0.841 + k * SLOT * bold, bar = 0.017 * bold, middle = j => height(s, m, p.i, j) + h / 2, seen = j => height(s, m, p.i, j) > crown(m, p.i) - 0.01, disc = (q, r) => { cx.beginPath(); cx.arc(...q, r, 0, TAU); };
     tag(m.dash, y, age - m.wait);
     mixing(1);
     glow(X, Y, w / 2 + puff, puff, 1, mix(0.6, 0.36, clamp(F)) * g * burn);
@@ -352,7 +364,7 @@ function show(s) {
     // The earlier entries. Each wakes when its thread lands: the host in amber, the rest bright and a little warm.
     chain.forEach(c => {
       if (!seen(c.row)) return;
-      const yy = height(s, m, p.i, c.row), near = beat >= 0 && beat < 1 ? 1 - clamp(abs(mix(middle(chain[2].row), middle(m.row), ease(beat)) - middle(c.row)) / 0.09) : 0;
+      const yy = height(s, m, p.i, c.row), near = beat >= 0 && beat < 1 ? 1 - clamp(abs(mix(middle(chain.at(-1).row), middle(m.row), ease(beat)) - middle(c.row)) / 0.09) : 0;
       for (const host of [0, 1]) {
         cx.beginPath();
         dashes(p.i, c.row).forEach((d, n) => { if (n === 1 === !!host) slab(P, d[0], d[1], yy, h); });
@@ -362,12 +374,12 @@ function show(s) {
     if (F > 0.5) {
       // A strip of time over the rows, with the entry's spike. Each earlier entry lights its own moment.
       cx.beginPath();
-      for (let k = 0; k < 30; k++) if (k !== m.spike && !chain.some(c => c.tick === k)) { const t = 0.03 + 0.1 * chance(k + p.i * 9); slab(P, U(k) - 0.017, U(k) + 0.017, -0.36 - t, t); }
+      for (let k = 0; k < 30 / bold; k++) if (k !== m.spike && !chain.some(c => c.tick === k)) { const t = 0.03 + 0.1 * chance(k + p.i * 9); slab(P, U(k) - bar, U(k) + bar, -0.36 - t, t); }
       fill(0, max(0.32, least(0.1)) * m.alarm);
-      chain.forEach(c => { const t = mix(0.03 + 0.1 * chance(c.tick + p.i * 9), 0.17, c.lit); cx.beginPath(); slab(P, U(c.tick) - 0.017, U(c.tick) + 0.017, -0.36 - t, t); fill(c.lit, mix(max(0.32, least(0.1)), 1, c.lit) * m.alarm); });
+      chain.forEach(c => { const t = mix(0.03 + 0.1 * chance(c.tick + p.i * 9), 0.17, c.lit); cx.beginPath(); slab(P, U(c.tick) - bar, U(c.tick) + bar, -0.36 - t, t); fill(c.lit, mix(max(0.32, least(0.1)), 1, c.lit) * m.alarm); });
       const up = 0.08 + 0.18 * smooth(0.45, 0.95, T);
       cx.beginPath();
-      slab(P, U(m.spike) - 0.017, U(m.spike) + 0.017, -0.36 - up, up);
+      slab(P, U(m.spike) - bar, U(m.spike) + bar, -0.36 - up, up);
       fill(1, m.alarm);
       // Corners close on the entry.
       const lock = smooth(LOCK, LOCK + 0.35, T), pad = mix(0.3, 0.035, ease(lock)), tip = 0.05;
@@ -382,7 +394,7 @@ function show(s) {
       chain.forEach(c => { node(c.row, c.lit * (1 + 0.45 * sin(PI * clamp((c.q - 0.5) / 0.4))), 0.02); });
       mixing(1);
       if (beat >= 0 && beat < 1 && chain.length) {
-        const q = P(RAIL, mix(middle(chain[2].row), middle(m.row), ease(beat)));
+        const q = P(RAIL, mix(middle(chain.at(-1).row), middle(m.row), ease(beat)));
         glow(...q, s.r * 0.1, s.r * 0.1, 1, 0.9 * live);
         disc(q, s.r * 0.016);
         fill(0, live);
@@ -390,7 +402,7 @@ function show(s) {
       // Each thread comes from its screen at the side.
       chain.forEach(c => {
         if (c.q <= 0.1 || !seen(c.row)) return;
-        const far = s.wall[c.from], d = link(c.from, c.far), on = bow(far.P((d[0] + d[1]) / 2, height(s, m, c.from, c.far) + 0.05), P(c.from % 5 ? dashes(p.i, c.row).at(-1)[1] + 0.02 : RAIL, middle(c.row))), head = clamp((c.q - 0.1) / 0.42), tail = clamp((c.q - 0.3) / 0.42);
+        const far = s.wall[c.from], d = link(c.from, c.far), on = bow(far.P((d[0] + d[1]) / 2, height(s, m, c.from, c.far) + 0.05), P(c.from % cols ? dashes(p.i, c.row).at(-1)[1] + 0.02 : RAIL, middle(c.row))), head = clamp((c.q - 0.1) / 0.42), tail = clamp((c.q - 0.3) / 0.42);
         trace(Array.from({ length: 17 }, (_, k) => on(head * k / 16)));
         pen(1, 0.8 * (1 - 0.35 * smooth(1, 1.8, c.q)) * live, 1.6);
         if (tail < 1) { trace(Array.from({ length: 9 }, (_, k) => on(mix(tail, head, k / 8)))); pen(1, 0.95, min(2.2, s.r * 0.015)); glow(...on(head), s.r * 0.09, s.r * 0.09, 1, 0.85 * (1 - tail)); }
@@ -436,7 +448,7 @@ function show(s) {
     box([[0, -f], [long, -e], [long, e], [0, f]]);
     ramp([0, 0], [long, 0], [[0, 1, 0], [0.12, 1, 0.055 * lamp], [0.6, 1, 0.032 * lamp], [1, 1, 0]], e);
   }
-  for (let i = 0; lamp && i < 60; i++) {
+  for (let i = 0; bold < 2 && lamp && i < 60; i++) {
     const px = s.x - x0 + s.r * (1.9 * chance(i * 5 + 2) - 0.95 + 0.05 * sin(m.T * 0.3 + i)), py = s.y - y0 + s.r * (0.9 - (chance(i * 7) + m.T * 0.012) % 1 * 1.6), a = (px * c + py * d) / long, w = py * c - px * d, on = (1 - smooth(0.4, 1, abs(w) / s.r / (0.02 + 0.25 * a))) * smooth(0.05, 0.3, a) * clamp(5 - 5 * a);
     if (on > 0.02) { cx.beginPath(); cx.arc(a * long, w, 0.5 + 0.7 * chance(i), 0, TAU); fill(1, 0.75 * on * lamp); }
   }
@@ -473,6 +485,7 @@ SCENES.work = {
   live: true,
   restMs: 95,
   make(s) {
+    lay(s.r < 100);
     s.drops = s.r >= 100 ? MANY : FEW;
     s.odd = s.drops.indexOf(0);
     yaw = YAW;
