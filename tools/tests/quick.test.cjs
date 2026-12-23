@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { builtFile, checkRecording, ruleFor } = require('./browser/quick.cjs');
+const { builtFile, checkOptions, checkCoverage, ruleFor } = require('./browser/quick.cjs');
 
 const selects = (source, pathname) => ruleFor(source, null, true).match(builtFile(pathname));
 
@@ -35,9 +35,38 @@ test('both image source trees match the same published folder and only that fold
   assert.equal(selects('images/prewed/0053-800.avif', '/play/'), false);
 });
 
-test('a partial or filtered run cannot replace the full resource map', () => {
-  checkRecording(['--record'], []);
-  assert.throws(() => checkRecording(['--record'], [], 'a'), /PW_SPLIT/);
-  assert.throws(() => checkRecording(['--record'], ['--grep', 'house']), /filters/);
-  assert.throws(() => checkRecording(['--record', '--files', 'house.html'], []), /filters/);
+test('Travel shares the game contours and journal maps feed the photo deck', () => {
+  const contours = 'assets/photo-detective/contours.svg';
+  for (const page of ['/travel', '/play/', '/play/contours.svg']) assert.ok(selects(contours, page), page);
+  assert.equal(selects(contours, '/work'), false);
+  const map = 'journals/maps/travel_2025_japan.json';
+  for (const page of ['/travel_2025_japan', '/assets/data/maps/travel_2025_japan.json', '/play/']) assert.ok(selects(map, page), page);
+  for (const page of ['/travel', '/travel_2023_perth']) assert.equal(selects(map, page), false);
+  for (const ext of ['css', 'js']) {
+    const file = 'vendor/maplibre-gl/maplibre-gl.' + ext;
+    assert.ok(selects(file, '/assets/' + file));
+    assert.equal(selects(file, '/play/'), false);
+  }
+});
+
+test('quick runs reject inherited CI groups, empty file lists and filtered recordings', () => {
+  checkOptions(['--record'], []);
+  checkOptions(['--files', 'house.html'], ['--list']);
+  for (const args of [[], ['--record'], ['--files', 'house.html']]) {
+    assert.throws(() => checkOptions(args, [], 'a'), /PW_SPLIT/);
+  }
+  assert.throws(() => checkOptions(['--files', '--dry'], []), /at least one/);
+  assert.throws(() => checkOptions(['--record'], ['--grep', 'house']), /filters/);
+  assert.throws(() => checkOptions(['--record', '--files', 'house.html'], []), /filters/);
+});
+
+test('a recording must cover every Chromium test, even within a partially recorded file', () => {
+  const specs = { 'home.spec.cjs': 'hash' };
+  const loads = { 'home.spec.cjs › phone': new Set(['/index.html']) };
+  const stats = { expected: 1, skipped: 0, flaky: 0, unexpected: 0 };
+  checkCoverage(specs, loads, stats);
+  for (const change of [{ expected: 2 }, { skipped: 1 }, { flaky: 1 }]) {
+    assert.throws(() => checkCoverage(specs, loads, { ...stats, ...change }), /Incomplete recording/);
+  }
+  assert.throws(() => checkCoverage({ ...specs, 'lost.spec.cjs': 'hash' }, loads, stats), /lost.spec.cjs/);
 });

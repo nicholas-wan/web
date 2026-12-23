@@ -51,9 +51,18 @@ test('touch swipes page at fit and pan the same photo when zoomed', async ({ pag
   const first = await viewer.getAttribute('alt');
   await swipe();
   await expect(viewer).not.toHaveAttribute('alt', first);
-  const next = await viewer.getAttribute('alt');
+  const tile = page.locator('#main .content img[src*="moments/owl-photo-stop"]');
+  const next = await tile.getAttribute('alt');
+  await expect(viewer).toHaveAttribute('alt', next);
+  const original = await tile.evaluate(image => image.src);
   await page.getByRole('button', { name: 'Zoom in', exact: true }).click();
+  // Zoom replaces the fitted preview. Decoding during that swap can reject
+  // even when both image files are valid.
+  await expect(viewer).toHaveAttribute('src', original);
+  await viewer.evaluate(image => image.decode());
+  const before = await viewer.boundingBox();
   await swipe();
+  await expect.poll(async () => (await viewer.boundingBox()).x).toBeLessThan(before.x - 10);
   await expect(viewer).toHaveAttribute('alt', next);
   await expect(page.locator('.lightbox')).toHaveAttribute('aria-hidden', 'false');
   await page.getByRole('button', { name: 'Close media viewer' }).click();

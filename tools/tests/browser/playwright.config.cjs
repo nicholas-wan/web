@@ -27,7 +27,7 @@ module.exports = defineConfig({
   testDir: '.',
   testMatch: '*.spec.cjs',
   testIgnore,
-  forbidOnly: !!process.env.CI,
+  forbidOnly: true,
   timeout: 120000,
   // The run is bound by processor time, not waiting (23 Dec 2026, 6 cores and 12 threads, 503 tests): 175 s with
   // four workers, 137 s with six, 127-131 s with eight and 128 s with twelve. Six leaves room for whatever else the
@@ -61,6 +61,6 @@ module.exports = defineConfig({
   webServer: {
     command: `node ../../preview-server.mjs ${port}`,
     url: `http://127.0.0.1:${port}/travel`,
-    reuseExistingServer: !process.env.CI
+    reuseExistingServer: false
   }
 });

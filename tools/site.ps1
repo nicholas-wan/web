@@ -16,6 +16,7 @@ function Invoke-SiteBuild([bool]$UseClean) {
 }
 
 function Invoke-SiteTests([bool]$UseClean, [string]$BrowserCommand) {
+    if ($env:PW_SPLIT) { throw 'Unset PW_SPLIT before running test or quick. Use npm test directly to reproduce one CI group.' }
     if ($Output -ne 'dist') { throw 'The browser tests serve the canonical dist output.' }
     Invoke-SiteBuild -UseClean $UseClean
     # Verification and the unit tests need only the built dist/, so they run
@@ -24,6 +25,7 @@ function Invoke-SiteTests([bool]$UseClean, [string]$BrowserCommand) {
     $browserDir = Join-Path $PSScriptRoot 'tests\browser'
     $side = Start-Job -ScriptBlock {
         param($root, $verify, $browserDir)
+        $ErrorActionPreference = 'Stop'
         Set-Location $root
         & $verify
         Set-Location $browserDir
