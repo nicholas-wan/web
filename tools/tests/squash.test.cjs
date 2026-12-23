@@ -852,23 +852,27 @@ test('the bot returns a serve to length instead of punching it into mid-court', 
   assert.ok(names.has('Drive') && !names.has('Volley') && !names.has('Kill') && !names.has('Drop'), [...names].join());
 });
 
-test('the waiting player floats half a step to the side of a deep ball, and clears a ball in the middle', () => {
-  const C = api.COURT.width / 2, short = api.COURT.short, wide = [], middle = [];
-  let games = 1, s = focusedGame(1), g = s.game, press = keys(s);
-  for (let i = 0; i < 60000 && (wide.length < 12 || middle.length < 2); i++) {
-    if (g.over) { s = focusedGame(games++ % 3); g = s.game; press = keys(s); }
-    if (g.serving) press('j');
-    if (!g.yours && !g.pause && !g.pick && !s.next && g.time > .1) { press('j'); press('j', 'keyup'); }
-    const before = g.shot, you = [...g.you.p], ball = [...g.ball];
-    game(s, g.t + 16);
-    // The frame on which the bot strikes: where were you, and where was the ball?
-    if (g.shot === before || g.yours || !before || before.name === 'Serve' || ball[2] > short - 1.2) continue;
-    const row = [you[0] - C, ball[0] - C, you[2] - short];
-    if (Math.abs(row[1]) > 1.9) wide.push(row);
-    else if (Math.abs(row[1]) < .7) middle.push(row);
+test('the waiting player floats half a step to the side of a deep ball, and never toward a loose one', () => {
+  const W = api.COURT.width, C = W / 2, short = api.COURT.short, near = (a, b) => Math.abs(a - b) < 1e-9;
+  // recover(g, striker, waiting, where the striker will meet the ball)
+  const wait = (ball, g = {}) => api.recover({ yours: true, time: 1, clear: [C, 0, short], ...g },
+    { p: [ball[0] + (ball[0] < C ? .8 : -.8), 0, ball[2] + .2] }, { p: [C, 0, short] }, ball);
+  // A ball on either wall, behind the short line: half a step toward it, just behind the line.
+  for (const side of [-1, 1]) {
+    const spot = wait([C + side * 2.8, .5, 1.2]);
+    assert.ok(near(spot[0], C + side * .42) && near(spot[2], short - .3), 'wall ' + spot);
+    // A ball less wide draws a smaller step.
+    const less = wait([C + side * 2, .5, 1.2]);
+    assert.ok(near(less[0], C + side * .32), 'less ' + less);
   }
-  const floated = wide.filter(([x, b, z]) => x * b > 0 && Math.abs(x) > .2 && Math.abs(x) < .5 && Math.abs(z + .3) < .25);
-  assert.ok(wide.length >= 12 && floated.length >= .6 * wide.length, floated.length + ' of ' + wide.length + ' ' + JSON.stringify(wide.slice(0, 4)));
-  // A ball in the middle of the court takes the whole lane: stand well clear of it.
-  for (const [x, b] of middle) assert.ok(Math.abs(x - b) > .9, 'middle ' + x + ' ' + b);
+  // A loose ball in the middle takes the whole lane: never step toward it.
+  const loose = wait([C + .3, .5, 2]);
+  assert.ok(loose[0] <= C, 'loose ' + loose);
+  // A ball in front of the short line: step up and a little across.
+  const front = wait([W - .5, .3, short + 2]);
+  assert.ok(near(front[0], C + .21) && near(front[2], short + .25), 'front ' + front);
+  // The bot floats less, and not at all once you have played two soft shots in a row.
+  const bot = wait([W - .4, .5, 1.2], { yours: false });
+  assert.ok(bot[0] > C + .15 && bot[0] < C + .3 && near(bot[2], short), 'bot ' + bot);
+  assert.ok(near(wait([W - .4, .5, 1.2], { yours: false, soft: 2 })[0], C));
 });
