@@ -27,14 +27,13 @@ test('desktop downloads only the cover until a reader hovers the card', async ({
   expect(hits.some(url => url.includes('house_4'))).toBe(false);
 });
 
-test('Personal follows Projects and leads to Travel', async ({ page }) => {
+test('Personal shows the Projects and Travel pager, timeline icons and linked galleries', async ({ page }) => {
   await page.goto('/personal');
   await expect(page.locator('.site-pager__link--previous')).toHaveAttribute('href', 'projects');
   await expect(page.locator('.site-pager__link--next')).toHaveAttribute('href', 'travel');
-});
-
-test('Personal shows the continuous timeline and linked galleries on the opening screen', async ({ page }) => {
-  await page.goto('/personal');
+  const icons = page.locator('.personal-marker use');
+  await expect(icons).toHaveCount(8);
+  await expect.poll(() => icons.evaluateAll(els => els.every(el => el.getBBox().width > 0))).toBe(true);
   const covers = page.locator('.personal-memory a.personal-event-card');
   await expect(covers).toHaveCount(3);
   const nag = page.getByRole('link', {name: /Meet them in Nag-bot/});
@@ -78,13 +77,6 @@ test('Personal shows the continuous timeline and linked galleries on the opening
       expect(frames[1].left).toBeGreaterThan(line.x);
     }
   }
-});
-
-test('Personal renders a local icon for every timeline entry', async ({ page }) => {
-  await page.goto('/personal');
-  const icons = page.locator('.personal-marker use');
-  await expect(icons).toHaveCount(8);
-  await expect.poll(() => icons.evaluateAll(els => els.every(el => el.getBBox().width > 0))).toBe(true);
 });
 
 test('a linked entry\'s timeline icon opens its page, at every width', async ({ browser }) => {
@@ -224,9 +216,14 @@ test('the last Personal sketch still draws on a screen too tall to lift it', asy
 test('a Personal sketch that cannot be drawn shows its image', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'no-preference' });
   const page = await context.newPage();
-  await page.route('**/sketches/latte-mocha.svg', route =>
-    route.request().resourceType() === 'fetch' ? route.abort() : route.continue());
+  let blocked = false;
+  await page.route('**/sketches/latte-mocha.svg', route => {
+    if (route.request().resourceType() !== 'fetch') return route.continue();
+    blocked = true;
+    return route.abort();
+  });
   await page.goto(BASE + '/personal');
+  await expect.poll(() => blocked, 'the drawing fetch must actually fail').toBe(true);
   const art = page.locator('.memory-art').first();
   await expect(art).not.toHaveClass(/to-draw/);
   await expect(art.locator('img')).toHaveCSS('opacity', '1');

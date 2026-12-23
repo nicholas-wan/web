@@ -132,8 +132,11 @@ test('tablet Index reserves both rows while photographs are delayed', async ({ p
     const grid = page.locator('.minis');
     const before = await grid.boundingBox();
     expect(before.height).toBeGreaterThan(250);
+    const thumbnails = grid.locator('img');
+    await expect(thumbnails).toHaveCount(10);
+    expect(await thumbnails.evaluateAll(items => items.some(img => img.naturalWidth > 0))).toBe(false);
     release();
-    await expect.poll(() => grid.locator('img').evaluateAll(imgs => imgs.filter(i => i.naturalWidth).length)).toBe(10);
+    await expect.poll(() => thumbnails.evaluateAll(imgs => imgs.filter(i => i.naturalWidth).length)).toBe(10);
     const after = await grid.boundingBox();
     expect(Math.abs(before.height - after.height)).toBeLessThanOrEqual(2);
     expect(Math.abs(before.y - after.y)).toBeLessThanOrEqual(2);

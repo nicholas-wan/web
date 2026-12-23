@@ -84,6 +84,7 @@ test('journal photos and illustrations occupy identical frames at 844, 1024, 136
   for (const width of [844, 1024, 1366, 1920]) await test.step(`${width}px`, async () => {
     await page.setViewportSize({ width, height: 900 });
     const original = await measure();
+    expect(original).toHaveLength(11);
     await expect(toggle).toHaveAccessibleName('Show photo grid');
     await toggle.click();
     await expect(toggle).toHaveAttribute('aria-pressed', 'true');
@@ -95,7 +96,7 @@ test('journal photos and illustrations occupy identical frames at 844, 1024, 136
       const scene = image.closest('.authored-scene');
       const cover = image.getBoundingClientRect();
       const art = scene.querySelector('svg').getBoundingClientRect();
-      return ['x', 'y', 'width', 'height'].every(key => Math.abs(cover[key] - art[key]) < 1);
+      return cover.width > 0 && cover.height > 0 && ['x', 'y', 'width', 'height'].every(key => Math.abs(cover[key] - art[key]) < 1);
     }))).toBe(true);
     await toggle.click();
     await expect(toggle).toHaveAttribute('aria-pressed', 'false');
@@ -166,10 +167,12 @@ test('reversing a cascade preserves the visible blend and reduced motion skips t
   expect(result.before.some(o => o > .1 && o < .9)).toBe(true);
   result.after.forEach((o, i) => expect(o).toBeCloseTo(result.before[i], 3));
   await photos.evaluateAll(es => es.forEach(e => e.getAnimations().forEach(a => a.finish())));
-  await expect.poll(() => photos.evaluateAll(es => es.every(e => !e.getAnimations().length && getComputedStyle(e).opacity === '0'))).toBe(true);
+  const settled = opacity => photos.evaluateAll((es, opacity) =>
+    es.length === 10 && es.every(e => !e.getAnimations().length && getComputedStyle(e).opacity === opacity), opacity);
+  await expect.poll(() => settled('0')).toBe(true);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await toggle.click();
-  expect(await photos.evaluateAll(es => es.every(e => !e.getAnimations().length && getComputedStyle(e).opacity === '1'))).toBe(true);
+  expect(await settled('1')).toBe(true);
 });
 
 test('a late cover keeps the illustration until decoded and a failed one leaves it intact', async ({ page }) => {

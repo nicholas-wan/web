@@ -214,8 +214,13 @@ test('decode errors preserve the fallback and allow a later retry', async () => 
   await t.finish('1-800.jpg', true);
   assert.equal(s.viewerImage.src, 'thumbnail');
   assert.equal(s.findFitted('1-800.jpg'), undefined);
-  s.prepareFitted(t.media[1], 'high');
+  const failed = t.requests[0];
+  s.fitUpgrade();
+  const retry = s.findFitted('1-800.jpg');
+  assert.notEqual(retry.image, failed);
   assert.equal(t.requests.filter(i => i.src === '1-800.jpg').length, 1);
+  await t.finish('1-800.jpg');
+  assert.equal(s.viewerImage.src, '1-800.jpg');
 });
 
 test('video neighbour prefetch never downloads video sources', () => {

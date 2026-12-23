@@ -55,14 +55,16 @@ test('the photo and its neighbour follow the finger; early release springs back,
   await touch('touchEnd');
   expect(await alt()).not.toBe(first);
   await settled(page);
-  const second = await alt();
+  await expect(page.locator('.lightbox__caption')).toContainText('Starbucks stop');
   // A second swipe before the first has settled still counts.
   await pull(300, 120);
   await touch('touchEnd');
   await pull(300, 120);
   await touch('touchEnd');
   await settled(page);
-  expect([first, second]).not.toContain(await alt());
+  // Dropping either swipe would leave the third photo showing.
+  const fourth = page.locator('#main .content img[src*="day1/puyu-hotel-room"]');
+  expect(await alt()).toBe(await fourth.getAttribute('alt'));
   for (let i = 0; i < 3; i += 1) { await pull(120, 300); await touch('touchEnd'); }
   await settled(page);
   expect(await alt()).toBe(first);

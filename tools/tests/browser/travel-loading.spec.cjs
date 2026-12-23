@@ -104,7 +104,9 @@ test.describe('mobile reading animation',()=>{
   expect(await states(3)).toEqual(['running']);
   expect(await page.locator('.mobile-journal-list .is-active').evaluateAll(es=>Math.max(...es.flatMap(e=>e.getAnimations({subtree:true}).map(a=>a.playbackRate))))).toBe(3);
   await page.clock.runFor(1000);
-  expect((await anims(3)).every(a=>a.rate===1)).toBe(true);
+  const steady=await anims(3);
+  expect(steady.length).toBeGreaterThan(0);
+  expect(steady.every(a=>a.rate===1)).toBe(true);
   // Repeats rewind to frame 0 in place, not to the opening point, and the class list does not flap.
   await scenes.nth(3).evaluate(el=>{
    window.sceneClassChanges=0;window.rewinds=[];
@@ -217,6 +219,7 @@ test('scene artwork waits for load on phones and fills each visible slot once',a
  await page.setViewportSize({width:1280,height:900});
  await expect(page.locator('.journal-chronology .authored-scene > svg')).toHaveCount(10);
  await expect(page.locator('.mobile-journal-list .authored-scene > svg')).toHaveCount(0);
+ expect(requests).toHaveLength(1);
 });
 test('wider screens fetch the scene artwork once',{tag:'@chromium-only'},async({page})=>{
  // WebKit never matched the old as=fetch preload and fetched twice; the head's fetch is reused (15 Nov 2026).

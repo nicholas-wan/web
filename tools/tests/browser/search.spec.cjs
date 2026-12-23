@@ -52,6 +52,7 @@ for (const width of [390, 1280]) {
     await page.getByRole('button', { name: 'Another mix' }).click();
     await expect(page.locator('#photo-search-status')).toHaveText('Four new photo topics to explore.');
     const second = await explore.locator('[data-tag]').evaluateAll(es => es.map(e => e.dataset.tag));
+    expect(new Set(second).size).toBe(4);
     expect(second.every(tag => !first.includes(tag))).toBe(true);
     await expect(page.getByRole('button', { name: 'Another mix' })).toBeFocused();
     await explore.locator('[data-tag]').first().click();
@@ -69,8 +70,13 @@ for (const width of [390, 1280]) {
     await page.locator('.photo-results__more').click();
     await expect(page.locator('.photo-hit')).toHaveCount(96);
     await expect(page.locator('.photo-hit').nth(48)).toBeFocused();
-    await page.locator('[data-trip]').first().click();
+    const filter = page.locator('[data-trip]').first();
+    const trip = await filter.getAttribute('data-trip');
+    await filter.click();
     await expect(page.locator('[data-trip][aria-pressed="true"]')).toHaveCount(1);
+    const filtered = await page.locator('.photo-hit').evaluateAll(es => es.map(a => a.getAttribute('href').split('#')[0]));
+    expect(filtered.length).toBeGreaterThan(0);
+    expect([...new Set(filtered)]).toEqual([trip]);
     await input.press('Escape');
     await expect(page.locator('#photo-results')).toBeHidden();
     await expect(page.locator('.travel-atlas__layout')).not.toHaveAttribute('inert');
@@ -206,11 +212,18 @@ test('layout and child scrolls cannot cancel a photo landing; visitor input stil
 test('pending input cannot paginate stale hits', async ({ page }) => {
   await page.goto('/travel?q=zoo');
   await expect(page.locator('.photo-results__more')).toBeVisible();
-  await page.locator('#photo-search-input').evaluate(input => {
+  const pending = await page.locator('#photo-search-input').evaluate(input => {
     input.value = 'penguin';
     input.dispatchEvent(new Event('input', { bubbles: true }));
+    const blocked = document.querySelector('#photo-results').inert;
     document.querySelector('.photo-results__more').click();
+    // Inspect before the scheduled search can hide a stale second page.
+    return { blocked, query: new URL(location.href).searchParams.get('q'), count: document.querySelectorAll('.photo-hit').length };
   });
+  expect(pending.blocked).toBe(true);
+  expect(pending.query).toBe('penguin');
+  expect(pending.count).toBeLessThanOrEqual(48);
+  await expect(page.locator('#photo-results')).not.toHaveAttribute('inert');
   await expect(page).toHaveURL(/q=penguin/);
   await expect(page.locator('.photo-hit').first()).toBeVisible();
   expect(await page.locator('.photo-hit').count()).toBeLessThanOrEqual(48);

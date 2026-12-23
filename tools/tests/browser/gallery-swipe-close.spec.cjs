@@ -43,6 +43,10 @@ const openPhone = async (browser, reducedMotion = 'reduce') => {
 
 test('a long drag down closes the viewer onto the same page and scroll', async ({ browser }) => {
   const { context, page, trigger, before, drag, line } = await openPhone(browser, 'no-preference');
+  await page.evaluate(() => {
+    window.returnedFromViewer = false;
+    window.addEventListener('popstate', () => { window.returnedFromViewer = true; }, { once: true });
+  });
   await drag(line(0, 360, 12), 0, async () => {
     // Mid-drag the figure follows the finger and the backdrop thins.
     const figure = page.locator('.lightbox__figure');
@@ -54,6 +58,7 @@ test('a long drag down closes the viewer onto the same page and scroll', async (
   await expect(trigger).toBeFocused();
   // The fade finishes and the drag's inline styles go.
   await expect.poll(() => page.locator('.lightbox__figure').evaluate(element => element.style.transform)).toBe('');
+  await page.waitForFunction(() => window.returnedFromViewer, null, { timeout: 5000 });
   expect(page.url()).toBe(before.url);
   expect(Math.abs(await page.evaluate(() => window.scrollY) - before.scrollY)).toBeLessThan(2);
   // Closing stepped back over the viewer's history entry, and a reopen still works.
@@ -122,5 +127,6 @@ test('a new double tap immediately after a swipe zooms the next image', async ({
     await page.touchscreen.tap(start.x, start.y);
     await page.touchscreen.tap(start.x, start.y);
     await expect(page.locator('.lightbox__zoom-out')).toBeEnabled();
+    await expect(page.locator('img.lightbox__image')).toHaveAttribute('src', /\/owl-photo-stop(?:-\d+)?\.webp$/);
   } finally { await context.close(); }
 });

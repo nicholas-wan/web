@@ -16,8 +16,8 @@ node tools/preview-server.mjs   # preview dist/ at http://localhost:4321 (plain 
 CI then runs these; run them before pushing, after a build, from `tools/tests/browser` (first `npm ci` and `npx playwright install chromium webkit`):
 
 ```powershell
-npm run test:unit   # search, lightbox, squash, globe and quick test selection
-npm test            # Playwright layout checks (PW_PORT=4398 if 4321 is taken: an existing server there is reused)
+npm run test:unit   # every tools/tests/*.test.cjs file
+npm test            # Playwright starts its own server. Set $env:PW_PORT = '4398' if 4321 is busy.
 ```
 
 Browser test conventions (23 Dec 2026, when the full local run went from 332 s to about 130 s):
@@ -41,7 +41,21 @@ Journal facts and caption ownership share the existing cover visits. The Work wa
 
 Several checks could pass when a list was empty, a timeout expired, a prior hover was still active or a download arrived before the interaction. The checks now require the expected items, the history or layout event, the specific map pin and a genuinely pending request. Album checks count each cover request, even duplicates. The squash browser test uses a repeatable opening rally. Its unit suite checks four central drives directly because a simulated match can miss the middle altogether. The globe test retains its frame sequence and reuses its canvas methods and path buffer.
 
-Quick selection follows inline transitions into House and Pre-wedding, both image source trees into `/images/`, and shared map and journal inputs into Photo Detective. Changes confined to `assets/photo-detective/` select the two game tests. Recording now writes once per test and rejects filtered runs, CI splits, focused tests, missing specs and edits made to a spec during the run. CI also rejects `test.only`.
+Quick selection follows inline transitions into House and Pre-wedding, both image source trees into `/images/`, and shared map and journal inputs into Photo Detective. Game-only changes select the two game tests. Recording writes once per test and rejects filters, CI splits, focused tests, missing specs and edits made during a run.
+
+#### Second review, 23 December 2026
+
+Two Personal checks now share the same page visit as the linked galleries. The gallery tests exercise a late zoom decode after moving to the next photo, check that a zoomed swipe moves the image, and verify which fallback actually loaded. Search checks the selected journal and blocks stale pagination during typing. Travel checks the scene handoff on both sides of its deadline. Photo Detective checks the map, daily year choices, clue answer and all five shared IDs.
+
+A journal map change used to select every journal. It now runs the affected journal and Photo Detective, which also reads the map. MapLibre changes follow the published `assets/vendor/` paths. The game and its Travel invitation both use `contours.svg`, so both are included. To inspect these choices from `tools/tests/browser`, run each command separately.
+
+```powershell
+node quick.cjs --files journals/maps/travel_2025_japan.json -- --list
+node quick.cjs --files vendor/maplibre-gl/maplibre-gl.js -- --list
+node quick.cjs --files assets/photo-detective/contours.svg -- --list
+```
+
+Run `tools/site.ps1 quick` with a free port and `PW_SPLIT` unset. A busy port used to let another checkout supply the pages. An inherited split or a focused test could silently narrow a run. Local checks now reject those conditions. Use `npm test` directly with `PW_SPLIT` to reproduce a single CI group. The unit command discovers new test files automatically. During `npm run quick:record`, Playwright's result counts must match the unique recorded titles, including in files where only one test skipped the shared fixture. A skipped or flaky test also prevents replacing the map.
 
 To verify, run the Windows PowerShell `test` command above with a free `PW_PORT`. From `tools/tests/browser`, run `npm run quick:record` with `PW_SPLIT` unset after changing browser tests. Check `node quick.cjs --files assets/photo-detective/rounds.js -- --list` for just the two game tests. Use `assets/js/page-transitions.js` in the same command to check both albums. For the previous intermittent hover failure, run `npx playwright test journal-map.spec.cjs -g "pointing at a route stop" --repeat-each=5`.
 

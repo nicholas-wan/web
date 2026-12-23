@@ -1,4 +1,4 @@
-const { test, expect } = require('./fixtures.cjs');
+const { test, expect, withHeldRequest } = require('./fixtures.cjs');
 
 async function prepare(page, motion = 'reduce') {
   await page.emulateMedia({ reducedMotion: motion });
@@ -18,11 +18,14 @@ async function prepare(page, motion = 'reduce') {
     };
   });
   await page.goto('/travel');
-  await page.getByRole('searchbox').focus();
+  // Neither an absent busy flag nor a blank status proves loading has begun.
+  const [index] = await Promise.all([
+    page.waitForResponse(response => response.url().includes('photo-index.json')),
+    page.getByRole('searchbox').focus()
+  ]);
+  expect(index.ok()).toBe(true);
   await expect(page.locator('#photo-search')).not.toHaveAttribute('aria-busy');
-  // Wait for the lazy index as well as the module before controlling decoding.
   await expect(page.locator('script[src*="photo-search.js"]')).toHaveCount(1);
-  await expect.poll(() => page.evaluate(() => document.querySelector('#photo-search-status').textContent)).not.toBe('Loading photos…');
   // Browse photos follows the journals (21 Nov 2026): bring it to the top of the window, where a reader taps Another mix.
   await page.locator('#photo-explore').evaluate(section => section.scrollIntoView({ block: 'start' }));
   return page.locator('[data-explore-action="shuffle"]');
@@ -50,20 +53,20 @@ test('a cold index failure restores the mix button and retry completes its pendi
 });
 
 test('starting composition cancels a mix queued behind a cold module', async ({ page }) => {
-  let releaseModule;
-  const gate = new Promise(resolve => { releaseModule = resolve; });
-  await page.route('**/photo-search.js*', async route => { await gate; await route.continue(); });
   await page.goto('/travel');
   const button = page.locator('[data-explore-action="shuffle"]');
   const before = await batch(page), storage = await saved(page);
-  await button.click();
-  await expect(button).toContainText('Loading photos…');
-  const input = page.getByRole('searchbox');
-  await input.evaluate(el => el.dispatchEvent(new CompositionEvent('compositionstart')));
-  await expect(button).not.toHaveAttribute('aria-disabled');
-  const loaded = page.waitForResponse(response => response.url().includes('photo-index.json'));
-  releaseModule();
-  await loaded;
+  const [index] = await Promise.all([
+    page.waitForResponse(response => response.url().includes('photo-index.json')),
+    withHeldRequest(page, '**/photo-search.js*', async () => {
+      await button.click();
+      await expect(button).toContainText('Loading photos…');
+      const input = page.getByRole('searchbox');
+      await input.evaluate(el => el.dispatchEvent(new CompositionEvent('compositionstart')));
+      await expect(button).not.toHaveAttribute('aria-disabled');
+    })
+  ]);
+  expect(index.ok()).toBe(true);
   await expect(page.locator('#photo-search')).not.toHaveAttribute('aria-busy');
   expect(await batch(page)).toEqual(before);
   expect(await saved(page)).toBe(storage);

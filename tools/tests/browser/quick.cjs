@@ -36,11 +36,11 @@ const split = argv.indexOf('--');
 const extra = split < 0 ? [] : argv.slice(split + 1);
 const args = split < 0 ? argv : argv.slice(0, split);
 const flag = name => args.includes(name);
-const valuesAfter = name => {
-  const at = args.indexOf(name);
+const valuesAfter = (name, options = args) => {
+  const at = options.indexOf(name);
   if (at < 0) return null;
-  const end = args.findIndex((value, index) => index > at && value.startsWith('--'));
-  return args.slice(at + 1, end < 0 ? undefined : end);
+  const end = options.findIndex((value, index) => index > at && value.startsWith('--'));
+  return options.slice(at + 1, end < 0 ? undefined : end);
 };
 
 const specFiles = () => fs.readdirSync(here).filter(name => name.endsWith('.spec.cjs')).sort();
@@ -62,41 +62,54 @@ function builtFile(pathname) {
   return /^\/images(?:-webp)?\//.test(file) ? path.posix.dirname(file) + '/' : file;
 }
 
-function checkRecording(args, extra, split) {
-  if (split || extra.length || args.length !== 1) {
-    throw new Error('Recording needs the full Chromium suite. Unset PW_SPLIT and use --record without filters.');
+function checkOptions(args, extra, split) {
+  if (split) throw new Error('Unset PW_SPLIT for quick runs. Use npm test directly to reproduce one CI group.');
+  if (args.includes('--record') && (extra.length || args.length !== 1)) {
+    throw new Error('Recording needs the full Chromium suite. Use --record without filters.');
   }
+  if (args.includes('--files') && !valuesAfter('--files', args).length) throw new Error('--files needs at least one changed file.');
 }
 
 const hashes = () => Object.fromEntries(specFiles().map(name => [name, specHash(name)]));
 function record() {
-  checkRecording(args, extra, process.env.PW_SPLIT);
   const specs = hashes();
   const log = path.join(os.tmpdir(), `pw-record-${process.pid}.jsonl`);
+  const report = log + '.json';
   fs.rmSync(log, { force: true });
   try {
-    const status = playwright(['--project=chromium', '--forbid-only'], { PW_RECORD: log });
+    const status = playwright(['--project=chromium', '--reporter=list,json'], { PW_RECORD: log, PLAYWRIGHT_JSON_OUTPUT_FILE: report });
     if (status !== 0) {
       console.error('\nThe recording run failed, so test-resources.json was left as it was.');
       return status;
     }
     if (JSON.stringify(hashes()) !== JSON.stringify(specs)) throw new Error('Specs changed during recording. Rerun quick:record.');
-    return saveRecording(log, specs);
+    return saveRecording(log, specs, JSON.parse(fs.readFileSync(report, 'utf8')).stats);
   } finally {
     fs.rmSync(log, { force: true });
+    fs.rmSync(report, { force: true });
   }
 }
 
-function saveRecording(log, specs) {
+// A spec can mix fixture tests with a plain Playwright test, or skip just
+// one title. Checking only the file names would silently lose that test.
+function checkCoverage(specs, tests, stats) {
+  const keys = Object.keys(tests);
+  const recorded = new Set(keys.map(key => key.split(' › ')[0]));
+  const missing = Object.keys(specs).filter(file => !recorded.has(file));
+  if (missing.length) throw new Error('No recorded loads for ' + missing.join(', ') + '. Check that each spec uses fixtures.cjs.');
+  if (stats.skipped || stats.flaky || stats.unexpected || stats.expected !== keys.length) {
+    throw new Error(`Incomplete recording: ${keys.length} unique tests, ${stats.expected} expected, ${stats.skipped} skipped, ${stats.flaky} flaky. Check fixtures.cjs and skipped tests.`);
+  }
+}
+
+function saveRecording(log, specs, stats) {
   const tests = {};
   for (const line of fs.readFileSync(log, 'utf8').split('\n').filter(Boolean)) {
     const [file, titles, paths] = JSON.parse(line);
     const files = tests[`${file} › ${titles.join(' › ')}`] ||= new Set();
     for (const pathname of paths) files.add(builtFile(pathname));
   }
-  const recorded = new Set(Object.keys(tests).map(key => key.split(' › ')[0]));
-  const missing = Object.keys(specs).filter(file => !recorded.has(file));
-  if (missing.length) throw new Error('No recorded loads for ' + missing.join(', ') + '. Check that each spec uses fixtures.cjs.');
+  checkCoverage(specs, tests, stats);
   const resources = [...new Set(Object.values(tests).flatMap(set => [...set]))].sort();
   const index = new Map(resources.map((name, at) => [name, at]));
   const out = { specs, resources, tests: {} };
@@ -191,6 +204,10 @@ function ruleFor(file, base, explicit) {
   if (/^(docs|\.claude|\.github)\//.test(file) || /\.(md|txt)$/i.test(file) || /^\.[a-z]+$/.test(file) || file === 'CNAME') return { none: 'not part of the built pages' };
   if (file.startsWith('tools/')) return { all: 'build, check or test tooling' };
   if (file === 'journals/_template.html') return { none: 'the template is not built' };
+  if (/^journals\/maps\/travel_[^/]+\.json$/.test(file)) {
+    const page = '/' + name.replace(/\.json$/, '.html');
+    return { match: built => built === page || built === '/assets/data/maps/' + name || gamePage(built), why: 'this journal map and the photo deck', unused: 'all' };
+  }
   if (/^journals\/travel_[^/]+\.html$/.test(file)) return { match: built => built === '/' + name || built === '/travel.html' || gamePage(built), why: 'this journal, Travel and the photo deck', unused: 'all' };
   if (file.startsWith('journals/')) return { match: built => built === '/' + file || built === '/travel.html' || journalPage(built) || gamePage(built), why: 'Travel, every journal and the photo deck', unused: 'all' };
   if (file.startsWith('partials/')) return PARTIALS[name] ? { match: PARTIALS[name], why: 'the pages built from this partial', unused: 'all' } : { all: 'a partial on every page' };
@@ -201,7 +218,9 @@ function ruleFor(file, base, explicit) {
     return { match: withNamingPages(targets), why: targets.map(target => path.posix.basename(target)).join(', '), unused: 'all' };
   }
   if (INLINED[file]) return { match: INLINED[file], why: 'the pages it is written into', unused: 'all' };
+  if (file === 'assets/photo-detective/contours.svg') return { match: built => built === '/travel.html' || built === '/play/contours.svg' || gamePage(built), why: 'the game and its invitation on Travel', unused: 'all' };
   if (file.startsWith('assets/photo-detective/')) return { match: gamePage, why: 'Photo Detective', unused: 'all' };
+  if (file.startsWith('vendor/maplibre-gl/')) return { match: withNamingPages(['/assets/' + file]), why: 'journals using MapLibre', unused: 'all' };
   if (file === 'assets/js/travel-map.js') return { match: withNamingPages(['/' + file, '/play/index.html']), why: 'the atlas and the game projection', unused: 'all' };
   if (/^images(-webp)?\//.test(file)) {
     // Both source trees publish under /images/.
@@ -257,6 +276,7 @@ function choose() {
 }
 
 function main() {
+  checkOptions(args, extra, process.env.PW_SPLIT);
   if (flag('--record')) return record();
   const choice = choose();
   console.log(choice.lines.join('\n'));
@@ -283,4 +303,4 @@ function main() {
 }
 
 if (require.main === module) process.exitCode = main();
-module.exports = { builtFile, checkRecording, ruleFor };
+module.exports = { builtFile, checkOptions, checkCoverage, ruleFor };

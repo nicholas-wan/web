@@ -90,6 +90,7 @@ const checkTimeline = async (page, width, selectTrips) => {
   });
   expect(fitting.overflow).toBeLessThanOrEqual(1);
   await expect(timeline.locator('.chronology-controls')).toBeHidden();
+  expect(fitting.labels).toHaveLength(10);
   expect(fitting.labels.every(Boolean)).toBe(true);
   const scenes = await trips.evaluateAll(es => es.map(trip => {
     const art = trip.querySelector('.authored-scene').getBoundingClientRect();
@@ -164,7 +165,10 @@ test('the laptop archive fits all ten journals and their short captions after a 
   await expect(page.locator('#travel-archive-title')).toBeInViewport();
   const notes = page.locator('.journal-chronology .chronology-note');
   await expect(notes).toHaveCount(10);
-  await expect(notes.last()).toBeInViewport({ ratio: 1 });
+  await expect.poll(() => notes.evaluateAll(els => els.filter(el => {
+    const b = el.getBoundingClientRect();
+    return b.height > 0 && b.top >= 0 && b.bottom <= innerHeight && b.left >= 0 && b.right <= innerWidth;
+  }).length)).toBe(10);
   expect(await notes.evaluateAll(els => els.every(el =>
     el.offsetHeight <= Math.ceil(parseFloat(getComputedStyle(el).lineHeight))))).toBe(true);
 });
@@ -189,8 +193,8 @@ test('timeline dates stay unadorned and open their matching journal', async ({ p
   await expect(page).toHaveURL(new RegExp('/' + href + '$'));
 });
 
-test('a phone tap on a cover scene or its name opens the journal', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+test('a phone tap on a cover scene or its name opens the journal', async ({ browser }) => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
   await page.goto('/travel');
   const row = page.locator('.mobile-journal-row').first();
   await row.scrollIntoViewIfNeeded();
@@ -198,13 +202,14 @@ test('a phone tap on a cover scene or its name opens the journal', async ({ page
   const href = await trip.getAttribute('href');
   // The name is under the card's stretched Read journal link, so tap where a finger would.
   const name = await row.locator('.mobile-journal-card h2').boundingBox();
-  await page.mouse.click(name.x + 12, name.y + name.height / 2);
+  await page.touchscreen.tap(name.x + 12, name.y + name.height / 2);
   await expect(page).toHaveURL(new RegExp('/' + href + '$'));
   await page.goBack();
   await expect(page).toHaveURL(/\/travel(?:#.*)?$/);
   await row.scrollIntoViewIfNeeded();
-  await row.locator('.authored-scene').click();
+  await row.locator('.authored-scene').tap();
   await expect(page).toHaveURL(new RegExp('/' + href + '$'));
+  await page.close();
 });
 
 test.describe('destination scene interactions', () => {
@@ -248,6 +253,8 @@ test.describe('destination scene interactions', () => {
     await expect(page.locator('.journal-chronology .in-gallery-view')).toHaveCount(10);
     await page.clock.runFor(500);
     const durations = await scenes.evaluateAll(es => es.map(e => Number(e.dataset.duration)));
+    const links = () => page.locator('.journal-chronology .chronology-trip').evaluateAll(es => es.map(e => e.href));
+    const original = await links();
     const clockwise = [0, 1, 2, 3, 4, 9, 8, 7, 6, 5];
     // Jump from timer to timer (22 Dec 2026). The tour runs on setTimeout alone
     // (travel-chronology.js), and runFor fired every faked animation frame across
@@ -260,7 +267,13 @@ test.describe('destination scene interactions', () => {
     for (const index of clockwise) {
       await expect(scenes.nth(index)).toHaveClass(/is-active/);
       await expect(active).toHaveCount(1);
-      await page.clock.fastForward(durations[index] + 159);
+      // The active style ends at +80 ms, 80 ms before the guide hands off.
+      // A scene ending immediately used to pass the check at +160 ms.
+      await page.clock.fastForward(durations[index] + 79);
+      await expect(scenes.nth(index)).toHaveClass(/is-active/);
+      await page.clock.fastForward(1);
+      await expect(active).toHaveCount(0);
+      await page.clock.fastForward(79);
       await page.clock.fastForward(1);
       await expect(active).toHaveCount(0);
       if (index !== clockwise.at(-1)) {
@@ -274,6 +287,7 @@ test.describe('destination scene interactions', () => {
     await page.clock.fastForward(1);
     await expect(scenes.first()).toHaveClass(/is-active/);
     await expect(active).toHaveCount(1);
+    expect(await links()).toEqual(original);
   });
 
   test('the next visible row takes over after scrolling away from the playing trip', async ({ page }) => {
@@ -496,8 +510,8 @@ test.describe('destination scene interactions', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/travel');
     const row = page.locator('.mobile-journal-row').filter({ has: page.locator('a[href="travel_2023_perth"]') });
-    await row.scrollIntoViewIfNeeded();
-    // Both halves of a phone row open the journal with one tap.
+    await row.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await expect(row.locator('.authored-scene')).toHaveClass(/is-focus/);
     await expect(page.locator('.mobile-journal-row .authored-scene.is-focus')).toHaveCount(1, { timeout: 8000 });
     await expect(page.locator('.mobile-journal-row .scene-loupe')).toBeHidden();
     await expect(page.locator('.mobile-journal-row .chronology-note:visible')).toHaveCount(0);

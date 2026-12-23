@@ -39,9 +39,11 @@ test('exploration samples four populated facets with matching, distinct photos a
   assert.equal(new Set(api.getExplore().map(t => t.photo.id)).size, 4);
   assert.ok(api.getExplore().every(t => t.photo.tags.includes(t.tag)));
   api.exploreMore();
+  assert.equal(api.getExplore().length, 4);
   assert.ok(api.getExplore().every(t => !first.includes(t.tag)));
   const reloaded = setup(api.saved);
   reloaded.exploreMore();
+  assert.equal(reloaded.getExplore().length, 4);
   assert.ok(reloaded.getExplore().every(t => !api.getExplore().some(p => p.tag === t.tag)));
 });
 
@@ -58,7 +60,9 @@ test('sampling replacement topics does not commit a pending or failed batch', ()
 
 test('every exploration candidate has at least one full-match photo', () => {
   const api = setup();
-  for (const tag of api.getTags().filter(t => t.count)) {
+  const populated = api.getTags().filter(t => t.count);
+  assert.ok(populated.length > 0);
+  for (const tag of populated) {
     assert.ok(api.search(api.tokens(tag.tag))[0].length, tag.tag);
   }
 });
@@ -181,10 +185,12 @@ test('Chinese, Japanese and Korean place names return only that place', () => {
   }
 });
 
-test('corrupt saved searches cannot stop initialization', () => {
-  for (const value of ['{}', '42', '"panda"', 'null', '[null,2,"panda"]', '{']) {
-    const api = setup({ 'photo-search-recent': value });
-    assert.ok(api.recent().every(q => typeof q === 'string'));
+test('corrupt saved searches are ignored and valid entries survive', () => {
+  // recent() reads storage on each call. Reuse the prepared index.
+  const api = setup();
+  for (const value of ['{}', '42', '"panda"', 'null', '{', '[null,2,"  ","panda"]']) {
+    api.saved['photo-search-recent'] = value;
+    assert.deepEqual(Array.from(api.recent()), value.startsWith('[') ? ['panda'] : [], value);
     assert.doesNotThrow(() => api.run());
   }
 });

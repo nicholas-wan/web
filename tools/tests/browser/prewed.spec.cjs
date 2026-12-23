@@ -23,9 +23,9 @@ for (const [width, height] of [[390, 844], [1440, 900]]) {
     // The laptop turns every page with motion. The phone reads with less motion until the replay, which is
     // the part that needs the animation: the same walk without the waits (23 Dec 2026).
     await page.emulateMedia({ reducedMotion: width === 390 ? 'reduce' : 'no-preference' });
-    await page.goto('/prewed');
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
+    await page.goto('/prewed');
     // A coasting trackpad should not advance again behind the cover.
     await page.evaluate(() => {
       for (let i = 0; i < 8; i++)
@@ -299,7 +299,9 @@ test('landscape has room for the album, all six menu links and the rail', async 
   expect(strip.width).toBeGreaterThan(400);
   expect(strip.y + strip.height).toBeLessThanOrEqual(320);
   await page.locator('.menu-toggle').click();
-  await expect(page.locator('#sections a').last()).toBeInViewport({ ratio: 1 });
+  const links = page.locator('#sections a');
+  await expect(links).toHaveCount(6);
+  for (const link of await links.all()) await expect(link).toBeInViewport({ ratio: 1 });
   await page.keyboard.press('ArrowRight');
   await page.mouse.click(280, 230);
   await expect(page.locator('#sections')).toBeHidden();
@@ -388,13 +390,21 @@ test('a tap queued before the close view loads leans in once it has', async ({ p
 });
 
 test('failed cover and spread AVIFs retry their own fallback', async ({ page }) => {
-  await page.route(/prewed\/(0053|0012)-\d+\.avif/, route => route.abort());
+  const blocked = new Set();
+  await page.route(/prewed\/(0053|0012)-\d+\.avif$/, route => {
+    blocked.add(route.request().url().split('/').pop().split('-')[0]);
+    return route.abort();
+  });
+  const checkFallback = async (selector, stem) => {
+    const image = page.locator(selector + ' img');
+    await expect.poll(() => image.evaluate(img => img.complete && img.naturalWidth > 0 && img.currentSrc))
+      .toMatch(new RegExp('/' + stem + '-min(?:-\\d+)?\\.(?:webp|jpg)$'));
+    expect(blocked.has(stem), 'AVIF failure for ' + stem).toBe(true);
+  };
   await page.goto('/prewed');
-  const loaded = photo => page.locator(photo + ' img').evaluate(img =>
-    img.naturalWidth > 0 && /-min.*\.(webp|jpg)$/.test(img.currentSrc));
-  await expect.poll(() => loaded('.cover-photo')).toBe(true);
+  await checkFallback('.cover-photo', '0053');
   await page.locator('#begin').click();
-  await expect.poll(() => loaded('.ph[data-stem="0012"]')).toBe(true);
+  await checkFallback('.ph[data-stem="0012"]', '0012');
 });
 
 /* Leaning in to the book (22 Dec 2026, owner: "defeats purpose of the binder", then "Build it"): no viewer opens. */

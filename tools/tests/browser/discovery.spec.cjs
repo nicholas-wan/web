@@ -8,23 +8,20 @@ const { test, expect, withHeldRequest } = require('./fixtures.cjs');
 const chromiumOnly = { tag: '@chromium-only' };
 
 test('submitting before the search module arrives keeps the query without navigating', async ({ page }) => {
-  let release, requests = 0;
-  const gate = new Promise(resolve => { release = resolve; });
-  await page.route('**/photo-search.js*', async route => {
-    requests++;
-    await gate;
-    await route.continue();
+  let documents = 0, requests = 0;
+  page.on('request', request => {
+    if (request.isNavigationRequest()) documents++;
+    if (request.url().includes('/photo-search.js')) requests++;
   });
-  let documents = 0;
-  page.on('request', request => { if (request.isNavigationRequest()) documents++; });
   await page.goto('/travel');
   const input = page.getByRole('searchbox');
-  await input.fill('panda');
-  await input.press('Enter');
-  await expect(page.locator('#photo-search-status')).toHaveText('Loading photos…');
-  await expect(input).toHaveValue('panda');
-  expect(documents).toBe(1);
-  release();
+  await withHeldRequest(page, '**/photo-search.js*', async () => {
+    await input.fill('panda');
+    await input.press('Enter');
+    await expect(page.locator('#photo-search-status')).toHaveText('Loading photos…');
+    await expect(input).toHaveValue('panda');
+    expect(documents).toBe(1);
+  });
   await expect(page.locator('.photo-hit').first()).toBeVisible();
   await expect(page).toHaveURL(/q=panda/);
   expect(documents).toBe(1);
@@ -172,16 +169,17 @@ test('atlas waits for approach and replays a cold phone activation', async ({ pa
 
 test('a cold atlas keyboard activation and failed download remain recoverable', { tag: '@chromium-only' }, async ({ page }) => {
   let requests = 0;
-  await page.route('**/travel-map.js*', async route => {
-    if (++requests === 1) return route.abort();
-    await new Promise(resolve => setTimeout(resolve, 300));
-    await route.continue();
-  });
+  page.on('request', r => { if (r.url().includes('/travel-map.js')) requests++; });
+  await page.route('**/travel-map.js*', route => route.abort(), { times: 1 });
   await page.goto('/travel');
   const pin = page.locator('.travel-map__marker--japan [role="button"]');
   await pin.focus();
   await expect(page.locator('.travel-map__status')).toContainText('Map unavailable');
-  await pin.press('Enter');
+  await withHeldRequest(page, '**/travel-map.js*', async () => {
+    await pin.press('Enter');
+    await expect(page.locator('.travel-atlas__layout')).toHaveAttribute('aria-busy', 'true');
+    await expect(page.locator('[data-map-detail-card]')).toBeHidden();
+  });
   await expect(page.locator('[data-map-detail-card]')).toBeVisible();
   await expect(page.locator('#travel-map-trip')).toHaveValue('japan');
   expect(requests).toBe(2);
@@ -189,14 +187,13 @@ test('a cold atlas keyboard activation and failed download remain recoverable', 
 
 test('starting a search cancels a map activation that is still downloading', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 600 });
-  let release;
-  const gate = new Promise(resolve => { release = resolve; });
-  await page.route('**/travel-map.js*', async route => { await gate; await route.continue(); });
   await page.goto('/travel');
-  await page.getByRole('button', { name: 'Open the interactive travel atlas', exact: true }).click();
-  await page.getByRole('searchbox').fill('panda');
-  await expect(page.locator('.photo-hit').first()).toBeVisible();
-  release();
+  await withHeldRequest(page, '**/travel-map.js*', async () => {
+    await page.getByRole('button', { name: 'Open the interactive travel atlas', exact: true }).click();
+    await expect(page.locator('.travel-atlas__layout')).toHaveAttribute('aria-busy', 'true');
+    await page.getByRole('searchbox').fill('panda');
+    await expect(page.locator('.photo-hit').first()).toBeVisible();
+  });
   await expect(page.locator('.travel-atlas__layout')).not.toHaveAttribute('aria-busy');
   await expect(page.locator('body')).not.toHaveClass(/is-map-fullscreen/);
   await expect(page.getByRole('searchbox')).toBeFocused();
