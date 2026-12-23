@@ -477,14 +477,94 @@ test('a first tap opens a picture, a second carries it on and the caption follow
   await expect(line).toHaveText(city);
   await open(page, 1).tap();
   await expect(page).toHaveURL(/\/travel$/);
-  // The pictures for a mouse are never fetched on a phone.
+  // The globe and the court stay plain on a phone.
   expect(asked).toEqual([]);
   await context.close();
 });
 
-test('each further tap plays the next part of the hunt, the house and the rally', { tag: '@chromium-only' }, async ({ browser }) => {
+test('a finger leads the cats and the wall, and the caption is the way to the page', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'no-preference' });
+  const page = await context.newPage(), asked = [], errors = [];
+  page.on('request', r => { const m = r.url().match(/hero-(work|travel|personal|projects)\.js/); if (m) asked.push(m[1]); });
+  page.on('pageerror', e => errors.push(e.message));
+  await home(page);
+  expect(asked).toEqual([]);
+  const layer = page.locator('.hero-field + canvas');
+  // How amber the picture's own canvas is within a few pixels of a spot, in page pixels from its middle.
+  const amber = (i, dx, dy) => page.evaluate(([i, dx, dy]) => {
+    const canvas = document.querySelector('.hero-field + canvas'), link = document.querySelectorAll('.hero-find')[i];
+    if (!canvas) return 0;
+    const scale = canvas.width / canvas.clientWidth, x = link.offsetLeft + dx - canvas.offsetLeft - 3, y = link.offsetTop + dy - canvas.offsetTop - 3;
+    const px = canvas.getContext('2d').getImageData(x * scale, y * scale, 6 * scale, 6 * scale).data;
+    let most = 0;
+    for (let k = 0; k < px.length; k += 4) most = Math.max(most, (px[k] - px[k + 2]) * px[k + 3] / 255);
+    return most;
+  }, [i, dx, dy]);
+  const tap = async (i, dx, dy) => { const [x, y] = await point(page, i); await page.touchscreen.tap(x + dx, y + dy); };
+
+  // The light goes where the finger taps, among the cats.
+  await tap(2, 0, 0);
+  await expect(layer).toHaveCount(1);
+  await expect(open(page, 2)).toHaveCSS('opacity', '1');
+  expect(asked).toEqual(['personal']);
+  for (const [x, y] of [[-55, -40], [60, -45]]) {
+    expect(await amber(2, x, y)).toBeLessThan(110);
+    await tap(2, x, y);
+    await expect.poll(() => amber(2, x, y)).toBeGreaterThan(150);
+  }
+  await expect(page).toHaveURL(/\/index$/);
+
+  // Straight on to the wall. The light goes to the leads, and the hunt ends in a verdict without another tap.
+  await tap(0, 0, 0);
+  await expect(open(page, 0)).toHaveCSS('opacity', '1');
+  await expect(layer).toHaveCount(1);
+  expect(asked).toEqual(['personal', 'work']);
+  const words = () => page.evaluate(() => window.said);
+  await page.evaluate(() => {
+    const { fillText } = CanvasRenderingContext2D.prototype;
+    window.said = [];
+    CanvasRenderingContext2D.prototype.fillText = function (text, ...rest) { if (!window.said.includes(text)) window.said.push(text); return fillText.call(this, text, ...rest); };
+  });
+  await expect.poll(words, { timeout: 10000 }).toContainEqual(expect.stringMatching(/^\d leads?$/));
+  for (let n = 0; n < 6 && !(await words()).includes('1 anomaly'); n++) { await tap(0, 30 - 12 * n, 10); await page.waitForTimeout(900); }
+  await expect.poll(words, { timeout: 12000 }).toContain('possible threat');
+  // The next tap after the verdict starts another hunt.
+  await page.waitForTimeout(900);
+  await tap(0, 0, 0);
+  await expect.poll(words, { timeout: 6000 }).toContain('escalated to analyst');
+  await expect(page).toHaveURL(/\/index$/);
+  expect(errors).toEqual([]);
+  await open(page, 0).tap();
+  await expect(page).toHaveURL(/\/work#agentic-ai$/);
+  await context.close();
+});
+
+test('a tap away cancels a scene still on its way, and a slow one leaves the house until next time', { tag: '@chromium-only' }, async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'no-preference' });
+  const page = await context.newPage(), layer = page.locator('.hero-field + canvas');
+  const delayed = await delayCats(page);
+  await home(page);
+  await page.touchscreen.tap(...await point(page, 2));
+  await page.touchscreen.tap(195, 330);
+  await page.waitForTimeout(1300);
+  await expect(open(page, 2)).not.toHaveClass(/is-on/);
+  await page.touchscreen.tap(...await point(page, 2));
+  await expect(open(page, 2)).toHaveCSS('opacity', '1');
+  await expect(layer).toHaveCount(0);
+  await page.touchscreen.tap(195, 330);
+  await expect(open(page, 2)).not.toHaveClass(/is-on/);
+  await page.waitForTimeout(1000);
+  delayed.release();
+  await page.touchscreen.tap(...await point(page, 2));
+  await expect(layer).toHaveCount(1);
+  expect(delayed.requests()).toBe(1);
+  await context.close();
+});
+
+test('without their scenes, each further tap plays the next part of the hunt, the house and the rally', { tag: '@chromium-only' }, async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'no-preference' });
   const page = await context.newPage();
+  await page.route(/hero-(work|personal)\.js/, route => route.abort());
   await home(page);
   // The strongest amber and mint within a few pixels of a spot, measured in radii from the middle of the picture.
   const near = (i, dx, dy) => page.evaluate(([i, dx, dy]) => {
