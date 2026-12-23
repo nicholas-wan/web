@@ -6,12 +6,12 @@ const port = process.env.PW_PORT || '4321';
 // grouped the slow travel sweeps together. Files outside a and b always run
 // in c, including new specs. Group a also uploads the Pages artifact.
 // 23 Dec 2026: c took 188 / 192 / 197 seconds across three hosted runs,
-// against medians of 111 for a and 139 for b. Move journal covers and
-// page openings to a, and navigation shortcuts to b. Keep room in c
-// for new specs and check the three lists against the unsplit run.
+// against medians of 111 for a and 139 for b. With the new homepage
+// cases, b took 196 and 208 seconds versus 128 and 132 for a. Put the
+// shortcut file with a, keeping room for new specs in c.
 const SPLITS = {
-  a: ['site-smoke', 'travel', 'travel-navigation', 'travel-review', 'work-hunt', 'journal-covers', 'page-openings'],
-  b: ['projects', 'hero-finds', 'travel-loading', 'internship-peek', 'navigation-shortcuts']
+  a: ['site-smoke', 'travel', 'travel-navigation', 'travel-review', 'work-hunt', 'journal-covers', 'page-openings', 'navigation-shortcuts'],
+  b: ['projects', 'hero-finds', 'travel-loading', 'internship-peek']
 };
 const files = names => `[\\\\/](?:${names.map(n => n.replace(/[-.]/g, '\\$&')).join('|')})\\.spec\\.cjs$`;
 const split = process.env.PW_SPLIT;

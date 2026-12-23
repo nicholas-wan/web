@@ -6,13 +6,16 @@ test('navigation under a stationary mouse leaves shortcuts closed until the mous
   const personal = new URL('/personal', baseURL).href;
   // Frame navigation preserves the cursor over the same tab in the new document.
   await page.setContent(`<iframe style="position:fixed;inset:0;border:0;width:100%;height:100%" src="${personal}"></iframe>`);
-  const frame = page.frameLocator('iframe');
+  const frame = page.frame({url:personal});
   const work = frame.locator('#nav a[href="work"]');
-  await work.click();
+  // A child frame can still be on Personal when click() resolves. Wait for
+  // Work's document before starting any of its element assertions.
+  await Promise.all([
+    frame.waitForURL(new URL('/work',baseURL).href, {waitUntil:'domcontentloaded',timeout:20000}),
+    work.click()
+  ]);
   await expect(frame.locator('#portfolio-title')).toBeVisible();
-  // The title is parsed before main.js attaches the pointer listeners.
-  // Start the stationary interval only once the new tab is interactive.
-  await expect(frame.locator('#nav a[href="work"] + .nav-expand')).toBeAttached({timeout:12000});
+  await expect(frame.locator('#nav a[href="work"] + .nav-expand')).toBeAttached();
   await expect(frame.locator('#nav a[href="work"]:hover')).toHaveCount(1);
   await page.waitForTimeout(450);
   const popup = frame.locator('.nav-shortcuts:popover-open');

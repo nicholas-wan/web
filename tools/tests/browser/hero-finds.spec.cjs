@@ -44,8 +44,9 @@ const revealed = (page, i) => expect(open(page, i)).toHaveClass(/is-on/, { timeo
 
 test('Work and Personal load on first hover and Work reopens without a second download', { tag: '@chromium-only' }, async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
-  // A smaller window draws its frames sooner, and a picture opens frame by frame. Nothing here is about size.
-  await page.setViewportSize({ width: 1024, height: 768 });
+  // Work keeps the small dial without a download when its radius is below
+  // 96px. Leave enough room beside the title for the full picture.
+  await page.setViewportSize({ width: 1280, height: 768 });
   const asked = [], errors = [];
   page.on('request', r => {
     const match = r.url().match(/hero-(work|travel|personal|projects)\.js/);
@@ -55,17 +56,23 @@ test('Work and Personal load on first hover and Work reopens without a second do
   await home(page);
   expect(asked).toEqual([]);
   const leave = async () => {
-    await page.mouse.move(512, 60, { steps: 4 });
+    await page.mouse.move(640, 60, { steps: 4 });
     await expect(page.locator('.hero-find__caption.is-on')).toHaveCount(0);
   };
   for (const [i, id] of [[0, 'work'], [2, 'personal']]) {
     const find = page.locator('.hero-find').nth(i);
     // Hover the current hit area once its position is stable. A centre
     // sampled before the hero finishes laying out can miss the link.
-    await Promise.all([
-      page.waitForEvent('requestfinished', { predicate: r => r.url().includes('/hero-' + id + '.js'), timeout: 12000 }),
+    expect(asked).toEqual(i === 0 ? [] : ['work']);
+    const [request] = await Promise.all([
+      page.waitForRequest('**/hero-' + id + '.js*', { timeout: 12000 }),
       find.hover()
     ]);
+    // The first hover must initiate the request. Its body can legitimately
+    // arrive after the fallback picture has already opened.
+    const response = await request.response();
+    expect(response?.ok()).toBe(true);
+    expect(await response.finished()).toBeNull();
     expect(asked).toEqual(i === 0 ? ['work'] : ['work', 'personal']);
     await revealed(page, i);
     // The picture for a mouse has a squarer place to press. On a busy computer its file can come too late
