@@ -16,7 +16,7 @@ node tools/preview-server.mjs   # preview dist/ at http://localhost:4321 (plain 
 CI then runs these; run them before pushing, after a build, from `tools/tests/browser` (first `npm ci` and `npx playwright install chromium webkit`):
 
 ```powershell
-npm run test:unit   # search and lightbox logic
+npm run test:unit   # search, lightbox, squash, globe and quick test selection
 npm test            # Playwright layout checks (PW_PORT=4398 if 4321 is taken: an existing server there is reused)
 ```
 
@@ -32,6 +32,18 @@ Browser test conventions (23 Dec 2026, when the full local run went from 332 s t
 - The Travel atlas sets `data-map-idle` on its canvas when no layout, flight or timer is pending (`travel-map.js`); `travel.spec.cjs` waits on it. Nothing on the page reads it.
 
 CI runs browser tests on three Windows runners with `PW_SPLIT=a|b|c`. The groups in `tools/tests/browser/playwright.config.cjs` balance elapsed time across the runners. Group `a` also uploads the site. Group `c` picks up every file outside `a` and `b`, including new specs. Leave `PW_SPLIT` unset locally to run the full suite. When rebalancing, compare several recent runs and verify that `playwright test --list` for the three groups covers the full list exactly once.
+
+### Test audit, 23 December 2026
+
+The browser suite went from 469 to 453 runs across Chromium and WebKit. In consecutive six-worker runs on one local build, the revised suite took 156 seconds and the original took 187 seconds. An earlier original run took 285 seconds, so the machine's load matters.
+
+Journal facts and caption ownership share the existing cover visits. The Work walkthrough samples 18 moments at each of the same seven widths on three pages. Home typography, Projects downloads and two successive missed squash returns share their setup too. Tests of first loads, failures and retries still start independently.
+
+Several checks could pass when a list was empty, a timeout expired, a prior hover was still active or a download arrived before the interaction. The checks now require the expected items, the history or layout event, the specific map pin and a genuinely pending request. Album checks count each cover request, even duplicates. The squash browser test uses a repeatable opening rally. Its unit suite checks four central drives directly because a simulated match can miss the middle altogether. The globe test retains its frame sequence and reuses its canvas methods and path buffer.
+
+Quick selection follows inline transitions into House and Pre-wedding, both image source trees into `/images/`, and shared map and journal inputs into Photo Detective. Changes confined to `assets/photo-detective/` select the two game tests. Recording now writes once per test and rejects filtered runs, CI splits, focused tests, missing specs and edits made to a spec during the run. CI also rejects `test.only`.
+
+To verify, run the Windows PowerShell `test` command above with a free `PW_PORT`. From `tools/tests/browser`, run `npm run quick:record` with `PW_SPLIT` unset after changing browser tests. Check `node quick.cjs --files assets/photo-detective/rounds.js -- --list` for just the two game tests. Use `assets/js/page-transitions.js` in the same command to check both albums. For the previous intermittent hover failure, run `npx playwright test journal-map.spec.cjs -g "pointing at a route stop" --repeat-each=5`.
 
 ## Layout
 

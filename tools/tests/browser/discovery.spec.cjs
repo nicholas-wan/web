@@ -1,4 +1,4 @@
-const { test, expect } = require('./fixtures.cjs');
+const { test, expect, withHeldRequest } = require('./fixtures.cjs');
 
 // This file also runs in WebKit (the webkit-smoke project), which leaves out the tests tagged
 // @chromium-only (23 Dec 2026). The tag marks a test that never reaches the engine's own
@@ -156,15 +156,14 @@ test('phone postcards stay lazy, read no layout while parsing, and load once nea
 test('atlas waits for approach and replays a cold phone activation', async ({ page }) => {
   // Four postcards bring the atlas higher; keep it outside its preload range.
   await page.setViewportSize({ width: 390, height: 600 });
-  await page.route('**/travel-map.js*', async route => {
-    await new Promise(resolve => setTimeout(resolve, 500));
-    await route.continue();
-  });
   await page.goto('/travel');
   const atlasTop = await page.locator('.travel-atlas__layout').evaluate(el => el.getBoundingClientRect().top);
   expect(atlasTop).toBeGreaterThan(600 + 120);
   expect(await page.locator('script[src*="travel-map.js"]').count()).toBe(0);
-  await page.getByRole('button', { name: 'Open the interactive travel atlas', exact: true }).click();
+  await withHeldRequest(page, '**/travel-map.js*', async () => {
+    await page.getByRole('button', { name: 'Open the interactive travel atlas', exact: true }).click();
+    await expect(page.locator('body')).not.toHaveClass(/is-map-fullscreen/);
+  });
   await expect(page.locator('body')).toHaveClass(/is-map-fullscreen/);
   await page.getByRole('button', { name: 'Close map', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Open the interactive travel atlas', exact: true })).toBeFocused();

@@ -65,17 +65,27 @@ test('from 1280px the map sits beside the days, names the whole trip, then follo
 test('pointing at a route stop lights its pin and its leg; a pin with a card opens the place card', async ({ page }) => {
   await open(page);
   await ready(page);
+  // The ready flag is set before MapLibre unveils its canvas on first idle.
+  // Wait for a visible map before moving the camera or pointing at its pins.
+  await expect(page.locator('.journal-map__canvas')).toBeVisible();
   await toDay(page, 2);
   await expect(page.locator('.journal-map__card')).toHaveText(/^Day 2 /);
-  const stop = page.locator('#trip-section-2 ~ .travel-journal__route .travel-route__stop').nth(1);
-  await stop.hover();
-  await expect(page.locator('.journal-map .map-pin.is-hot')).toHaveCount(1);
+  const stops = page.locator('#trip-section-2 ~ .travel-journal__route .travel-route__stop');
+  const hot = page.locator('.journal-map .map-pin.is-hot');
+  await stops.nth(1).hover();
+  await expect(hot).toHaveAttribute('data-names', 'Red Panda Forest Park');
+  await expect(page.locator('.journal-map__leg')).toBeVisible();
   await expect(page.locator('.journal-map__leg')).toHaveText(/^Stop 1 to 2 · \d+ (k?m) · road$/);
-  // Pointing at the pin lights the stop on the page in turn.
-  await page.locator('.journal-map .map-pin').first().hover();
+  // Cross the gap to clear the previous highlight before pointing back at the route.
+  await page.mouse.move(0, 0);
+  await expect(hot).toHaveCount(0);
+  const pin = page.locator('.journal-map .map-pin--pick[data-names="Panda Valley"]');
+  await pin.hover({ position: { x: 13, y: 13 } });
   await expect(page.locator('#trip-section-2 ~ .travel-journal__route .travel-route__stop.is-map-on')).toHaveCount(1);
-  await page.locator('.journal-map .map-pin--pick').first().click();
+  await expect(stops.first()).toHaveClass(/is-map-on/);
+  await pin.click();
   await expect(page.locator('.place-card')).toBeVisible();
+  await expect(page.locator('.place-card__title')).toHaveText('Panda Valley');
 });
 
 test('Hide map restores the built layout, is remembered, and never fetches the map library again', async ({ page }) => {
@@ -181,6 +191,7 @@ for (const [path, days, second, card] of [
 test('map pins and filters use the gallery owner when the place is in the caption', async ({ page }) => {
   await open(page, { path: '/travel_2024_australia', height: 880 });
   await ready(page);
+  await expect(page.locator('.journal-map__canvas')).toBeVisible();
   await toDay(page, 1);
   const pin = page.locator('.map-pin[data-names="Fitzroy Gardens"]');
   const tab = page.locator('.journal-place-filter__chip').filter({ hasText: 'Fitzroy Gardens' });
@@ -190,10 +201,14 @@ test('map pins and filters use the gallery owner when the place is in the captio
   const photos = page.locator('.brick.is-map-lit');
   await expect(photos.locator('.content-title')).toHaveText(['Melbourne', 'Melbourne']);
   await expect(photos.locator('.content-text')).toHaveText(['Fitzroy Gardens', 'Fitzroy Gardens']);
+  await page.mouse.move(0, 0);
+  await expect(photos).toHaveCount(0);
   await tab.hover();
   await expect(pin).toHaveClass(/is-hot/);
   await expect(photos).toHaveCount(2);
-  // Highlighting also works in the other direction.
+  // Start with a cold pin so the tab's highlight cannot satisfy the photo check.
+  await page.mouse.move(0, 0);
+  await expect(pin).not.toHaveClass(/is-hot/);
   await page.locator('.brick').filter({ hasText: 'Fitzroy Gardens' }).first().hover();
   await expect(pin).toHaveClass(/is-hot/);
   await expect(tab).toHaveClass(/is-map-on/);

@@ -9,7 +9,7 @@ async function home(page) {
   await expect(page.locator('#intro')).toHaveClass(/has-finds/);
 }
 
-test('a mouse finds four pictures in the hero, and each closes when it leaves', { tag: '@chromium-only' }, async ({ page }) => {
+test('the hero links to four destinations and a mouse can move from Work and Squash onto their captions', { tag: '@chromium-only' }, async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.setViewportSize({ width: 1440, height: 900 });
   await home(page);
@@ -22,7 +22,9 @@ test('a mouse finds four pictures in the hero, and each closes when it leaves', 
     // The caption is a link too, so moving on to it keeps the picture open.
     const caption = await open(page, i).boundingBox();
     await page.mouse.move(caption.x + caption.width / 2, caption.y + caption.height / 2, { steps: 4 });
-    await page.waitForTimeout(500);
+    // Outlast the 260 ms leave timer. An immediate assertion would pass
+    // even if the caption failed to cancel it.
+    await page.waitForTimeout(320);
     await expect(open(page, i)).toHaveClass(/is-on/);
   }
   await page.mouse.move(720, 60, { steps: 4 });
@@ -34,7 +36,7 @@ test('a mouse finds four pictures in the hero, and each closes when it leaves', 
 });
 
 // The fetch at the first hover is the page's own logic, the same in every engine, so WebKit skips this one.
-test('each enhanced illustration is fetched at its first hover, and the plain one opens if it is missing', { tag: '@chromium-only' }, async ({ page }) => {
+test('Work, Travel and Personal load on first hover and Travel falls back when the download fails', { tag: '@chromium-only' }, async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   // A smaller window draws its frames sooner, and a picture opens frame by frame. Nothing here is about size.
   await page.setViewportSize({ width: 1024, height: 768 });
@@ -55,7 +57,7 @@ test('each enhanced illustration is fetched at its first hover, and the plain on
     const find = page.locator('.hero-find').nth(i);
     await page.mouse.move(x, y, { steps: 4 });
     await expect(open(page, i)).toHaveClass(/is-on/);
-    expect(asked[i]).toBe(id);
+    expect(asked).toEqual(['work', 'travel', 'personal'].slice(0, i + 1));
     await expect.poll(() => settled).toContain(id);
     // The picture for a mouse has a squarer place to press. On a busy computer its file can come too late
     // for this hover (the plain picture opens after 900 ms), and only a closed picture can change. So
@@ -134,7 +136,8 @@ test('hidden pictures keep clear of the copy, the buttons and the bars', async (
         const meets = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
         const middle = { left: hit.left + hit.width / 2 - 20, right: hit.left + hit.width / 2 + 20, top: hit.top + hit.height / 2 - 20, bottom: hit.top + hit.height / 2 + 20 };
         return { caption: others.filter(r => meets(caption, r)).length, picture: others.filter(r => meets(middle, r)).length,
-          inside: caption.left >= 0 && caption.right <= innerWidth && caption.bottom <= innerHeight, wide: document.documentElement.scrollWidth - innerWidth };
+          inside: caption.width > 0 && caption.height > 0 && caption.left >= 0 && caption.right <= innerWidth &&
+            caption.top >= 0 && caption.bottom <= innerHeight, wide: document.documentElement.scrollWidth - innerWidth };
       }, i);
       expect(clash, `${width}x${height}, picture ${i}`).toEqual({ caption: 0, picture: 0, inside: true, wide: 0 });
     }

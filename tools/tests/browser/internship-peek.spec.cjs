@@ -393,25 +393,25 @@ test('internship rows invite a hover (or a tap on phones), and the first chip of
  {const h=await hints.nth(1).boundingBox(),c=await chip(peek(page,'league')).boundingBox();expect(h.y+h.height).toBeLessThan(c.y);}
 });
 
-test('smart zoom: a click near the bottom eases the whole card into view, keeps the chip on screen, and hover never scrolls',async({page})=>{
- // The two charts are checked side by side in two tabs, each from a fresh load (one after the other on one page
- // until 23 Dec 2026): the waits below are the eases themselves, about 2 s for each chart.
+test('smart zoom: a click near the bottom brings the whole card into view, keeps the chip on screen, and hover never scrolls',async({page})=>{
+ // In the default reduced-motion context framing is immediate, one frame
+ // after the click. The Work scenes sweeps below exercise the real eases.
  await Promise.all([['[data-company="shopee"] button','#shopee-demo-card'],['[data-company="league-ab"] button','#league-ab-card']].map(async([chipSel,cardSel],i)=>{
   const tab=i?await page.context().newPage():page;
   await tab.setViewportSize({width:1366,height:768});
   await tab.goto('/work');
-  const c=tab.locator(chipSel);
-  await c.evaluate(e=>{const r=e.getBoundingClientRect();scrollBy(0,r.bottom-(innerHeight-120));});
-  await tab.waitForTimeout(150);
+  const c=tab.locator(chipSel),panel=tab.locator(cardSel);
+  await tab.evaluate(()=>document.fonts.ready);
+  await c.evaluate(e=>{const r=e.getBoundingClientRect();scrollBy({top:r.bottom-(innerHeight-120),behavior:'instant'});});
   const y=await tab.evaluate(()=>scrollY);
   await c.hover();
-  await tab.waitForTimeout(500);
+  await expect(panel).toBeVisible();
+  await tab.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
   expect(await tab.evaluate(()=>scrollY)).toBe(y);
   await c.click();
-  await tab.waitForTimeout(1300);
-  const box=await tab.locator(cardSel).boundingBox(),chipBox=await c.boundingBox();
-  expect(box.y+box.height).toBeLessThanOrEqual(768);
-  expect(chipBox.y).toBeGreaterThan(0);
+  await expect.poll(()=>tab.evaluate(()=>scrollY)).toBeGreaterThan(y);
+  await expect(panel).toBeInViewport({ratio:1});
+  await expect(c).toBeInViewport({ratio:1});
  }));
 });
 
@@ -427,6 +427,8 @@ test('Work separates DSTA headers, groups internship dates with employers and or
     company:heading.bottom, right:heading.right, left:rect('h2').left, companyLeft:heading.left, titleRight:rect('h2').right,
     title:rect('h2').top, story:rect('.case-study__writeup, .case-study__lede').top};
   }));
+  expect(cards.map(c=>c.id)).toEqual(expect.arrayContaining(['agentic-ai','cloud-analytics']));
+  expect(cards.filter(c=>c.internship)).toHaveLength(3);
   for(const c of cards){
    if(c.internship && width>736){
     expect(c.left,c.id+' task beside employer at '+width).toBeGreaterThan(c.right);
@@ -519,6 +521,7 @@ for (const [width,height] of [[390,844],[1366,900]]) {
     window.onscroll=()=>window.positions.push(scrollY);
    },start);
    if(phone) await button.tap(); else await button.click();
+   await expect(button).toHaveAttribute('aria-pressed','true');
    // Looked at every 50 ms: the default gaps grow to a second, longer than the ease itself.
    await expect.poll(()=>row.evaluate(el=>{
     const b=el.getBoundingClientRect();
@@ -564,16 +567,17 @@ for (const [width,height] of [[390,844],[1366,900]]) {
    // six looks 50 ms apart, 4 s at most. The desktop ease starts a frame after the click and runs for up to a second;
    // a phone may issue its smooth scroll again 520 ms after the tap (zoom.frame in internship-peek.js), so there only
    // looks from 600 ms on count.
-   await card(root).evaluate((el,phone)=>new Promise(resolve=>{
+   const settled=await card(root).evaluate((el,phone)=>new Promise(resolve=>{
     const began=performance.now();
     let last='',still=0;
     (function look(){
      const b=el.getBoundingClientRect(),now=scrollY+' '+b.top+' '+b.height,waited=performance.now()-began;
      still=now===last&&waited>=(phone?600:0)?still+1:0;
      last=now;
-     if(still>=6||waited>=4000)resolve();else setTimeout(look,50);
+     if(still>=6||waited>=4000)resolve(still>=6);else setTimeout(look,50);
     })();
    }),phone);
+   expect(settled,company+' from '+start+' must settle within 4 seconds').toBe(true);
    const box=await card(root).boundingBox();
    expect(box.y,company).toBeGreaterThanOrEqual(phone?0:55);
    expect(box.y+box.height,company).toBeLessThanOrEqual(height);

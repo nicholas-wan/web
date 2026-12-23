@@ -1,4 +1,4 @@
-const { test, expect } = require('./fixtures.cjs');
+const { test, expect, withHeldRequest } = require('./fixtures.cjs');
 test.use({ actionTimeout: 10000 });
 
 // One page load, resized through the five widths (23 Dec 2026): the rows are a CSS grid, so each
@@ -97,18 +97,18 @@ test('index failure is visible even with an empty field', async ({ page }) => {
 });
 
 test('cold postcard click survives a delayed index, reload avoids its previous topics', async ({ page }) => {
-  await page.route('**/photo-index.json*', async route => {
-    await new Promise(resolve => setTimeout(resolve, 500));
-    await route.continue();
-  });
   await page.goto('/travel');
   const cards = page.locator('.photo-explore__cards [data-tag]');
   const first = await cards.evaluateAll(es => es.map(e => e.dataset.tag));
+  expect(first).toHaveLength(4);
   await page.reload();
   const next = await cards.evaluateAll(es => es.map(e => e.dataset.tag));
   expect(next.length).toBe(4);
   expect(next.every(tag => !first.includes(tag))).toBe(true);
-  await cards.first().click();
+  await withHeldRequest(page, '**/photo-index.json*', async () => {
+    await cards.first().click();
+    await expect(page.locator('#photo-search-status')).toHaveText('Loading photos…');
+  });
   await expect(page.locator('.photo-hit').first()).toBeVisible();
   await expect(page.locator('.photo-hit').first()).toBeFocused();
   await expect(page.getByRole('searchbox')).toHaveValue(next[0]);

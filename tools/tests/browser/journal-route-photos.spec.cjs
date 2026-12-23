@@ -11,16 +11,22 @@ const settle = page => page.evaluate(() => { const now = Date.now; Date.now = ()
 // The viewer and the card close by stepping back over their one history entry, and what follows
 // a close (the landing on a tile, a reopen keeping its entry) is settled when that Back's
 // popstate arrives: the landing runs once more two frames after it (gallery-viewer.js). armBack
-// goes before the close; backLanded then resolves three frames after the popstate. These waited
-// a fixed 300 or 500 ms (23 Dec 2026). Two seconds is a ceiling for a Back that never comes.
+// goes before the close. A missing popstate must fail, even when the viewer
+// looks closed or the scroll position happens to match.
 const armBack = page => page.evaluate(() => {
   window.backLanded = new Promise(done => {
-    const frames = left => (left ? requestAnimationFrame(() => frames(left - 1)) : done());
+    const timer = setTimeout(() => done(false), 5000);
+    const frames = left => {
+      if (left) return requestAnimationFrame(() => frames(left - 1));
+      clearTimeout(timer);
+      done(true);
+    };
     window.addEventListener('popstate', () => frames(3), { once: true });
-    setTimeout(done, 2000);
   });
 });
-const backLanded = page => page.evaluate(() => window.backLanded);
+const backLanded = async page => {
+  expect(await page.evaluate(() => window.backLanded), 'Back should fire popstate and settle').toBe(true);
+};
 
 // Route stops open their photos on every journal (18 Nov 2026, owner: Chengdu's changes on all of
 // them), by one exact rule in gallery.js: a photo goes to the first stop of its day that its caption
@@ -39,23 +45,7 @@ const cardFor = async (page, heading, name) => {
   return page.locator('.place-card .place-card__sheet');
 };
 
-test('every journal with routes gets route photos, by caption text first, then title', async ({ page }) => {
-  // Routes list the trip's highlights only (19 Nov 2026), so fewer stops own photos.
-  for (const [slug, count] of [['travel_2017_seoul', 7], ['travel_2022_europe', 26], ['travel_2023_perth', 29],
-    ['travel_2023_usacanada', 54], ['travel_2024_australia', 30], ['travel_2025_japan', 26], ['travel_2026_guangzhou', 15]]) {
-    await page.goto('/' + slug);
-    await expect(page.locator('.has-photos'), slug).toHaveCount(count);
-    if (slug === 'travel_2023_perth') {
-      // Perth titles every Day 3 photo "Rottnest Island" and names the bay in the text, so the bay wins.
-      const day3 = await routeOf(page, 'Day 3');
-      await expect(day3.locator('.has-photos', { hasText: 'Porpoise Bay' })).toHaveAttribute('aria-label', 'Open the place card for Porpoise Bay (4 photos)');
-      await expect(day3.locator('.has-photos', { hasText: 'Rottnest Island' }).first()).toHaveAttribute('aria-label', 'Open the place card for Rottnest Island (5 photos)');
-    }
-    // Accents fold: "Cologne // Hohenzollernbrücke".
-    if (slug === 'travel_2022_europe') await expect((await routeOf(page, 'Day 5')).locator('.has-photos', { hasText: 'Hohenzollernbrücke' })).toHaveCount(1);
-  }
-});
-
+// Every journal's photo counts and caption matching run with its cover in journal-covers.spec.cjs.
 test('Japan and Guangzhou cards: a caption in two scripts matches either, and 高德地图 only for Chinese places', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/travel_2025_japan');
@@ -285,6 +275,19 @@ test('the phone sheet stays compact: one row of photos, "+N" only past four, one
     return [Math.round(rect.left), Math.round(rect.top), Math.round(rect.width), Math.round(rect.height)];
   }));
   expect(more).toEqual(last);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await test.step('the fourth thumbnail has a dark layer with white text', async () => {
+    const layer = await strip.locator('.place-card__more').evaluate(node => {
+      const css = getComputedStyle(node);
+      const rgba = css.backgroundColor.match(/[\d.]+/g).map(Number);
+      const box = node.getBoundingClientRect();
+      return { alpha: rgba[3], darkest: Math.max(rgba[0], rgba[1], rgba[2]), color: css.color, onTop: document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2) === node };
+    });
+    expect(layer.alpha).toBeGreaterThanOrEqual(0.4);
+    expect(layer.darkest).toBeLessThan(40);
+    expect(layer.color).toBe('rgb(255, 255, 255)');
+    expect(layer.onTop).toBe(true);
+  });
 });
 
 test('a cancelled drag springs the sheet back, and a sheet left mid-drag reopens clean', async ({ browser }) => {
@@ -372,69 +375,52 @@ test('a double click or two quick taps on a stop leave its card open', async ({ 
   await context.close();
 });
 
-test('"+N" sits on a dark layer over the fourth thumbnail', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/travel_2026_chengdu_zhangjiajie');
-  // Any stop with five or more photos, whatever it is called.
-  const stop = page.getByRole('button', { name: /\((?:[5-9]|\d\d) photos\)$/, includeHidden: true }).first();
-  // A route of one or two stops shows its list without View all (19 Nov 2026).
-  const viewAll = page.locator('.guangzhou-day__route').filter({ has: stop }).locator('.travel-route__more');
-  if (await viewAll.isVisible()) await viewAll.click();
-  await stop.click();
-  await expect(page.locator('.place-card')).toHaveClass(/is-visible/);
-  const more = page.locator('.place-card__more');
-  await expect(more).toHaveText(/^\+\d+$/);
-  const layer = await more.evaluate(node => {
-    const css = getComputedStyle(node);
-    const rgba = css.backgroundColor.match(/[\d.]+/g).map(Number);
-    const box = node.getBoundingClientRect();
-    return { alpha: rgba[3], darkest: Math.max(rgba[0], rgba[1], rgba[2]), color: css.color, onTop: document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2) === node };
-  });
-  expect(layer.alpha).toBeGreaterThanOrEqual(0.4);
-  expect(layer.darkest).toBeLessThan(40);
-  expect(layer.color).toBe('rgb(255, 255, 255)');
-  expect(layer.onTop).toBe(true);
-});
-
 // Fix round 3 (18 Nov 2026 review): a folded phone route was a wall of small grey lines. Folded,
 // it is the summary and View all; the total and Klook lines come with the stops, and the numbered
 // list replaces the summary. Desktop routes keep every line.
-test('folded phone routes show only the summary and View all; expanded ones drop the summary', async ({ page }) => {
+test('Chengdu phone and desktop routes, folding controls and single-photo rows', async ({ page }) => {
+  const checkRow = async columns => {
+    const tile = page.locator('#trip-section-1 ~ .journal-gallery-shell .travel-gallery__item, #trip-section-1 ~ .travel-gallery .travel-gallery__item');
+    await expect(tile).toHaveCount(1);
+    const row = await tile.evaluate(item => {
+      const grid = item.parentElement;
+      const style = getComputedStyle(grid);
+      return {
+        width: grid.clientWidth - parseFloat(style.paddingRight) - parseFloat(style.paddingLeft),
+        gap: parseFloat(style.columnGap),
+        tile: item.getBoundingClientRect().width
+      };
+    });
+    expect(row.tile).toBeGreaterThan(0);
+    expect(Math.abs(row.tile * columns + row.gap * (columns - 1) - row.width)).toBeLessThan(2);
+  };
   const shown = route => route.evaluate(node => [...node.children].filter(child => child.getClientRects().length)
     .map(child => child.classList[0] || child.tagName.toLowerCase()));
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/travel_2026_chengdu_zhangjiajie');
-  const day2 = page.locator('#trip-section-5 ~ .guangzhou-day__route');
+  await test.step('one photo fills the phone row', () => checkRow(1));
+  const day5 = page.locator('#trip-section-5 ~ .guangzhou-day__route');
   const folded = ['strong', 'travel-route-summary', 'travel-route__more'];
   // Day 5 has a day total and the Klook tour line.
-  const tours = await day2.locator('.travel-route__tour').count();
+  const tours = await day5.locator('.travel-route__tour').count();
   expect(tours).toBeGreaterThan(0);
   const lines = ['travel-route', 'travel-route__total'].concat(Array(tours).fill('travel-route__tour'));
-  expect(await shown(day2)).toEqual(folded);
-  await day2.locator('.travel-route__more').click();
-  expect(await shown(day2)).toEqual(['strong'].concat(lines, 'travel-route__more'));
-  await day2.locator('.travel-route__more').click();
-  expect(await shown(day2)).toEqual(folded);
+  expect(await shown(day5)).toEqual(folded);
+  await day5.locator('.travel-route__more').click();
+  expect(await shown(day5)).toEqual(['strong'].concat(lines, 'travel-route__more'));
+  await day5.locator('.travel-route__more').click();
+  expect(await shown(day5)).toEqual(folded);
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/travel_2026_chengdu_zhangjiajie');
-  expect(await shown(day2)).toEqual(['strong'].concat(lines));
-});
-
-// Phone round, 18 Nov 2026 (owner, mockups K1, K4, K7).
-test('folded summaries name the stops alone, except a CJK name keeps its English', async ({ page }) => {
-  await page.goto('/travel_2026_chengdu_zhangjiajie');
-  await expect(page.locator('.travel-route-summary').nth(2)).toHaveText('Chengdu IFS → Taikoo Li');
-  await page.goto('/travel_2025_japan');
-  await expect(page.locator('.travel-route-summary').first()).toContainText('Hiroshima Castle');
-});
-
-test('a one-photo day fills the phone row; desktop keeps its quarter tile', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/travel_2026_chengdu_zhangjiajie');
-  const tile = page.locator('#trip-section-1 ~ .journal-gallery-shell .travel-gallery__item, #trip-section-1 ~ .travel-gallery .travel-gallery__item').first();
-  const row = await tile.evaluate(item => [item.getBoundingClientRect().width, item.parentElement.clientWidth - parseFloat(getComputedStyle(item.parentElement).paddingRight)]);
-  expect(Math.abs(row[0] - row[1])).toBeLessThan(2);
+  expect(await shown(day5)).toEqual(['strong'].concat(lines));
+  await test.step('one desktop photo keeps its quarter tile', () => checkRow(4));
+  // A stop with no subtitle used to sit a few pixels lower and look like a second row.
+  for (const day of [1, 3]) {
+    const route = page.locator(`#trip-section-${day} ~ .guangzhou-day__route`);
+    await expect(route, `Day ${day}`).not.toHaveClass(/is-desktop-wrapped/);
+    await expect(route.locator('.travel-route__more'), `Day ${day}`).toBeHidden();
+  }
 });
 
 // One phone context with a fresh page each time (23 Dec 2026; it was three contexts). The walk
@@ -473,18 +459,6 @@ test('closing the viewer lands on the tile of the photo last shown; the same pho
   await backLanded(page);
   expect(await page.evaluate(() => window.scrollY)).toBe(before);
   await context.close();
-});
-
-// 18 Nov 2026 (owner: "visit stops and hide route button seems broken. check day 3"): a stop with no
-// subtitle sits a few pixels lower on desktop and was taken for a second row.
-test('a desktop route whose stops all fit one row has no View all button', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/travel_2026_chengdu_zhangjiajie');
-  for (const day of [1, 3]) {
-    const route = page.locator(`#trip-section-${day} ~ .guangzhou-day__route`);
-    await expect(route, `Day ${day}`).not.toHaveClass(/is-desktop-wrapped/);
-    await expect(route.locator('.travel-route__more'), `Day ${day}`).toBeHidden();
-  }
 });
 
 // Full review, 18 Nov 2026.
