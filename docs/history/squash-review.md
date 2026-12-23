@@ -281,6 +281,24 @@ The arm and racket keep their lengths (0.69 m and 0.46 m). The game script is 57
 
 **Left for the owner.** A serve from the left box is drawn as a backhand, because the ball is held on the wall side. Real right-handers mostly serve forehand from both boxes.
 
+## Lets and strokes, 24 December 2026
+
+The owner asked whether the let and stroke logic is correctly tested. It was audited against the [World Squash Rules of Singles Squash](https://worldsquashofficiating.com/rules-of-squash/) (Sep 2025), rules 8 and 9.
+
+| Situation | Rule | Game | Unit test |
+|---|---|---|---|
+| Opponent within 0.72 m of contact (swing prevented) | 8.9.2 stroke | Stroke | Was tested for the player. Added: the bot gets the stroke when the player crowds it |
+| Opponent in the direct path to the front wall | 8.11.1, 9.1.2 stroke | Stroke | Tested, including a fast ball between samples and the 1.9 m head-height limit |
+| Opponent in the path of a ball played off a side wall first | 8.11.2, 8.11.3, 9.1.3 let | Was Stroke, now Let | Added |
+| Opponent 0.72 to 0.95 m from contact | 8.9.1 let if the swing is affected | Let | Tested |
+| Ball dies while the way to it was blocked | 8.8 let | Let | Added, with the open miss beside it |
+| The shot played was a fault | 8.6.2, 9.1.1 no let | Plays on, the fault loses the point | Tested |
+| Let replays the serve from the same box; a stroke scores one point | 5.3, appendix 1 | Same | Tested |
+
+Kept as game simplifications: no let on the return of serve, no judgement of a "winning return", no turning or further attempts, and nothing for a ball that hits a player after the front wall (rule 9.2).
+
+Over 96 scripted games (1,519 points, four styles, three levels) points ended: two bounces 996, tin 470, down 21, out 15, let 10, stroke 7 before the change; two bounces 995, tin 471, down 21, out 15, let 9, stroke 8 after. Rerun with `node lab/squash-realism/calls-count.cjs`. `tools/site.ps1 quick` passed with 101 unit tests.
+
 ## Verification and handoff
 
 1. Run `powershell.exe -NoProfile -File tools/site.ps1 check` on Windows. The clean verification covered 18 generated pages. Keep the existing budgets. The game is near its 30 KiB limit and the common hero script is near 60 KiB.

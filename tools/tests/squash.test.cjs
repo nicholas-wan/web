@@ -195,7 +195,7 @@ test('a fast shot grazing the opponent between samples counts only below head he
   const p = [2, .7, 2], foe = [2.44, 0, 4.15];
   function judge(y, h) {
     const path = [p, [2,y,4], [2,h,4.3], [2,2,9.73]].map((p, i) => ({ p, t: i / 100 }));
-    return api.call(foe, p, { path, wall: path[3] });
+    return api.call(foe, p, { path, hits: [path[3]], wall: path[3] });
   }
   assert.equal(judge(1, 1), 'Stroke');
   assert.equal(judge(2, 2), '');
@@ -1023,6 +1023,61 @@ test('there is no let on the return of serve, but a stroke still stands', () => 
   game(again, 0);
   interference(again, .58, 1);
   assert.equal(again.tag.dataset.call, 'Stroke · You +1');
+});
+
+test('standing in the way of a ball played off a side wall first is a let, never a stroke', () => {
+  // World Squash rules 8.11.1 to 8.11.3 and 9.1.2, 9.1.3: only the direct path to the front wall gives a stroke.
+  const p = [4.6, .45, 4.2], boast = api.playerShot('Boast', p, 0), drive = strike('Drive', p, 2);
+  assert.equal(boast.hits[0].axis, 0);
+  assert.ok(!boast.fault && boast.hits[0].t < boast.wall.t);
+  // Between the side wall and the front wall, and then between the racket and the side wall.
+  for (const t of [(boast.hits[0].t + boast.wall.t) / 2, boast.hits[0].t * .6]) {
+    const [x, , z] = api.place(boast, t), spot = [x + .2, 0, z];
+    assert.ok(Math.hypot(spot[0] - p[0], spot[2] - p[2]) > .95);
+    assert.equal(api.call(spot, p, boast), 'Let');
+  }
+  // The same distance off a straight drive is still a stroke, and crowding a boast's swing is too.
+  const [x, , z] = api.place(drive, drive.wall.t * .5);
+  assert.equal(api.call([x + .2, 0, z], p, drive), 'Stroke');
+  assert.equal(api.call([p[0] - .5, 0, p[2]], p, boast), 'Stroke');
+});
+
+test('crowding the bot gives the bot the stroke', () => {
+  const s = focusedGame(), g = s.game;
+  keys(s)('j');
+  for (let i = 0; !g.yours && i < 200; i++) game(s, g.t + 16);
+  assert.ok(g.yours && !g.pause);
+  // Your ball has bounced, the bot is on it and you stand beside its swing.
+  g.time = g.shot.floor.t + .07;
+  const [x, , z] = api.place(g.shot, g.time);
+  g.foe.p = [x + (x < 3.2 ? .83 : -.83), 0, z - .24];
+  g.rally = 2;
+  for (let i = 0; i < 150 && !g.pause && g.yours; i++) {
+    g.you.p = [g.ball[0], 0, g.ball[2] + .58];
+    game(s, g.t + 8);
+  }
+  assert.equal(s.tag.dataset.call, 'Stroke · Bot +1');
+  checkScore(s, 0, 1);
+});
+
+test('a ball that dies while the bot blocks your way to it is a let, and an open miss is not', () => {
+  for (const [blocked, result] of [[.5, 'Let · No point, replay'], [0, 'Two bounces · Bot +1']]) {
+    const s = scene(), g = game(s, 0);
+    for (let i = 0; g.yours && i < 200; i++) game(s, g.t + 16);
+    assert.ok(!g.yours && !g.pause);
+    const [x, , z] = g.shot.path[g.shot.path.length - 1].p;
+    g.rally = 2;
+    g.pick = 'Drive';
+    for (let i = 0; i < 400 && !g.pause; i++) {
+      // Held just out of reach of the ball until it has bounced twice.
+      g.you.p = [x + (x < 3.2 ? 1.8 : -1.8), 0, z];
+      g.you.vx = g.you.vz = 0;
+      g.blocked = blocked;
+      game(s, g.t + 8);
+    }
+    assert.equal(s.tag.dataset.call, result);
+    assert.deepEqual([g.points, g.bot], blocked ? [0, 0] : [0, 1]);
+  }
 });
 
 test('your feet wait a moment to read the shot, and a late choice sprints harder', () => {

@@ -288,11 +288,14 @@ window.heroPictures.projects = function (HERO) {
     return spot;
   }
   // The striker always plays the ball, so judge the shot that was played.
-  // Crowding the swing, or standing where that ball would have hit, is a
-  // stroke. Close enough to distract is a let. Anything else plays on.
+  // Crowding the swing, or standing where a ball played straight at the
+  // front wall would have hit, is a stroke. Standing in the way of a ball
+  // played off a side wall first is only a let, and so is being close
+  // enough to distract. Anything else plays on.
   function call(p, ball, shot) {
     if (shot.fault) return '';
     if (distance(p, ball) < .72) return 'Stroke';
+    const direct = shot.hits[0] === shot.wall;
     let a = shot.path[0].p;
     for (const e of shot.path) {
       if (e.t > shot.wall.t) break;
@@ -301,7 +304,7 @@ window.heroPictures.projects = function (HERO) {
       const b = e.p, low = a[1] < b[1] ? a : b, high = low === a ? b : a;
       if (low[1] < 1.9) {
         const end = high[1] <= 1.9 ? high : between(low, high, (1.9 - low[1]) / (high[1] - low[1]));
-        if (gap(p, low, end) < .45) return 'Stroke';
+        if (gap(p, low, end) < .45) return direct ? 'Stroke' : 'Let';
       }
       a = b;
     }
