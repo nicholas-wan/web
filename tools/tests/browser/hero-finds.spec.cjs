@@ -156,6 +156,11 @@ test('Mocha and Latte retry the house, sleep on the caption and wake at full spe
   expect(active[0]).toBeGreaterThan(26);
   expect(active[1]).toBeLessThan(8);
   const tag = await caption.boundingBox();
+  // The caption's ::before extends 14px above it. Stop just inside the
+  // picture, then cross back to almost exactly the same point after sleep.
+  const edge = tag.y - 18;
+  await page.mouse.move(x, edge);
+  expect(await cats.evaluate(l => l.matches(':hover'))).toBe(true);
   await page.mouse.move(tag.x + tag.width / 2, tag.y + tag.height / 2);
   await advanceHero(page, 82);
   // Dimming is done but the cats are still grooming.
@@ -169,10 +174,11 @@ test('Mocha and Latte retry the house, sleep on the caption and wake at full spe
   for (const count of asleep.slice(1)) expect(count).toBeGreaterThanOrEqual(4);
   for (const count of asleep.slice(1)) expect(count).toBeLessThanOrEqual(6);
 
-  await page.mouse.move(x - 45, y);
+  await page.mouse.move(x, edge - 3);
   const wake = await paints();
   expect(wake[0]).toBeGreaterThan(26);
   expect(wake[2]).toBeGreaterThan(26);
+  await page.mouse.move(x - 45, y);
   await page.evaluate(() => {
     const quiet = heroNet.quiet;
     heroNet.quiet = dim => { window.dimmed = dim; quiet(dim); };
@@ -191,6 +197,136 @@ test('Mocha and Latte retry the house, sleep on the caption and wake at full spe
   await expect(layer).toHaveCount(0);
   expect(attempts).toBe(2);
   expect(errors).toEqual([]);
+});
+
+async function delayCats(page) {
+  let release;
+  const pending = new Promise(resolve => { release = resolve; });
+  let requests = 0;
+  await page.route('**/hero-personal.js*', async route => {
+    requests++;
+    await pending;
+    await route.continue();
+  });
+  return { release, requests: () => requests };
+}
+
+test('Mocha and Latte stay dismissed if Escape precedes the download or follows the reveal', { tag: '@chromium-only' }, async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const delayed = await delayCats(page);
+  await home(page);
+  const link = page.locator('.hero-find').nth(2), caption = open(page, 2);
+  const [x, y] = await point(page, 2);
+  const requested = page.waitForRequest('**/hero-personal.js*');
+  await page.mouse.move(x, y);
+  await requested;
+  await page.keyboard.press('Escape');
+  const loaded = page.waitForEvent('requestfinished', r => r.url().includes('hero-personal.js'));
+  delayed.release();
+  await loaded;
+  // Give the resolved loader time to run its delayed show callback.
+  await page.waitForFunction(() => !('personal' in heroPictures));
+  await page.waitForTimeout(200);
+  await expect(link).not.toHaveCSS('border-radius', '22%');
+  await expect(caption).not.toHaveClass(/is-on/);
+  await page.mouse.move(640, 80);
+  await page.mouse.move(x, y);
+  await expect(page.locator('.hero-field + canvas')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(caption).not.toHaveClass(/is-on/);
+  await expect(link).not.toHaveCSS('border-radius', '22%');
+  await page.mouse.move(x + 3, y);
+  await expect(link).not.toHaveCSS('cursor', 'none');
+  await expect(page.locator('.hero-field + canvas')).toHaveCount(0);
+  expect(delayed.requests()).toBe(1);
+});
+
+test('Mocha and Latte retain keyboard focus if reduced motion interrupts the download', { tag: '@chromium-only' }, async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const delayed = await delayCats(page);
+  await home(page);
+  const link = page.locator('.hero-find').nth(2);
+  const requested = page.waitForRequest('**/hero-personal.js*');
+  await page.keyboard.press('Tab');
+  await link.focus();
+  await requested;
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(open(page, 2)).toHaveClass(/is-on/);
+  const loaded = page.waitForEvent('requestfinished', r => r.url().includes('hero-personal.js'));
+  delayed.release();
+  await loaded;
+  await expect(link).toBeFocused();
+  await expect(page.locator('.hero-field + canvas')).toHaveCount(0);
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/personal$/);
+});
+
+test('Mocha and Latte hand the keyboard preview to the mouse without losing focus', { tag: '@chromium-only' }, async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await home(page);
+  const link = page.locator('.hero-find').nth(2), layer = page.locator('.hero-field + canvas');
+  // Tab gives the browser a real keyboard focus-visible state.
+  await page.keyboard.press('Tab');
+  await link.focus();
+  await expect(open(page, 2)).toHaveClass(/is-on/);
+  await expect(layer).toHaveCount(0);
+  const [x, y] = await point(page, 2);
+  await page.mouse.move(x, y);
+  await page.mouse.move(x + 32, y + 22);
+  await expect(layer).toHaveCount(1);
+  await expect(link).toHaveCSS('cursor', 'none');
+  await expect(link).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/personal$/);
+});
+
+test('Mocha and Latte switch to the house and back when reduced motion changes', { tag: '@chromium-only' }, async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  let downloads = 0;
+  page.on('request', r => { if (r.url().includes('hero-personal.js')) downloads++; });
+  await home(page);
+  const link = page.locator('.hero-find').nth(2), layer = page.locator('.hero-field + canvas');
+  const caption = open(page, 2);
+  await page.mouse.move(...await point(page, 2));
+  await expect(layer).toHaveCount(1);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(layer).toHaveCount(0);
+  await expect(link).not.toHaveCSS('cursor', 'none');
+  await expect(link).not.toHaveCSS('border-radius', '22%');
+  await expect(caption).toHaveClass(/is-on/);
+  await expect(caption).toHaveAttribute('href', 'personal');
+  // Neither the field nor the network should keep painting while still.
+  const paints = await page.evaluate(async () => {
+    const c = CanvasRenderingContext2D.prototype, clear = c.clearRect;
+    let n = 0;
+    c.clearRect = function (...args) {
+      if (this.canvas.matches('#nokey, .hero-field')) n++;
+      return clear.apply(this, args);
+    };
+    try {
+      for (let i = 0; i < 8; i++) await new Promise(requestAnimationFrame);
+      return n;
+    } finally { c.clearRect = clear; }
+  });
+  expect(paints).toBe(0);
+  await page.mouse.move(640, 80);
+  await expect(caption).not.toHaveClass(/is-on/);
+  await page.mouse.move(...await point(page, 2));
+  await expect(caption).toHaveClass(/is-on/);
+  await expect(layer).toHaveCount(0);
+  await page.mouse.move(640, 80);
+  await expect(caption).not.toHaveClass(/is-on/);
+  // The preference change rebuilds the links on the next media event.
+  await link.evaluate(l => l.dataset.old = 'true');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect(link).not.toHaveAttribute('data-old', 'true');
+  await page.mouse.move(...await point(page, 2));
+  await expect(layer).toHaveCount(1);
+  expect(downloads).toBe(1);
 });
 
 test('Travel retries a failed hover, selects a stationary city and wakes from a slower night', { tag: '@chromium-only' }, async ({ page }) => {
