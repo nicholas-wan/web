@@ -53,6 +53,8 @@ Four tests passed only on retry in [the first CI run of this review](https://git
 npx playwright test --project=chromium -g "a cold atlas keyboard|Desktop rotation can be|Travel retries a failed|Work and Personal load" --repeat-each=6
 ```
 
+The [next run](https://github.com/nicholas-wan/web/actions/runs/51250011198) showed two remaining timing issues. Work's first download sometimes went unobserved, and squash could play a queued shot while the test was reading the previous key. Work and Personal now hover the live link after Playwright verifies its position and wait for a successful download. Squash uses the same controlled game clock for key selection and scoring. To repeat both checks and the shared scoring path, run `npx playwright test --project=chromium -g "Work and Personal load|only keys start|a missed return awards" --repeat-each=6`.
+
 A journal map change used to select every journal. It now runs the affected journal and Photo Detective, which also reads the map. MapLibre changes follow the published `assets/vendor/` paths. The game and its Travel invitation both use `contours.svg`, so both are included. To inspect these choices from `tools/tests/browser`, run each command separately.
 
 ```powershell

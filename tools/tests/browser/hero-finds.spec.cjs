@@ -43,10 +43,11 @@ test('Work and Personal load on first hover and Work reopens without a second do
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   // A smaller window draws its frames sooner, and a picture opens frame by frame. Nothing here is about size.
   await page.setViewportSize({ width: 1024, height: 768 });
-  const asked = [], settled = [], errors = [], note = list => r => { const m = r.url().match(/hero-(work|travel|personal|projects)\.js/); if (m) list.push(m[1]); };
-  page.on('request', note(asked));
-  page.on('requestfinished', note(settled));
-  page.on('requestfailed', note(settled));
+  const asked = [], errors = [];
+  page.on('request', r => {
+    const match = r.url().match(/hero-(work|travel|personal|projects)\.js/);
+    if (match) asked.push(match[1]);
+  });
   page.on('pageerror', e => errors.push(e.message));
   await home(page);
   expect(asked).toEqual([]);
@@ -55,10 +56,13 @@ test('Work and Personal load on first hover and Work reopens without a second do
     await expect(page.locator('.hero-find__caption.is-on')).toHaveCount(0);
   };
   for (const [i, id] of [[0, 'work'], [2, 'personal']]) {
-    const [x, y] = await point(page, i);
     const find = page.locator('.hero-find').nth(i);
-    await page.mouse.move(x, y, { steps: 4 });
-    await expect.poll(() => settled).toContain(id);
+    // Hover the current hit area once its position is stable. A centre
+    // sampled before the hero finishes laying out can miss the link.
+    await Promise.all([
+      page.waitForEvent('requestfinished', { predicate: r => r.url().includes('/hero-' + id + '.js'), timeout: 12000 }),
+      find.hover()
+    ]);
     expect(asked).toEqual(i === 0 ? ['work'] : ['work', 'personal']);
     await revealed(page, i);
     // The picture for a mouse has a squarer place to press. On a busy computer its file can come too late
@@ -69,15 +73,16 @@ test('Work and Personal load on first hover and Work reopens without a second do
       await page.waitForFunction(id => id in window.heroPictures, id);
       await leave();
       await page.waitForTimeout(1200);
-      await page.mouse.move(x, y, { steps: 4 });
+      await find.hover();
       await revealed(page, i);
     }
+    const [x, y] = await point(page, i);
     await page.mouse.move(x + 30, y + 20, { steps: 8 });
     await expect(find).toHaveCSS('cursor', 'none');
     await leave();
   }
   // The closed illustration reopens without another download.
-  await page.mouse.move(...await point(page, 0), { steps: 4 });
+  await page.locator('.hero-find').first().hover();
   await revealed(page, 0);
   await expect(page.locator('.hero-find').first()).toHaveCSS('border-radius', '22%');
   await leave();
