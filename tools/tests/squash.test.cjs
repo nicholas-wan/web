@@ -851,3 +851,24 @@ test('the bot returns a serve to length instead of punching it into mid-court', 
   for (let i = 0; i < 60; i++) names.add(api.reply(g, [1.2, 1, 2.4]).name);
   assert.ok(names.has('Drive') && !names.has('Volley') && !names.has('Kill') && !names.has('Drop'), [...names].join());
 });
+
+test('the waiting player floats half a step to the side of a deep ball, and clears a ball in the middle', () => {
+  const C = api.COURT.width / 2, short = api.COURT.short, wide = [], middle = [];
+  let games = 1, s = focusedGame(1), g = s.game, press = keys(s);
+  for (let i = 0; i < 60000 && (wide.length < 12 || middle.length < 2); i++) {
+    if (g.over) { s = focusedGame(games++ % 3); g = s.game; press = keys(s); }
+    if (g.serving) press('j');
+    if (!g.yours && !g.pause && !g.pick && !s.next && g.time > .1) { press('j'); press('j', 'keyup'); }
+    const before = g.shot, you = [...g.you.p], ball = [...g.ball];
+    game(s, g.t + 16);
+    // The frame on which the bot strikes: where were you, and where was the ball?
+    if (g.shot === before || g.yours || !before || before.name === 'Serve' || ball[2] > short - 1.2) continue;
+    const row = [you[0] - C, ball[0] - C, you[2] - short];
+    if (Math.abs(row[1]) > 1.9) wide.push(row);
+    else if (Math.abs(row[1]) < .7) middle.push(row);
+  }
+  const floated = wide.filter(([x, b, z]) => x * b > 0 && Math.abs(x) > .2 && Math.abs(x) < .5 && Math.abs(z + .3) < .25);
+  assert.ok(wide.length >= 12 && floated.length >= .6 * wide.length, floated.length + ' of ' + wide.length + ' ' + JSON.stringify(wide.slice(0, 4)));
+  // A ball in the middle of the court takes the whole lane: stand well clear of it.
+  for (const [x, b] of middle) assert.ok(Math.abs(x - b) > .9, 'middle ' + x + ' ' + b);
+});

@@ -333,8 +333,18 @@ window.heroPictures.projects = function (HERO) {
     }
     // A deep return can put the T inside the opponent's hitting angle.
     // Hold just off it on the free side until the lane opens.
-    const home = g.yours ? blocks(T, ball, .52) ? [C - .68 * fore(ball), 0, short - .42] : T : [C, 0, short + (g.lean || 0)];
-    if ((g.yours || g.time > .48) && distance(home, ball) > 1.5 && !blocks(home, ball, .52)
+    // The floating T. Against a ball behind the short line, wait half a step
+    // toward the ball's side, where the straight drive is covered, as long
+    // as that spot is clear of the striker's lanes: straight up the wall and
+    // across through the middle of the front wall. Against a ball in front,
+    // step up and across a little.
+    const u = (short - ball[2]) / (L - ball[2]), drift = limit(.16 * (ball[0] - C), -.42, .42);
+    const cross = mix(ball[0], C + .3 * (C - ball[0]), u), x = C + drift;
+    const open = u > 0 ? x > max(ball[0], cross) + .52 || x < min(ball[0], cross) - .52 : ball[2] > short + .5;
+    const float = u > 0 ? [x, 0, short - .3] : [C + drift / 2, 0, short + .25];
+    const home = g.yours ? open ? float : blocks(T, ball, .52) ? [C - .68 * fore(ball), 0, short - .42] : T
+      : [open && !(g.soft > 1) ? mix(C, float[0], .7) : C, 0, short + (g.lean || 0)];
+    if ((g.yours || g.time > .48) && distance(home, ball) > 1.5 && (open || !blocks(home, ball, .52))
         && gap(home, other, ball) > 1 && gap(other, p, home) > .91) {
       return g.yours ? home : between(g.clear, home, .66);
     }
@@ -365,7 +375,7 @@ window.heroPictures.projects = function (HERO) {
     let name;
     // Return a serve to length. A punched volley into mid-court is a gift.
     if (g.yours && g.shot.name === 'Serve' && !stretched) name = roll < .62 ? 'Drive' : roll < .86 ? 'Crosscourt' : 'Lob';
-    else if (g.fed && !stretched && roll < [.9, .75, .5][g.ease]) name = behind ? 'Drop' : fore(p) === fore(g.you.p) ? 'Crosscourt' : 'Drive';
+    else if (g.fed && !stretched && roll < [.9, .78, .66][g.ease]) name = behind ? 'Drop' : fore(p) === fore(g.you.p) ? 'Crosscourt' : 'Drive';
     else if (g.rails >= 2 && air && !stretched && roll < min(.5, .1 * g.rails) - .05 * g.ease) name = 'Kill';
     else if (loose && !stretched && roll < (behind ? .93 : .72) - .18 * g.ease) {
       // Punish a player stranded behind the T. If they have stepped up,
@@ -388,8 +398,10 @@ window.heroPictures.projects = function (HERO) {
     // Now and then the bot simply mishits: more often at Club, at full
     // stretch and on tired legs. A mishit dives at the tin, or sails long
     // off a lob. It is an error or a sitter, never a lucky winner.
-    const legs = g.foe.legs, slipped = slip(g, name, p, edge, q, legs, [.85, 1.1, 1.5][g.ease]);
-    if (g.random() < [.006, .015, .03][g.ease] * (1 + 2.5 * edge + 1.5 * (1 - legs))) {
+    // Soft shots it has read are easy ones: the habit halves its errors.
+    const known = g.soft > 1 ? .5 : 1;
+    const legs = g.foe.legs, slipped = slip(g, name, p, edge, q, legs, known * [.96, 1.15, 1.5][g.ease]);
+    if (g.random() < known * [.006, .015, .03][g.ease] * (1 + 2.5 * edge + 1.5 * (1 - legs))) {
       slipped[0] = name === 'Lob' ? .2 + .3 * g.random() : -(name === 'Drive' || name === 'Crosscourt' ? .25 + .5 * g.random() : .15 + .3 * g.random());
     }
     return strike(name, p, x, q, 0, !stretched, 0, ...slipped);
@@ -474,7 +486,7 @@ window.heroPictures.projects = function (HERO) {
   const reachAt = (f, t) => f.end - t < .14 ? REACH : 1.37;
   const power = g => .4 + .6 * (g.charge || 0);
   // A late choice is helped by a harder sprint, so slow hands still reach the ball.
-  const REACT = .3, dash = g => min(6.4, 3.12 / max(.4, 1.1 - max(REACT, g.at || 0)));
+  const REACT = .3, dash = g => min(7.3, 3.3 / max(.4, 1.1 - max(REACT, g.at || 0)));
 
   // Estimate a contact only when the choice changes. Run a copy of the
   // receiver towards the bounce, then use the real launch and rebounds.
@@ -595,7 +607,7 @@ window.heroPictures.projects = function (HERO) {
         g.drops = name === 'Drop' ? g.habit : 0;
         // Drops and boasts both drag the bot forward, so it counts them together.
         g.soft = name === 'Drop' || name === 'Boast' ? (g.soft || 0) + 1 : name === 'Serve' ? g.soft || 0 : 0;
-        g.speed = [3.95, 3.7, 3.3][g.ease] + .2 * read;
+        g.speed = [3.86, 3.7, 3.3][g.ease] + .2 * read;
         g.delay = (name === 'Drop' ? .18 : name === 'Drive' ? [.23, .26, .34][g.ease] : [.22, .24, .27][g.ease]) - .06 * read;
         if (g.ease && name !== 'Serve') g.delay += .07 * g.ease * g.random();
         // Play it short while the bot already stands up the court and it is
@@ -862,9 +874,11 @@ window.heroPictures.projects = function (HERO) {
     return { centre, angle, grip, elbow };
   }
 
-  // A rear view in court space. The stride advances by distance travelled.
-  // The planted lead foot and bent knees carry the lunge. On contact the
-  // racket's sweet spot, rather than the hand, meets the actual ball.
+  // A rear view in court space, drawn from match photographs: a crouch
+  // with the knees outside the hips, and a lunge on one long step with the
+  // lead knee over its foot, the trail leg stretched and the chest low.
+  // The stride advances by distance travelled. On contact the racket's
+  // sweet spot, rather than the hand, meets the actual ball.
   function figure(P, g, o, v) {
     const gold = o === g.you, light = gold ? '255,197,111' : mint;
     const age = g.w - o.hit, wait = g.pause && g.w - g.pause, receive = g.time && wait < .2 && gold !== g.yours;
@@ -881,67 +895,99 @@ window.heroPictures.projects = function (HERO) {
     const turn = aim ? (aim[0] < x ? -1 : 1) : o.side;
     const side = o.facing = mix(o.facing ?? turn, turn, 1 - exp(-g.dt / .065));
     const lunge = strike * (aim ? clamp(1 - aim[1]) : 0), stride = sin(o.step) * running;
-    const h = .9 - .32 * lunge - .065 * abs(stride) + .014 * sin(g.t / 420 + gold * 2);
+    const h = .86 - .3 * lunge - .05 * abs(stride) + .014 * sin(g.t / 420 + gold * 2);
     const point = (a, b, d = 0) => P(x + (a - .12 * plant) * side, b, z + d);
-    const hip = point(.08 * lunge, h), chest = point(.08 + .22 * lunge, h + .44 - .1 * lunge, .09);
-    const head = point(.12 + .29 * lunge, h + .72 - .15 * lunge, .16);
+    const hip = point(.1 * lunge, h), chest = point(.07 + .3 * lunge, h + .52 - .16 * lunge, .09);
+    const head = point(.1 + .46 * lunge, h + .77 - .24 * lunge, .16);
     const edge = ink(light), shade = ink(navy, .94), fine = limit(k * .037, .78, 1.23);
-    const limb = (points, width, alpha = 1) => {
-      line(points, ink(light, alpha), width * k + fine * 1.6);
-      line(points, shade, max(.5, width * k));
+    // Outline every part of a group, then fill every part, so the parts
+    // join as one silhouette with no seam at a hip, a knee or an elbow.
+    const body = (parts, alpha = 1) => {
+      for (const [points, width] of parts) line(points, ink(light, alpha), width * k + fine * 1.7);
+      for (const [points, width] of parts) line(points, shade, max(.5, width * k));
     };
+    const at = (p, a, b) => [p[0] + a * k, p[1] + b * k];
+    const cloth = ink(light, .2);
     c.save();
     c.globalAlpha = v;
-    c.lineCap = 'round';
+    c.lineCap = c.lineJoin = 'round';
     glow(P(x, 0, z), k * .87, k * .25, light, .13);
+    const across = .3 * lunge, high = h + .5 - .16 * lunge;
+    const shoulder = point(.24 + across, high, .07), far = point(across - .22, high, .07);
+    const free = point(.16 * lunge - .4, h + .26), palm = point(.1 * lunge - .6, h + .34);
+    // The free arm trails out for balance. Thighs are thicker than calves
+    // and calves than ankles, so the legs read as legs and not as sticks.
+    const parts = [[[far, free], .08], [[free, palm], .058]], hems = [], shoes = [];
     for (const j of [-1, 1]) {
-      const step = stride * j, spread = .24 + .12 * plant + .32 * lunge + .11 * abs(step);
+      const lead = lunge * clamp(.5 + j * side), trail = lunge - lead;
+      const step = stride * j, spread = .31 + .12 * plant + .5 * lead + .3 * trail + .11 * abs(step);
       const fx = limit(x + j * spread + .08 * step, .16, W - .16);
       const foot = P(fx, .045 + .16 * max(0, -step), max(.04, z + .32 * step + j * side * .13 * lunge));
-      const knee = P(x + j * (.22 + .08 * plant + .25 * lunge), h * .54, z + .15 + .17 * step);
-      const hem = between(hip, knee, .6);
-      limb([hem, knee, foot], .078, .85);
-      limb([hip, hem], .155);
-      line([foot, [foot[0] + j * .13 * k, foot[1] - .025 * k]], edge, .08 * k);
+      const knee = P(x + j * (.23 + .08 * plant + .3 * lead + .07 * trail), h * .56 + .1 * lead - .03 * trail, z + .15 + .17 * step);
+      const top = at(hip, j * .075, 0), calf = between(knee, foot, .42);
+      parts.push([[top, knee], .118], [[knee, calf], .098], [[calf, foot], .062]);
+      hems.push(top, between(top, knee, .56));
+      shoes.push([foot, [foot[0] + j * .15 * k, foot[1] - .03 * k]]);
     }
-    const shoulder = point(.23 + .19 * lunge, h + .42 - .1 * lunge, .07);
-    const free = point(-.27 + .22 * lunge, h + .19);
-    const neck = between(chest, head, .62);
-    limb([chest, free, point(-.49 + .22 * lunge, h + .34)], .054, .76);
-    limb([chest, neck], .098);
-    const at = (p, a, b) => [p[0] + a * k, p[1] + b * k];
+    body(parts, .85);
+    // White trainers, then shorts: one cut of cloth with square hems.
+    for (const shoe of shoes) line(shoe, edge, .1 * k);
+    const shorts = [hems[1], hems[0], hems[2], hems[3]];
+    c.lineCap = 'butt';
+    line(shorts, edge, .19 * k + fine * 1.7);
+    shorts[0] = between(hems[0], hems[1], .95);
+    shorts[3] = between(hems[2], hems[3], .95);
+    line(shorts, shade, .19 * k);
+    line(shorts, cloth, .19 * k);
+    c.lineCap = 'round';
+    line([far, between(far, free, .55)], cloth, .08 * k);
+    oval(palm, .036 * k, .036 * k, edge);
+    body([[[chest, between(chest, head, .55)], .08]]);
     c.beginPath();
     c.moveTo(...at(hip, -.16, 0));
-    c.quadraticCurveTo(...at(chest, -.18, .24), ...at(chest, -.25, .02));
-    c.quadraticCurveTo(...at(chest, 0, -.19), ...at(chest, .25, .02));
+    c.quadraticCurveTo(...at(chest, -.17, .26), ...at(chest, -.27, .02));
+    c.quadraticCurveTo(...at(chest, 0, -.2), ...at(chest, .27, .02));
     c.quadraticCurveTo(...at(chest, .17, .26), ...at(hip, .16, 0));
     c.quadraticCurveTo(...at(hip, 0, .05), ...at(hip, -.16, 0));
     fill(null, shade);
-    fill(null, fade(chest, hip, ink(light, .25), ink(light, .025)));
+    fill(null, fade(chest, hip, ink(light, .27), ink(light, .06)));
     line(null, edge, fine);
     line([at(chest, -.15, .085), at(chest, 0, .12), at(chest, .15, .085)], ink(light, .7), fine);
-    oval(head, .132 * k, .156 * k, shade);
-    oval(head, .132 * k, .156 * k, edge, fine);
-    line([at(head, -.13, -.03), at(head, .13, -.039)], ink(light, .74), fine);
+    // A smaller head with hair above a headband.
+    oval(head, .105 * k, .125 * k, shade);
+    c.beginPath();
+    c.ellipse(...head, .105 * k, .125 * k, 0, TAU / 2, 0);
+    fill(null, ink(light, .34));
+    oval(head, .105 * k, .125 * k, edge, fine);
+    line([at(head, -.105, 0), at(head, .105, 0)], edge, fine * 1.5);
 
     const ready = receive ? -.52 - .28 * smooth(.27, .11, o.next) : -.52;
     const swing = mix(1.45 * smooth(0, .15, age), ready, smooth(.15, .46, age));
     const rest = point(.75 - .4 * swing, 1.12 + .34 * abs(swing), .1);
     const to = aim ? between(rest, P(...aim), strike) : rest;
     const { centre, angle, grip, elbow } = racket(shoulder, to, side, k);
-    limb([shoulder, elbow, grip], .06);
-    line([grip, centre], edge, fine * 1.18);
-    line([grip, between(grip, centre, .28)], edge, fine * 2.2);
+    body([[[shoulder, elbow], .08], [[elbow, grip], .058]]);
+    line([shoulder, between(shoulder, elbow, .55)], cloth, .08 * k);
+    // A wristband and a hand, then a squash racket: a wrapped handle, a
+    // thin shaft and a slim teardrop head that is widest near the tip.
+    line([between(elbow, grip, .7), between(elbow, grip, .84)], edge, .066 * k);
+    oval(grip, .04 * k, .04 * k, edge);
     c.translate(...centre);
     c.rotate(angle);
-    const u = max(22, k * 1.12);
-    oval([0, 0], u * .195, u * .128, ink(navy, .84));
-    oval([0, 0], u * .195, u * .128, edge, max(1.1, .042 * u));
+    const u = max(22, k * 1.12), hand = -.46 * k;
+    line([[hand, 0], [-.2 * u, 0]], edge, fine * 1.15);
+    line([[hand - .07 * k, 0], [hand + .12 * k, 0]], edge, fine * 2.5);
+    c.beginPath();
+    c.moveTo(-.24 * u, 0);
+    c.bezierCurveTo(-.04 * u, -.05 * u, .19 * u, -.19 * u, .17 * u, 0);
+    c.bezierCurveTo(.19 * u, .19 * u, -.04 * u, .05 * u, -.24 * u, 0);
+    fill(null, ink(navy, .84));
+    line(null, edge, max(1.1, .04 * u));
     c.clip();
-    for (let i = -2; i <= 2; i++) {
-      const j = i * u * .054;
-      line([[-u, j], [u, j]], ink(light, .55), .55);
-      line([[j, -u], [j, u]], ink(light, .55), .55);
+    for (let i = -6; i <= 6; i++) {
+      const j = i * u * .036;
+      line([[-u, j], [u, j]], ink(light, .5), .5);
+      line([[j, -u], [j, u]], ink(light, .5), .5);
     }
     c.restore();
   }

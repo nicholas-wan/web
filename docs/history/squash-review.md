@@ -125,6 +125,20 @@ Median rallies run 11 to 24 shots, games 2 to 5.5 minutes, and lets fall to abou
 
 **What each round changed.** Round 1 ended soft-shot spam and endless rallies, removed the head start of an early key, the let on the return of serve and the Tab trap, and fixed the end card. Round 2 found that held drives with a four-rule script beat Pro 11 to 1: power now costs control, the bot returns a serve to length, late choices sprint harder, and the lob and hard serves can miss. Round 3 found the legend overlapping the court at 1024 px and an ambiguous coach line: the legend is capped, the coach lights one serve key, the power ring has its own colour and a fault lights the line it broke.
 
+**After the rounds: players and the floating T.** On the owner's requests the players and rackets were redrawn from match photographs (human proportions, a real lunge, a teardrop racket) and the waiting player now floats toward the ball's side of the T. The floating T changed the balance, so the sprint, the bot's reading of soft shots and the Pro bot were retuned and the whole table measured again, 12 games a cell:
+
+| Style | Club | Competitive | Pro |
+| --- | --- | --- | --- |
+| Textbook squash | 12, 11 to 1.3 | 12, 11.2 to 5.1 | 6, 9.4 to 9.5 |
+| Textbook, human delay | 12, 11 to 1.7 | 9, 11.1 to 8.8 | 1, 5.0 to 10.8 |
+| Coach's advice | 12, 11 to 2.4 | 6, 10.0 to 10.5 | 2, 6.9 to 10.8 |
+| Coach's advice, human delay | 12, 11 to 4.2 | 6, 9.8 to 9.8 | 2, 5.5 to 10.5 |
+| Random keys | 12, 11.4 to 6.3 | 1, 7.4 to 10.9 | 1, 5.8 to 10.6 |
+| Drive every ball, held | 9, 9.8 to 7.7 | 0, 3.2 to 11 | 0, 2.2 to 11 |
+| Kill, drop, boast or lob every ball (8 games each) | 1 of 32 | 0 of 32 | 0 of 32 |
+
+These figures replace the table above. No blind round has scored the new players or the floating T.
+
 **Still open after round 3.** At Club random keys still win (11 to 5.1), which the last play reviewer marked down. There is no contact-timing skill: any key pressed before the ball arrives is played. Reviewers also asked for coaching above Club, a per-shot table on the end card and red court lines at rest. These were left: the first two are deliberate (Club is the forgiving level, and the match rewards the choice of shot), and the script is at its 50 KB limit.
 
 ## Verification and handoff
