@@ -169,7 +169,9 @@
         s.play.textContent = 'Loading…';
         ready(s, () => {
           s.loading = false;
-          if (focus !== s) return build();
+          // If the preview closed while the match was on its way, the
+          // button must not come back still saying Loading.
+          if (focus !== s) { s.play.textContent = 'Play game'; return build(); }
           if (!matchScene) {
             delete loads[s.id];
             s.play.textContent = 'Retry game';
@@ -270,9 +272,11 @@
     const help = s.help = document.createElement('div');
     help.className = 'court-help';
     help.id = 'court-help';
-    d.innerHTML = '<div class="court-key"></div><span class="sr-only" role="status"></span>';
+    d.innerHTML = '<div class="court-key"></div><span class="sr-only" role="status"></span><style></style>';
     s.note = d.firstChild;
-    s.status = d.lastChild;
+    s.status = d.children[1];
+    // The match brings its own styles, and they leave with the dialog.
+    d.lastChild.textContent = scene.css;
     const again = s.again = document.createElement('button');
     again.className = 'court-play';
     again.type = 'button';
@@ -300,11 +304,11 @@
     s.tag.classList.add('is-on');
     canvas.removeAttribute('aria-hidden');
     canvas.tabIndex = 0;
-    canvas.setAttribute('aria-label', 'Squash court. Choose a shot to play. Escape exits.');
+    canvas.setAttribute('aria-label', 'Squash court. Choose a shot to play. Escape pauses, then exits.');
     canvas.setAttribute('aria-describedby', help.id);
     intro.append(d);
     // Restore the shot clock from the input event, excluding time spent paused.
-    full = { s, d, keys: new Set(), start: performance.now(), resume() {
+    full = { s, d, keys: new Set(), start: performance.now(), wake, resume() {
       if (s.game) s.game.t = performance.now();
       wake();
     } };
@@ -348,6 +352,9 @@
         : 'Game ball for ' + (g.points > g.bot ? 'you' : 'bot');
       s.note.textContent = g.over ? 'Game over' : stage + (g.server ? ' · You serve' : ' · Bot serves');
       if (decision) s.status.textContent = text + '. ' + stats[0] + ', ' + stats[2];
+      // Prompts and the pause are spoken too, not only the points.
+      else if (/^(Paused|You are|Your serve ·)/.test(text)) s.status.textContent = text;
+      else if (/^Paused/.test(s.status.textContent)) s.status.textContent = 'Resumed. ' + stats[0] + ', ' + stats[2];
       if (!s.waiting && !levels.hidden) levels.hidden = true;
       if (!g.over) return;
       const unlocked = !pro && s.level === 1 && g.points > g.bot;
@@ -358,14 +365,18 @@
       }
       selectLevel(unlocked);
       const summary = document.createElement('div');
-      summary.textContent = 'Your time on the T ' + Math.round(100 * g.centre / g.played) + '% · Volleys ' + g.volleys;
+      summary.className = 'court-sum';
+      summary.innerHTML = scene.summary(g, unlocked);
       help.replaceChildren(summary, again);
       again.focus({ preventScroll: true });
     };
     function startGame() {
       selectLevel();
       s.level = level;
+      // The winner of a game serves first in the next.
+      s.botFirst = !!s.game?.over && s.game.bot > s.game.points;
       s.game = null;
+      s.held = '';
       s.aim = s.heldAim = 0;
       s.next = s.dir = null;
       s.seed = 1 + Math.floor(Math.random() * 2147483646);
@@ -379,9 +390,10 @@
     again.onclick = startGame;
     startGame();
     sizeCourt();
-    d.oncancel = e => { e.preventDefault(); exitCourt(); };
+    d.oncancel = e => { e.preventDefault(); escapeCourt(); };
     scene.keyboard(full, canvas);
     canvas.onblur = pauseCourt;
+    s.rest = () => { pauseCourt(); wake(); };
   }
   function sizeCourt() {
     const { s, d } = full, w = d.clientWidth, h = d.clientHeight;
@@ -400,9 +412,22 @@
     s.away = true;
     s.audio?.mute(true);
     s.heldAim = 0;
+    s.held = '';
     s.help.querySelectorAll('.down').forEach(k => k.classList.remove('down'));
     keys.clear();
     s.next = s.dir = null;
+  }
+  // Escape in a live rally pauses it, so a slip of the hand does not
+  // throw the match away. Escape again, or at any other time, leaves.
+  // A dialog's own cancel event can follow the key press that caused it.
+  let escaped = 0;
+  function escapeCourt(key) {
+    const now = performance.now(), { s } = full;
+    if (key) escaped = now;
+    else if (now - escaped < 80) return;
+    if (s.away || s.game?.over) return exitCourt();
+    pauseCourt();
+    wake();
   }
   function exitCourt() {
     if (!full) return;
@@ -423,7 +448,7 @@
     delete s.tag.dataset.decision;
     s.waiting = s.away = s.held = s.led = false;
     s.play.textContent = 'Play game';
-    s.note = s.again = s.help = s.status = s.report = null;
+    s.note = s.again = s.help = s.status = s.report = s.rest = null;
     canvas.onblur = null;
     canvas.setAttribute('aria-hidden', 'true');
     for (const a of ['tabindex', 'aria-label', 'aria-describedby']) canvas.removeAttribute(a);
@@ -1199,8 +1224,9 @@
       // Keep the zoom and rallies at display speed. The pre-serve breathing
       // needs only occasional frames. Paused and finished games can sleep.
       const { s, start } = full;
-      if (t - start < 340 || (!s.away && !s.game?.over)) raf = requestAnimationFrame(tick);
-      else if (s.waiting) rest = setTimeout(wake, 80);
+      const serving = !s.away && s.game?.serving;
+      if (t - start < 340 || (!s.away && !s.game?.over && !serving)) raf = requestAnimationFrame(tick);
+      else if (s.waiting || serving) rest = setTimeout(wake, 80);
       return;
     }
     step(dt, t);
@@ -1226,7 +1252,7 @@
   document.addEventListener('keydown', e => {
     pressed = '';
     if (e.key === 'Escape') {
-      if (full) { e.preventDefault(); exitCourt(); }
+      if (full) { e.preventDefault(); if (!e.repeat) escapeCourt(true); }
       else { clearTimeout(wait); show(null); }
     }
   });

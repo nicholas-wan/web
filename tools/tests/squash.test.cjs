@@ -8,7 +8,7 @@ const path = require('node:path');
 const hero = name => fs.readFileSync(path.join(__dirname, '../../assets/js/hero-' + name + '.js'), 'utf8');
 const common = hero('finds');
 const source = hero('projects').replace('  SCENES.projects =', `
-  return { game, flight, strike, playerShot, COURT, R, blocks, call, restitution, place, rebound, run, player, court, keyboard, reply, recover, racket, T, REACH };
+  return { game, flight, strike, playerShot, COURT, R, blocks, call, restitution, place, rebound, run, player, court, keyboard, reply, recover, racket, T, REACH, slip, advise, pace, tire };
   SCENES.projects =`);
 const setup = [
   common.match(/const COURT = .*;/)[0],
@@ -34,9 +34,10 @@ test('a warm double yellow dot returns 25 to 30 percent of a 2.54 m drop', () =>
 
 test('standard tin, service and out lines, floor before front and sloping side limits', () => {
   const front = y => flight([3, y, 9.73], [0, 0, 12]);
-  assert.equal(front(.48).fault, 'Tin');
-  assert.equal(front(.481).fault, undefined);
-  assert.equal(front(4.57).fault, 'Out');
+  assert.equal(front(.5).fault, 'Tin');
+  assert.equal(front(.501).fault, undefined);
+  assert.equal(front(4.551).fault, 'Out');
+  assert.equal(front(4.549).fault, undefined);
   assert.equal(flight([3, 1.83, 9.73], [0, 0, 18], 0, true).fault, 'Fault');
   assert.equal(flight([2, .1, 4], [0, -1, 6]).fault, 'Down');
   assert.equal(flight([.04, 2.7, .4], [-4, 0, 22]).fault, 'Out');
@@ -137,8 +138,11 @@ test('interference distinguishes a contested swing, a blocked front and a clear 
   const p = [2, .6, 3], shot = strike('Drive', p, 2);
   assert.equal(api.call([1.1, 0, 3], p, shot), 'Let');
   assert.equal(api.call([2.5, 0, 3], p, shot), 'Stroke');
-  assert.equal(api.call([3, 0, 7], p, shot), 'Stroke');
-  assert.equal(api.call([3, 0, 7], p, { fault: 'Down' }), '');
+  // Only a player standing where the played ball travels gives a stroke.
+  const [x, , z] = api.place(shot, shot.wall.t * .6);
+  assert.equal(api.call([x + .3, 0, z], p, shot), 'Stroke');
+  assert.equal(api.call([3, 0, 7], p, shot), '');
+  assert.equal(api.call([x + .3, 0, z], p, { fault: 'Down' }), '');
   assert.equal(api.call([5, 0, 3], p, shot), '');
   const runner = api.player([1, 0, 4]), other = [3, 0, 4];
   for (let i = 0; i < 180; i++) {
@@ -150,7 +154,7 @@ test('interference distinguishes a contested swing, a blocked front and a clear 
 function scene(r = 150) {
   const small = { textContent: 'Court bookings in Telegram', firstElementChild: true, children: [{}, {}, {}] };
   const tag = { style: {}, dataset: {}, querySelector: () => small, classList: { add() {}, remove() {} }, toggleAttribute() {} };
-  return { x: 0, y: 0, r, box: { w: 180 }, mouse: [0, 0], tag, link: { style: {} }, held: true, k: 1, t0: 0 };
+  return { x: 0, y: 0, r, box: { w: 180 }, mouse: [0, 0], tag, link: { style: {} }, k: 1, t0: 0, botFirst: true };
 }
 
 function keys(s) {
@@ -266,8 +270,14 @@ test('WASD movement follows the court axes and releases with a modifier held', (
     press(key, 'keyup', { ctrlKey:true });
     assert.deepEqual([...s.dir], [0,0]);
   }
+  // Space is a second drive key, and the arrows move like WASD.
   press(' ');
-  assert.equal(s.next, undefined);
+  assert.equal(s.next, 'Drive');
+  press('ArrowLeft');
+  assert.deepEqual([...s.dir], [-1,0]);
+  press('ArrowLeft', 'keyup');
+  press('ArrowUp');
+  assert.deepEqual([...s.dir], [0,1]);
 });
 
 test('the elbow folds without stretching either arm segment at any depth', () => {
@@ -358,7 +368,7 @@ test('amber recovers to the T without overriding WASD or an assisted return', ()
   assert.ok(waitForServe('a')[0] < 2 && waitForServe('d')[0] > 5);
   assert.deepEqual(waitForServe('a','j'), waitForServe('d','j'));
 
-  const s = focusedGame(), g = s.game;
+  const s = focusedGame(2), g = s.game;
   keys(s)('j');
   for (let i = 1; i <= 140; i++) {
     game(s, i * 25);
@@ -396,7 +406,7 @@ test('a missed return ends only on the second bounce and the decision stays read
 });
 
 // If we served, let the bot return it before setting up a contested shot.
-function interference(s, offset) {
+function interference(s, offset, rally = 2) {
   const g = s.game;
   for (let i = 0; g.yours && i < 200; i++) game(s, g.t + 16);
   assert.ok(!g.yours && !g.pause);
@@ -405,6 +415,8 @@ function interference(s, offset) {
   g.you.p = [x - .8, 0, z];
   g.foe.p = [x + offset, 0, z - .04];
   g.pick = 'Drive';
+  // There is no let on the return of serve, so make this a later shot.
+  g.rally = rally;
   game(s, g.t + 8);
 }
 
@@ -414,10 +426,17 @@ test('a let replays the same serve while a stroke awards one point and the next 
     interference(s, offset);
     assert.equal(s.tag.dataset.call, result);
     const labels = () => s.tag.querySelector('small').children.map(child => child.textContent);
-    assert.deepEqual(labels(), ['You ' + points, 'Rally 1', 'Bot 0']);
+    assert.deepEqual(labels(), ['You ' + points, 'Rally 2', 'Bot 0']);
     for (let i = 1; i <= 145; i++) game(s, 8 + i * 16);
     assert.equal(s.tag.dataset.call, result);
     for (let i = 146; i <= 170; i++) game(s, 8 + i * 16);
+    // The bot serves by itself. Your own serve waits for a key.
+    assert.equal(Boolean(g.serving), Boolean(points));
+    if (points) {
+      assert.match(s.tag.dataset.call, /^Your serve · (A\/D picks the box · )?J serve/);
+      keys(s)('j');
+      game(s, g.t + 16);
+    }
     assert.equal(g.points, points);
     assert.equal(g.shot.name, 'Serve');
     assert.equal(Boolean(g.yours), Boolean(points));
@@ -426,8 +445,9 @@ test('a let replays the same serve while a stroke awards one point and the next 
   }
 });
 
-function focusedGame() {
+function focusedGame(level) {
   const s = scene();
+  s.level = level;
   game(s, 0);
   return s;
 }
@@ -450,7 +470,10 @@ function checkStance(g) {
 function nextServe(s, yours, side) {
   const g = s.game;
   assert.ok(g.pause && !g.over);
-  for (let i = 0; g.pause && i < 300; i++) game(s, g.t + 16);
+  for (let i = 0; g.pause && i < 300; i++) {
+    if (g.serving) keys(s)('j');
+    game(s, g.t + 16);
+  }
   assert.ok(!g.pause && g.shot.name === 'Serve');
   assert.equal(g.server, yours);
   assert.equal(g.yours, yours);
@@ -475,7 +498,7 @@ function checkFinal(s, you, bot) {
 }
 
 test('drives produce straight exchanges and a point within 90 seconds', () => {
-  const s = focusedGame(), g = s.game;
+  const s = focusedGame(2), g = s.game;
   let previous, drives = 0;
   for (let frame = 1; frame <= 90 * 30 && !g.points && !g.bot; frame++) {
     if (g.shot !== previous) {
@@ -521,4 +544,290 @@ test('a focused let repeats the serve and the player must win by two after ten a
   nextServe(s, true, -box);
   interference(s, .58);
   checkFinal(s, 12, 10);
+});
+
+// Step until the given side has struck a new ball, or the rally stops.
+function untilShot(s, yours, limit = 400) {
+  const g = s.game, before = g.shot;
+  for (let i = 0; i < limit && (g.shot === before || g.yours !== yours) && !(g.pause > 0); i++) game(s, g.t + 16);
+  return g.shot;
+}
+
+test('you serve first, and J, L and I give a length, lob and hard serve', () => {
+  const speeds = {};
+  for (const [key, high] of [['j', false], ['l', true], ['i', false]]) {
+    const s = scene();
+    s.botFirst = false;
+    const g = game(s, 0), press = keys(s);
+    assert.ok(g.server && g.serving && !g.shot);
+    assert.match(s.tag.dataset.call, /^Your serve · A\/D picks the box · J serve · L lob · I hard$/);
+    for (let i = 1; i <= 120; i++) game(s, i * 16);
+    assert.ok(g.serving && !g.shot);
+    press('w');
+    game(s, g.t + 16);
+    assert.ok(!g.shot);
+    // Drop and boast are not serves, and their keys do nothing here.
+    press('k');
+    press('u');
+    game(s, g.t + 16);
+    assert.ok(g.serving && !g.shot && !s.next);
+    g.random = () => .5;
+    press(key);
+    game(s, g.t + 16);
+    assert.ok(g.yours && g.shot.name === 'Serve' && !g.serving);
+    assert.equal(g.shot.fault, undefined);
+    assert.equal(g.shot.wall.p[1] > 4, high);
+    assert.ok(g.shot.floor.p[0] < 3.175 && g.shot.floor.p[2] < 4.26);
+    assert.equal(s.tag.dataset.call, 'Your serve');
+    speeds[key] = g.shot.kmh;
+  }
+  assert.ok(speeds.l < speeds.j && speeds.j < speeds.i);
+  assert.equal(game({ ...scene(), botFirst: true }, 0).shot.name, 'Serve');
+  // About one hard or lob serve in ten misses. The length serve never does.
+  for (const [key, fault] of [['j', undefined], ['l', 'Out'], ['i', 'Fault']]) {
+    const s = scene();
+    s.botFirst = false;
+    const g = game(s, 0);
+    g.random = () => .05;
+    keys(s)(key);
+    game(s, g.t + 16);
+    assert.equal(g.shot.fault, fault);
+  }
+});
+
+test('holding a shot key adds pace without changing the length, and a tap stays soft', () => {
+  const [held, tapped] = [false, true].map(tap => {
+    const s = focusedGame(), g = s.game, press = keys(s);
+    g.random = () => .5;
+    for (let i = 0; i < 25; i++) game(s, g.t + 16);
+    press('j');
+    if (tap) press('j', 'keyup');
+    return untilShot(s, true);
+  });
+  assert.equal(held.name, 'Drive');
+  assert.ok(held.kmh > tapped.kmh + 20);
+  assert.ok(Math.abs(held.floor.p[2] - tapped.floor.p[2]) < .6);
+  assert.ok(held.floor.t < tapped.floor.t - .15);
+});
+
+test('a key pressed while the bot is still swinging is kept for the reply', () => {
+  const s = scene();
+  s.botFirst = false;
+  s.level = 2;
+  const g = game(s, 0), press = keys(s);
+  press('j');
+  game(s, g.t + 16);
+  assert.ok(g.yours);
+  press('k');
+  for (let i = 0; i < 6; i++) game(s, g.t + 16);
+  assert.ok(g.yours && s.next === 'Drop' && !g.pick);
+  untilShot(s, false);
+  assert.equal(g.yours, false);
+  assert.equal(untilShot(s, true).name, 'Drop');
+});
+
+test('running costs legs, a rest returns some, and tired legs are slower and looser', () => {
+  const o = api.player([3.2, 0, 4]);
+  assert.equal(api.pace(o), 1);
+  o.step = 31;
+  api.tire(o, 0, .5);
+  assert.ok(o.legs > .8 && o.legs < .83);
+  const tired = api.pace(o);
+  assert.ok(tired < .95 && tired > .93);
+  api.tire(o, 31, 5);
+  assert.ok(o.legs > .86 && o.legs < .89);
+  const g = { random: () => .9 };
+  const fresh = api.slip(g, 'Drop', [2, .5, 7], 0, .5, 1), spent = api.slip(g, 'Drop', [2, .5, 7], 0, .5, .2);
+  assert.ok(Math.abs(spent[0]) > 1.5 * Math.abs(fresh[0]));
+});
+
+test('a kill is a gamble from the back, safer on a loose ball up the court, and Club errs more than Pro', () => {
+  let seed = 99;
+  const g = { random: () => (seed = seed * 16807 % 2147483647) / 2147483647 };
+  const tins = (p, q, skill) => {
+    let n = 0;
+    for (let i = 0; i < 500; i++) {
+      if (api.playerShot('Kill', p, 0, 0, q, ...api.slip(g, 'Kill', p, 0, q, 1, skill)).fault === 'Tin') n++;
+    }
+    return n / 500;
+  };
+  const front = tins([2.2, .8, 7.3], .6, 1), back = tins([2.2, .8, 1.4], .6, 1);
+  assert.ok(front < .08, 'front ' + front);
+  assert.ok(back > .14 && back < .4, 'back ' + back);
+  assert.ok(tins([2.2, .8, 1.4], 1, 1) > back);
+  assert.ok(tins([2.2, .25, 4.5], .6, 1) > tins([2.2, .8, 4.5], .6, 1));
+  assert.ok(tins([2.2, .8, 4.5], .6, 1.5) > tins([2.2, .8, 4.5], .6, .85));
+});
+
+test('the bot reads a repeated shot: it starts sooner, runs harder and leans where it lands', () => {
+  const s = focusedGame(2), g = s.game, press = keys(s), seen = [];
+  for (let i = 0; i < 4000 && seen.length < 3; i++) {
+    if (!g.yours && !g.pause && !g.pick && g.time > .1) press('j');
+    if (g.serving) press('j');
+    const before = g.shot;
+    game(s, g.t + 16);
+    if (g.shot !== before && g.yours && g.shot.name === 'Drive') seen.push([g.habit, g.delay, g.speed, g.lean]);
+  }
+  assert.deepEqual(seen.map(e => e[0]), [1, 2, 3]);
+  assert.ok(seen[1][1] < seen[0][1] && seen[2][1] < seen[1][1]);
+  assert.ok(seen[1][2] > seen[0][2] && seen[2][2] > seen[1][2]);
+  assert.equal(seen[0][3], 0);
+  assert.ok(seen[2][3] < 0);
+});
+
+test('the coach names the percentage shot for the ball and the bot', () => {
+  const g = focusedGame().game, tip = () => api.advise(g)[0];
+  g.you.legs = g.foe.legs = 1;
+  g.shot = strike('Drop', [3.2, .5, 5], 2);
+  g.you.p = [2.2, 0, 7];
+  g.foe.p = [3.2, 0, 2];
+  assert.equal(tip(), 'K');
+  g.foe.p = [3.2, 0, 6];
+  assert.equal(tip(), 'JL');
+  g.you.p = [5.5, 0, 1];
+  assert.equal(tip(), 'L');
+  g.shot = strike('Drive', [1, .5, 6], 1);
+  g.you.p = [2.2, 0, 3.5];
+  g.foe.p = [3.2, 0, 4.26];
+  assert.equal(tip(), 'J');
+  g.foe.legs = .3;
+  assert.equal(tip(), 'JK');
+  g.shot = { fault: 'Tin' };
+  assert.equal(api.advise(g), null);
+});
+
+test('winners, errors and the longest rally are tallied for the summary', () => {
+  const s = scene(), g = game(s, 0);
+  for (let i = 0; !(g.pause > 0) && i < 300; i++) game(s, g.t + 16);
+  assert.deepEqual([...g.stat], [0, 1, 0, 0]);
+  assert.equal(g.best, 1);
+  g.stat = [0, 0, 0, 0];
+  for (let i = 0; g.pause && i < 300; i++) game(s, g.t + 16);
+  assert.ok(!g.yours && g.shot.name === 'Serve');
+  g.shot.fault = 'Tin';
+  g.shot.end = g.time + .02;
+  for (let i = 0; !(g.pause > 0) && i < 30; i++) game(s, g.t + 16);
+  assert.deepEqual([...g.stat], [0, 0, 0, 1]);
+  assert.equal(s.tag.dataset.call, 'Tin · You +1');
+  assert.ok(g.you.legs <= 1 && g.foe.legs <= 1);
+});
+
+test('a new server picks the box with A or D, and a server who holds serve must alternate', () => {
+  const s = scene();
+  s.botFirst = false;
+  const g = game(s, 0), press = keys(s);
+  assert.ok(g.serving && g.choose && g.side === 1);
+  press('d');
+  game(s, g.t + 16);
+  assert.ok(g.serving && g.side === 1);
+  press('d', 'keyup');
+  // A tap is down and up again before the next frame, and still counts.
+  press('a');
+  press('a', 'keyup');
+  game(s, g.t + 16);
+  assert.ok(!g.serving && g.side === -1);
+  // The scene's own box, which places the caption, is not touched.
+  assert.equal(typeof s.box, 'object');
+  for (let i = 0; !g.serving && i < 200; i++) game(s, g.t + 16);
+  assert.ok(g.serving && g.you.p[0] < 3.2 && g.foe.p[0] > 3.2);
+  press('j');
+  game(s, g.t + 16);
+  assert.equal(g.shot.fault, undefined);
+  assert.ok(g.shot.floor.p[0] > 3.225 && g.shot.floor.p[2] < 4.26);
+  // Win the rally on serve: the next serve is from the other box, with no choice.
+  g.shot.end = g.time + .02;
+  g.target = null;
+  for (let i = 0; !(g.pause > 0) && i < 30; i++) game(s, g.t + 16);
+  assert.equal(g.points, 1);
+  for (let i = 0; !g.serving && i < 400; i++) game(s, g.t + 16);
+  assert.ok(g.serving && !g.choose && g.side === 1);
+  assert.equal(s.tag.dataset.call, 'Your serve · J serve · L lob · I hard');
+  press('a');
+  press('a', 'keyup');
+  game(s, g.t + 16);
+  game(s, g.t + 16);
+  assert.ok(g.serving && g.side === 1);
+});
+
+test('there is no let on the return of serve, but a stroke still stands', () => {
+  const s = scene(), g = game(s, 0);
+  interference(s, .9, 1);
+  assert.ok(!g.pause && g.yours && g.shot.name === 'Drive');
+  const again = scene();
+  game(again, 0);
+  interference(again, .58, 1);
+  assert.equal(again.tag.dataset.call, 'Stroke · You +1');
+});
+
+test('your feet wait a moment to read the shot, and a late choice sprints harder', () => {
+  const feet = late => {
+    const s = focusedGame(2), g = s.game, press = keys(s);
+    let read;
+    for (let i = 0; i < 50; i++) {
+      if (g.time >= late && !g.pick && !s.next) press('j');
+      game(s, g.t + 16);
+      if (g.time < .29) read = [...g.you.p];
+    }
+    return [read, [...g.you.p]];
+  };
+  const apart = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
+  const [earlyRead, early] = feet(0), [idleRead, idle] = feet(99), [, late] = feet(.45);
+  // A key held from the start moves the feet no sooner than no key at all.
+  assert.deepEqual(earlyRead, idleRead);
+  assert.ok(apart(early, idle) > .8, 'chase ' + apart(early, idle));
+  // A choice made 0.45 s in has made up most of the ground 0.35 s later.
+  assert.ok(apart(late, early) < .5 * apart(idle, early), 'late ' + apart(late, early));
+});
+
+test('a short ball fed to a bot already up the court is punished, and soft shots pull it forward', () => {
+  const s = focusedGame(2), g = s.game, press = keys(s);
+  let fed = 0, lean = [];
+  for (let i = 0; i < 9000 && lean.length < 3; i++) {
+    if (g.serving) press('j');
+    if (!g.yours && !g.pause && !g.pick && !s.next && g.time > .1) press('k');
+    const before = g.shot;
+    game(s, g.t + 16);
+    if (g.shot !== before && g.yours && g.shot.name === 'Drop') lean.push(g.lean);
+  }
+  assert.equal(lean[0], 0);
+  assert.ok(lean[1] > .8 && lean[2] > lean[1]);
+  g.fed = true;
+  g.foe.p = [2, 0, 7.4];
+  g.you.p = [3.2, 0, 2];
+  g.time = 2;
+  g.shot = strike('Drop', [2.2, .5, 4], 2);
+  const names = new Set();
+  for (let i = 0; i < 30; i++) names.add(api.reply(g, [2, .4, 7.9]).name);
+  assert.ok(names.has('Drop') && !names.has('Lob'));
+});
+
+test('power costs control: a full swing strays from the wall and from its length', () => {
+  const g = focusedGame(2).game;
+  const spread = q => {
+    let width = 0, length = 0;
+    for (let i = 0; i < 400; i++) {
+      const [err, drift] = api.slip(g, 'Drive', [1, .4, 3], 0, q, 1);
+      width += Math.abs(drift);
+      length += Math.abs(err);
+    }
+    return [width / 400, length / 400];
+  };
+  const [tapWidth, tapLength] = spread(.4), [fullWidth, fullLength] = spread(1);
+  assert.ok(tapWidth < .14 && fullWidth > 1.6 * tapWidth, tapWidth + ' ' + fullWidth);
+  assert.ok(fullLength > 2.5 * tapLength);
+});
+
+test('the bot returns a serve to length instead of punching it into mid-court', () => {
+  const s = scene();
+  s.botFirst = false;
+  s.level = 2;
+  const g = game(s, 0);
+  keys(s)('j');
+  game(s, g.t + 16);
+  assert.ok(g.yours && g.shot.name === 'Serve');
+  g.foe.p = [1.6, 0, 2.6];
+  g.time = g.shot.floor.t - .05;
+  const names = new Set();
+  for (let i = 0; i < 60; i++) names.add(api.reply(g, [1.2, 1, 2.4]).name);
+  assert.ok(names.has('Drive') && !names.has('Volley') && !names.has('Kill') && !names.has('Drop'), [...names].join());
 });

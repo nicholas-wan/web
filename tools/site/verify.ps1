@@ -954,8 +954,11 @@ Assert-FileSizeBudget 'assets\js\hero-finds.js' 60
 # work 30 -> 34 (23 Dec 2026): after the find the hunt goes on (linked entries, threads from other screens, the chain,
 # the verdict), and two look-alikes can be ruled out. Fetched at the first hover, about 10 KB gzipped.
 # work 34 -> 36 (23 Dec 2026): each hunt asks a question, marks what to check, can come back clean, and hands over.
+# projects 30 -> 50 (23 Dec 2026): the squash match gained a choice of serve and box, held power, legs, a Club coach,
+# bot errors, an end card and its own styles (3 KB moved out of home.css). Only Play game fetches it, about 16 KB gzipped.
+$pictureBudget = @{ work = 36; travel = 30; personal = 30; projects = 50 }
 foreach ($picture in @('work', 'travel', 'personal', 'projects')) {
-    Assert-FileSizeBudget "assets\js\hero-$picture.js" $(if ($picture -eq 'work') { 36 } else { 30 })
+    Assert-FileSizeBudget "assets\js\hero-$picture.js" $pictureBudget[$picture]
     if (-not $homeHtml.Contains("data-$picture=`"" + (Get-DistAssetRef "assets/js/hero-$picture.js") + '"')) { throw "Home must name hero-$picture.js for hero-finds.js to fetch at the first hover." }
 }
 $heroFindsJs = Get-Content -LiteralPath (Join-Path $dist 'assets\js\hero-finds.js') -Raw -Encoding UTF8

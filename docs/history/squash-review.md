@@ -89,6 +89,44 @@ The drawing uses thin strokes for legibility, so pixel stroke widths vary from a
 
 **Earlier lob trial.** Before the neutral direction change, a reviewer evaluated 4,200 seeded contacts split evenly across A, neutral and D. Median first bounce moved from 3.43 m to 1.67 m from the back glass. Median height crossing the T rose from 1.28 m to 3.38 m. The measurement uses the first flight sample beyond the short line on the return, assigning zero when the ball lands earlier. All revised shots cleared the T above reach. A player already at the front can still cut off an unusually low rising ball. The committed test checks 135 combinations of position, height and aim. On the paired feed the first bounces are now 3.39 m and 1.45 m from the glass. At 2.3 seconds compare the bot’s feet against the short line.
 
+## Audit, 23 December 2026
+
+A later pass on the same day audited the whole match against [Pro Squash Series](https://squashtour.itch.io/pro-squash-series), the 2025 World Squash rules and published match analysis (elite rallies average 13 to 16 shots). Where it disagrees with the sections above, this section and the [homepage contract](../contracts/home.md) hold. [The before and after](http://localhost:4684/) (`python lab/squash-audit/server.py`) runs both builds side by side with matched inputs.
+
+**Method.** A headless copy of the game played whole games with scripted styles: one key on repeat, random keys, the coach's advice, and textbook squash (length, then a boast; counter-drop a boast; lob a drop). Each ran with keys pressed the instant the bot hit and again with a human delay of 0.4 to 0.7 s. Then, for three rounds, fresh reviewers who had not seen the code played two unlabelled builds in a browser, researched first, scored both and listed faults. Their findings were fixed before the next round.
+
+**What the first measurement found.** Killing every ball won every game at every level. Lob rallies never ended (median 461 to 813 shots). The bot never made an error of its own. Driving every ball won Club 11 to 2.5 and Competitive 11.4 to 7.6. A varied player met a let about one rally in nine. The bot always served first and there was no choice of serve, no power, no fatigue and no advice.
+
+**The game now** (wins out of 10 and average score, instant keys unless stated):
+
+| Style | Club | Competitive | Pro |
+| --- | --- | --- | --- |
+| Textbook squash | 10, 11 to 1.0 | 10, 11 to 2.7 | 6, 9.3 to 7.8 |
+| Textbook, human delay | 10, 11 to 1.1 | 10, 11 to 5.1 | 0, 6.2 to 11.1 |
+| Coach's advice | 10, 11 to 2.9 | 9, 10.8 to 7.4 | 2, 8.1 to 10.4 |
+| Coach's advice, human delay | 10, 11 to 3.9 | 7, 10.5 to 7.9 | 3, 6.7 to 10.3 |
+| Random keys | 10, 11 to 5.1 | 2, 8.6 to 10.9 | 0, 4.4 to 11 |
+| Drive every ball, held | 8, 10.6 to 6.2 | 1, 5.5 to 11 | 0, 1.3 to 11 |
+| Kill, drop, boast or lob every ball (8 games each) | 2 of 32 | 0 of 32 | 0 of 32 |
+
+Median rallies run 11 to 24 shots, games 2 to 5.5 minutes, and lets fall to about one rally in 60.
+
+**Blind scores** (older build, then newer; every reviewer chose the newer build to ship):
+
+| Round | Reviewer | Older | Newer |
+| --- | --- | --- | --- |
+| 1, original against round 1 | Play feel | 3.5 | 6 |
+| 1 | Rules and QA | 5.5 | 7 |
+| 1 | Interface | 6 | 7 |
+| 2, round 1 against round 2 | Play and balance | 4.5 | 5.5 |
+| 2 | Rules, interface, accessibility | 5.5 | 7 |
+| 3, round 2 against round 3 | Play and balance | 5.5 | 6.5 |
+| 3 | First-time player and design | 6 | 6.5 |
+
+**What each round changed.** Round 1 ended soft-shot spam and endless rallies, removed the head start of an early key, the let on the return of serve and the Tab trap, and fixed the end card. Round 2 found that held drives with a four-rule script beat Pro 11 to 1: power now costs control, the bot returns a serve to length, late choices sprint harder, and the lob and hard serves can miss. Round 3 found the legend overlapping the court at 1024 px and an ambiguous coach line: the legend is capped, the coach lights one serve key, the power ring has its own colour and a fault lights the line it broke.
+
+**Still open after round 3.** At Club random keys still win (11 to 5.1), which the last play reviewer marked down. There is no contact-timing skill: any key pressed before the ball arrives is played. Reviewers also asked for coaching above Club, a per-shot table on the end card and red court lines at rest. These were left: the first two are deliberate (Club is the forgiving level, and the match rewards the choice of shot), and the script is at its 50 KB limit.
+
 ## Verification and handoff
 
 1. Run `powershell.exe -NoProfile -File tools/site.ps1 check` on Windows. The clean verification covered 18 generated pages. Keep the existing budgets. The game is near its 30 KiB limit and the common hero script is near 60 KiB.
