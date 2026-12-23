@@ -85,6 +85,45 @@ test('Work, Travel and Personal load on first hover and Travel falls back when t
   expect(errors).toEqual([]);
 });
 
+test('Travel retries a failed hover, selects a stationary city and wakes from a slower night', { tag: '@chromium-only' }, async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.route('**/hero-travel.js*', route => route.abort(), { times: 1 });
+  await home(page);
+  const link = page.locator('.hero-find').nth(1), label = open(page, 1).locator('small');
+  const [x, y] = await point(page, 1);
+  await page.mouse.move(x, y);
+  await expect(open(page, 1)).toHaveClass(/is-on/);
+  await expect(link).not.toHaveCSS('border-radius', '22%');
+  await page.mouse.move(550, 200);
+  await expect(open(page, 1)).not.toHaveClass(/is-on/);
+  // Allow the plain globe to close and the failed request to leave its cooldown.
+  await page.waitForTimeout(1250);
+  const loaded = page.waitForEvent('requestfinished', r => r.url().includes('hero-travel.js'));
+  await link.evaluate(el => {
+    for (const type of ['pointerenter', 'pointerleave']) el.dispatchEvent(new PointerEvent(type, { pointerType: 'mouse' }));
+  });
+  await loaded;
+  await page.mouse.move(x + 43, y - 38);
+  await expect(label).toHaveText('Tokyo', { timeout: 9000 });
+  await page.waitForFunction(() => window.heroNet.resting);
+  // Count actual field redraws over 30 display frames, independently of wall-clock speed.
+  const paints = await page.evaluate(async () => {
+    const field = document.querySelector('.hero-field').getContext('2d');
+    let count = 0;
+    field.clearRect = function (...args) { count++; CanvasRenderingContext2D.prototype.clearRect.apply(this, args); };
+    const start = performance.now();
+    for (let n = 0; n < 30; n++) await new Promise(requestAnimationFrame);
+    delete field.clearRect;
+    return count * 1000 / (performance.now() - start);
+  });
+  expect(paints).toBeGreaterThan(0);
+  expect(paints).toBeLessThan(26);
+  await page.mouse.move(x + 21, y + 60);
+  await page.waitForFunction(() => !window.heroNet.resting);
+  await expect(label).toHaveText('Perth');
+});
+
 test('a first tap opens a picture and a second follows it', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'no-preference' });
   const page = await context.newPage();
