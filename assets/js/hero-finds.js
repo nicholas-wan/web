@@ -305,7 +305,8 @@
     mouse(tag, 'pointerleave', () => leave(220));
     link.addEventListener('focus', () => { if (!s.returning && link.matches(':focus-visible')) { s.keyed = true; ready(s, () => { if (s.keyed) show(s); }); } });
     link.addEventListener('blur', e => { if (!full && focus === s && s.keyed && !tag.contains(e.relatedTarget)) show(null); s.keyed = false; });
-    // With a finger the first tap shows the picture and the second follows it.
+    // With a finger the first tap shows the picture, and each later one plays
+    // what happens next. The caption is the way to the page.
     link.addEventListener('click', e => {
       if (court) {
         e.preventDefault();
@@ -315,6 +316,11 @@
         return;
       }
       if (focus !== s && (pressed ? pressed !== 'mouse' : !fine)) { e.preventDefault(); show(s); }
+      else if (focus === s && !LOOP && !still && pressed && pressed !== 'mouse') {
+        e.preventDefault();
+        const o = intro.getBoundingClientRect();
+        s.tap = s.press = [e.clientX - o.left, e.clientY - o.top, s.act = performance.now()];
+      }
     });
   }
 
@@ -587,7 +593,9 @@
       if (o === s) {
         o.wide = false;
         o.found = true;
-        o.t0 = now;
+        // Caught while it is still closing, a picture carries on from where it was.
+        if (o.k < 0.05) o.t0 = now;
+        o.act = now;
         expand(o);
       } else {
         o.tag.classList.remove('is-on');
@@ -642,7 +650,16 @@
       // Fade Play in during the fold so it is ready when the court settles.
       const reveal = s.play ? .55 : s.id === 'personal' || s.id === 'projects' ? .72 : .64;
       if (on && s.k > reveal) s.tag.classList.add('is-on');
-      if (on && was === 0) s.t0 = now;
+      if (on && was === 0) {
+        Object.assign(s, { t0: now, act: now, n: 0, tap: null, press: null, shot: null, old: null, marks: [9], stop: null });
+        if (!LOOP) s.tag.lastChild.textContent = ITEMS[s.id].sub;
+      }
+      // One tap waits for a picture that is still busy with the last.
+      if (on && s.tap && s.k === 1 && SCENES[s.id].next(s, now, ...s.tap)) {
+        s.n++;
+        s.b0 = s.act = now;
+        s.tap = null;
+      }
     });
   }
 
@@ -778,6 +795,9 @@
   const trace = pts => { cx.beginPath(); pts.forEach((p, i) => { cx[i ? 'lineTo' : 'moveTo'](p[0], p[1]); }); };
   // Seconds since the picture began to open. Reduced motion shows the finished one.
   const clock = (s, t) => still ? 9 : (t - s.t0) / 1000;
+  // Seconds since the last tap was answered, and whether the picture is ready for another.
+  const beat = (s, t) => s.n ? (t - s.b0) / 1000 : 0;
+  const rested = (s, t, first, later) => s.n ? beat(s, t) > later : clock(s, t) > first;
 
   // Each scene has: make, its lines ({ p: points, a: strength, w: width });
   // tick, to move them; after, what is drawn on top; amber, where the waiting
@@ -790,32 +810,51 @@
         return rings.map(q => ({ p: loop(a => [s.x + s.r * q * Math.cos(a), s.y + s.r * q * Math.sin(a)]), a: q > 0.96 ? 0.4 : q < 0.4 ? 0.34 : 0.22, w: q > 0.96 ? 1.15 : 1, gaps: 12 }));
       },
       amber: s => [s.x, s.y, 2.5, 1],
+      // Another hunt. It closes on the sector under the finger, or on the next one not yet found.
+      next(s, t, x, y) {
+        if (!rested(s, t, 2.8, 1.6)) return;
+        if (s.marks.length > 11) s.marks = [s.marks[0]];
+        let n = Math.floor((Math.atan2(y - s.y, x - s.x) / TAU + 1) * 12) % 12;
+        if (Math.hypot(x - s.x, y - s.y) < s.r * 0.25) n = s.marks[0];
+        while (s.marks.includes(n)) n = (n + 5) % 12;
+        return s.marks.unshift(n);
+      },
       after(s, t) {
-        const R = s.r, T = clock(s, t), v = smooth(0.62, 0.85, s.k), wide = R < 62 ? 0.03 : 0.05, part = Math.PI / 6, kept = 9;
+        const R = s.r, v = smooth(0.62, 0.85, s.k), wide = R < 62 ? 0.03 : 0.05, part = Math.PI / 6, [kept, was] = s.marks || [9];
+        // Later hunts light every segment again and rule them out faster.
+        const T = s.n ? 0.62 + 1.35 * beat(s, t) : clock(s, t), back = s.n ? smooth(0.62, 1.1, T) : 1;
         cx.lineCap = 'butt';
         [[0.35, 0.03], [0.52, wide], [0.68, wide], [0.84, wide], [0.9875, 0.034]].forEach(([q, w], band) => {
           for (let n = 0; n < 12; n++) {
             const lit = n === kept, out = 0.92 + 1.35 * ((n * 5 + band * 7) % 12) / 12 + 0.1 * band, on = lit ? 1 : 1 - smooth(out, out + 0.22, T);
             if (on <= 0 || !v) continue;
-            cx.strokeStyle = rgba(PALE, (lit ? 0.55 + 0.45 * smooth(2, 2.5, T) : 0.36) * on * v);
+            cx.strokeStyle = rgba(PALE, (lit ? 0.55 * back + (1 - 0.55 * back) * smooth(2, 2.5, T) : s.n && n === was ? mix(1, 0.36, back) : 0.36 * back) * on * v);
             cx.lineWidth = w * R + 1.2;
             cx.beginPath();
             cx.arc(s.x, s.y, R * q, part * n + 0.055, part * (n + 1) - 0.055);
             cx.stroke();
           }
         });
-        const p = smooth(2.2, 2.8, T) * v, a = part * (kept + 0.5), e = R * 0.095 * (1 - Math.pow(1 - smooth(0.28, 0.85, s.k), 3)), end = mix(R, e * 1.5, p);
-        if (p > 0) {
-          cx.strokeStyle = rgba(AMBER, .9);
+        const p = smooth(2.2, 2.8, T) * v, e = R * 0.095 * (1 - Math.pow(1 - smooth(0.28, 0.85, s.k), 3)), size = R > 60 ? 3 : 2.4;
+        const spoke = (n, p, a) => {
+          const c = Math.cos(part * (n + 0.5)), d = Math.sin(part * (n + 0.5)), end = mix(R, e * 1.5, p);
+          if (a <= 0) return;
+          cx.strokeStyle = rgba(AMBER, 0.9 * a);
           cx.lineWidth = 1.4;
-          trace([[s.x + R * Math.cos(a), s.y + R * Math.sin(a)], [s.x + end * Math.cos(a), s.y + end * Math.sin(a)]]);
+          trace([[s.x + R * c, s.y + R * d], [s.x + end * c, s.y + end * d]]);
           cx.stroke();
-          dot(s.x + R * Math.cos(a), s.y + R * Math.sin(a), R > 60 ? 3 : 2.4, p);
+          dot(s.x + R * c, s.y + R * d, size, a);
+        };
+        // What was found before stays marked on the rim.
+        if (s.n) {
+          spoke(was, 1, (1 - back) * v);
+          s.marks.slice(1).forEach(n => dot(s.x + R * Math.cos(part * (n + 0.5)), s.y + R * Math.sin(part * (n + 0.5)), size * 0.8, 0.6 * v));
         }
+        if (p > 0) spoke(kept, p, 1);
         cx.save();
         cx.translate(s.x, s.y);
         cx.rotate(Math.PI / 4);
-        cx.fillStyle = rgba(AMBER, (0.5 + 0.5 * p) * smooth(0.25, 0.7, s.k));
+        cx.fillStyle = rgba(AMBER, (0.5 + 0.5 * Math.max(p, s.n ? 1 - back : 0)) * smooth(0.25, 0.7, s.k));
         cx.fillRect(-e * 0.8, -e * 0.8, e * 1.6, e * 1.6);
         cx.restore();
       }
@@ -828,10 +867,35 @@
         const n = s.wires[0] + s.wires[1] + 1;
         return Array.from({ length: n }, (_, i) => ({ p: new Float32Array(K * 2), depth: new Float32Array(K), a: i === n - 1 ? 0.9 : 0.36, w: i === n - 1 ? 1.1 : 0.9 }));
       },
-      amber(s) { const h = onGlobe(s, HOME); return [s.x + h[0] * s.r, s.y - h[1] * s.r, s.r > 60 ? 3 : 2.2]; },
+      amber(s, t) {
+        const h = this.flown(s, t);
+        return [s.x + h[0] * s.r, s.y - h[1] * s.r, s.r > 60 ? 3 : 2.2];
+      },
+      // Another trip: to the place under the finger, or the next one.
+      next(s, t, x, y) {
+        if (!rested(s, t, 1.9, 1.5)) return;
+        let to, near = 22;
+        PLACES.forEach((c, i) => {
+          const q = onGlobe(s, c), d = Math.hypot(s.x + q[0] * s.r - x, s.y - q[1] * s.r - y);
+          if (q[2] > 0.05 && d < near && i !== s.stop?.to) { near = d; to = i; }
+        });
+        to ??= TOUR[(TOUR.indexOf(s.stop?.to) + 1) % 10];
+        s.stop = { to, was: s.stop?.to, from: [-s.spin / RAD, s.tilt / RAD] };
+        // The place takes the caption's second line, as it does on a small globe with a mouse.
+        s.tag.style.width = s.box.w + 'px';
+        s.tag.lastChild.textContent = STOPS[to][0];
+        return true;
+      },
+      // Home from the last place, then out along the new route.
+      flown(s, t) {
+        const T = beat(s, t), { to, was } = s.stop || {};
+        if (!s.n || (T < 0.35 && was === undefined)) return onGlobe(s, HOME);
+        return T < 0.35 ? arc(s, PLACES[was])(1 - ease(T / 0.35)) : arc(s, PLACES[to])(ease(clamp((T - 0.35) / 1.05)));
+      },
       tick(s, t) {
-        s.spin = (-86 + 6 * (still ? 1 : 1 - Math.exp(-Math.max(0, t - (s.t0 || t)) / 2600)) - (1 - ease(clamp((s.k - 0.4) / 0.6))) * 46) * RAD;
-        s.tilt = 14 * RAD;
+        const go = s.n ? ease(clamp(beat(s, t) / 1.2)) : 0, to = s.n && STOPS[s.stop.to];
+        s.spin = to ? -mix(s.stop.from[0], to[1], go) * RAD : (-86 + 6 * (still ? 1 : 1 - Math.exp(-Math.max(0, t - (s.t0 || t)) / 2600)) - (1 - ease(clamp((s.k - 0.4) / 0.6))) * 46) * RAD;
+        s.tilt = (to ? mix(s.stop.from[1], to[2], go) : 14) * RAD;
         projectGlobe(s);
       },
       after(s, t) {
@@ -854,9 +918,16 @@
         });
         PLACES.forEach((there, i) => {
           const u = Math.min(smooth(1.1 + i * 0.07, 1.65 + i * 0.09, T), smooth(0.7, 0.95, s.k));
-          if (u > 0) route(s, there, u, at);
+          // The trip being flown is bright, and the others step back.
+          const step = smooth(0, 0.4, beat(s, t)), level = !s.n ? 1 : mix(s.n < 2 || i === s.stop.was ? 1 : 0.35, 0.35, step);
+          if (u > 0) route(s, there, u, at, level);
           const q = onGlobe(s, there), p = at(q);
           if (u > 0.9) dot(p[0], p[1], R > 60 ? 2 : 1.6, q[2] > 0.02 ? 1 : 0.7);
+          if (!s.n || i !== s.stop.to) return;
+          const f = clamp((beat(s, t) - 0.35) / 1.05), e = clamp((beat(s, t) - 1.3) / 0.8);
+          if (f) route(s, there, ease(f), at);
+          light(p[0], p[1], 16, 0.5 * smooth(0.9, 1, f) * v);
+          if (e) ring(p[0], p[1], 4 + 13 * e * (2 - e), (1 - e) * v, 1.5);
         });
         const home = at(onGlobe(s, HOME));
         ring(home[0], home[1], R > 60 ? 8 : 6, 0.5 * v);
@@ -877,23 +948,52 @@
         });
       },
       amber: s => [s.x, s.y + s.r * 0.3, 2.5, 1],
-      after(s) {
+      // A second cat joins the first, the light goes out, and it comes back on.
+      next: (s, t) => rested(s, t, 1.5, 0.8),
+      after(s, t) {
         const R = s.r, v = smooth(0.66, 0.94, s.k), seen = smooth(0.86, 1, s.k), w = R * 0.215, h = mix(2, w, ease(v)), x = s.x, y = s.y + R * 0.3;
         if (!v) return;
-        light(x, y, R * 0.62, 0.3 * v);
+        // How far the second cat is up, and how dark it is indoors. Each goes from the last tap's state to this one's.
+        const T = beat(s, t), now = s.n % 3, step = (on, from, to) => mix(+on((now + 2) % 3), +on(now), s.n ? smooth(from, to, T) : 1);
+        const two = step(n => n > 0, 0.05, 0.6), night = step(n => n === 2, 0, 0.35), lit = 1 - 0.88 * night;
+        light(x, y, R * 0.62, 0.3 * v * lit);
         // A little light on the ground outside.
-        light(x, y, R * 1.7, 0.07 * v);
-        cx.fillStyle = rgba(AMBER, 0.96 * clamp(v * 6));
-        cx.beginPath();
-        if (cx.roundRect) cx.roundRect(x - h, y - h, h * 2, h * 2, Math.max(1.5, R * 0.02));
-        else cx.rect(x - h, y - h, h * 2, h * 2);
+        light(x, y, R * 1.7, 0.07 * v * lit);
+        const pane = () => {
+          cx.beginPath();
+          if (cx.roundRect) cx.roundRect(x - h, y - h, h * 2, h * 2, Math.max(1.5, R * 0.02));
+          else cx.rect(x - h, y - h, h * 2, h * 2);
+        };
+        pane();
+        cx.fillStyle = rgba(AMBER, 0.96 * clamp(v * 6) * lit);
         cx.fill();
         cx.save();
-        cx.translate(x + w * 0.12, y + w);
+        if (s.n) {
+          cx.strokeStyle = rgba(AMBER, 0.5 * night);
+          cx.lineWidth = 1;
+          cx.stroke();
+          cx.clip();
+        }
+        cx.translate(x, y + w);
         cx.scale(w / 50, w / 50);
         cx.fillStyle = rgba(DARK, seen);
-        cx.fill(CAT);
-        cx.fillRect(-60, -1.5, 100, 3);
+        cx.fillRect(-54, -1.5, 100, 3);
+        // Two quick blinks in the dark, one cat after the other.
+        const eyes = i => night * smooth(0.45, 0.7, T) * (1 - Math.max(...[1.5, 3.1].map(b => Math.max(0, 1 - Math.abs(T - b - 0.35 * i) / 0.09))));
+        [[mix(6, -17, two), 0, 1], [23, 80 * (1 - two), -0.9]].forEach(([X, Y, size], i) => {
+          if (Y === 80) return;
+          cx.save();
+          cx.translate(X, Y);
+          cx.scale(size, Math.abs(size));
+          cx.fillStyle = rgba(DARK, seen);
+          cx.fill(CAT);
+          const open = eyes(i);
+          if (open > 0) {
+            cx.fillStyle = rgba(AMBER, 0.95 * open);
+            [0, 10].forEach(e => { cx.beginPath(); cx.ellipse(e, -53, 2.9, 2.9 * open, 0, 0, TAU); cx.fill(); });
+          }
+          cx.restore();
+        });
         cx.restore();
         cx.strokeStyle = rgba(DARK, 0.85 * seen);
         cx.lineWidth = Math.max(1, R * 0.012);
@@ -931,11 +1031,37 @@
         ];
       },
       amber(s, t) { const { p, size } = serve(s, t); return [p[0], p[1], (s.r > 60 ? 3.6 : 2.8) * size]; },
+      // The ball comes back off the front wall to the spot under the finger. It has to bounce before it is hit.
+      next(s, t, x, y) {
+        const { P, spot, down } = serve(s, t), { width: w, length: far } = COURT;
+        if (!down) return;
+        const z = clamp((y < P(0, 0, 7.4)[1] ? 7.4 : P.depth(y, 0)) / far, 0.14, 0.76) * far, X = Math.max(0.5, Math.min(w - 0.5, (x - s.x) / P.scale(z) + w / 2));
+        // Off the wall at the angle it came in. A short ball meets it low and a long one high.
+        const go = far - spot[2], back = far - z, wall = spot[0] + (X - spot[0]) * go / (go + back), on = X + (X - wall) * 1.6 / back;
+        s.old = trail(s, t);
+        s.shot = {
+          stops: [spot, [wall, mix(3.1, 0.95, z / 7.4), 9.73], [X, 0.02, z], [Math.max(0.2, Math.min(w - 0.2, on)), 0.02, Math.max(0.3, z - 1.9)]],
+          legs: [0.26 + go * 0.028, 0.4 + back * 0.055, 0.66]
+        };
+        return true;
+      },
       after(s, t) {
-        const { P, u, at, p } = serve(s, t), v = smooth(0.8, 1, s.k);
+        const { P, u, p, total } = serve(s, t), v = smooth(0.8, 1, s.k);
         if (!v || u <= 0) return;
+        if (s.shot) {
+          const [, , [x, , z]] = s.shot.stops, e = clamp((u - s.shot.legs[0] - s.shot.legs[1]) / 0.5), q = P(x, 0, z), c = P.scale(z) * 0.62;
+          // Where it will land, and a ring as it does.
+          cx.lineWidth = 1.2;
+          [[0.45 * (1 - e), 1], [e && 0.9 * (1 - e), 1 + 0.9 * e]].forEach(([a, k]) => {
+            if (!a) return;
+            cx.strokeStyle = rgba(AMBER, a * v);
+            cx.beginPath();
+            cx.ellipse(q[0], q[1], c * k, c * k * 0.36, 0, 0, TAU);
+            cx.stroke();
+          });
+        }
         // The quarter it was served into lights as it lands.
-        const landed = smooth(1.37, 1.54, u) * v;
+        const gone = 1 - smooth(0, 0.35, beat(s, t)), landed = (!s.n ? smooth(1.37, 1.54, u) : s.n < 2 && gone) * v;
         if (landed) {
           const side = s.flip ? 0 : COURT.width;
           const mid = COURT.width / 2;
@@ -947,12 +1073,14 @@
           cx.lineWidth = 1.2;
           cx.stroke();
         }
-        const n = Math.max(1, Math.ceil(u / 0.025));
-        cx.strokeStyle = rgba(AMBER, 0.55 * v);
         cx.lineWidth = 1.2;
-        trace(Array.from({ length: n + 1 }, (_, i) => at(u * i / n)));
-        cx.stroke();
-        const last = smooth(2, 2.19, u) * v;
+        [[s.n && gone, s.old], [1, trail(s, t)]].forEach(([a, path]) => {
+          if (!a || !path) return;
+          cx.strokeStyle = rgba(AMBER, 0.55 * a * v);
+          trace(path);
+          cx.stroke();
+        });
+        const last = smooth(total - 0.19, total, u) * v;
         ring(p[0], p[1], (s.r > 60 ? 5 : 4) + 5 * last, 0.55 * last);
       }
     }
@@ -975,24 +1103,34 @@
   // Keep the plain picture light. Interpolate between the actual contacts
   // from strike('Serve', [1.1, 1.15, 3.35], 5.3) without fetching the game.
   function serve(s, t) {
-    const P = court(s), legs = [.4, .97, .82];
-    const elapsed = clock(s, t) - 1.3, cycle = Math.floor(Math.max(0, elapsed) / 3.1);
+    const P = court(s), { legs } = s.shot || { legs: [.4, .97, .82] }, total = legs[0] + legs[1] + legs[2];
+    const elapsed = s.shot ? beat(s, t) : clock(s, t) - 1.3, cycle = Math.floor(Math.max(0, elapsed) / 3.1);
     if (s.play && (s.cycle !== cycle || elapsed < 0)) {
       s.cycle = cycle;
       s.flip = s.mouse && s.mouse[0] < s.x;
     }
-    const stops = [[1.1, 1.15, 3.35], [2.8, 3.02, 9.73], [5.13, .02, 3.61], [6.26, .02, 1.12]];
+    const stops = s.shot?.stops || [[1.1, 1.15, 3.35], [2.8, 3.02, 9.73], [5.13, .02, 3.61], [6.26, .02, 1.12]];
     if (s.flip) stops.forEach(p => p[0] = COURT.width - p[0]);
     const leg = w => { let i = 0; while (i < 2 && w > legs[i]) w -= legs[i++]; return [stops[i], stops[i + 1], clamp(w / legs[i]), legs[i]]; };
-    const at = w => { const [a, b, k, d] = leg(w); return P(mix(a[0], b[0], k), mix(a[1], b[1], k) + 9.81 * d * d / 2 * k * (1 - k), mix(a[2], b[2], k)); };
-    const u = 2.19 * clamp((s.play && elapsed > 0 ? elapsed % 3.1 : elapsed) / 2.52);
-    const [a, b, k] = leg(u);
-    return { P, u, at, p: at(u), size: 9 / (6.15 + mix(a[2], b[2], k)) };
+    const where = w => { const [a, b, k, d] = leg(w); return [mix(a[0], b[0], k), mix(a[1], b[1], k) + 9.81 * d * d / 2 * k * (1 - k), mix(a[2], b[2], k)]; };
+    const at = w => P(...where(w));
+    const u = total * clamp((s.play && elapsed > 0 ? elapsed % 3.1 : elapsed) / total / 1.15);
+    const spot = where(u);
+    return { P, u, at, spot, total, down: u > legs[0] + legs[1] + 0.1, p: at(u), size: 9 / (6.15 + spot[2]) };
+  }
+
+  // The ball's path so far.
+  function trail(s, t) {
+    const { u, at } = serve(s, t), n = Math.max(1, Math.ceil(u / 0.025));
+    return Array.from({ length: n + 1 }, (_, i) => at(u * i / n));
   }
 
   // The globe. HOME is Singapore, and PLACES are the trips in the journals, as latitude and longitude.
   const HOME = [1.35, 103.82];
   const PLACES = [[35.68, 139.65], [30.57, 104.07], [-31.95, 115.86], [-33.87, 151.21], [23.13, 113.26], [37.57, 126.98], [48.86, 2.35], [51.23, 6.77], [37.77, -122.42], [40.71, -74.01]];
+  // For a tapped globe: each place's name, and the longitude and latitude that show its whole route. TOUR is the order.
+  const STOPS = [['Tokyo', 104, 22], ['Chengdu', 114, 8], ['Perth', 96, 0], ['Sydney', 112, -14], ['Guangzhou', 96, 8], ['Seoul', 106, 6], ['Paris', 62, 12], ['Düsseldorf', 62, 12], ['San Francisco', 156, 18], ['New York', 66, 54]];
+  const TOUR = [0, 2, 1, 3, 4, 6, 5, 7, 8, 9];
   const land = [];
   // Keep the unit sphere on the lines. Only the rotation changes as the globe turns.
   function projectGlobe(s) {
@@ -1044,10 +1182,10 @@
   }
   const onGlobe = (s, c) => turned(s, onSphere(c));
   // A great circle from home, lifted off the ground, drawn as far as u and dimmer behind the globe.
-  function route(s, there, u, at) {
+  function route(s, there, u, at, level = 1) {
     const point = arc(s, there);
     let hidden = false, before = null;
-    const pen = () => { cx.strokeStyle = rgba(AMBER, hidden ? 0.42 : 0.8); cx.beginPath(); if (before) cx.moveTo(before[0], before[1]); };
+    const pen = () => { cx.strokeStyle = rgba(AMBER, (hidden ? 0.42 : 0.8) * level); cx.beginPath(); if (before) cx.moveTo(before[0], before[1]); };
     cx.lineWidth = 1.1;
     pen();
     for (let i = 0; i < Math.ceil(27 * u); i++) {
@@ -1336,6 +1474,11 @@
       light(x, y, glow, (small ? 0.2 : 0.26) * (1 - 0.55 * smooth(0.3, 0.9, s.k)) * lit * (s.led ? 1 - (to[3] || 0) : 1));
       dot(x, y, mix(size, to[2], u) * (1 - 0.35 * ember), 0.95 * (1 - 0.45 * ember) * (1 - (to[3] || 0) * smooth(0.68, 0.8, s.k)));
     });
+    // A finger is answered at once, even when the picture has to finish first.
+    open.forEach(({ press: q }) => {
+      const e = q ? clamp((t - q[2]) / 520) : 1;
+      if (e < 1) ring(q[0], q[1], 7 + 15 * e * (2 - e), 0.6 * (1 - e), 1.4);
+    });
   }
 
   /* ---------- running ---------- */
@@ -1396,11 +1539,11 @@
     if (separate) drawLayer(s, t, scene);
     else dropLayer();
     const busy = separate ? s.dark > 0 && s.dark < 1 : finds.some(o => o.hold > 0 || o.k > 0 &&
-      (o.k < 1 || (o.id === 'work' && SCENES.work === dial ? t - o.t0 < 2900 : LOOP || t - o.t0 < 4400)));
+      (o.k < 1 || (o.id === 'work' && SCENES.work === dial ? t - o.act < 2900 : LOOP || t - o.act < 4400)));
     const interval = night ? 48 : busy ? 0 : 95;
     // Minimum milliseconds between network paints, including the touch dial.
     const settled = separate ? s.resting : scene === dial && !busy;
-    const touchGlobe = !LOOP && s?.id === 'travel' && s.k === 1 && t - s.t0 >= 4400;
+    const touchGlobe = !LOOP && s?.id === 'travel' && s.k === 1 && t - s.act >= 4400;
     if (net) net.resting = settled ? 95 : night || touchGlobe ? 48 : 0;
     if (stale || t - drawnAt >= interval || net?.waves(t).length) { draw(t, separate); drawnAt = t; }
     stale = false;

@@ -1,5 +1,13 @@
 # Home contracts
 
+- 23 Dec 2026. **Taps carry the pictures on** (owner: "i actually want some interactivity on mobile so can the clicks to continue the animation"). On a touch screen the first tap opens a picture and each later tap plays what happens next. The caption is now the only way to the page. A tap elsewhere still closes. This replaces "the second tap follows it" of 22 Dec 2026.
+  - Threat hunting: another hunt closes on the sector under the finger, or on the next one if the tap is in the middle. Earlier finds stay marked on the rim until all twelve are found.
+  - Travel: the point flies home and out to the city under the finger, or to the next trip. The globe turns to show the route, and the city takes the caption's second line, as on a small globe with a mouse.
+  - Outside work: a second cat hops up beside the first, then the light goes out and only their eyes show, then the light comes back on the first cat.
+  - SquashBot: the tap is the return. The ball lifts from where it is, meets the front wall and lands under the finger. It has to bounce before it can be hit again.
+  - A small ring answers every tap at once. A picture that is still busy keeps the latest tap and plays it when it is ready. Opening a picture again starts it from the beginning.
+  - These are the plain pictures in `hero-finds.js`. Phones still never fetch the files made for a mouse. Reduced motion has nothing to carry on, so there the second tap still opens the page, as it does for a finger on a computer with a mouse.
+
 - 23 Dec 2026. **Homepage Threat Hunt performance and hover fixes.** A quick pass over Travel could cancel the hunt's exit. Resting on the caption could stall the search. Keep the exit timer independent of a pending opening and let the lamp stay at its last position on the wall while the caption is hovered. Begin the first idle countdown after all the lead markers appear.
   - Escape dismisses a preview even before the scene script finishes. Keep keyboard focus and the cached scene, release the pointer and wait for a fresh hover or focus before opening again. Restoring Home from the back/forward cache also releases the lamp. The full Squash court keeps its own Escape handling.
   - When the dial sits alongside its caption above the name on short, wide screens, use the measured caption height and heading position to leave at least six pixels between their text boxes where space permits.
@@ -8,7 +16,7 @@
   - Checked against the original homepage in headless Chrome 159 at 1440 × 900, 2× pixel density with GPU acceleration. Both ran at 60 fps during search and zoom. In a paired run, main-thread task time fell from 25.8% to 14.9% in search, 24.3% to 17.0% in zoom, and 22.1% to 5.7% after the verdict. Each phase was sampled separately for 2.4 to 2.7 seconds. The regression in `hero-finds.spec.cjs` checks the retry, caption, redraw rates, quick exit and narrow layout.
   - First hover follow-up, 23 Dec 2026. A remaining 133 ms pause on a fresh profile traced to first-use GPU work. Keep network gradient opacity in the stops, draw the monitor, reflection and beam gradients through clipped rectangles and skip the waveform beyond the transparent end of the reflection. Keep the wall on demand. In a fresh-profile pair at the settings above, the three largest opening gaps were 183, 150 and 100 ms before. Afterward the longest gap was 16.8 ms, and all three seconds from pointer entry averaged 60 fps. Check again with a new Chrome process and profile for each run.
 
-- 23 Dec 2026. **Travel follow-up.** Reserve Menu space even if there is no room to increase the picture radius. An 844 × 540 touch view and a 900 × 540 desktop window must let the point take the first press. Keep the first tap and second tap behaviour.
+- 23 Dec 2026. **Travel follow-up.** Reserve Menu space even if there is no room to increase the picture radius. An 844 × 540 touch view and a 900 × 540 desktop window must let the point take the first press. Keep the first tap's behaviour (later taps changed the same day, see above).
   - A new picture can open after the hover delay. Let the previous one finish closing if the visitor crosses another point too quickly to open it. Reset dimming when a resize clears focus. Escape and a cached page return cancel pending opens, including downloads still in flight.
   - Use the globe radius to distinguish a move between close cities from tiny pointer jitter. Resting on Travel's caption keeps the last city, its lamp, the link cursor and the usual dusk timer. Keep the touch field near 10 redraws per second and its dimmed network near 20 after the 4.4-second reveal. Resume normal drawing when closing.
 
@@ -33,7 +41,7 @@
 
 - 23 Dec 2026. **Travel globe timing and routes.** A hand that stops on a destination during opening should still see it land. Start counting idle time after the globe opens. Keep the 1.3-second pause and the existing transition into night. Once dark, the field and network need about 20 frames per second. Steering, opening, waking and closing run at display speed. Pause both layers when the sticky bar covers the remainder of the hero.
   - Keep the route script on demand. After 400 ms show the plain globe if needed. A late download can take over on the next full opening. A failed request can retry on a new hover after one second. The whole picture and caption still open Travel.
-  - Small mouse globes (radius at most 130 px) put the selected city in the caption in place of the trip count, restoring it when the landmark disappears. Larger globes keep names on the sphere. Touch keeps the plain globe and two-tap navigation.
+  - Small mouse globes (radius at most 130 px) put the selected city in the caption in place of the trip count, restoring it when the landmark disappears. Larger globes keep names on the sphere. Touch keeps the plain globe.
   - Only a fully drawn, visible landmark renews its six-second replay window. An expired arrival ring draws nothing. Use the same raised great circle for the plain view and tour, including routes over 90 degrees to North America.
 
 - 23 Dec 2026. **The Travel globe draws a landmark for each trip** (owner: "try the idea in the handover", then "the landmarks should be in yellow i think", two blind review rounds, then "Commit and push"; study in `lab/globe-landmarks`).
@@ -41,7 +49,7 @@
   - It stands above its place, or beside or below it where that keeps it on the globe, off its own route and off the other places. A change of side fades across; it never slides over its place. The place name moves aside for it and may sit over, under or beside the drawing. The four wide drawings are scaled to 86% so all ten weigh about the same, and on a small globe the drawing shrinks to at most half the radius.
   - At rest the landmark of the place the hand rests on stays, lower (0.7), with the town lamps. It carries through dusk without a dip and fades back on waking. One seen in the last six seconds redraws in a third of the time.
   - Paris and Düsseldorf, 6 to 9 px apart, no longer swap every frame under a trembling hand: the place already chosen or pending is preferred by 0.03.
-  - Touch and reduced motion still never fetch `hero-travel.js`. The whole globe still opens Travel.
+  - Touch and reduced motion still never fetch `hero-travel.js`. With a mouse the whole globe still opens Travel.
   - Dropped in review: the Crawley boathouse for Perth (read as a Maldives hut), a pale mint line (owner chose yellow), and snapping the drawing to whole pixels (it steps against its gliding place). The Canton Tower, the cathedral and the Seoul tower are the least certain without their names, which only show from a 130 px globe up.
 
 - 23 Dec 2026, later still. **Threat hunting uses proper cyber terms** (owner: "not sure about what is calling home", then "i rather have proper cyber terms"). This overrides the plain words of the entry below; the rest of that entry holds.
@@ -129,7 +137,7 @@
 
 - 22 Dec 2026. **Hidden pictures** (owner: "looks amazing", then "Yes, build it in"; study in `lab/hidden-icons`, version v7). Four small amber points wait in the contour lines. A hover opens one: some of the field's own lines leave it and become a picture with a caption, and both link to a page. Threat hunting (the hunt dial) opens `work#agentic-ai`, Travel (a globe with the ten trips) opens `travel`, Outside work (a house, a lit window and a cat) opens `personal`, and SquashBot (a court and one serve) opens `projects#squashbot`.
   - Keep them hidden: no icon row, labels or instructions at rest. The only clue is a faint wave from a waiting point, after 4.5s idle and at most six times.
-  - Phones have them too (owner, 22 Dec 2026, choosing it over mouse only). The first tap opens a picture, the second follows it, and a tap elsewhere closes it. Phones held sideways (500px high or less) have room for two.
+  - Phones have them too (owner, 22 Dec 2026, choosing it over mouse only). The first tap opens a picture and a tap elsewhere closes it (later taps: see 23 Dec 2026, above). Phones held sideways (500px high or less) have room for two.
   - One rule for the lines: there are only ever 34 (27 on phones). A picture borrows its lines, the rest spread out to share the room and bend round it, and all go home when it closes. The next picture waits until enough lines are free. The amber point travels to its place in the picture and is never replaced.
   - Colour: navy with mint lines, no violet. The page's colour is on `canvas#nokey`, behind the network. An opaque background on `#intro` would hide the network.
   - Captions state facts from the page they open. Update them with that page.
