@@ -255,6 +255,16 @@ Each page's contracts live in its own file under `docs/contracts/` (moved word f
 - [`personal.md`](docs/contracts/personal.md): The Personal timeline and its House and Pre-wedding pages.
 - [`travel.md`](docs/contracts/travel.md): The Travel page: the journals archive, the atlas, photo search and Discovery.
 
+### Homepage Threat Hunt
+
+**Escape and short windows, 23 Dec 2026.** Escape now cancels a pending hover or keyboard reveal while keeping the downloaded scene available. It releases the lamp and restores the pointer even if the mouse stays on the point. To verify, hover the upper-left point in Chrome, press Escape during a slow first load and wait. The wall should stay closed. Leave and re-enter, let the monitors appear, then press Escape without moving. The pointer should return immediately and the contours should settle to about ten redraws per second between waves. At 640 × 501, check that the caption clears the top of the name.
+
+**First hover, 23 Dec 2026.** Chrome used to pause when the background dimmed and again as the monitors and reflections appeared. The glow now fades through its colour stops, and the wall clips its gradients to the existing shapes. No warm-up runs on page load. To check, start Chrome with a fresh profile and hardware acceleration, open Home at 1440 × 900 and record the first hover over the upper-left amber point in Performance. Watch the first three seconds for frame gaps, particularly as the beam appears. A reload in the same browser can hide the original issue.
+
+**23 Dec 2026.** The full monitor wall now draws on a small canvas once the opening finishes. The surrounding contours slow down between waves. After the final pulse, the wall, network and contours each draw about ten times a second until the pointer moves. The wall script loads on demand. A small window uses the dial when the verdict would be clipped. A failed download leaves the link working and can retry on a later hover.
+
+To check in Chrome, hover the upper-left amber point on Home. Keep still until the leads appear, then move onto the caption. The hunt should reach “escalated” on the front monitor. Move back to the wall, pass quickly across Travel and leave both pictures. Both captions should close. At 640 × 420, check that the dial and caption clear the headline and Network shows no new `hero-work.js` request. From `tools/tests/browser`, run `npx playwright test hero-finds.spec.cjs --project=chromium` to repeat the interaction and redraw checks.
+
 ### Homepage squash
 
 **Second review, 23 Dec 2026.** [Play in desktop Chrome on localhost](http://localhost:4796/index#squash) or [watch the paired replays](http://localhost:4796/compare#serve). Click **Play game** and press J. Tap K as the bot swings to see amber prepare for a volley. On a later return, wait until the gold ring nearly runs out. If the player cannot reach the ball, “Chasing” replaces “Ready” and the red target disappears. The guide estimates a clean shot. A tired or rushed swing may still miss.
