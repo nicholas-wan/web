@@ -1,5 +1,9 @@
 # Home contracts
 
+- 23 Dec 2026. **Mocha and Latte on Home.** Keep the existing line art and the rendered clearance of 1.02 radii for both the house and the cats. Preserve `room` as a public property when packing. A failed request leaves the house usable and allows another attempt on a fresh hover after one second. Keep the 900 ms fallback for a slow request.
+  - Only a fully open, mouse-led picture on its own can use the local canvas. Share it with the Work scene and remove it on exit, overlap or resize. Keep the cat motion clock and random events at display speed. Throttle the paints only after 6.5 seconds of night, once the heads have settled. Keep opening, chasing, grooming, dimming, waking and closing at full speed.
+  - On the caption, let the light return between the paws and let the idle timer run. Keep the link cursor. Moving back into the picture wakes the cats. A rebuild clears the background dimming unless another point opens.
+
 - 23 Dec 2026. **Homepage Threat Hunt performance and hover fixes.** A quick pass over Travel could cancel the hunt's exit. Resting on the caption could stall the search. Keep the exit timer independent of a pending opening and let the lamp stay at its last position on the wall while the caption is hovered. Begin the first idle countdown after all the lead markers appear.
   - Escape dismisses a preview even before the scene script finishes. Keep keyboard focus and the cached scene, release the pointer and wait for a fresh hover or focus before opening again. Restoring Home from the back/forward cache also releases the lamp. The full Squash court keeps its own Escape handling.
   - When the dial sits alongside its caption above the name on short, wide screens, use the measured caption height and heading position to leave at least six pixels between their text boxes where space permits.
@@ -116,7 +120,7 @@
   - Declined for the cats on 23 Dec 2026 (owner: "the eyes have weird blinking now"): a slow blink given to a point that holds still nearby (half-blink, close, narrowed eyes). On top of the squint and the blink that starts lights-out it read as a flutter. Blinks stay quick or medium, at random.
   - The blank front wall was superseded by the court markings on 23 Dec 2026. No readable log lines or queries in Threat hunting. It must look digital, not like server racks.
   - Each picture has its own file (`hero-work.js`, `hero-travel.js`, `hero-personal.js`, `hero-projects.js`), fetched at its first hover. If it is slow or missing, the plain picture opens. Touch screens and reduced motion keep the plain pictures and never fetch these files.
-  - `hero-personal.js` is squeezed; its readable source is `cats-line.src.js` in the study.
+  - Generate `assets/js/hero-personal.js` from `tools/scenes/cats/personal.src.js` with `node tools/scenes/cats/pack.cjs`. Verify it with `node tools/scenes/cats/pack.cjs --check`.
   - Declined: a cat that pounces, a furry or realistic cat, words or log text as the picture, a photo-like Earth, numbers on the squash wall, and a paw that bends the wrong way.
 
 - 22 Dec 2026. **Hidden pictures** (owner: "looks amazing", then "Yes, build it in"; study in `lab/hidden-icons`, version v7). Four small amber points wait in the contour lines. A hover opens one: some of the field's own lines leave it and become a picture with a caption, and both link to a page. Threat hunting (the hunt dial) opens `work#agentic-ai`, Travel (a globe with the ten trips) opens `travel`, Outside work (a house, a lit window and a cat) opens `personal`, and SquashBot (a court and one serve) opens `projects#squashbot`.

@@ -4,6 +4,11 @@ const { test, expect } = require('./fixtures.cjs');
 const LINKS = ['/work#agentic-ai', '/travel', '/personal', '/projects#squashbot'];
 const open = (page, i) => page.locator('.hero-find__caption').nth(i);
 const point = async (page, i) => { const b = await page.locator('.hero-find').nth(i).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+// Each picture caps the elapsed time it consumes in one frame.
+async function advanceHero(page, n) {
+  for (let i = 0; i < n; i++) await page.clock.fastForward(60);
+}
+
 async function home(page) {
   await page.goto('/index');
   await expect(page.locator('#intro')).toHaveClass(/has-finds/);
@@ -97,6 +102,94 @@ test('Work and Personal load on first hover and Work reopens without a second do
   await expect(page.locator('.hero-find').first()).toHaveCSS('border-radius', '22%');
   await leave();
   expect(asked).toEqual(['work', 'personal']);
+  expect(errors).toEqual([]);
+});
+
+test('Mocha and Latte retry the house, sleep on the caption and wake at full speed', { tag: '@chromium-only' }, async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const start = Date.now(), errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  let attempts = 0;
+  await page.route('**/hero-personal.js*', route => ++attempts === 1 ? route.abort() : route.continue());
+  await page.clock.install({ time: new Date(start) });
+  await home(page);
+  const cats = page.locator('.hero-find').nth(2), caption = open(page, 2);
+  const [x, y] = await point(page, 2);
+  expect(attempts).toBe(0);
+  await page.mouse.move(x, y);
+  await expect(caption).toHaveClass(/is-on/);
+  await expect(cats).not.toHaveCSS('border-radius', '22%');
+  await page.mouse.move(640, 70);
+  await expect(caption).not.toHaveClass(/is-on/);
+  await page.clock.pauseAt(new Date(start + 180000));
+  await advanceHero(page, 24);
+  const loaded = page.waitForEvent('requestfinished', r => r.url().includes('hero-personal.js'));
+  await page.mouse.move(x, y);
+  await loaded;
+  await advanceHero(page, 38);
+  await expect(cats).toHaveCSS('border-radius', '22%');
+  await expect(caption).toHaveAttribute('href', 'personal');
+  const field = page.locator('.hero-field'), layer = page.locator('.hero-field + canvas');
+  await expect(layer).toHaveCount(1);
+  expect((await layer.boundingBox()).width).toBeLessThan((await field.boundingBox()).width);
+
+  // At 16 ms per display frame, only the foreground should track every
+  // movement. Count real canvas clears rather than timing a slow CI machine.
+  async function paints() {
+    await page.evaluate(() => {
+      const proto = CanvasRenderingContext2D.prototype;
+      window.paints = [0, 0, 0];
+      ['.hero-field + canvas', '.hero-field', '#nokey'].forEach((selector, i) => {
+        document.querySelector(selector).getContext('2d').clearRect = function (...args) {
+          window.paints[i]++;
+          return proto.clearRect.apply(this, args);
+        };
+      });
+    });
+    await page.clock.runFor(480);
+    return page.evaluate(() => window.paints);
+  }
+  await page.mouse.move(x + 40, y - 35);
+  await advanceHero(page, 12);
+  const active = await paints();
+  expect(active[0]).toBeGreaterThan(26);
+  expect(active[1]).toBeLessThan(8);
+  const tag = await caption.boundingBox();
+  await page.mouse.move(tag.x + tag.width / 2, tag.y + tag.height / 2);
+  await advanceHero(page, 82);
+  // Dimming is done but the cats are still grooming.
+  expect((await paints())[0]).toBeGreaterThan(26);
+  await advanceHero(page, 85);
+  await expect(caption).toHaveClass(/is-on/);
+  await expect(caption).not.toHaveCSS('cursor', 'none');
+  const asleep = await paints();
+  expect(asleep[0]).toBeGreaterThanOrEqual(9);
+  expect(asleep[0]).toBeLessThanOrEqual(11);
+  for (const count of asleep.slice(1)) expect(count).toBeGreaterThanOrEqual(4);
+  for (const count of asleep.slice(1)) expect(count).toBeLessThanOrEqual(6);
+
+  await page.mouse.move(x - 45, y);
+  const wake = await paints();
+  expect(wake[0]).toBeGreaterThan(26);
+  expect(wake[2]).toBeGreaterThan(26);
+  await page.evaluate(() => {
+    const quiet = heroNet.quiet;
+    heroNet.quiet = dim => { window.dimmed = dim; quiet(dim); };
+  });
+  // Move the new point clear of the stationary mouse so it won't reopen.
+  await page.setViewportSize({ width: 1600, height: 1050 });
+  await advanceHero(page, 6);
+  await expect(layer).toHaveCount(0);
+  await expect(caption).not.toHaveClass(/is-on/);
+  expect(await page.evaluate(() => window.dimmed)).toBe(false);
+  await page.mouse.move(...await point(page, 2));
+  await advanceHero(page, 35);
+  await expect(layer).toHaveCount(1);
+  await page.mouse.move(520, 90);
+  await advanceHero(page, 26);
+  await expect(layer).toHaveCount(0);
+  expect(attempts).toBe(2);
   expect(errors).toEqual([]);
 });
 

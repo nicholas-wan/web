@@ -11,6 +11,7 @@
 (function () {
   'use strict';
 
+  const el = tag => document.createElement(tag);
   const intro = document.getElementById('intro');
   const drawing = intro && intro.querySelector('.hero-contour');
   if (!drawing) return;
@@ -153,7 +154,7 @@
 
   function addLink(s, box) {
     const court = LOOP && s.id === 'projects';
-    const item = ITEMS[s.id], link = document.createElement('a'), tag = document.createElement(court ? 'div' : 'a');
+    const item = ITEMS[s.id], link = el('a'), tag = el(court ? 'div' : 'a');
     s.link = link;
     s.tag = tag;
     link.className = 'hero-find';
@@ -164,10 +165,10 @@
     tag.tabIndex = -1;
     tag.innerHTML = '<b>' + item.label + '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6h8M6.5 2.5 10 6 6.5 9.5"/></svg></b><small>' + item.sub + '</small>';
     if (court) {
-      const b = tag.firstChild, project = document.createElement('a');
+      const b = tag.firstChild, project = el('a');
       project.href = item.href;
       project.append(...b.childNodes);
-      s.play = document.createElement('button');
+      s.play = el('button');
       s.play.type = 'button';
       s.link.setAttribute('aria-label', 'Squash preview. Tab to Play game.');
       s.play.className = 'court-play';
@@ -257,7 +258,7 @@
     link.addEventListener('pointermove', track);
     function leave(ms) {
       if (full) return;
-      s.over = s.held = false;
+      s.onTag = s.over = s.held = false;
       clearTimeout(wait);
       if (focus !== s || s.loading || tag.contains(document.activeElement)) return;
       clearTimeout(closing);
@@ -269,6 +270,9 @@
       clearTimeout(closing);
       // Keep the last city or monitor lit while the pointer rests on the caption.
       if (s.led && (s.id === 'travel' || s.id === 'work')) s.held = true;
+      // The cats park the point between the paws as before. Let them doze
+      // there without treating the caption as mouse input to the picture.
+      s.onTag = s.id === 'personal';
     });
     mouse(tag, 'pointerleave', () => leave(220));
     link.addEventListener('focus', () => { if (!s.returning && link.matches(':focus-visible')) { s.keyed = true; ready(s, () => { if (s.keyed) show(s); }); } });
@@ -303,10 +307,10 @@
     s.idle = s.dark = 0;
     borrow();
     s.lines.forEach((f, i) => carry(s, f, i, base[s.taken[i]]));
-    const d = document.createElement('dialog'), scene = SCENES[s.id];
+    const d = el('dialog'), scene = SCENES[s.id];
     d.className = 'court-focus';
     d.setAttribute('aria-label', 'Squash game');
-    const help = s.help = document.createElement('div');
+    const help = s.help = el('div');
     help.className = 'court-help';
     help.id = 'court-help';
     d.innerHTML = '<div class="court-key"></div><span class="sr-only" role="status"></span><style></style>';
@@ -314,12 +318,12 @@
     s.status = d.children[1];
     // The match brings its own styles, and they leave with the dialog.
     d.lastChild.textContent = scene.css;
-    const again = s.again = document.createElement('button');
+    const again = s.again = el('button');
     again.className = 'court-play';
     again.type = 'button';
     again.textContent = 'Play again';
     s.play.textContent = 'Exit game';
-    const mute = s.mute = document.createElement('button');
+    const mute = s.mute = el('button');
     mute.type = 'button';
     mute.className = 'court-play';
     function volume() {
@@ -353,13 +357,13 @@
     d.showModal();
     net?.cover(true);
     // The game reads its difficulty once, before the first serve.
-    const levels = document.createElement('div'), hint = document.createElement('div');
+    const levels = el('div'), hint = el('div');
     levels.className = 'court-level';
     levels.setAttribute('role', 'group');
     levels.setAttribute('aria-label', 'Difficulty');
     try { pro ||= localStorage.getItem('squash.pro') === '1'; } catch {}
     const choices = scene.levels.map((name, i) => {
-      const choice = document.createElement('button');
+      const choice = el('button');
       choice.type = 'button';
       choice.className = 'court-play';
       choice.textContent = name;
@@ -393,7 +397,7 @@
         s.status.textContent += '. Pro unlocked';
       }
       selectLevel(unlocked);
-      const summary = document.createElement('div');
+      const summary = el('div');
       summary.className = 'court-sum';
       summary.innerHTML = scene.summary(g, unlocked);
       help.replaceChildren(summary, again);
@@ -522,10 +526,10 @@
     const id = s.id, src = LOOP && files && files.dataset[id];
     if (!src || s.retryAt > performance.now() || (s.play && (!launch || matchScene)) || (id === 'work' && (!wideEnough(s) || wall))) return run();
     loads[id] = loads[id] || new Promise(done => {
-      const script = document.createElement('script');
+      const script = el('script');
       script.onload = done;
       script.onerror = () => {
-        if (id === 'travel' || id === 'work') {
+        if (!launch) {
           delete loads[id];
           script.remove();
           s.retryAt = performance.now() + 1000;
@@ -605,7 +609,7 @@
       // A stationary first hover must have time to land before the globe goes dark.
       s.idle = s.id === 'travel' && s.k < 1 ? 0 : (s.idle || 0) + dt / 1000;
       s.stir = (s.stir || 0) * Math.exp(-dt / 300);
-      const dusk = s.led ? +(s.k === 1 && s.held && s.idle > 1.3) : s.k ? s.dusk || 0 : 0;
+      const dusk = s.led ? +(s.k === 1 && (s.held || s.onTag) && s.idle > 1.3) : s.k ? s.dusk || 0 : 0;
       s.dark = !s.k ? 0 : s.led ? clamp((s.dark || 0) + (dusk ? dt / 1500 : -dt / 260)) : dusk;
       s.link.style.cursor = s.held && s.hold > 0.5 ? 'none' : '';
       if (s.wide && s.k < 0.3) shrink(s);
@@ -638,7 +642,7 @@
 
   /* ---------- the field and its lines ---------- */
 
-  const canvas = document.createElement('canvas');
+  const canvas = el('canvas');
   let cx = canvas.getContext('2d');
   canvas.className = 'hero-field';
   canvas.setAttribute('aria-hidden', 'true');
@@ -844,6 +848,7 @@
 
     // Home, drawn the way the site draws everything: as contour lines. One window is lit, and a cat is in it.
     personal: {
+      room: 1.02,
       make(s) {
         const n = s.r < 62 ? 8 : 13;
         return Array.from({ length: n }, (_, i) => {
@@ -1068,7 +1073,7 @@
   // Room for a picture: everything moves straight out from its middle, by its
   // full radius at the centre and less with distance, so lines bend round it and
   // keep their order. The court is square, so its room is too.
-  const room = s => s.r * (SCENES[s.id].room || (s.id === 'personal' ? 1.02 : 1.1));
+  const room = s => s.r * (SCENES[s.id].room || 1.1);
   const away = (s, x, y) => ((SCENES[s.id].square || s.id === 'projects') ? Math.sqrt(Math.sqrt(x * x * x * x + y * y * y * y)) : Math.sqrt(x * x + y * y));
   const shove = (d, h) => h * Math.exp(-d / (h * 2.3)) / Math.sqrt(d * d + h * h * 0.1);
 
@@ -1230,7 +1235,7 @@
     const above = s => smooth(0.06, 0.42, s.k);
     const steady = open.length === 1 && open[0].id === 'travel' && open[0].k === 1 && !waves.length;
     for (let j = 0; j < N; j++) {
-      // At full size the wall has completely replaced its borrowed lines.
+      // A local canvas replaces the borrowed lines at full size.
       if (separate && owner[j]) continue;
       if (owner[j]) {
         const [s, f, i] = owner[j];
@@ -1317,21 +1322,29 @@
 
   /* ---------- running ---------- */
 
-  // Only the wall moves quickly once its borrowed lines have disappeared. Keep
-  // its canvas local to the picture, including the lamp at the edge of the hit area.
+  // Once a picture replaces all its borrowed lines, give it a small canvas.
+  // Keep the same drawing coordinates, with room for the glow at the edge.
   let layer, painted = 0;
   function dropLayer() {
     if (layer) { layer.canvas.remove(); layer = null; stale = true; }
   }
-  function drawWall(s, t) {
+  function drawLayer(s, t, scene) {
     if (!layer) {
-      layer = wall.layer(s, DPR);
-      canvas.after(layer.canvas);
+      const c = el('canvas'), r = Math.ceil(1.75 * s.r), x = Math.floor(s.x) - r, y = Math.floor(s.y) - r;
+      c.width = c.height = Math.ceil(2 * r * DPR);
+      c.setAttribute('aria-hidden', 'true');
+      c.style.cssText = 'position:absolute;pointer-events:none;z-index:-1;left:' + x + 'px;top:' + y + 'px;width:' + 2*r + 'px;height:' + 2*r + 'px';
+      layer = c.getContext('2d');
+      layer.setTransform(DPR, 0, 0, DPR, -x * DPR, -y * DPR);
+      layer.lineJoin = 'round';
+      canvas.after(c);
       stale = true;
     }
-    // A wake or a change of light needs the very next frame.
-    if (!stale && s.resting && s.dark === 1 && t - painted < 95) return;
-    wall.tick(s, t);
+    // Keep the cats' springs and random events on the original clock. The
+    // settled wall can skip simulation too. Always paint a wake immediately.
+    const skip = !stale && s.resting && s.dark === 1 && t - painted < scene.restMs;
+    if (!skip || scene !== wall) scene.tick(s, t);
+    if (skip) return;
     painted = t;
     const field = cx;
     try {
@@ -1360,14 +1373,15 @@
     hint(t);
     // At night only the globe's slow drift and the lamps need frames.
     const night = focus?.id === 'travel' && focus.held && focus.k === 1 && focus.dark === 1;
-    const s = focus, separate = s && s.id === 'work' && s.led && s.k === 1 && !finds.some(o => o !== s && o.k);
-    if (separate) drawWall(s, t);
+    const s = focus, scene = s && SCENES[s.id];
+    const separate = s?.led && scene.restMs && s.k === 1 && !finds.some(o => o !== s && o.k);
+    if (separate) drawLayer(s, t, scene);
     else dropLayer();
     const busy = separate ? s.dark > 0 && s.dark < 1 : finds.some(o => o.hold > 0 || o.k > 0 &&
       (o.k < 1 || (o.id === 'work' && SCENES.work === dial ? t - o.t0 < 2900 : LOOP || t - o.t0 < 4400)));
     const interval = night ? 48 : busy ? 0 : 95;
     // Minimum milliseconds between network paints, including the touch dial.
-    const settled = separate ? s.resting : s?.id === 'work' && SCENES.work === dial && !busy;
+    const settled = separate ? s.resting : scene === dial && !busy;
     const touchGlobe = !LOOP && s?.id === 'travel' && s.k === 1 && t - s.t0 >= 4400;
     if (net) net.resting = settled ? 95 : night || touchGlobe ? 48 : 0;
     if (stale || t - drawnAt >= interval || net?.waves(t).length) { draw(t, separate); drawnAt = t; }
