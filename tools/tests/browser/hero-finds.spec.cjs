@@ -35,8 +35,11 @@ test('the hero links to four destinations and a mouse can move from Work and Squ
   await expect(page).toHaveURL(/\/work#agentic-ai$/);
 });
 
-// The fetch at the first hover is the page's own logic, the same in every engine, so WebKit skips this one.
-test('Work, Travel and Personal load on first hover and Travel falls back when the download fails', { tag: '@chromium-only' }, async ({ page }) => {
+// Each frame advances at most 60 ms. On a busy runner the 1.4 s fold can
+// take longer than the default assertion timeout, even after the download.
+const revealed = (page, i) => expect(open(page, i)).toHaveClass(/is-on/, { timeout: 12000 });
+
+test('Work and Personal load on first hover and Work reopens without a second download', { tag: '@chromium-only' }, async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   // A smaller window draws its frames sooner, and a picture opens frame by frame. Nothing here is about size.
   await page.setViewportSize({ width: 1024, height: 768 });
@@ -45,56 +48,61 @@ test('Work, Travel and Personal load on first hover and Travel falls back when t
   page.on('requestfinished', note(settled));
   page.on('requestfailed', note(settled));
   page.on('pageerror', e => errors.push(e.message));
-  await page.route('**/hero-travel.js*', route => route.abort());
   await home(page);
   expect(asked).toEqual([]);
   const leave = async () => {
     await page.mouse.move(512, 60, { steps: 4 });
     await expect(page.locator('.hero-find__caption.is-on')).toHaveCount(0);
   };
-  for (const [i, id] of ['work', 'travel', 'personal'].entries()) {
+  for (const [i, id] of [[0, 'work'], [2, 'personal']]) {
     const [x, y] = await point(page, i);
     const find = page.locator('.hero-find').nth(i);
     await page.mouse.move(x, y, { steps: 4 });
-    await expect(open(page, i)).toHaveClass(/is-on/);
-    expect(asked).toEqual(['work', 'travel', 'personal'].slice(0, i + 1));
     await expect.poll(() => settled).toContain(id);
+    expect(asked).toEqual(i === 0 ? ['work'] : ['work', 'personal']);
+    await revealed(page, i);
     // The picture for a mouse has a squarer place to press. On a busy computer its file can come too late
     // for this hover (the plain picture opens after 900 ms), and only a closed picture can change. So
     // wait for the late file, leave, give the picture its second or so to close, and hover again. Every
     // picture took this second hover, and its 1.2 s, until 23 Dec 2026, in time or not.
-    if (id !== 'travel' && await find.evaluate(a => a.style.borderRadius !== '22%')) {
+    if (await find.evaluate(a => a.style.borderRadius !== '22%')) {
       await page.waitForFunction(id => id in window.heroPictures, id);
       await leave();
       await page.waitForTimeout(1200);
       await page.mouse.move(x, y, { steps: 4 });
-      await expect(open(page, i)).toHaveClass(/is-on/);
+      await revealed(page, i);
     }
     await page.mouse.move(x + 30, y + 20, { steps: 8 });
-    // The mouse is the amber point, so its arrow hides. The plain picture keeps it.
-    if (id === 'travel') await expect(find).not.toHaveCSS('cursor', 'none');
-    else await expect(find).toHaveCSS('cursor', 'none');
+    await expect(find).toHaveCSS('cursor', 'none');
     await leave();
   }
   // The closed illustration reopens without another download.
   await page.mouse.move(...await point(page, 0), { steps: 4 });
-  await expect(open(page, 0)).toHaveClass(/is-on/);
+  await revealed(page, 0);
   await expect(page.locator('.hero-find').first()).toHaveCSS('border-radius', '22%');
   await leave();
-  expect(asked).toHaveLength(3);
+  expect(asked).toEqual(['work', 'personal']);
   expect(errors).toEqual([]);
 });
 
 test('Travel retries a failed hover, selects a stationary city and wakes from a slower night', { tag: '@chromium-only' }, async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.setViewportSize({ width: 1280, height: 720 });
+  const errors = [], attempts = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('request', r => { if (r.url().includes('hero-travel.js')) attempts.push(r.url()); });
   await page.route('**/hero-travel.js*', route => route.abort(), { times: 1 });
   await home(page);
   const link = page.locator('.hero-find').nth(1), label = open(page, 1).locator('small');
   const [x, y] = await point(page, 1);
+  expect(attempts).toHaveLength(0);
+  const failed = page.waitForEvent('requestfailed', r => r.url().includes('hero-travel.js'));
   await page.mouse.move(x, y);
-  await expect(open(page, 1)).toHaveClass(/is-on/);
+  await failed;
+  await revealed(page, 1);
   await expect(link).not.toHaveCSS('border-radius', '22%');
+  await page.mouse.move(x + 30, y + 20, { steps: 4 });
+  await expect(link).not.toHaveCSS('cursor', 'none');
   await page.mouse.move(550, 200);
   await expect(open(page, 1)).not.toHaveClass(/is-on/);
   // Allow the plain globe to close and the failed request to leave its cooldown.
@@ -104,6 +112,7 @@ test('Travel retries a failed hover, selects a stationary city and wakes from a 
     for (const type of ['pointerenter', 'pointerleave']) el.dispatchEvent(new PointerEvent(type, { pointerType: 'mouse' }));
   });
   await loaded;
+  expect(attempts).toHaveLength(2);
   await page.mouse.move(x + 43, y - 38);
   await expect(label).toHaveText('Tokyo', { timeout: 9000 });
   await page.waitForFunction(() => window.heroNet.resting);
@@ -122,6 +131,7 @@ test('Travel retries a failed hover, selects a stationary city and wakes from a 
   await page.mouse.move(x + 21, y + 60);
   await page.waitForFunction(() => !window.heroNet.resting);
   await expect(label).toHaveText('Perth');
+  expect(errors).toEqual([]);
 });
 
 test('a first tap opens a picture and a second follows it', async ({ browser }) => {

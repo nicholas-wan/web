@@ -47,6 +47,12 @@ Quick selection follows inline transitions into House and Pre-wedding, both imag
 
 Two Personal checks now share the same page visit as the linked galleries. The gallery tests exercise a late zoom decode after moving to the next photo, check that a zoomed swipe moves the image, and verify which fallback actually loaded. Search checks the selected journal and blocks stale pagination during typing. Travel checks the scene handoff on both sides of its deadline. Photo Detective checks the map, daily year choices, clue answer and all five shared IDs.
 
+Four tests passed only on retry in [the first CI run of this review](https://github.com/nicholas-wan/web/actions/runs/51248605269). The atlas test now installs both request handlers before focus can warm the map. The homepage tests check the download separately from the frame-limited animation. Travel's failed download and its fallback are covered once, together with the retry. Projects checks both motion settings before reloading, then verifies the selected tab after reload. To repeat those four cases under load, run this from `tools/tests/browser` after building.
+
+```powershell
+npx playwright test --project=chromium -g "a cold atlas keyboard|Desktop rotation can be|Travel retries a failed|Work and Personal load" --repeat-each=6
+```
+
 A journal map change used to select every journal. It now runs the affected journal and Photo Detective, which also reads the map. MapLibre changes follow the published `assets/vendor/` paths. The game and its Travel invitation both use `contours.svg`, so both are included. To inspect these choices from `tools/tests/browser`, run each command separately.
 
 ```powershell

@@ -170,12 +170,15 @@ test('atlas waits for approach and replays a cold phone activation', async ({ pa
 test('a cold atlas keyboard activation and failed download remain recoverable', { tag: '@chromium-only' }, async ({ page }) => {
   let requests = 0;
   page.on('request', r => { if (r.url().includes('/travel-map.js')) requests++; });
-  await page.route('**/travel-map.js*', route => route.abort(), { times: 1 });
-  await page.goto('/travel');
-  const pin = page.locator('.travel-map__marker--japan [role="button"]');
-  await pin.focus();
-  await expect(page.locator('.travel-map__status')).toContainText('Map unavailable');
+  // Focus can scroll the atlas into view. Its observer can then start a
+  // second download before Playwright sees the first error. Arm both routes
+  // up front. The last route registered handles the first request.
   await withHeldRequest(page, '**/travel-map.js*', async () => {
+    await page.route('**/travel-map.js*', route => route.abort(), { times: 1 });
+    await page.goto('/travel');
+    const pin = page.locator('.travel-map__marker--japan [role="button"]');
+    await pin.focus();
+    await expect(page.locator('.travel-map__status')).toContainText('Map unavailable');
     await pin.press('Enter');
     await expect(page.locator('.travel-atlas__layout')).toHaveAttribute('aria-busy', 'true');
     await expect(page.locator('[data-map-detail-card]')).toBeHidden();
