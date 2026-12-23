@@ -1177,3 +1177,55 @@ test('the waiting player floats half a step to the side of a deep ball, and neve
   assert.ok(bot[0] > C + .15 && bot[0] < C + .3 && near(bot[2], short), 'bot ' + bot);
   assert.ok(near(wait([W - .4, .5, 1.2], { yours: false, soft: 2 })[0], C));
 });
+
+test('a mis-hit never posts a silly speed, and the end card counts only shots that were good', () => {
+  const { playerShot } = api;
+  // A kill that dies on the floor short of the front wall has no bounce to
+  // correct, so it keeps the launch it was given. This one used to read 245.
+  const dead = playerShot('Kill', [.61, .21, .11], 1, .979, .4, -1.448, .804);
+  assert.equal(dead.fault, 'Down');
+  assert.ok(dead.kmh > 80 && dead.kmh < 120, 'dead kill ' + dead.kmh);
+  // The same for a boast that never reaches the front wall. It read 3375.
+  const bank = playerShot('Boast', [3.19, .2, 3], 1, 1, .4, -.3, .5);
+  assert.equal(bank.fault, 'Down');
+  assert.ok(bank.kmh < 100, 'dead boast ' + bank.kmh);
+  // Whatever the contact, aim, power and error, nothing leaves the strings
+  // above 160 km/h: the top of what a strong club player hits.
+  let top = 0;
+  for (const name of ['Drive', 'Kill', 'Drop', 'Lob', 'Boast']) for (const x of [.3, 1.6, 3.19, 4.8, 6.1]) for (const z of [.2, 3, 5.2, 7.5, 8.6])
+    for (const y of [.08, .45, 1.3, 2.2]) for (const dir of [-1, 1]) for (const q of [.4, 1]) for (const err of [-1.2, -.6, 0, .6]) for (const drift of [-.5, .5]) {
+      top = Math.max(top, playerShot(name, [x, y, z], dir, 1, q, err, drift).kmh);
+    }
+  assert.ok(top <= 160, 'fastest ' + top);
+  // The bot's worst mis-hit crosscourt from the front corner read 187, an
+  // over-hit lob from the back 169 and a short drive across the front 183.
+  assert.equal(strike('Crosscourt', [.3, 2.2, 8.6], .52, .22, 0, true, 0, -.75, 0).kmh, 160);
+  assert.equal(playerShot('Lob', [.1, .08, .2], 1, 0, 1, .6, .5).kmh, 160);
+  assert.equal(playerShot('Drive', [.3, 1.3, 8.6], 1, 1, 1, -.6, 0).kmh, 160);
+  // Clean shots keep their pace: a full drive and kill from mid-court, and a
+  // full kill hit across the court from beside the wall.
+  for (const [name, at, dir, err, kmh] of [['Drive', [1.6, .6, 4.2], 0, 0, 114], ['Kill', [1.6, .6, 4.2], 0, 0, 112], ['Kill', [.3, 1.3, 5.2], 1, -.1, 148]]) {
+    const shot = playerShot(name, at, dir, 0, 1, err);
+    assert.equal(shot.fault, undefined, name);
+    assert.equal(shot.kmh, kmh, name);
+  }
+  // On the end card a hard serve that misses is not your fastest shot. A good one is.
+  const serve = (key, roll) => {
+    const s = scene();
+    s.botFirst = false;
+    const g = game(s, 0);
+    g.random = () => roll;
+    keys(s)(key);
+    game(s, g.t + 16);
+    return g;
+  };
+  const missed = serve('i', .05), good = serve('i', .5);
+  assert.equal(missed.shot.fault, 'Fault');
+  assert.ok(missed.shot.kmh > 80);
+  assert.equal(missed.top, 0);
+  assert.equal(good.shot.fault, undefined);
+  assert.equal(good.top, good.shot.kmh);
+  // The bot's figure follows the same rule.
+  const bot = game(scene(), 0);
+  assert.equal(bot.fast, bot.shot.fault ? 0 : bot.shot.kmh);
+});

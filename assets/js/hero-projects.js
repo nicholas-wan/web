@@ -121,6 +121,10 @@ window.heroPictures.projects = function (HERO) {
     // length, where it can be cut off. A measured one stays tight.
     return [base * hard * z(), (name === 'Drive' ? .14 * (1 + 2.2 * max(0, q - .6)) : .18) * hard * z()];
   }
+  // No ball leaves the strings faster than a strong club player's hardest
+  // drive, however wild the mis-hit: 160 km/h, held here in m/s.
+  const TOP = 160 / 3.6;
+  const cap = v => { const k = TOP / hypot(...v); return k < 1 ? v.map(n => n * k) : v; };
   function strike(name, p, x, q = .5, edge = 0, tight = false, dir = 0, err = 0, drift = 0) {
     const d = max(.05, L - R - p[2]);
     if (name === 'Drive' || name === 'Crosscourt') {
@@ -140,7 +144,7 @@ window.heroPictures.projects = function (HERO) {
       const x = C + side * (C - rail);
       const vx = (x - p[0]) * vz / (d + .625 * length / e);
       const vy = (R - p[1] + .5 * G * (a * a * loss(d) + b * b * loss(length)) + .625 * b * G * a) / (a + .625 * b * dragIn);
-      return Object.assign(flight(p, [vx, min(10, vy), vz]), { name });
+      return Object.assign(flight(p, cap([vx, min(10, vy), vz])), { name });
     }
     const [pace, height, cut] = shots[name](q);
     x += drift;
@@ -180,13 +184,14 @@ window.heroPictures.projects = function (HERO) {
     // From deeper positions, approach the out line with a flatter swing.
     const ceiling = lob ? 12.3 - p[1] - .17 * d + max(0, 1.2 - .42 * d)
       : (name === 'Kill' ? 3.5 : 5.2) + G * u;
-    const shoot = () => flight(p, [vx, limit(vy, -15, ceiling), vz], cut, serving);
+    const shoot = () => flight(p, cap([vx, limit(vy, -15, ceiling), vz]), cut, serving);
     let f = shoot();
     if (bank && f.wall) {
       vy += (h - f.wall.p[1]) / u;
       f = shoot();
-    } else if (dir && f.floor && dir * (x - f.floor.p[0]) > 0) {
-      // Correct for a shorter bounce by refining only the launch angle.
+    } else if (dir && f.floor && f.fault !== 'Down' && dir * (x - f.floor.p[0]) > 0) {
+      // Correct for a shorter bounce by refining only the launch angle. A ball
+      // that died on the floor short of the front wall has no bounce to correct.
       vx *= abs(x - p[0]) / max(.05, abs(f.floor.p[0] - p[0]));
       f = shoot();
     }
@@ -719,7 +724,7 @@ window.heroPictures.projects = function (HERO) {
       if (yours) {
         if (name === 'Serve') s.keyed = false;
         s.aim = 0;
-        g.top = max(g.top, shot.kmh);
+        if (!shot.fault) g.top = max(g.top, shot.kmh);
         // Count actual contacts, including the serve. A volley is recorded
         // under the shot played, and a changed choice never counts twice.
         (g.breakdown[name] ||= [0, 0, 0])[0]++;
@@ -743,7 +748,7 @@ window.heroPictures.projects = function (HERO) {
       } else {
         if (s.heldAim) s.aim = s.heldAim;
         g.since = g.w;
-        g.fast = max(g.fast, shot.kmh);
+        if (!shot.fault) g.fast = max(g.fast, shot.kmh);
       }
       g.lean = g.soft >= 2 ? min(1.3, .45 * g.soft) : g.habit < 2 ? 0 : g.last === 'Lob' ? -1.1 : g.last === 'Drive' ? -.5 : g.last === 'Crosscourt' ? 0 : .45;
       g.target = shot.fault ? null : yours ? plan(g) : shot.floor;

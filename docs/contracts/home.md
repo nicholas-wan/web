@@ -1,5 +1,12 @@
 # Home contracts
 
+- 24 Dec 2026. **Squash: "Fastest, km/h" can no longer read a silly speed** (owner saw 473 km/h on the result card; he then said "use ur best judgement" on the open calls).
+  - Cause: the step that corrects a shot for a shorter bounce also ran on a shot that had already died on the floor short of the front wall, and multiplied its sideways speed by up to 6 in play.
+  - That step now skips a shot that went down. This changes none of 2.47 million good shots checked.
+  - Nothing leaves the strings above 160 km/h (`TOP` in the game script), the top of a strong club player's drive. It trims 0.23% of good shots, all of them wild mis-hits that were over that speed. A clean full-power cross-court kill still reaches about 148.
+  - The result card counts only good shots toward "Fastest", for you and the bot. A hard serve that misses is not your fastest shot.
+  - Over 384 scripted games the highest figure on a card fell from 244 to 143 km/h. Not done: an over-hit lob can still be good at 143; capping lob pace was measured and left out because it lets over-hit lobs stay in.
+
 - 24 Dec 2026. **Squash: a ball played off a side wall first gives a let, not a stroke** (owner: "is the logic for let and strokes correctly tested?"; the item was agreed on 23 Dec as "blocked boast path as a let, not a stroke"). Checked against the World Squash Rules of Singles Squash (Sep 2025), rules 8.9, 8.11 and 9.1. Measurements and the test list: [the review](../history/squash-review.md#lets-and-strokes-24-december-2026).
   - `call` now gives a stroke only when the opponent crowds the swing (within 0.72 m of contact) or stands in the DIRECT path to the front wall (rules 8.9.2, 8.11.1, 9.1.2). Standing in the path of a ball that touches a side wall first, on either side of that wall, is a let (rules 8.11.2, 8.11.3, 9.1.3). Before this every blocked path was a stroke.
   - Simplifications kept on purpose, not in the rules: no let on the return of serve (the server has had time to clear); the "winning return" exception that turns such a let into a stroke is not judged; an opponent between 0.72 and 0.95 m from contact always gives a let.
