@@ -1,5 +1,13 @@
 # Home contracts
 
+- 23 Dec 2026. **The Travel globe draws a landmark for each trip** (owner: "try the idea in the handover", then "the landmarks should be in yellow i think", two blind review rounds, then "Commit and push"; study in `lab/globe-landmarks`).
+  - When a route meets its place, a pen draws that trip's landmark beside it in the routes' amber, in about three quarters of a second, and one small warm light comes on in it. It goes with its route. The drawings: a torii (Japan), a panda (Chengdu), a kangaroo (Perth), the Opera House (Sydney), the Canton Tower (Guangzhou), the Namsan tower (Seoul), the Eiffel Tower (Paris), Cologne Cathedral (the Germany trip, by the place named Düsseldorf), the Golden Gate Bridge (San Francisco) and the Statue of Liberty (New York). The keyboard tour draws them too.
+  - It stands above its place, or beside or below it where that keeps it on the globe, off its own route and off the other places. A change of side fades across; it never slides over its place. The place name moves aside for it and may sit over, under or beside the drawing. The four wide drawings are scaled to 86% so all ten weigh about the same, and on a small globe the drawing shrinks to at most half the radius.
+  - At rest the landmark of the place the hand rests on stays, lower (0.7), with the town lamps. It carries through dusk without a dip and fades back on waking. One seen in the last six seconds redraws in a third of the time.
+  - Paris and Düsseldorf, 6 to 9 px apart, no longer swap every frame under a trembling hand: the place already chosen or pending is preferred by 0.03.
+  - Touch and reduced motion still never fetch `hero-travel.js`. The whole globe still opens Travel.
+  - Dropped in review: the Crawley boathouse for Perth (read as a Maldives hut), a pale mint line (owner chose yellow), and snapping the drawing to whole pixels (it steps against its gliding place). The Canton Tower, the cathedral and the Seoul tower are the least certain without their names, which only show from a 130 px globe up.
+
 - 23 Dec 2026, later still. **Threat hunting uses proper cyber terms** (owner: "not sure about what is calling home", then "i rather have proper cyber terms"). This overrides the plain words of the entry below; the rest of that entry holds.
   - Questions: "lateral movement?", "credential access?", "data exfiltration?", "privilege escalation?", "C2 beaconing?".
   - Wall: "2.4M events", "N leads" ("1 lead"), "no threat found", "hunt documented", "escalated to analyst".

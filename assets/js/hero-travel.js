@@ -28,12 +28,133 @@ if (LOOP && !still) {
   // White hot on the way, amber at home.
   const burn = o => smooth(0, 0.12, o.at);
   const NAMES = 'Tokyo,Chengdu,Perth,Sydney,Guangzhou,Seoul,Paris,Düsseldorf,San Francisco,New York,Singapore'.split(',');
+  // A landmark for each place, from its journal, as pen strokes on a grid 100 wide and 100 tall with the ground at 0.
+  // ~ is a curve through the points, @ the same closed, w the same as water, which sways, and o a circle (centre, radius).
+  // Then where its one light sits, and a size for the wide ones so that all ten weigh about the same.
+  const SIGHTS = [
+    // Japan: a torii, and the sun through it.
+    ['-30,0 -26,74;30,0 26,74;-36,56 36,56;0,56 0,74;-46,86 -42,74 42,74 46,86;~-46,86 -24,81 0,80 24,81 46,86', 0, 30, 0.86],
+    // Chengdu: a panda.
+    ['~-27,54 -36,66 -31,78 -19,78 -12,67;~27,54 36,66 31,78 19,78 12,67;o0,38,31;@-9,50 -18,46 -21,36 -13,33 -7,41;@9,50 18,46 21,36 13,33 7,41;-4,27 4,27 0,22 -4,27;~-8,17 -4,14 0,18 4,14 8,17'],
+    // Perth: a kangaroo.
+    ['~-50,2 -36,5 -22,16 -14,34 -8,54 2,68 11,78 16,86;16,86 15,99 21,89 25,98 27,87;~27,87 36,83 43,77 38,72 29,73;~29,73 25,64 24,52 19,40 23,27;23,27 7,4 35,1;~-13,31 -5,15 7,4;~7,4 -14,5 -32,1 -50,2;24,57 33,50 31,44;o33,81,1', , , 0.86],
+    // Sydney: the Opera House.
+    ['-50,12 50,12;~-44,12 -41,26 -32,38 -20,45;~-20,45 -18,33 -20,22 -24,12;~-28,12 -22,34 -9,51 7,61;~7,61 9,44 7,27 1,12;~-5,12 4,40 18,63 36,77;~36,77 38,52 34,30 26,12;~50,12 49,26 42,35;~42,35 40,24 40,12;w-50,3 -38,6 -26,3 -14,6 -2,3 10,6 22,3 34,6 46,3', 15, 21, 0.86],
+    // Guangzhou: the Canton Tower.
+    ['~-16,0 -11,26 -7,50 -7,68 -11,84;~16,0 11,26 7,50 7,68 11,84;~-16,0 0,-3 16,0;~-16,0 -2,30 7,58 11,84;~-4,-2 6,28 8,56 4,82;~8,-2 11,26 2,56 -8,80;~16,0 4,30 -7,58 -11,84;@-11,84 0,81 11,86 0,89;0,89 0,100', 0, 100],
+    // Seoul: the tower on Namsan.
+    ['~-34,0 -20,9 -8,15 0,16 8,15 20,9 34,0;-8,16 -8,21 8,21 8,16;-4.5,21 -3.5,56;4.5,21 3.5,56;-9,56 9,56 15,62 15,72 -15,72 -15,62 -9,56;-15,67 15,67;-8,72 -4,81 4,81 8,72;-2,81 0,100 2,81', 0, 18.5],
+    // Paris: the Eiffel Tower.
+    ['~-32,0 -20,22 -10,50 -4,78 -2,92;~32,0 20,22 10,50 4,78 2,92;~-20,0 -13,13 0,18 13,13 20,0;-23,22 23,22;-12,50 12,50;-18,24 9,50;18,24 -9,50;-2,92 2,92;0,92 0,100', 0, 100],
+    // Germany: Cologne Cathedral.
+    ['-25,0 -25,52 -14,100 -4,52 0,62 4,52 14,100 25,52 25,0 -25,0;-25,52 -4,52;4,52 25,52;-5,0 -5,13 0,22 5,13 5,0;-14,12 -14,40;14,12 14,40;o0,38,4.5', 0, 38],
+    // San Francisco: the Golden Gate Bridge.
+    ['-50,28 50,28;-32,6 -32,84 -25,84 -25,6;25,6 25,84 32,84 32,6;-32,62 -25,62;25,62 32,62;~-50,40 -40,58 -28.5,84;~-28.5,84 -14,49 0,38 14,49 28.5,84;~28.5,84 40,58 50,40;-14,49 -14,28;14,49 14,28;w-50,2 -38,5 -26,2 -14,5 -2,2 10,5 22,2 34,5 46,2', -28.5, 89, 0.86],
+    // New York: the Statue of Liberty, and her torch.
+    ['-22,0 22,0;-13,0 -11,24 11,24 13,0;~-9,24 -9,44 -6,60 -12,84;~9,24 10,44 6,60;~6,60 14,50 9,42;~-8,42 0,36 9,42;o1,67,6;-3,72 -8,80;1,73 1,83;5,72 10,80;-16,84 -8,84 -10,91 -14,91 -16,84', -12, 96]
+  ];
+  // Its strokes as points with the length drawn so far at each, made when first wanted.
+  const pens = i => SIGHTS[i].pens || (SIGHTS[i].pens = SIGHTS[i][0].split(';').map(d => {
+    const kind = '~@ow'.includes(d[0]) && d[0], n = d.slice(kind ? 1 : 0).split(/[ ,]/).map(Number), p = [];
+    if (kind === 'o') for (let k = 0; k <= 20; k++) p.push(n[0] + n[2] * Math.sin(k * TAU / 20), n[1] + n[2] * Math.cos(k * TAU / 20));
+    else if (kind) {
+      const m = n.length / 2, shut = kind === '@', at = j => { const k = shut ? (j % m + m) % m : Math.max(0, Math.min(m - 1, j)); return [n[k * 2], n[k * 2 + 1]]; };
+      for (let j = 0; j < (shut ? m : m - 1); j++) {
+        const [a, b, c, e] = [at(j - 1), at(j), at(j + 1), at(j + 2)];
+        for (let k = 0; k < 6; k++) { const f = k / 6; [0, 1].forEach(z => p.push(0.5 * (2 * b[z] + (c[z] - a[z]) * f + (2 * a[z] - 5 * b[z] + 4 * c[z] - e[z]) * f * f + (3 * b[z] - a[z] - 3 * c[z] + e[z]) * f * f * f))); }
+      }
+      p.push(...at(shut ? 0 : m - 1));
+    } else p.push(...n);
+    const far = [0];
+    for (let k = 2; k < p.length; k += 2) far.push(far[far.length - 1] + Math.hypot(p[k] - p[k - 2], p[k + 1] - p[k - 1]));
+    return { p, far, sways: kind === 'w' };
+  }));
+  // Landmark i standing on (x, y), h tall. u: how much the pen has drawn. a: how lit it is.
+  const sketch = (i, x, y, h, u, a, t, glow = 1) => {
+    const all = pens(i), spot = SIGHTS[i], k = h / 100 * (spot[3] || 1), total = all.total || (all.total = all.reduce((sum, o) => sum + o.far[o.far.length - 1], 0));
+    let before = 0;
+    cx.lineCap = cx.lineJoin = 'round';
+    cx.lineWidth = h > 50 ? 1.3 : 1.1;
+    cx.strokeStyle = `rgba(${AMBER},${0.92 * a})`;
+    cx.beginPath();
+    all.forEach(({ p, far, sways }) => {
+      const end = far[far.length - 1], reach = ease(clamp((u - 0.7 * before / total) / 0.3)) * end, X = x + (sways && 3 * k * Math.sin(t / 650));
+      before += end;
+      if (!reach) return;
+      cx.moveTo(X + p[0] * k, y - p[1] * k);
+      for (let j = 1; j < far.length; j++) {
+        const f = far[j] <= reach ? 1 : (reach - far[j - 1]) / (far[j] - far[j - 1]);
+        cx.lineTo(X + mix(p[j * 2 - 2], p[j * 2], f) * k, y - mix(p[j * 2 - 1], p[j * 2 + 1], f) * k);
+        if (f < 1) break;
+      }
+    });
+    cx.stroke();
+    cx.lineCap = 'butt';
+    // Its light rises into place as the pen lifts, and breathes.
+    const on = smooth(0.82, 1, u) * a * glow;
+    if (spot[2] == null || !on) return;
+    const lx = x + spot[1] * k, ly = y - (spot[2] - 7 * (1 - smooth(0.82, 1, u))) * k;
+    light(lx, ly, h * 0.2, (0.5 + 0.12 * Math.sin(t / 420)) * on);
+    // Its core is smaller and lower than a place's, so it is not taken for one.
+    cx.fillStyle = `rgba(255,240,212,${0.75 * on})`;
+    cx.beginPath();
+    cx.arc(lx, ly, h > 50 ? 1.1 : 0.9, 0, TAU);
+    cx.fill();
+  };
+  // Landmark i stands by its place p: above it, or beside or below it where that keeps it on the globe, off its own
+  // route (way) and off the other places. o remembers the side. On a change of side one fades as the other comes in,
+  // so the drawing never slides across its place. night: how far the routes have gone out.
+  // Lays its quiet ground, and returns its ground point, half width, height and the drawing to make.
+  const sight = (s, o, i, p, way, u, a, t, night) => {
+    // h: the height a full-size one has, less on a globe too small for it.
+    const R = s.r, h = Math.min(R * 0.5, 34 + 28 * clamp((R * 0.36 - 34) / 28)), spot = SIGHTS[i], dt = Math.min(50, t - (o.t || t)) / 1000;
+    // Its own half width and height.
+    const far = spot.far || (spot.far = [0, 1].map(z => Math.max(...pens(i).map(({ p }) => Math.max(...p.filter((v, k) => k % 2 === z).map(Math.abs)))))), size = (spot[3] || 1) * h / 100;
+    const w = far[0] * size + 3, H = far[1] * size;
+    const on = c => [s.x + c[0] * R, s.y - c[1] * R], route = [0.5, 0.6, 0.7, 0.8, 0.86, 0.91, 0.95, 0.98].map(f => on(way(f)));
+    const others = [...PLACES, HOME].filter((c, k) => k !== i).map(c => onGlobe(s, c)).filter(q => q[2] > 0).map(on);
+    // Far enough from its place for the ring that spreads there on landing, closer on a small globe.
+    const gap = Math.min(1, h / 34), sides = [[0, -16 * gap], [w + 11 * gap, H * 0.5], [-w - 11 * gap, H * 0.5], [0, H + 14 * gap]];
+    // How far each corner of its box lies past the rim.
+    const past = (x, y) => [[x - w, y - H], [x + w, y - H], [x - w, y], [x + w, y]].map(c => Math.hypot(c[0] - s.x, c[1] - s.y) - R);
+    // The rim counts most, then another place in the box, then its own route through it, then another place near it, then the order of the sides. The side it has is kept unless another is clearly better.
+    const cost = sides.map(([dx, dy], n) => {
+      const x = p[0] + dx, y = p[1] + dy, held = m => c => Math.abs(c[0] - x) < w + m && c[1] > y - H - m && c[1] < y + m;
+      return past(x, y).reduce((sum, d) => sum + 2 * Math.max(0, d + 4), 0) + 14 * (1 - night) * route.filter(held(3)).length + 26 * others.filter(held(3)).length + 12 * others.filter(held(14)).length + [0, 4, 4, 10][n] - (o.side === n && 10);
+    });
+    const side = cost.indexOf(Math.min(...cost));
+    if (side !== o.side) { o.turn = o.side >= 0 ? 0 : 1; o.from = o.side; o.side = side; }
+    o.turn = Math.min(1, o.turn + dt / 0.3);
+    o.t = t;
+    // Where it stands on side n. A corner that would touch the rim pulls it towards the middle, a little: never onto its place.
+    const at = n => {
+      const x = p[0] + sides[n][0], y = p[1] + sides[n][1], over = Math.min(6, Math.max(...past(x, y)) + 4), d = Math.hypot(x - s.x, y - H / 2 - s.y);
+      return over > 0 && d ? [x - (x - s.x) / d * over, y - (y - H / 2 - s.y) / d * over] : [x, y];
+    };
+    const [x, y] = at(side);
+    // Quiet ground behind it, so the land and the grid do not run through the drawing.
+    cx.save();
+    cx.translate(x, y - H / 2);
+    cx.scale(w + 14, H / 2 + 14);
+    const shade = cx.createRadialGradient(0, 0, 0.4, 0, 0, 1);
+    shade.addColorStop(0, `rgba(3,11,30,${0.72 * a * o.turn * smooth(0, 0.3, u)})`);
+    shade.addColorStop(1, 'rgba(3,11,30,0)');
+    cx.fillStyle = shade;
+    cx.fillRect(-1, -1, 2, 2);
+    cx.restore();
+    // The drawing itself waits for the routes and lights to go down first.
+    return [x, y, w, H, () => {
+      if (o.turn < 1) sketch(i, ...at(o.from), h, u, a * (1 - o.turn), t, 0);
+      // Its light is lower at night, so it is not taken for another place. Hung below its place, a light at its top would sit under the place's own: one is enough.
+      sketch(i, x, y, h, u, a * o.turn, t, (1 - 0.45 * night) * !(side === 3 && spot[2] > 84));
+    }];
+  };
   // A mouse steers the view. Over open sea the unfinished route follows the pointer.
   // a: how lit each is, u: how much is drawn, past 1 since the point met it. last: the last one met.
   const led = (s, t) => {
     const none = () => PLACES.map(() => 0);
     if (s.back) s.back();
-    if (!s.globe || s.globe.t0 !== s.t0 && s.k < 0.08) s.globe = { see: [86, 14], t, loose: 0, night: 0, wait: 0, bend: [], tags: {}, a: none(), u: none() };
+    if (!s.globe || s.globe.t0 !== s.t0 && s.k < 0.08) s.globe = { see: [86, 14], t, loose: 0, night: 0, wait: 0, bend: [], tags: {}, sights: {}, kept: [], a: none(), n: none(), u: none() };
     const g = s.globe, dt = Math.min(50, t - g.t) / 1000;
     g.t0 = s.t0;
     if (dt <= 0) return g;
@@ -58,19 +179,20 @@ if (LOOP && !still) {
     if (s.held) g.see = g.view.map((v, i) => mix(mix(i ? 14 : 86, v, reveal), rest[i], dark));
     const look = { spin: -g.see[0] * RAD, tilt: g.see[1] * RAD };
     // Highlight the route under the pointer without pulling the camera.
-    // Keep a small preference for the current pin where cities are close.
+    // Keep a small preference for the current pin where cities are close, and for the one
+    // about to be chosen: between Paris and Düsseldorf a hand's tremble swapped them every frame, and neither lit.
     if (awake) {
       let best, least = 0.16;
       PLACES.forEach((c, i) => {
         const q = onGlobe(look, c);
         if (q[2] <= 0.1) return;
-        const e = Math.hypot(q[0] - m[0], q[1] + m[1]) - (g.near && i === g.to ? 0.02 : 0);
+        const e = Math.hypot(q[0] - m[0], q[1] + m[1]) - (g.near && i === g.to || i === g.best ? 0.03 : 0);
         if (e < least) { least = e; best = i; }
       });
       g.wait = best === g.best ? g.wait + dt : 0;
       g.best = best;
       if (g.wait > 0.06) {
-        if (best >= 0 && (!g.near || g.to !== best) && g.a[best] < 0.1) { g.u[best] = 0.75 * g.loose; if (g.loose) g.bend[best] = g.bend[10]; }
+        if (best >= 0 && (!g.near || g.to !== best) && g.a[best] + g.n[best] < 0.1) { g.u[best] = 0.75 * g.loose; if (g.loose) g.bend[best] = g.bend[10]; }
         g.near = best >= 0;
         if (g.near) g.to = best;
       }
@@ -78,13 +200,15 @@ if (LOOP && !still) {
     g.loose = clamp(g.loose + (awake && !g.near ? dt / 0.25 : -dt / 0.2));
     const aim = g.near ? onGlobe(look, PLACES[g.to]) : [m[0], -m[1], Math.sqrt(Math.max(0, 1 - m[0] * m[0] - m[1] * m[1]))];
     g.end = g.near && g.end ? g.end.map((v, i) => mix(v, aim[i], 1 - Math.exp(-dt / 0.05))) : aim;
-    const met = g.near && !dark && g.best === g.to && g.wait > 0.12;
+    const landed = g.near && g.best === g.to && g.wait > 0.12, met = landed && !dark;
     if (met) g.last = g.to;
     g.dt = dt;
     PLACES.forEach((c, i) => {
       g.a[i] = clamp(g.a[i] + (dark < 0.3 && i === g.to && g.near ? dt / 0.15 : -dt / 0.45));
+      // n: how far the night holds the landmark of the place the hand rests on.
+      g.n[i] = clamp(g.n[i] + (dark && i === g.to && g.near ? dt : -dt) / 0.4);
       if (g.u[i] < 1) g.u[i] = Math.min(1, g.u[i] + dt / 0.65);
-      else if (g.u[i] > 1 || i === g.to && met) g.u[i] += dt / 0.65;
+      else if (g.u[i] > 1 || i === g.to && landed) g.u[i] = Math.min(9, g.u[i] + dt / 0.65);
     });
     return g;
   };
@@ -177,8 +301,19 @@ if (LOOP && !still) {
           cx.ellipse(s.x, s.y, Math.abs(c) * (R + 1), R + 1, -0.3, Math.PI / 2, -Math.PI / 2, c > 0);
           cx.fill();
         }
+        const stood = [], ways = PLACES.map((c, i) => { const q = onGlobe(s, c); return [xy(q), span(s, g, i, q), q]; });
+        // Once the route has met a place, its landmark draws itself there, and goes as the route does. One seen in the last few seconds comes back quickly.
+        // At night the one the hand rests on stays, lower, so it can be looked at. Night's hold (n) comes up as the day's goes, with no dip between.
         PLACES.forEach((c, i) => {
-          const q = onGlobe(s, c), at = span(s, g, i, q), p = xy(q), near = smooth(0.08, 0.3, q[2]), a = g.a[i], u = ease(clamp(g.u[i])), e = clamp((g.u[i] - 1) / 1.4);
+          const [p, way, [, , depth]] = ways[i], drawn = clamp((g.u[i] - 1) * 0.65 / (t - g.kept[i] < 6000 ? 0.2 : 0.6));
+          // Never on a place that has turned out of sight.
+          const lit = Math.max(g.a[i] * day, 0.7 * g.n[i]) * smooth(0.02, 0.14, depth) * v;
+          if (drawn === 1) g.kept[i] = t;
+          if (lit && drawn) stood[i] = sight(s, g.sights[i] = g.sights[i] || {}, i, p, way, drawn, lit, t, night);
+          else delete g.sights[i];
+        });
+        PLACES.forEach((c, i) => {
+          const [p, at, q] = ways[i], near = smooth(0.08, 0.3, q[2]), a = g.a[i], u = ease(clamp(g.u[i])), e = clamp((g.u[i] - 1) / 1.4);
           if (near * day) stretch(at, 0, 1, 26, AMBER, () => 0.2 * near * day, 1.1);
           if (a) stretch(at, 0, u, 26, AMBER, () => 0.85 * a * day, 1.3);
           if (a && u < 1) stretch(at, Math.max(0, u - 0.4), u, 16, '255,226,176', f => f * a * day, 2.2);
@@ -198,6 +333,7 @@ if (LOOP && !still) {
           stretch(span(s, g, 10, g.end), 0, 1, 26, AMBER, () => 0.7 * g.loose * day, 1);
           cx.setLineDash([]);
         }
+        stood.forEach(o => o[4]());
         // Names, each on the side clearest of the rim and of the marks: home and the place it met, and at night all that fit.
         if (R > 130 && g.m) {
           cx.font = '600 13px Display,Arial,sans-serif';
@@ -206,16 +342,20 @@ if (LOOP && !still) {
           const to = g.to, live = g.a[to] && g.u[to] > 1, at = live && span(s, g, to, onGlobe(s, PLACES[to])), some = (f, list) => list.map(k => xy(f(k)));
           const spots = [...PLACES, HOME].map(c => onGlobe(s, c)), marks = [[g.m[0], -g.m[1]], ...spots.filter(q => q[2] > night - 1)].map(xy);
           if (live) marks.push(...some(at, [0.9, 0.75]));
+          stood.forEach(([x, y, w, h]) => { for (let row = y - h + 6; row < y - 6; row += 12) marks.push([x, row, w, 1]); });
           (night > 0.5 ? [...new Set([10, g.last || 0, ...PLACES.keys()])] : live ? [to, 10] : [10]).forEach(i => {
             if (i > 9 && live) marks.push(...some(at, [0.1, 0.2, 0.3]));
             if (i > 9 && g.loose) marks.push(...some(span(s, g, 10, g.end), [0.1, 0.2, 0.3]));
             const p = xy(spots[i]), tag = g.tags[i] = g.tags[i] || {}, w = cx.measureText(NAMES[i]).width / 2;
-            const [cost, side, x, y] = [[w + 14, 0], [-w - 14, 0], [0, -20], [0, 20]].map(([i, j], n) => {
+            // By a landmark the name may also sit over it, under it or at either side of it. A landmark's rows keep their day margin at night.
+            const by = stood[i], round = [[w + 14, 0], [-w - 14, 0], [0, -20], [0, 20]];
+            if (by) [[0, -by[3] - 11], [0, 12], [by[2] + w + 8, -by[3] / 2], [-by[2] - w - 8, -by[3] / 2]].forEach(([x, y]) => round.push([by[0] + x - p[0], by[1] + y - p[1]]));
+            const [cost, side, x, y] = round.map(([i, j], n) => {
               const x = p[0] + i, y = p[1] + j;
-              return [Math.max(0, Math.hypot(Math.abs(x - s.x) + w, Math.abs(y - s.y) + 7) - R + 10) + marks.reduce((sum, [X, Y, W = 0]) => sum + (Math.abs(X - x) < w + W + 6 && Math.abs(Y - y) < 13 + 6 * night && 30), 0) - (tag.side === n && 9), n, x, y];
+              return [Math.max(0, Math.hypot(Math.abs(x - s.x) + w, Math.abs(y - s.y) + 7) - R + 10) + marks.reduce((sum, [X, Y, W = 0, own]) => sum + (Math.abs(X - x) < w + W + 6 && Math.abs(Y - y) < 13 + (!own && 6 * night) && 30), 0) - (tag.side === n && 9), n, x, y];
             }).sort((a, b) => a[0] - b[0])[0];
             if (tag.side !== side) Object.assign(tag, { side, a: 0 });
-            const shown = cost < 6 && spots[i][2] > (i > 9 ? 0.4 : 0.2 * night);
+            const shown = cost < 6 && spots[i][2] > (i > 9 ? 0.4 : stood[i] ? 0.02 : 0.2 * night);
             tag.a = clamp(tag.a + (shown ? g.dt : -g.dt) / 0.25);
             cx.fillStyle = `rgba(${PALE},${tag.a * (i > 9 ? mix(0.6, 0.5, night) : Math.max(0.5 * smooth(0.5, 1, night), i === to && g.a[i] * day)) * v})`;
             cx.fillText(NAMES[i], x, y);
@@ -256,6 +396,9 @@ if (LOOP && !still) {
         if (hot) light(...q, big ? 19 : 13, 0.5 * hot * (1 - 0.7 * smooth(1.3, 1.65, w) * (1 - smooth(2.3, 2.75, w))) * v);
         core(q, (big ? 4.3 : 3.2) * hot, hot);
       });
+      // Landed: the place's landmark draws itself, and goes as the point turns for home.
+      const drawn = clamp((w - 1.5) / 0.85), stays = (1 - smooth(2.9, 3.6, w)) * v, way = arc(s, PLACES[o.to], calm);
+      if (drawn && stays) sight(s, s.sight = s.sight && s.sight.i === o.to ? s.sight : { i: o.to }, o.to, xy(way(1)), way, drawn, stays, t, 0)[4]();
       // Home keeps a mark of its own while the point is away.
       dot(...xy(onGlobe(s, HOME)), big ? 2 : 1.6, v);
     }

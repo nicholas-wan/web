@@ -36,3 +36,83 @@ test('the globe follows vertical movement and immediate reversals through a sele
     }
   }
 });
+
+// The landmarks (23 Dec 2026). A canvas that only remembers what is drawn with a round pen: the landmark alone.
+const landmarks = () => {
+  const inked = [], seen = { alpha: 1 };
+  let line = [];
+  const cx = new Proxy({ lineCap: 'butt' }, {
+    get: (o, k) => k in o ? o[k] : k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : k === 'measureText' ? () => ({ width: 50 })
+      : k === 'beginPath' ? () => { line = []; } : k === 'moveTo' || k === 'lineTo' ? (x, y) => line.push([x, y])
+      : k === 'stroke' ? () => { if (o.lineCap === 'round') { inked.push(...line); seen.alpha += +String(o.strokeStyle).match(/,([^,]+)\)$/)[1]; } } : () => {},
+    set: (o, k, v) => { o[k] = v; return true; }
+  });
+  const scenes = { travel: { after() {}, amber: () => [0, 0, 3] } }, out = {};
+  vm.runInNewContext(setup.replace('onGlobe})', "onGlobe, cx, land: [], PALE: [157, 244, 222], AMBER: '255,184,84', light() {}, dot() {}, ring() {}, still: false}); out.at = (s, i) => onGlobe(s, PLACES[i]);"),
+    { window: { heroPictures: {} }, SCENES: scenes, cx, out, queueMicrotask() {} });
+  const draw = (s, time) => {
+    // alpha: how strongly the landmark is inked this frame, summed while one fades into another.
+    inked.length = seen.alpha = 0;
+    scenes.travel.tick(s, time);
+    scenes.travel.after(s, time);
+    assert.equal(cx.lineCap, 'butt', 'the round pen is put away after every frame');
+  };
+  return { inked, seen, out, draw };
+};
+
+test('each place draws its landmark beside it, clear of the rim and of the other places, and it stays through dusk into the night', () => {
+  const { inked, seen, out, draw } = landmarks();
+  // Where a mouse comes to rest on each place, in radii from the middle of the globe.
+  const rests = [[.35, -.309], [.057, -.245], [.168, .489], [.435, .512], [.152, -.16], [.251, -.322], [-.585, -.517], [-.547, -.54], [.79, -.525], [-.232, -.96]];
+  // 34: the globe in a small desktop window.
+  for (const r of [34, 74, 124, 168]) rests.forEach((rest, i) => {
+    const s = { x: 600, y: 300, r, k: 1, led: true, held: true, idle: 0, dark: 0, hold: 1, t0: 1000, wires: [7, 6], lines: [] };
+    let time = s.t0;
+    const frame = (dark, n) => {
+      // A resting hand trembles: the pointer is never quite still.
+      s.mouse = [s.x + rest[0] * r + (n % 2 ? 1 : -1) * Math.min(1.5, r / 50), s.y + rest[1] * r];
+      s.dark = dark;
+      // The lights only go out once the hand has rested, and a resting hand picks nothing new.
+      s.idle = dark ? 2 : 0;
+      draw(s, time += 1000 / 60);
+    };
+    for (let n = 0; n < 150; n++) frame(0, n);
+    const at = k => { const q = out.at(s, k); return [s.x + q[0] * r, s.y - q[1] * r, q[2]]; };
+    const p = at(i), where = `place ${i} at radius ${r}`;
+    // So small a globe only has to keep whatever it draws on itself: its places are a pixel or two apart.
+    if (r < 74) return assert.ok(inked.every(d => Math.hypot(d[0] - s.x, d[1] - s.y) < r + 1), where + ': the landmark stays on a small globe');
+    assert.equal(s.globe.to, i, where + ' is the one chosen');
+    assert.ok(inked.length > 30, where + ' has a landmark');
+    assert.ok(Math.max(...inked.map(d => Math.hypot(d[0] - s.x, d[1] - s.y))) < r - 2, where + ': the landmark stays clear of the rim');
+    // On a globe with room, no other place lies inside the drawing.
+    const xs = inked.map(d => d[0]), ys = inked.map(d => d[1]);
+    if (r > 100) rests.forEach((o, k) => { const q = at(k); assert.ok(k === i || q[2] <= 0 || q[0] < Math.min(...xs) || q[0] > Math.max(...xs) || q[1] < Math.min(...ys) || q[1] > Math.max(...ys), where + `: place ${k} lies in the landmark`); });
+    assert.ok(inked.every(d => Math.hypot(d[0] - p[0], d[1] - p[1]) > 5), where + ': the landmark leaves its place uncovered');
+    assert.ok(Math.min(...inked.map(d => Math.hypot(d[0] - p[0], d[1] - p[1]))) < 30, where + ': the landmark stands by its place');
+    // Dusk: the route goes, and the landmark never dips on its way into the night.
+    for (let n = 0; n < 90; n++) {
+      frame((n + 1) / 90, n);
+      assert.ok(inked.length > 30 && seen.alpha > 0.6, where + ` keeps its landmark through dusk (frame ${n}, ${seen.alpha})`);
+    }
+    for (let n = 0; n < 60; n++) frame(1, n);
+    assert.ok(inked.length > 30, where + ' keeps its landmark at night');
+    // Waking: the day comes back in about a third of a second, and the landmark never drops out on the way.
+    for (let n = 0, was = seen.alpha; n < 60; n++, was = seen.alpha) {
+      frame(Math.max(0, 1 - (n + 1) / 18), n);
+      assert.ok(was - seen.alpha < 0.1, where + ` keeps its landmark on waking (frame ${n}, ${was} to ${seen.alpha})`);
+    }
+    assert.ok(seen.alpha > 0.6, where + ' has its landmark again by day');
+  });
+});
+
+test('the tour draws a landmark on every trip, on the globe', () => {
+  const { inked, draw } = landmarks();
+  const s = { x: 600, y: 300, r: 124, k: 1, led: false, idle: 0, dark: 0, hold: 1, t0: 1000, wires: [7, 6], lines: [] };
+  draw(s, s.t0);
+  for (let n = 0; n < 12; n++) {
+    // Each trip starts 4.1 s after the last, the first after 3 s; the point has landed 2.7 s in.
+    for (let f = 0; f < 3; f++) draw(s, s.t0 + (3 + 4.1 * n + 2.7) * 1000 + f * 16);
+    assert.ok(inked.length > 30, `trip ${n} has a landmark`);
+    assert.ok(Math.max(...inked.map(d => Math.hypot(d[0] - s.x, d[1] - s.y))) < s.r - 2, `trip ${n}: the landmark stays clear of the rim`);
+  }
+});
