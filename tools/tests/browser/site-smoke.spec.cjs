@@ -1220,8 +1220,8 @@ test('The phone portrait opens the album and the caption opens its chapter', asy
     const face = portrait.locator('.hero-about__portrait');
     await expect(face).toHaveCSS('border-radius', '50%');
     expect(await face.boundingBox()).toMatchObject({ width: 32, height: 32 });
-    const actions = await page.locator('#intro .hero-hint').boundingBox();
-    expect(target.y).toBeGreaterThan(actions.y + actions.height);
+    const role = await page.locator('.portfolio-hero__scramble-support').boundingBox();
+    expect(target.y).toBeGreaterThan(role.y + role.height);
     await portrait.click();
     await expect(page.locator('html')).toHaveCSS('scroll-behavior', 'auto');
     await expect(page.locator('.album-journal')).toBeInViewport();

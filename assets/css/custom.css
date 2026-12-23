@@ -11433,41 +11433,6 @@ body.page-home #intro h1 em { font: normal .86em Book,serif; letter-spacing: -.0
 #intro .hero-find__caption :focus-visible, #intro .court-play:focus-visible { outline: 2px solid #9df4de; outline-offset: 2px; }
 /* The match view's own rules ship inside hero-projects.js and load with Play game. */
 #intro .portfolio-hero__scramble-support { margin-top: 14px; color: #83d9c7 }
-/* What the lights are for, and how many have been opened. hero-finds.js writes the words once the lights are there. */
-#intro .hero-hint {
-  all: unset;
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  width: max-content;
-  max-width: 100%;
-  min-height: 44px;
-  margin: 1.5rem auto 0;
-  padding: 0 1.1rem;
-  border-radius: 24px;
-  font: 560 16px/1.25 Display,Arial,sans-serif;
-  letter-spacing: 0;
-  text-transform: none;
-  color: #ffe0ae !important;
-  box-shadow: none !important;
-  white-space: nowrap;
-  cursor: pointer;
-  opacity: 0;
-  visibility: hidden;
-  -webkit-tap-highlight-color: transparent;
-}
-#intro.has-finds .hero-hint:not(:empty) { opacity: 1; visibility: visible; transition: opacity .6s .25s; }
-#intro .hero-hint__lights { display: flex; gap: 6px; }
-#intro .hero-hint__lights i { box-sizing: border-box; width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid #ffb84c; transition: background-color .4s, box-shadow .4s; }
-#intro .hero-hint__lights i.is-found { background: #ffb84c; box-shadow: 0 0 8px #ffb84c99; }
-#intro .hero-hint:hover { color: #ffe0ae !important; }
-#intro .hero-hint:active { color: #fff !important; }
-#intro .hero-hint:focus-visible { outline: 2px solid #9df4de; outline-offset: 2px; }
-@media (hover:hover) { #intro .hero-hint:hover { color: #fff !important; background: #ffb84c1c; } }
-@media (max-width:360px) { #intro .hero-hint { gap: 9px; padding: 0; font-size: 14.5px; } #intro .hero-hint__lights { gap: 4px; } }
-@media (max-width:980px) and (orientation:landscape) and (max-height:500px) { #intro .hero-hint { margin-top: .6rem; } }
 /* Route bundle: home-masthead:end */
 
 /* Keep the same tile size while its lazy photo waits. Lead and tall tiles

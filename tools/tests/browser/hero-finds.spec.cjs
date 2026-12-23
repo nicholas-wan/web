@@ -637,7 +637,7 @@ test('hidden pictures keep clear of the copy, the buttons and the bars', async (
         const caption = document.querySelectorAll('.hero-find__caption')[i].getBoundingClientRect();
         const hit = document.querySelectorAll('.hero-find')[i].getBoundingClientRect();
         const others = [text(document.querySelector('#intro h1')), text(document.querySelector('[data-scramble-source]')),
-          ...[...document.querySelectorAll('#intro .hero-hint, #intro .hero-about, #navPanelToggle, #nav')].map(e => e.getBoundingClientRect())].filter(r => r.width && r.height);
+          ...[...document.querySelectorAll('#intro .portfolio-hero__scramble-support, #intro .hero-about, #navPanelToggle, #nav')].map(e => e.getBoundingClientRect())].filter(r => r.width && r.height);
         const meets = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
         const middle = { left: hit.left + hit.width / 2 - 20, right: hit.left + hit.width / 2 + 20, top: hit.top + hit.height / 2 - 20, bottom: hit.top + hit.height / 2 + 20 };
         return { caption: others.filter(r => meets(caption, r)).length, picture: others.filter(r => meets(middle, r)).length,
@@ -838,33 +838,21 @@ async function inside(page) {
 }
 const view = page => page.evaluate(() => { const s = window.heroFinds[1]; return [-s.spin, s.tilt].map(v => v * 180 / Math.PI); });
 
-test('the hint counts the lights, opens the next one and remembers them for the visit', async ({ browser }) => {
+test('the lights are the only clue, and the ones opened are remembered for the visit', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
-  const page = await context.newPage(), hint = page.locator('#intro .hero-hint'), lit = page.locator('.hero-hint__lights .is-found');
+  const page = await context.newPage(), found = () => page.evaluate(() => window.heroFinds.map(s => s.found));
+  await inside(page);
   await home(page);
-  await expect(page.locator('#intro .button')).toHaveCount(0);
-  await expect(hint).toHaveText('Tap a light to see what it hides');
-  await expect(page.locator('.hero-hint__lights i')).toHaveCount(4);
-  const rest = await hint.evaluate(e => getComputedStyle(e).color);
-  for (const i of [0, 1]) {
-    await hint.tap();
-    await expect(open(page, i)).toHaveClass(/is-on/);
-    await expect(lit).toHaveCount(i + 1);
-  }
-  await expect(hint).toHaveText('2 of 4 found, try another');
-  // A finger's hover must not leave the theme's blue behind. The test browser may report a mouse, whose hover is white.
-  expect([rest, 'rgb(255, 255, 255)']).toContain(await hint.evaluate(e => getComputedStyle(e).color));
+  // The hero's own words, with nothing under them but the way to About me.
+  await expect(page.locator('#intro > :not(h1, p, svg, canvas, .hero-about, .hero-find, .hero-find__caption)')).toHaveCount(0);
+  expect(await found()).toEqual([false, false, false, false]);
+  await page.touchscreen.tap(...await point(page, 0));
+  await expect(open(page, 0)).toHaveClass(/is-on/);
+  await page.touchscreen.tap(...await point(page, 2));
+  await expect(open(page, 2)).toHaveClass(/is-on/);
   await page.reload();
   await expect(page.locator('#intro')).toHaveClass(/has-finds/);
-  await expect(lit).toHaveCount(2);
-  // The hint skips what has been found, and a light counts however it is opened.
-  await hint.tap();
-  await expect(open(page, 2)).toHaveClass(/is-on/);
-  // The fourth light lies under the open caption, so close that first.
-  await page.touchscreen.tap(200, 60);
-  await expect(open(page, 2)).not.toHaveClass(/is-on/);
-  await page.touchscreen.tap(...await point(page, 3));
-  await expect(hint).toHaveText('All 4 found');
+  expect(await found()).toEqual([true, false, true, false]);
   await context.close();
 });
 
@@ -893,7 +881,6 @@ test('a mouse drags the globe without opening Travel, and a click still opens it
   await page.mouse.move(x + 20, y, { steps: 4 });
   await revealed(page, 1);
   await page.waitForFunction(() => window.heroFinds[1].k === 1);
-  await expect(page.locator('#intro .hero-hint')).toHaveText('Drag the globe to spin it');
   await expect(link).toHaveCSS('cursor', 'grab');
   const before = await view(page);
   await page.mouse.down();
