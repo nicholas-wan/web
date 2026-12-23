@@ -465,6 +465,16 @@ test('a first tap opens a picture, a second carries it on and the caption follow
   await page.touchscreen.tap(...await point(page, 1));
   await expect(line).toHaveText('Ten trips, mapped');
   await expect(open(page, 1)).toHaveCSS('opacity', '1');
+  // A tap still waiting is dropped if the globe is closed before it plays.
+  await page.touchscreen.tap(...await point(page, 1));
+  await expect(line).not.toHaveText('Ten trips, mapped');
+  const city = await line.textContent();
+  await page.touchscreen.tap(...await point(page, 1));
+  await page.touchscreen.tap(195, 330);
+  await page.waitForTimeout(120);
+  await page.touchscreen.tap(...await point(page, 1));
+  await page.waitForTimeout(3000);
+  await expect(line).toHaveText(city);
   await open(page, 1).tap();
   await expect(page).toHaveURL(/\/travel$/);
   // The pictures for a mouse are never fetched on a phone.

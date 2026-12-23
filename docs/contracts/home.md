@@ -5,7 +5,7 @@
   - Travel: the point flies home and out to the city under the finger, or to the next trip. The globe turns to show the route, and the city takes the caption's second line, as on a small globe with a mouse.
   - Outside work: a second cat hops up beside the first, then the light goes out and only their eyes show, then the light comes back on the first cat.
   - SquashBot: the tap is the return. The ball lifts from where it is, meets the front wall and lands under the finger. It has to bounce before it can be hit again.
-  - A small ring answers every tap at once. A picture that is still busy keeps the latest tap and plays it when it is ready. Opening a picture again starts it from the beginning.
+  - A small ring answers every tap at once. A picture that is still busy keeps the latest tap and plays it when it is ready. The city is settled when the finger lands, not when the trip starts, and closing the picture drops a tap that was still waiting. Opening a picture again starts it from the beginning.
   - These are the plain pictures in `hero-finds.js`. Phones still never fetch the files made for a mouse. Reduced motion has nothing to carry on, so there the second tap still opens the page, as it does for a finger on a computer with a mouse.
 
 - 23 Dec 2026. **Homepage Threat Hunt performance and hover fixes.** A quick pass over Travel could cancel the hunt's exit. Resting on the caption could stall the search. Keep the exit timer independent of a pending opening and let the lamp stay at its last position on the wall while the caption is hovered. Begin the first idle countdown after all the lead markers appear.

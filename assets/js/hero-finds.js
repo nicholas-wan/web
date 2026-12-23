@@ -319,7 +319,9 @@
       else if (focus === s && !LOOP && !still && pressed && pressed !== 'mouse') {
         e.preventDefault();
         const o = intro.getBoundingClientRect();
-        s.tap = s.press = [e.clientX - o.left, e.clientY - o.top, s.act = performance.now()];
+        const x = e.clientX - o.left, y = e.clientY - o.top;
+        // The globe can turn before a waiting tap is played, so settle which city was touched now.
+        s.tap = s.press = [x, y, s.act = performance.now(), SCENES[s.id].aim?.(s, x, y)];
       }
     });
   }
@@ -599,6 +601,7 @@
         expand(o);
       } else {
         o.tag.classList.remove('is-on');
+        o.tap = null;
         if (o.game) { o.held = false; o.away = false; }
         // A mouse that slips off a picture can catch it again until it has mostly gone.
         o.wide = !s && o.led && o.k > 0.3;
@@ -843,7 +846,7 @@
           cx.lineWidth = 1.4;
           trace([[s.x + R * c, s.y + R * d], [s.x + end * c, s.y + end * d]]);
           cx.stroke();
-          dot(s.x + R * c, s.y + R * d, size, a);
+          dot(s.x + R * c, s.y + R * d, size, a * p);
         };
         // What was found before stays marked on the rim.
         if (s.n) {
@@ -871,14 +874,19 @@
         const h = this.flown(s, t);
         return [s.x + h[0] * s.r, s.y - h[1] * s.r, s.r > 60 ? 3 : 2.2];
       },
-      // Another trip: to the place under the finger, or the next one.
-      next(s, t, x, y) {
-        if (!rested(s, t, 1.9, 1.5)) return;
+      // The place under a finger, if there is one.
+      aim(s, x, y) {
         let to, near = 22;
         PLACES.forEach((c, i) => {
           const q = onGlobe(s, c), d = Math.hypot(s.x + q[0] * s.r - x, s.y - q[1] * s.r - y);
           if (q[2] > 0.05 && d < near && i !== s.stop?.to) { near = d; to = i; }
         });
+        return to;
+      },
+      // Another trip: to that place, or the next one.
+      next(s, t, x, y, at, to) {
+        if (!rested(s, t, 1.9, 1.5)) return;
+        if (to === s.stop?.to) to = undefined;
         to ??= TOUR[(TOUR.indexOf(s.stop?.to) + 1) % 10];
         s.stop = { to, was: s.stop?.to, from: [-s.spin / RAD, s.tilt / RAD] };
         // The place takes the caption's second line, as it does on a small globe with a mouse.
@@ -1047,7 +1055,7 @@
       },
       after(s, t) {
         const { P, u, p, total } = serve(s, t), v = smooth(0.8, 1, s.k);
-        if (!v || u <= 0) return;
+        if (!v || (u <= 0 && !s.shot)) return;
         if (s.shot) {
           const [, , [x, , z]] = s.shot.stops, e = clamp((u - s.shot.legs[0] - s.shot.legs[1]) / 0.5), q = P(x, 0, z), c = P.scale(z) * 0.62;
           // Where it will land, and a ring as it does.
