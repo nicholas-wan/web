@@ -488,14 +488,22 @@
   const parts = window.heroPictures = {}, loads = {};
   function ready(s, run, launch = false) {
     const id = s.id, src = LOOP && files && files.dataset[id];
-    if (!src || (s.play && (!launch || matchScene))) return run();
+    if (!src || (s.play && (!launch || matchScene)) || s.retryAt > performance.now()) return run();
     loads[id] = loads[id] || new Promise(done => {
       const script = document.createElement('script');
-      script.onload = script.onerror = done;
+      script.onload = done;
+      script.onerror = () => {
+        if (id === 'travel') {
+          delete loads[id];
+          script.remove();
+          s.retryAt = performance.now() + 1000;
+        }
+        done();
+      };
       script.src = src;
       document.body.append(script);
     });
-    const request = launch ? loads[id] : Promise.race([loads[id], new Promise(done => setTimeout(done, 900))]);
+    const request = launch ? loads[id] : Promise.race([loads[id], new Promise(done => setTimeout(done, id === 'travel' ? 400 : 900))]);
     request.then(() => {
       if (!finds.includes(s)) return;
       if (parts[id] && (launch || !s.k)) {
@@ -558,7 +566,8 @@
       s.hold = s.led && s.mouse ? clamp((s.hold || 0) + (s.held ? dt / 220 : -dt / 420)) : 0;
       if (s.led && s !== focus && !s.held && !s.k && !s.hold) { s.led = false; s.mouse = s.parked = null; }
       // Holding still puts the lights out, moving brings them back at once. A picture that plays by itself sets s.dusk.
-      s.idle = (s.idle || 0) + dt / 1000;
+      // A stationary first hover must have time to land before the globe goes dark.
+      s.idle = s.id === 'travel' && s.k < 1 ? 0 : (s.idle || 0) + dt / 1000;
       s.stir = (s.stir || 0) * Math.exp(-dt / 300);
       const dusk = s.led ? +(s.k === 1 && s.held && s.idle > 1.3) : s.k ? s.dusk || 0 : 0;
       s.dark = !s.k ? 0 : s.led ? clamp((s.dark || 0) + (dusk ? dt / 1500 : -dt / 260)) : dusk;
@@ -692,10 +701,10 @@
     cx.arc(x, y, r, 0, TAU);
     cx.fill();
   }
-  function ring(x, y, r, a) {
+  function ring(x, y, r, a, width = 1) {
     if (a <= 0) return;
     cx.strokeStyle = rgba(AMBER, a);
-    cx.lineWidth = 1;
+    cx.lineWidth = width;
     cx.beginPath();
     cx.arc(x, y, r, 0, TAU);
     cx.stroke();
@@ -762,38 +771,23 @@
       },
       amber(s) { const h = onGlobe(s, HOME); return [s.x + h[0] * s.r, s.y - h[1] * s.r, s.r > 60 ? 3 : 2.2]; },
       tick(s, t) {
-        const R = s.r, [meridians, parallels] = s.wires;
         s.spin = (-86 + 6 * (still ? 1 : 1 - Math.exp(-Math.max(0, t - (s.t0 || t)) / 2600)) - (1 - ease(clamp((s.k - 0.4) / 0.6))) * 46) * RAD;
         s.tilt = 14 * RAD;
-        s.lines.forEach((f, i) => {
-          for (let k = 0; k < K; k++) {
-            const a = k * TAU / K;
-            let q;
-            if (i === s.lines.length - 1) q = [Math.cos(a), -Math.sin(a), 1];
-            else if (i < meridians) {
-              const lon = (i + 0.5) * Math.PI / meridians;
-              q = turned(s, [Math.cos(a) * Math.sin(lon), Math.sin(a), Math.cos(a) * Math.cos(lon)]);
-            } else {
-              const lat = (i - meridians - (parallels - 1) / 2) * Math.PI / (parallels + 1);
-              q = turned(s, [Math.cos(lat) * Math.sin(a), Math.sin(lat), Math.cos(lat) * Math.cos(a)]);
-            }
-            f.p[k * 2] = s.x + q[0] * R;
-            f.p[k * 2 + 1] = s.y - q[1] * R;
-            f.depth[k] = q[2];
-          }
-        });
+        projectGlobe(s);
       },
       after(s, t) {
         if (!land.length) for (let i = 0; i < LAND.length; i += 2) land.push(onSphere([LAND[i] / 10, LAND[i + 1] / 10]));
         const R = s.r, big = R > 100, v = smooth(0.74, 0.97, s.k), size = big ? 1.5 : 1.1, T = clock(s, t);
         const at = q => [s.x + q[0] * R, s.y - q[1] * R];
         // Land, in four strengths from the rim to the middle.
-        const shades = [[], [], [], []];
-        for (let i = 0; i < land.length; i += big ? 1 : 2) {
-          const q = turned(s, land[i]);
-          if (q[2] > 0.02) shades[Math.min(3, Math.floor(q[2] * 4))].push(at(q));
+        if (!s.shades) {
+          s.shades = [[], [], [], []];
+          for (let i = 0; i < land.length; i += big ? 1 : 2) {
+            const q = turned(s, land[i]);
+            if (q[2] > 0.02) s.shades[Math.min(3, Math.floor(q[2] * 4))].push(at(q));
+          }
         }
-        shades.forEach((points, n) => {
+        s.shades.forEach((points, n) => {
           cx.fillStyle = rgba(PALE, (0.25 + 0.16 * n) * v);
           cx.beginPath();
           points.forEach(p => cx.rect(p[0] - size / 2, p[1] - size / 2, size, size));
@@ -939,22 +933,64 @@
   const HOME = [1.35, 103.82];
   const PLACES = [[35.68, 139.65], [30.57, 104.07], [-31.95, 115.86], [-33.87, 151.21], [23.13, 113.26], [37.57, 126.98], [48.86, 2.35], [51.23, 6.77], [37.77, -122.42], [40.71, -74.01]];
   const land = [];
+  // Keep the unit sphere on the lines. Only the rotation changes as the globe turns.
+  function projectGlobe(s) {
+    if (s.spin === s.lon && s.tilt === s.lat && s.lines[0]?.grid) return;
+    s.lon = s.spin;
+    s.lat = s.tilt;
+    s.shades = null;
+    const [m, n] = s.wires, c = Math.cos(s.spin), d = Math.sin(s.spin), a = Math.cos(s.tilt), b = Math.sin(s.tilt);
+    s.lines.forEach((f, i) => {
+      if (!f.grid) {
+        const lon = (i + 0.5) * Math.PI / m, lat = (i - m - (n - 1) / 2) * Math.PI / (n + 1);
+        f.grid = new Float32Array(K * 3);
+        for (let k = 0; k < K; k++) {
+          const u = k * TAU / K, x = Math.cos(u), y = Math.sin(u);
+          if (i === m + n) {
+            f.p[2 * k] = s.x + x * s.r;
+            f.p[2 * k + 1] = s.y + y * s.r;
+            f.depth[k] = 1;
+          } else {
+            f.grid[3 * k] = i < m ? x * Math.sin(lon) : Math.cos(lat) * y;
+            f.grid[3 * k + 1] = i < m ? y : Math.sin(lat);
+            f.grid[3 * k + 2] = i < m ? x * Math.cos(lon) : Math.cos(lat) * x;
+          }
+        }
+      }
+      if (i === m + n) return;
+      for (let j = 0, k = 0; k < K; j += 3, k++) {
+        const x = f.grid[j], y = f.grid[j + 1], z = f.grid[j + 2], depth = z * c - x * d;
+        f.p[2 * k] = s.x + (x * c + z * d) * s.r;
+        f.p[2 * k + 1] = s.y - (y * a - depth * b) * s.r;
+        f.depth[k] = y * b + depth * a;
+      }
+    });
+  }
   const onSphere = c => { const la = c[0] * RAD, lo = c[1] * RAD; return [Math.cos(la) * Math.sin(lo), Math.sin(la), Math.cos(la) * Math.cos(lo)]; };
   function turned(s, p) {
     const c = Math.cos(s.spin), n = Math.sin(s.spin), z = -p[0] * n + p[2] * c, a = Math.cos(s.tilt), b = Math.sin(s.tilt);
     return [p[0] * c + p[2] * n, p[1] * a - z * b, p[1] * b + z * a];
   }
+  const angle = (p, q) => Math.acos(Math.max(-1, Math.min(1, p[0] * q[0] + p[1] * q[1] + p[2] * q[2])));
+  // Share the raised great circle between the still globe and the tour.
+  function arc(s, there, calm = 0) {
+    const p = onSphere(HOME), q = onSphere(there), w = angle(p, q);
+    const height = mix(w * 0.085, Math.min(w, 1.5) * 0.17, calm);
+    return f => {
+      const a = Math.sin((1 - f) * w), b = Math.sin(f * w), lift = (1 + Math.sin(f * Math.PI) * height) / Math.sin(w);
+      return turned(s, p.map((v, k) => (v * a + q[k] * b) * lift));
+    };
+  }
   const onGlobe = (s, c) => turned(s, onSphere(c));
   // A great circle from home, lifted off the ground, drawn as far as u and dimmer behind the globe.
   function route(s, there, u, at) {
-    const p = onSphere(HOME), q = onSphere(there), w = Math.acos(clamp(p[0] * q[0] + p[1] * q[1] + p[2] * q[2]));
+    const point = arc(s, there);
     let hidden = false, before = null;
     const pen = () => { cx.strokeStyle = rgba(AMBER, hidden ? 0.42 : 0.8); cx.beginPath(); if (before) cx.moveTo(before[0], before[1]); };
     cx.lineWidth = 1.1;
     pen();
     for (let i = 0; i < Math.ceil(27 * u); i++) {
-      const f = i / 26, a = Math.sin((1 - f) * w) / Math.sin(w), b = Math.sin(f * w) / Math.sin(w), lift = 1 + Math.sin(f * Math.PI) * w * 0.085;
-      const g = turned(s, [0, 1, 2].map(k => (p[k] * a + q[k] * b) * lift)), behind = g[2] < 0 && Math.hypot(g[0], g[1]) < 1, xy = at(g);
+      const g = point(i / 26), behind = g[2] < 0 && Math.hypot(g[0], g[1]) < 1, xy = at(g);
       if (behind !== hidden) { cx.stroke(); hidden = behind; pen(); }
       cx[before ? 'lineTo' : 'moveTo'](xy[0], xy[1]);
       before = xy;
@@ -963,7 +999,7 @@
   }
 
   // What a picture's own file may use.
-  const HERO = { AMBER, COURT, DARK, HOME, INK, PALE, PLACES, RAD, SCENES, TAU, LOOP, clamp, court, cx, dot, ease, land, light, match, mix, onGlobe, onSphere, polygon, rgba, ring, smooth, still, trace, turned, get K() { return K; } };
+  const HERO = { AMBER, COURT, DARK, HOME, INK, PALE, PLACES, RAD, SCENES, TAU, LOOP, angle, arc, clamp, court, cx, dot, ease, land, light, match, mix, onGlobe, onSphere, polygon, projectGlobe, rgba, ring, smooth, still, trace, turned, get K() { return K; } };
 
   /* ---------- drawing ---------- */
 
@@ -995,8 +1031,8 @@
   // full radius at the centre and less with distance, so lines bend round it and
   // keep their order. The court is square, so its room is too.
   const room = s => s.r * (SCENES[s.id].room || (s.id === 'personal' ? 1.02 : 1.1));
-  const away = (s, x, y) => ((SCENES[s.id].square || s.id === 'projects') ? Math.sqrt(Math.sqrt(x * x * x * x + y * y * y * y)) : Math.hypot(x, y)) || 0.01;
-  const shove = (d, h) => h * Math.exp(-d / (h * 2.3)) * d / Math.sqrt(d * d + h * h * 0.1) / d;
+  const away = (s, x, y) => ((SCENES[s.id].square || s.id === 'projects') ? Math.sqrt(Math.sqrt(x * x * x * x + y * y * y * y)) : Math.sqrt(x * x + y * y));
+  const shove = (d, h) => h * Math.exp(-d / (h * 2.3)) / Math.sqrt(d * d + h * h * 0.1);
 
   // Draw a long line as short strokes. The graphics chip treats each stroke as a
   // shape as big as its bounds, and whole lines at 2x took a desktop to 20 frames a second.
@@ -1018,7 +1054,7 @@
     if (down) cx.stroke();
   }
   // A line left behind, with extra points where it has to bend sharply.
-  function bend(p) {
+  function bend(p, out) {
     const near = finds.filter(s => s.hole > 1);
     let lx = p[K * 2 - 2], ly = p[K * 2 - 1];
     for (let k = -1; k < K; k++) {
@@ -1037,11 +1073,27 @@
           X += dx * m;
           Y += dy * m;
         }
+        if (out) out.push(X, Y);
         if (k < 0) start(X, Y); else on(X, Y);
       }
       lx = x;
       ly = y;
     }
+    cx.stroke();
+  }
+  // Steering changes the globe, not the contours around it. Sample their
+  // subpixel swell at the resting cadence, staggering the lines across frames.
+  // Stroke lengths and opacity still follow the field's normal drawing rules.
+  function restLine(s, j, t) {
+    const p = (s.curves ||= [])[j] ||= [];
+    const slot = Math.floor((t + j * 17) / 96);
+    if (p.slot !== slot) {
+      p.slot = slot;
+      p.length = 0;
+      return bend(settle(j, [], true), p);
+    }
+    start(p[0], p[1]);
+    for (let k = 2; k < p.length; k += 2) on(p[k], p[k + 1]);
     cx.stroke();
   }
   // Where line j lies in the field just now: its place in the family, any
@@ -1138,16 +1190,28 @@
     // The field. A borrowed line is drawn partly here, under the field's own
     // masks, and partly above, so it never jumps between the two.
     const above = s => smooth(0.06, 0.42, s.k);
+    const steady = open.length === 1 && open[0].id === 'travel' && open[0].k === 1 && !waves.length;
     for (let j = 0; j < N; j++) {
-      const p = settle(j, waves, any);
       if (owner[j]) {
         const [s, f, i] = owner[j];
-        carry(s, f, i, p);
+        // Once on the sphere, a borrowed line no longer needs its old contour.
+        if (s.id === 'travel' && s.k === 1) {
+          f.t = f.done = 1;
+          for (let k = 0; k < K; k++) {
+            const m = along(f, k) * 2;
+            f.now[k * 2] = f.p[m];
+            f.now[k * 2 + 1] = f.p[m + 1];
+          }
+          continue;
+        }
+        carry(s, f, i, settle(j, waves, any));
         pictureLine(s, f, calm(j), 1 - above(s));
       } else {
         cx.strokeStyle = rgba(INK, calm(j));
         cx.lineWidth = ink;
-        if (any) bend(p); else stroke(p);
+        if (steady) restLine(open[0], j, t);
+        else if (any) bend(settle(j, waves, true));
+        else stroke(settle(j, waves, false));
       }
     }
 
@@ -1231,9 +1295,12 @@
     }
     step(dt, t);
     hint(t);
-    // At rest a line moves by a twentieth of a pixel in this time.
-    const busy = stale || finds.some(s => s.hold > 0 || s.k > 0 && (s.k < 1 || (LOOP || t - s.t0 < 4400))) || (net && net.waves(t).length);
-    if (busy || t - drawnAt > 95) { draw(t); drawnAt = t; }
+    // At night only the globe's slow drift and the lamps need frames.
+    const night = focus?.id === 'travel' && focus.held && focus.k === 1 && focus.dark === 1;
+    if (net) net.resting = night;
+    const busy = finds.some(s => s.hold > 0 || s.k > 0 && (s.k < 1 || LOOP || t - s.t0 < 4400));
+    const interval = night ? 48 : busy ? 0 : 95;
+    if (stale || t - drawnAt >= interval || net?.waves(t).length) { draw(t); drawnAt = t; }
     stale = false;
     // Reduced motion draws once per change and stops.
     if (!still) raf = requestAnimationFrame(tick);
@@ -1269,7 +1336,8 @@
     requestAnimationFrame(() => requestAnimationFrame(() => intro.classList.add('has-finds')));
     let timer = 0;
     window.addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(build, 150); });
-    new IntersectionObserver(entries => { onScreen = entries[entries.length - 1].isIntersecting; wake(); }).observe(intro);
+    if (net?.watch) net.watch(visible => { onScreen = visible; wake(); });
+    else new IntersectionObserver(entries => { onScreen = entries[entries.length - 1].isIntersecting; wake(); }).observe(intro);
   }
   // The title and CTA boxes can be measured as soon as their fonts settle.
   document.fonts.ready.then(() => requestAnimationFrame(begin));

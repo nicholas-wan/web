@@ -284,6 +284,14 @@ The [WSF court specification, sections 4 and 5](https://polskisquash.pl/wp-conte
 
 The [WSF competition ball specification](https://www.klubben.no/media/multicase/documents/wsf_ball-specifications.pdf) gives 40 mm, 24 g and 25–30% rebound height from 2.54 m at 45 °C. The regression fixture rebounds about 28.2%. Normal restitution falls with impact speed, guided by [Berencsi and Kossa, figure 6](https://pp.bme.hu/me/article/download/18381/9200). Flight uses gravity and [quadratic drag](https://www.physics.usyd.edu.au/~cross/TRAJECTORIES/Sports%20Balls.pdf) with a smooth-sphere estimate of 0.47. The fitted restitution curve, tangential friction, cut, reaction times, reach and assistance are gameplay estimates. The simplified player model can call a let or stroke but cannot reproduce a referee's judgement.
 
+### Homepage Travel globe
+
+On 23 Dec 2026, a stationary first hover could miss a city, a failed download stayed failed until reload, and the whole field kept redrawing at full speed at night. The globe now waits until opening finishes before starting its idle timer. Both canvas layers slow to about 20 redraws per second at night and stop when covered by the sticky navigation. The globe reuses its grid and skips the contour transition once fully open. The plain view and tour now share the same raised routes, including both long flights to North America.
+
+- Compare [first hover](http://localhost:4746/compare) and [steering and night](http://localhost:4746/compare#night) in the local review. On the [working homepage](http://localhost:4746/index), hover on the upper-right point, move up and right toward Tokyo and stop. The gate should stay lit at night. Move again to wake the globe. Scroll to About and back to check that both layers resume.
+- At 1280 × 720 the selected city appears below Travel. At 1440 × 900 its name stays on the globe. Revisit a city within six seconds and again after eight to compare the drawing speeds. On a phone the first tap shows the plain globe and the second opens Travel.
+- Run `node tools/tests/globe.test.cjs` for steering, landmarks, replay timing and route geometry. After building, run `npx playwright test hero-finds.spec.cjs --project=chromium` from `tools/tests/browser`. It checks recovery from a failed download, a stationary landing, redraw frequency and waking. The [Home contract](docs/contracts/home.md) records the details.
+
 ### Dead ends and hidden dependencies
 
 - **No SEO, analytics or resume-PDF work (owner decision, Jul 2026):** no og tags, structured data or tracking. The League "1 year internship" note is intentional.

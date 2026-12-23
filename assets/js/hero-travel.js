@@ -2,7 +2,7 @@
    hero-finds.js fetches it at the first hover and lends it the drawing tools in HERO. See docs/contracts/home.md. */
 window.heroPictures.travel = function (HERO) {
 'use strict';
-const { AMBER, HOME, PALE, PLACES, RAD, SCENES, TAU, clamp, cx, dot, ease, land, light, LOOP, mix, onGlobe, onSphere, ring, smooth, still, turned } = HERO;
+const { AMBER, HOME, PALE, PLACES, RAD, SCENES, TAU, angle, arc, clamp, cx, dot, ease, land, light, LOOP, mix, onGlobe, onSphere, projectGlobe, ring, smooth, still, turned } = HERO;
 // Keep moving: from the third second the amber point flies trip after trip from Singapore, and the globe turns to face each.
 const was = SCENES.travel;
 if (LOOP && !still) {
@@ -17,17 +17,13 @@ if (LOOP && !still) {
     const w = Math.max(0, T - FIRST) / EVERY, n = Math.floor(w), a = n ? pick(n - 1) : [0, 86 - 6 * (1 - Math.exp(-T / 2.6)), 14];
     return [1, 2].map(i => mix(a[i], pick(n)[i], smooth(0, 0.8, w - n)));
   };
-  // The arc of route(), higher once the trips have begun.
-  const arc = (s, there, calm) => {
-    const p = onSphere(HOME), q = onSphere(there), w = Math.acos(clamp(p[0] * q[0] + p[1] * q[1] + p[2] * q[2]));
-    return f => { const lift = (1 + Math.sin(f * Math.PI) * mix(w * 0.085, Math.min(w, 1.5) * 0.17, calm)) / Math.sin(w); return turned(s, p.map((v, k) => (v * Math.sin((1 - f) * w) + q[k] * Math.sin(f * w)) * lift)); };
-  };
   // How far along the point is, w seconds into a trip: out, a stop, and home.
   const gone = w => 1 - Math.pow(1 - clamp(w / 1.7), 2.2) - ease(clamp((w - 2.25) / 1.5));
   const trip = T => { const u = T - FIRST, n = Math.floor(u / EVERY), w = u - n * EVERY; return { n: n % 10, to: pick(n)[0], w, at: gone(w), tail: gone(Math.max(0, w - 0.55)), calm: smooth(FIRST, FIRST + 0.8, T) }; };
   // White hot on the way, amber at home.
   const burn = o => smooth(0, 0.12, o.at);
   const NAMES = 'Tokyo,Chengdu,Perth,Sydney,Guangzhou,Seoul,Paris,Düsseldorf,San Francisco,New York,Singapore'.split(',');
+  const widths = [];
   // A landmark for each place, from its journal, as pen strokes on a grid 100 wide and 100 tall with the ground at 0.
   // ~ is a curve through the points, @ the same closed, w the same as water, which sways, and o a circle (centre, radius).
   // Then where its one light sits, and a size for the wide ones so that all ten weigh about the same.
@@ -214,7 +210,7 @@ if (LOOP && !still) {
   };
   // The raised arc of route i from home to q, as seen, kept to the globe at its edge. It bends up and outwards.
   const span = (s, g, i, q) => {
-    const p = onGlobe(s, HOME), w = Math.max(0.01, Math.min(3.1, Math.acos(Math.max(-1, Math.min(1, p[0] * q[0] + p[1] * q[1] + p[2] * q[2]))))), nx = p[1] - q[1], ny = q[0] - p[0];
+    const p = onGlobe(s, HOME), w = Math.max(0.01, Math.min(3.1, angle(p, q))), nx = p[1] - q[1], ny = q[0] - p[0];
     const side = nx * (p[0] + q[0]) + ny * (p[1] + q[1] + 1.2), was = g.bend[i] || 0, want = Math.abs(side) < 0.35 && was ? Math.sign(was) : Math.sign(side);
     g.bend[i] = was ? was + (want - was) * (1 - Math.exp(-g.dt / 0.12)) : want;
     const bow = g.bend[i] * 0.24 * Math.min(1, w);
@@ -226,19 +222,10 @@ if (LOOP && !still) {
   SCENES.travel = Object.assign({}, was, {
     live: true,
     tick(s, t) {
-      const R = s.r, [meridians, parallels] = s.wires, g = s.led && led(s, t), [lon0, lat0] = g ? g.see : facing(age(s, t));
+      const g = s.led && led(s, t), [lon0, lat0] = g ? g.see : facing(age(s, t));
       s.spin = (-lon0 - (1 - ease(clamp((s.k - 0.4) / 0.6))) * 46) * RAD;
       s.tilt = lat0 * RAD;
-      s.lines.forEach((f, i) => {
-        const lon = (i + 0.5) * Math.PI / meridians, lat = (i - meridians - (parallels - 1) / 2) * Math.PI / (parallels + 1), l = Math.cos(lat);
-        for (let k = 0; k < HERO.K; k++) {
-          const a = k * TAU / HERO.K, c = Math.cos(a), n = Math.sin(a);
-          const q = i === s.lines.length - 1 ? [c, -n, 1] : turned(s, i < meridians ? [c * Math.sin(lon), n, c * Math.cos(lon)] : [l * n, Math.sin(lat), l * c]);
-          f.p[k * 2] = s.x + q[0] * R;
-          f.p[k * 2 + 1] = s.y - q[1] * R;
-          f.depth[k] = q[2];
-        }
-      });
+      projectGlobe(s);
     },
     amber(s, t) {
       const T = age(s, t), rest = was.amber(s);
@@ -262,6 +249,7 @@ if (LOOP && !still) {
       was.after(s, t);
       s.t0 = t0;
       const v = smooth(0.74, 0.97, s.k);
+      if (s.caption && (!s.led || !v) && s.tag.lastElementChild.textContent !== s.caption) s.tag.lastElementChild.textContent = s.caption;
       if (T < FIRST && !s.led || !v) return;
       const xy = g => [s.x + g[0] * R, s.y - g[1] * R];
       const core = (p, r, a) => { cx.fillStyle = `rgba(255,240,212,${a * v})`; cx.beginPath(); cx.arc(p[0], p[1], r, 0, TAU); cx.fill(); };
@@ -308,7 +296,7 @@ if (LOOP && !still) {
           const [p, way, [, , depth]] = ways[i], drawn = clamp((g.u[i] - 1) * 0.65 / (t - g.kept[i] < 6000 ? 0.2 : 0.6));
           // Never on a place that has turned out of sight.
           const lit = Math.max(g.a[i] * day, 0.7 * g.n[i]) * smooth(0.02, 0.14, depth) * v;
-          if (drawn === 1) g.kept[i] = t;
+          if (lit && drawn === 1) g.kept[i] = t;
           if (lit && drawn) stood[i] = sight(s, g.sights[i] = g.sights[i] || {}, i, p, way, drawn, lit, t, night);
           else delete g.sights[i];
         });
@@ -319,7 +307,7 @@ if (LOOP && !still) {
           if (a && u < 1) stretch(at, Math.max(0, u - 0.4), u, 16, '255,226,176', f => f * a * day, 2.2);
           dot(...p, 2, near * mix(0.5, 1, Math.max(a, night)) * v);
           if (a) { dot(...p, 5, 0.28 * a * near * day * v); core(p, 2.4, a * near * smooth(0.9, 1, u)); }
-          if (e) { ring(...p, 4 + 17 * e * (2 - e), (1 - e) * a * day * v); cx.lineWidth = 1.8; cx.stroke(); }
+          if (e) ring(...p, 4 + 17 * e * (2 - e), (1 - e) * a * day * v, 1.8);
           // At night each is a small town.
           const lamp = night * near * (0.88 + 0.12 * Math.sin(t / 700 + i * 2.4)) * v;
           if (!lamp) return;
@@ -335,7 +323,16 @@ if (LOOP && !still) {
         }
         stood.forEach(o => o[4]());
         // Names, each on the side clearest of the rim and of the marks: home and the place it met, and at night all that fit.
-        if (R > 130 && g.m) {
+        if (R <= 130 && s.tag) {
+          // The caption already has room for the longest name. Keep its hit area fixed.
+          const label = s.tag.lastElementChild;
+          if (!s.caption) {
+            s.caption = label.textContent;
+            s.tag.style.width = s.box.w + 'px';
+          }
+          const name = stood[g.to] ? NAMES[g.to] : s.caption;
+          if (name !== label.textContent) label.textContent = name;
+        } else if (R > 130 && g.m) {
           cx.font = '600 13px Display,Arial,sans-serif';
           cx.textAlign = 'center';
           cx.textBaseline = 'middle';
@@ -346,7 +343,7 @@ if (LOOP && !still) {
           (night > 0.5 ? [...new Set([10, g.last || 0, ...PLACES.keys()])] : live ? [to, 10] : [10]).forEach(i => {
             if (i > 9 && live) marks.push(...some(at, [0.1, 0.2, 0.3]));
             if (i > 9 && g.loose) marks.push(...some(span(s, g, 10, g.end), [0.1, 0.2, 0.3]));
-            const p = xy(spots[i]), tag = g.tags[i] = g.tags[i] || {}, w = cx.measureText(NAMES[i]).width / 2;
+            const p = xy(spots[i]), tag = g.tags[i] = g.tags[i] || {}, w = widths[i] ??= cx.measureText(NAMES[i]).width / 2;
             // By a landmark the name may also sit over it, under it or at either side of it. A landmark's rows keep their day margin at night.
             const by = stood[i], round = [[w + 14, 0], [-w - 14, 0], [0, -20], [0, 20]];
             if (by) [[0, -by[3] - 11], [0, 12], [by[2] + w + 8, -by[3] / 2], [-by[2] - w - 8, -by[3] / 2]].forEach(([x, y]) => round.push([by[0] + x - p[0], by[1] + y - p[1]]));
@@ -387,10 +384,7 @@ if (LOOP && !still) {
         if (!mine) return;
         // Landed: the glow goes, and one ring spreads.
         const e = clamp((w - 1.3) / 1.2), q = xy(at(o.at));
-        if (e) {
-          ring(...p, (big ? 4 : 3) + (big ? 17 : 10) * e * (2 - e), (1 - e * e) * v);
-          if (R > 100) { cx.lineWidth = 2; cx.stroke(); }
-        }
+        if (e) ring(...p, (big ? 4 : 3) + (big ? 17 : 10) * e * (2 - e), (1 - e * e) * v, R > 100 ? 2 : 1);
         // The point and its tail.
         if (Math.abs(o.at - o.tail) > 0.002) stretch(at, o.tail, o.at, 16, '255,226,176', f => f, big ? 2.6 : 2);
         if (hot) light(...q, big ? 19 : 13, 0.5 * hot * (1 - 0.7 * smooth(1.3, 1.65, w) * (1 - smooth(2.3, 2.75, w))) * v);

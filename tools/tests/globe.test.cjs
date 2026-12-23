@@ -13,10 +13,25 @@ const setup = [
   ...['TAU', 'clamp', 'mix', 'smooth', 'ease'].map(n => common.match(new RegExp('const ' + n + ' = .*;'))[0]),
   common.match(/const HOME = [\s\S]*?const onGlobe = .*;/)[0],
   hero('travel'),
-  'window.heroPictures.travel({SCENES, LOOP: true, TAU, RAD, clamp, mix, smooth, ease, HOME, PLACES, onSphere, turned, onGlobe})'
+  'window.heroPictures.travel({SCENES, LOOP: true, TAU, RAD, clamp, mix, smooth, ease, HOME, PLACES, angle, arc, projectGlobe, onSphere, turned, onGlobe})'
 ].join('\n');
 const SCENES = {};
 vm.runInNewContext(setup, { window: { heroPictures: {} }, SCENES });
+
+test('the plain globe and tour keep even the longest routes above the sphere', () => {
+  const result = {};
+  vm.runInNewContext(setup + '\nObject.assign(result, { arc, onGlobe, HOME, PLACES });',
+    { window: { heroPictures: {} }, SCENES: {}, result });
+  const s = { spin: -1.6, tilt: 0.3 };
+  for (const place of result.PLACES) for (const tour of [0, 1]) {
+    const at = result.arc(s, place, tour);
+    for (let i = 1; i < 26; i++) assert.ok(Math.hypot(...at(i / 26)) > 1, 'raised arc to ' + place);
+    for (const [f, c] of [[0, result.HOME], [1, place]]) {
+      const expected = result.onGlobe(s, c);
+      assert.ok(at(f).every((v, k) => Math.abs(v - expected[k]) < 1e-8));
+    }
+  }
+});
 
 test('the globe follows vertical movement and immediate reversals through a selected route and past the rim', () => {
   for (const hz of [30, 60, 120]) {
@@ -116,6 +131,32 @@ test('each place draws its landmark beside it, clear of the rim and of the other
     }
     assert.ok(seen.alpha > 0.6, where + ' has its landmark again by day');
   });
+});
+
+test('a hidden landmark expires even when another city stays lit', () => {
+  const { draw, inked } = landmarks();
+  const s = { x: 0, y: 0, r: 150, k: 1, led: true, held: true, idle: 0, dark: 0, hold: 1, t0: 1000, wires: [7, 6], lines: [] };
+  let t = s.t0;
+  function hold(x, y, ms) {
+    for (let i = 0; i < ms; i += 40) {
+      s.mouse = [x * s.r, y * s.r];
+      draw(s, t += 40);
+    }
+  }
+  hold(.35, -.309, 2000);
+  const full = inked.length;
+  assert.ok(full > 30);
+  hold(.168, .489, 1800);
+  const seen = s.globe.kept[0];
+  hold(.168, .489, 6800);
+  assert.equal(s.globe.kept[0], seen);
+  assert.ok(s.globe.kept[2] > seen + 6000);
+  hold(.35, -.309, 1040);
+  assert.ok(inked.length > 0 && inked.length < full, 'the pen is still drawing on the late return');
+  hold(.35, -.309, 1000);
+  hold(.168, .489, 1800);
+  hold(.35, -.309, 1040);
+  assert.equal(inked.length, full, 'the quick return has finished');
 });
 
 test('the tour draws a landmark on every trip, on the globe', () => {

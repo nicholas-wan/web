@@ -898,9 +898,13 @@ const isPlainClick = event => event.button === 0 && !event.ctrlKey && !event.met
     });
   }
 
-  var canvasRunning = false, rafId = null, canvasOnScreen = true, covered = false;
+  var canvasRunning = false, rafId = null, canvasOnScreen = true, covered = false, fieldVisibility;
   function frame(t) {
     if (!canvasRunning) { return; }
+    if (window.heroNet.resting && t - last < 48) {
+      rafId = window.requestAnimationFrame(frame);
+      return;
+    }
     var f = last ? Math.min(3, (t - last) / 16.67) : 1;
     last = t;
     stepLens(t, f);
@@ -923,6 +927,7 @@ const isPlainClick = event => event.button === 0 && !event.ctrlKey && !event.met
   function pointFor(id) { return threats.filter(function (d) { return d.threat.key === id; })[0]; }
   // For hero-finds.js, on the same page.
   window.heroNet = {
+    watch: function (fn) { fieldVisibility = fn; fn(canvasOnScreen); },
     plant: plant,
     at: pointFor,
     waves: function (t) { return pings.map(function (p) { return [p.x, p.y, radius(p, t), p.far]; }); },
@@ -950,10 +955,22 @@ const isPlainClick = event => event.button === 0 && !event.ctrlKey && !event.met
   if (document.fonts && document.fonts.ready) { document.fonts.ready.then(measureText); }
   [900, 1400].forEach(function (ms) { window.setTimeout(measureText, ms); });
   if ('IntersectionObserver' in window) {
-    new IntersectionObserver(function (entries) {
-      canvasOnScreen = entries[entries.length - 1].isIntersecting;
-      if (canvasOnScreen) { start(); } else { stop(); }
-    }).observe(canvas);
+    // At About the sticky bar can cover the entire remaining strip of both canvases.
+    var bar = document.getElementById('nav'), observer, inset;
+    function observeHero() {
+      var height = bar && getComputedStyle(bar).position === 'sticky' ? bar.offsetHeight : 0;
+      if (inset === height) { return; }
+      inset = height;
+      if (observer) { observer.disconnect(); }
+      observer = new IntersectionObserver(function (entries) {
+        canvasOnScreen = entries[entries.length - 1].intersectionRatio >= 0.001;
+        if (canvasOnScreen) { start(); } else { stop(); }
+        if (fieldVisibility) { fieldVisibility(canvasOnScreen); }
+      }, { rootMargin: -inset + 'px 0px 0px', threshold: 0.001 });
+      observer.observe(canvas);
+    }
+    observeHero();
+    window.addEventListener('resize', observeHero);
   }
   document.addEventListener('visibilitychange', function () { if (document.hidden) { stop(); } else { start(); } });
 
