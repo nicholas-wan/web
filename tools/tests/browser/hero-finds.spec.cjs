@@ -431,12 +431,12 @@ test('Travel is clear of Menu on short screens and a resting touch preview slows
     expect(box.x + box.width).toBeLessThanOrEqual(menu.x);
   }
   await page.waitForFunction(() => window.heroNet.resting);
-  await page.touchscreen.tap(...await point(page, 1));
+  await open(page, 1).tap();
   await expect(page).toHaveURL(/\/travel$/);
   await context.close();
 });
 
-test('a first tap opens a picture and a second follows it', async ({ browser }) => {
+test('a first tap opens a picture, a second carries it on and the caption follows it', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'no-preference' });
   const page = await context.newPage();
   const asked = [];
@@ -450,10 +450,73 @@ test('a first tap opens a picture and a second follows it', async ({ browser }) 
   await expect(page.locator('.hero-find__caption.is-on')).toHaveCount(0);
   await page.touchscreen.tap(...await point(page, 1));
   await expect(open(page, 1)).toHaveCSS('opacity', '1');
+  // The globe flies to a city and names it. A tap while it is busy waits its turn.
+  const line = open(page, 1).locator('small');
   await page.touchscreen.tap(...await point(page, 1));
+  await expect(line).not.toHaveText('Ten trips, mapped');
+  const first = await line.textContent();
+  await page.touchscreen.tap(...await point(page, 1));
+  await expect(line).not.toHaveText(first);
+  await expect(page).toHaveURL(/\/index$/);
+  // Opened again, it starts from the beginning.
+  await page.touchscreen.tap(195, 330);
+  await expect(page.locator('.hero-find__caption.is-on')).toHaveCount(0);
+  await page.waitForTimeout(1000);
+  await page.touchscreen.tap(...await point(page, 1));
+  await expect(line).toHaveText('Ten trips, mapped');
+  await expect(open(page, 1)).toHaveCSS('opacity', '1');
+  await open(page, 1).tap();
   await expect(page).toHaveURL(/\/travel$/);
   // The pictures for a mouse are never fetched on a phone.
   expect(asked).toEqual([]);
+  await context.close();
+});
+
+test('each further tap plays the next part of the hunt, the house and the rally', { tag: '@chromium-only' }, async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'no-preference' });
+  const page = await context.newPage();
+  await home(page);
+  // The strongest amber and mint within a few pixels of a spot, measured in radii from the middle of the picture.
+  const near = (i, dx, dy) => page.evaluate(([i, dx, dy]) => {
+    const canvas = document.querySelector('.hero-field'), link = document.querySelectorAll('.hero-find')[i], r = link.offsetWidth / 2, scale = canvas.width / canvas.clientWidth;
+    const px = canvas.getContext('2d').getImageData((link.offsetLeft + dx * r - 4) * scale, (link.offsetTop + dy * r - 4) * scale, 8 * scale, 8 * scale).data;
+    let amber = 0, mint = 0;
+    for (let k = 0; k < px.length; k += 4) { const a = px[k + 3] / 255; amber = Math.max(amber, (px[k] - px[k + 2]) * a); mint = Math.max(mint, (px[k + 2] - px[k] / 2) * a); }
+    return { amber, mint };
+  }, [i, dx, dy]);
+  const tap = async (i, dx, dy) => { const b = await page.locator('.hero-find').nth(i).boundingBox(); await page.touchscreen.tap(b.x + b.width * (1 + dx) / 2, b.y + b.height * (1 + dy) / 2); };
+
+  // The hunt closes on the sector under the finger, and the last find stays marked on the rim.
+  await tap(0, 0, 0);
+  await revealed(page, 0);
+  const sector = [0.68 * Math.cos(Math.PI / 12), 0.68 * Math.sin(Math.PI / 12)], rim = [Math.cos(9.5 * Math.PI / 6), Math.sin(9.5 * Math.PI / 6)];
+  await expect.poll(async () => (await near(0, ...rim)).amber, { timeout: 8000 }).toBeGreaterThan(120);
+  const quiet = (await near(0, ...sector)).mint;
+  await tap(0, ...sector);
+  await expect.poll(async () => (await near(0, ...sector)).mint, { timeout: 8000 }).toBeGreaterThan(quiet + 60);
+  await expect.poll(async () => (await near(0, ...rim)).amber, { timeout: 8000 }).toBeGreaterThan(50);
+
+  // Two cats, then the light goes out.
+  await tap(2, 0, 0);
+  await revealed(page, 2);
+  const pane = [0.08, 0.17];
+  await expect.poll(async () => (await near(2, ...pane)).amber, { timeout: 8000 }).toBeGreaterThan(120);
+  await tap(2, 0, 0.3);
+  await page.waitForTimeout(1000);
+  expect((await near(2, ...pane)).amber).toBeGreaterThan(120);
+  await tap(2, 0, 0.3);
+  await expect.poll(async () => (await near(2, ...pane)).amber, { timeout: 8000 }).toBeLessThan(60);
+
+  // The return passes through the spot that was tapped, on the other side from the serve.
+  await page.touchscreen.tap(195, 330);
+  await expect(page.locator('.hero-find__caption.is-on')).toHaveCount(0);
+  await tap(3, 0, 0);
+  await revealed(page, 3);
+  const spot = [-0.45, 0.4];
+  expect((await near(3, ...spot)).amber).toBeLessThan(60);
+  await tap(3, ...spot);
+  await expect.poll(async () => (await near(3, ...spot)).amber, { timeout: 8000, intervals: [40] }).toBeGreaterThan(150);
+  await expect(page).toHaveURL(/\/index$/);
   await context.close();
 });
 
