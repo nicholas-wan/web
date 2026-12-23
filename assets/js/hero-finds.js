@@ -85,7 +85,7 @@
     }
     if (wide && innerHeight <= 500) {
       const r = Math.max(34, Math.min(66, side * 0.27));
-      return [['work', side * 0.5], ['travel', b.w - side * 0.5]].map(([id, x]) => ({ id, x, y: b.foot * 0.42, r, place: 'under' }));
+      return [['work', Math.max(r + 12, side * 0.5)], ['travel', b.w - side * 0.5]].map(([id, x]) => ({ id, x, y: b.foot * 0.42, r, place: 'under' }));
     }
     const out = [], menu = document.getElementById('navPanelToggle');
     const menuBox = menu && menu.getBoundingClientRect(), menuFoot = menuBox ? menuBox.bottom : 56;
@@ -99,7 +99,7 @@
     if (out[0].r < 60 && menuBox) {
       const r = Math.max(out[0].r, Math.min(66, (b.t - 20) / 2, (menuBox.left - 150) / 2, (b.w - 232) / 2)), y = b.t - 11 - r;
       if (r > out[0].r + 4) {
-        Object.assign(out[0], { r, x: r + 16, y, cy: Math.max(y, menuFoot + 24) });
+        Object.assign(out[0], { r, x: r + 16, y, cy: b.w > 480 ? y : Math.max(y, menuFoot + 24) });
         Object.assign(out[1], { r, x: menuBox.left - 12 - r, y });
       }
     }
@@ -127,7 +127,7 @@
   const resize = (s, d) => { s.link.style.width = s.link.style.height = d + 'px'; };
   const shrink = s => { s.wide = false; resize(s, reach(s)); s.link.style.borderRadius = ''; };
   // Crossing a new point may cancel its opening, never the old picture's exit.
-  let closing = 0;
+  let closing = 0, wall;
 
   function build() {
     if (full) return sizeCourt();
@@ -138,18 +138,20 @@
     builtH = innerHeight;
     clearTimeout(wait);
     clearTimeout(closing);
+    dropLayer();
     focus = null;
     const found = finds.filter(s => s.found).map(s => s.id);
     finds.forEach(s => { s.link.remove(); s.tag.remove(); });
     const box = measure();
     finds = spots(box).map(s => Object.assign(s, { k: 0, v: 0, found: found.includes(s.id), hush: 0 }));
-    finds.forEach(addLink);
+    SCENES.work = wall && wideEnough(finds[0]) ? wall : dial;
+    finds.forEach(s => addLink(s, box));
     if (net) { net.quiet(false); net.plant(finds); }
     layout(box);
     wake();
   }
 
-  function addLink(s) {
+  function addLink(s, box) {
     const court = LOOP && s.id === 'projects';
     const item = ITEMS[s.id], link = document.createElement('a'), tag = document.createElement(court ? 'div' : 'a');
     s.link = link;
@@ -202,9 +204,18 @@
     resize(s, reach(s));
     intro.append(link, tag);
 
+    // The headline is widest below the name. Keep the caption in the free
+    // corner above the dial, independent of the headline entrance animation.
+    const above = s.id === 'work' && innerHeight <= 500 && innerWidth <= 700 && s.place === 'under';
+    if (above && innerWidth < 600) {
+      tag.style.width = '138px';
+      tag.lastChild.style.whiteSpace = 'normal';
+    }
     const w = tag.offsetWidth, h = tag.offsetHeight, gap = s.r * EDGE[s.id][0] + 13;
     const x = s.place === 'under' ? s.x - w / 2 : s.place === 'right' ? s.x + gap : s.x - gap - w;
-    const y = s.place === 'under' ? s.y + s.r * EDGE[s.id][1] + 14 : (s.cy || s.y) - h / 2;
+    let y = above ? Math.max(8, s.y - s.r - 14 - h) : s.place === 'under' ? s.y + s.r * EDGE[s.id][1] + 14 : (s.cy || s.y) - h / 2;
+    // Beside the small dial the second line can reach the top of the name.
+    if (s.id === 'work' && s.place === 'right' && box.w > 480 && x + w > box.l) y = Math.max(8, Math.min(y, box.t - h - 6));
     tag.style.textAlign = s.place === 'under' ? 'center' : s.place === 'left' ? 'right' : 'left';
     tag.style.left = Math.max(8, Math.min(innerWidth - w - 8, x)) + 'px';
     tag.style.top = y + 'px';
@@ -241,7 +252,7 @@
         s.parked = at;
         s.idle = 0;
       } else if (travel && s.dark === 1) return;
-      if (s.k) wake();
+      if (s.k && !layer) wake();
     }
     link.addEventListener('pointermove', track);
     function leave(ms) {
@@ -256,8 +267,8 @@
     mouse(tag, 'pointerenter', () => {
       if (focus !== s) return;
       clearTimeout(closing);
-      // Keep the last city under the light while the caption is hovered.
-      if (s.id === 'travel' && s.led) s.held = true;
+      // Keep the last city or monitor lit while the pointer rests on the caption.
+      if (s.led && (s.id === 'travel' || s.id === 'work')) s.held = true;
     });
     mouse(tag, 'pointerleave', () => leave(220));
     link.addEventListener('focus', () => { if (!s.returning && link.matches(':focus-visible')) { s.keyed = true; ready(s, () => { if (s.keyed) show(s); }); } });
@@ -282,6 +293,7 @@
     SCENES.projects = matchScene;
     clearTimeout(wait);
     clearTimeout(closing);
+    dropLayer();
     s.held = s.led = true;
     s.keyed = s.over = false;
     show(s);
@@ -504,14 +516,16 @@
   // A hover can request an illustration. Only an explicit activation can
   // upgrade the court, and a failed download leaves a working preview.
   const parts = window.heroPictures = {}, loads = {};
+  // A smaller screen cannot fit the projected verdict. Keep the dial there.
+  const wideEnough = s => s.r >= 96;
   function ready(s, run, launch = false) {
     const id = s.id, src = LOOP && files && files.dataset[id];
-    if (!src || (s.play && (!launch || matchScene)) || s.retryAt > performance.now()) return run();
+    if (!src || s.retryAt > performance.now() || (s.play && (!launch || matchScene)) || (id === 'work' && (!wideEnough(s) || wall))) return run();
     loads[id] = loads[id] || new Promise(done => {
       const script = document.createElement('script');
       script.onload = done;
       script.onerror = () => {
-        if (id === 'travel') {
+        if (id === 'travel' || id === 'work') {
           delete loads[id];
           script.remove();
           s.retryAt = performance.now() + 1000;
@@ -530,7 +544,10 @@
         if (launch) {
           matchScene = SCENES.projects;
           SCENES.projects = preview;
-        } else fit(s);
+        } else {
+          if (id === 'work') wall = SCENES.work;
+          fit(s);
+        }
       }
       run();
     });
@@ -621,7 +638,8 @@
 
   /* ---------- the field and its lines ---------- */
 
-  const canvas = document.createElement('canvas'), cx = canvas.getContext('2d');
+  const canvas = document.createElement('canvas');
+  let cx = canvas.getContext('2d');
   canvas.className = 'hero-field';
   canvas.setAttribute('aria-hidden', 'true');
   // K: points along a line. N: lines. base: the field at rest. work: each line this frame.
@@ -918,7 +936,7 @@
     }
   };
 
-  const preview = SCENES.projects;
+  const preview = SCENES.projects, dial = SCENES.work;
 
   // A sitting cat in profile, feet at 0,0, about 70 tall.
   const CAT = new Path2D('M-15 0C-20 -14 -17 -30 -8 -41C-10 -47 -10 -53 -8 -60L-7 -70L0 -63C3 -64 7 -64 10 -63L17 -69L17 -58C20 -53 19 -46 14 -42C15 -32 17 -22 17 -12L18 0ZM-13 0C-24 1 -31 -5 -30 -14C-30 -18 -26 -19 -25 -15C-25 -8 -21 -5 -14 -6Z');
@@ -1191,7 +1209,7 @@
     cx.restore();
   }
 
-  function draw(t) {
+  function draw(t, separate) {
     const open = finds.filter(s => s.k > 0), any = open.length > 0, lift = Math.max(0, ...open.map(s => s.k));
     const waves = net ? net.waves(t) : [];
     const night = Math.max(0, ...finds.map(s => ease(s.dark || 0))), calm = j => (1 - 0.62 * night) * 1.08 * (still ? 0.21 : 0.235 - 0.065 * Math.cos((t / 8000 + j * 0.0175) * TAU));
@@ -1205,13 +1223,15 @@
       s.hole = room(s) * s.push;
       s.swell = still ? 0 : (0.1 + 0.13 * Math.pow(Math.max(0, Math.sin(t / 1500 + s.x)), 3)) * (1 - smooth(0, 0.4, s.k));
     });
-    open.forEach(s => { if (SCENES[s.id].tick) SCENES[s.id].tick(s, t); });
+    if (!separate) open.forEach(s => { if (SCENES[s.id].tick) SCENES[s.id].tick(s, t); });
 
     // The field. A borrowed line is drawn partly here, under the field's own
     // masks, and partly above, so it never jumps between the two.
     const above = s => smooth(0.06, 0.42, s.k);
     const steady = open.length === 1 && open[0].id === 'travel' && open[0].k === 1 && !waves.length;
     for (let j = 0; j < N; j++) {
+      // At full size the wall has completely replaced its borrowed lines.
+      if (separate && owner[j]) continue;
       if (owner[j]) {
         const [s, f, i] = owner[j];
         // Once on the sphere, a borrowed line no longer needs its old contour.
@@ -1267,12 +1287,12 @@
     });
 
     cx.globalCompositeOperation = 'source-over';
-    foreground(t, open, night, calm, above);
+    if (!separate) foreground(t, open, night, calm, above);
   }
 
   function foreground(t, open, night, calm, above) {
     open.forEach(s => { const scene = SCENES[s.id]; if (scene.before) scene.before(s, t); });
-    open.forEach(s => s.lines.forEach((f, i) => pictureLine(s, f, calm(s.taken[i]), above(s))));
+    if (calm) open.forEach(s => s.lines.forEach((f, i) => pictureLine(s, f, calm(s.taken[i]), above(s))));
     // Lines on their way pass behind the copy.
     const passing = 1 - smooth(0.62, 0.8, Math.min(1, ...open.map(s => s.k)));
     if (open.length && passing > 0) {
@@ -1285,7 +1305,7 @@
       // A point under an open caption stays hidden here too.
       if (!s.k && (net || s.hush === Infinity)) return;
       const scene = SCENES[s.id], glow = small ? 12 : 17, size = small ? 1.9 : 2.5;
-      if (s.k) scene.after(s, t);
+      if (s.k) scene.after(s, t, cx);
       const to = s.k ? scene.amber(s, t) : [s.x, s.y, size], u = smooth(.34, .9, s.k), h = scene.ball ? 0 : ease(s.hold || 0);
       // Without the mouse the point goes where the scene puts it, or home as the picture closes.
       const X = mix(s.x, to[0], u), Y = mix(s.y, to[1], u), x = mix(X, s.mouse ? s.mouse[0] : X, h), y = mix(Y, s.mouse ? s.mouse[1] : Y, h);
@@ -1297,6 +1317,29 @@
 
   /* ---------- running ---------- */
 
+  // Only the wall moves quickly once its borrowed lines have disappeared. Keep
+  // its canvas local to the picture, including the lamp at the edge of the hit area.
+  let layer, painted = 0;
+  function dropLayer() {
+    if (layer) { layer.canvas.remove(); layer = null; stale = true; }
+  }
+  function drawWall(s, t) {
+    if (!layer) {
+      layer = wall.layer(s, DPR);
+      canvas.after(layer.canvas);
+      stale = true;
+    }
+    // A wake or a change of light needs the very next frame.
+    if (!stale && s.resting && s.dark === 1 && t - painted < 95) return;
+    wall.tick(s, t);
+    painted = t;
+    const field = cx;
+    try {
+      cx = layer;
+      cx.clearRect(s.x - 2 * s.r, s.y - 2 * s.r, 4 * s.r, 4 * s.r);
+      foreground(t, [s], ease(s.dark));
+    } finally { cx = field; }
+  }
   let raf = 0, rest = 0, last = 0, drawnAt = 0, onScreen = true, stale = true;
   function tick(t) {
     raf = 0;
@@ -1317,12 +1360,17 @@
     hint(t);
     // At night only the globe's slow drift and the lamps need frames.
     const night = focus?.id === 'travel' && focus.held && focus.k === 1 && focus.dark === 1;
-    // A plain touch globe already rests at 10 Hz. Slow the dimmed network too.
-    const settled = !LOOP && focus?.id === 'travel' && focus.k === 1 && t - focus.t0 >= 4400;
-    if (net) net.resting = night || settled;
-    const busy = finds.some(s => s.hold > 0 || s.k > 0 && (s.k < 1 || LOOP || t - s.t0 < 4400));
+    const s = focus, separate = s && s.id === 'work' && s.led && s.k === 1 && !finds.some(o => o !== s && o.k);
+    if (separate) drawWall(s, t);
+    else dropLayer();
+    const busy = separate ? s.dark > 0 && s.dark < 1 : finds.some(o => o.hold > 0 || o.k > 0 &&
+      (o.k < 1 || (o.id === 'work' && SCENES.work === dial ? t - o.t0 < 2900 : LOOP || t - o.t0 < 4400)));
     const interval = night ? 48 : busy ? 0 : 95;
-    if (stale || t - drawnAt >= interval || net?.waves(t).length) { draw(t); drawnAt = t; }
+    // Minimum milliseconds between network paints, including the touch dial.
+    const settled = separate ? s.resting : s?.id === 'work' && SCENES.work === dial && !busy;
+    const touchGlobe = !LOOP && s?.id === 'travel' && s.k === 1 && t - s.t0 >= 4400;
+    if (net) net.resting = settled ? 95 : night || touchGlobe ? 48 : 0;
+    if (stale || t - drawnAt >= interval || net?.waves(t).length) { draw(t, separate); drawnAt = t; }
     stale = false;
     // Reduced motion draws once per change and stops.
     if (!still) raf = requestAnimationFrame(tick);
@@ -1338,10 +1386,14 @@
     touched = performance.now();
     if (pressed !== 'mouse' && !e.target.closest('.hero-find, .hero-find__caption')) show(null);
   });
+  // Cancel pending reveals but keep the downloaded scenes for a fresh hover.
   function dismiss() {
     clearTimeout(wait);
     clearTimeout(closing);
-    finds.forEach(s => { s.over = s.keyed = s.held = false; });
+    finds.forEach(s => {
+      s.over = s.keyed = s.held = false;
+      s.link.style.cursor = '';
+    });
     show(null);
   }
   document.addEventListener('keydown', e => {

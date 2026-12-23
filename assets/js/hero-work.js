@@ -2,7 +2,8 @@
    hero-finds.js fetches it at the first hover and lends it the drawing tools in HERO. See docs/contracts/home.md. */
 window.heroPictures.work = function (HERO) {
 'use strict';
-const { AMBER, DARK, PALE, SCENES, TAU, clamp, cx, dot, ease, light, LOOP, mix, polygon, ring, smooth, still, trace } = HERO;
+const { AMBER, DARK, PALE, SCENES, TAU, clamp, dot, ease, light, LOOP, mix, polygon, ring, smooth, still, trace } = HERO;
+let cx;
 const { sin, cos, min, max, abs, PI, floor, ceil, hypot } = Math;
 const HELD = 5.8, AGAIN = 0.6, OUT = 0.26, HALF = 0.93, LOW = 0.66, HIGH = -0.74, RULE = -0.5, LINE = 0.565;
 // A query's words and times.
@@ -90,15 +91,24 @@ function frame(all, i) {
 const rim = (P, z) => [P(-1, -1, z), P(1, -1, z), P(1, 1, z), P(-1, 1, z)];
 // A screen has this many rows. They make room for a chart as it flies. Then its pitch, and where its row j is.
 const rows = s => s.r < 100 ? 6 : 9, crown = (m, i) => i === m.hot ? mix(TOP, -0.26, m.fly) : TOP, step = (s, m, i) => (FLOOR - crown(m, i)) / rows(s), height = (s, m, i, j) => crown(m, i) + (j - m.pos[i]) * step(s, m, i);
-const dashes = (i, j) => entry(j * 17 + 1000 * i).map(([a, e, b]) => [a * 1.16, e * 1.16, b]);
+// Rows scroll indefinitely. Keep only a little more than one screenful per
+// panel, shared by both brightness passes, reflections and the linked entries.
+const cache = KIND.map(() => []);
+const dashes = (i, j) => {
+  const list = cache[i], k = j & 15;
+  if (list[k]?.j !== j) list[k] = { j, data: entry(j * 17 + 1000 * i).map(([a, e, b]) => [a * 1.16, e * 1.16, b]) };
+  return list[k].data;
+};
 // The block a linked entry sits on: at the outer end of its row, which the screen at the front never covers.
 const link = (i, j) => { const d = dashes(i, j); return d[i % 5 ? d.length - 1 : 1]; };
 function hunt(s, t) {
   const to = s.mouse || [s.x, s.y], apart = (p, q) => hypot(p[0] - q[0], p[1] - q[1]) / s.r, fresh = n => ({ n, hot: -1, glow: 0, found: 0, since: 0, hunt: 0, idle: 0, end: 0, alarm: 0, fly: 0, chain: null, decoys: [], clean: 0, done: 0 });
   if (!s.m || s.k < 0.05) s.m = { t, T: 2, up: 0, at: to, pool: 1, go: 0, dark: 0, lean: [0, 0], lit: KIND.map(() => 0), pos: KIND.map((_, i) => 9 * chance(i)), asks: shuffled(ASKS), new: 0, ...fresh(0) };
-  const m = s.m, dt = min(0.05, (t - m.t) / 1000), wake = s.dark < m.dark, rest = s.dark > 0.12 && !wake, open = s.held && s.k === 1, go = (k, to, secs) => { m[k] += max(-dt / secs, min(dt / secs, to - m[k])); };
+  const m = s.m, dt = min(0.12, (t - m.t) / 1000), wake = s.dark < m.dark, rest = s.dark > 0.12 && !wake, open = s.held && s.k === 1, go = (k, to, secs) => { m[k] += max(-dt / secs, min(dt / secs, to - m[k])); };
   m.t = t;
   m.T += dt;
+  // The first 1.3 seconds of stillness start once all the leads can be seen.
+  if (!m.n && !m.found && (m.hot < 0 || m.T - m.born < 1)) s.idle = 0;
   m.dark = s.dark;
   m.up = s.k > 0.7 ? m.up + dt : 0;
   m.lean = m.lean.map((a, i) => a + ((to[i] - [s.x, s.y][i]) / s.r * s.hold * (1 - ease(s.dark)) - a) * (1 - Math.exp(-dt / 0.22)));
@@ -183,6 +193,7 @@ function hunt(s, t) {
   go('pool', +!(m.since > 1 && rest), 0.3);
   if (m.end > END) Object.assign(m, fresh(m.n + 1), { last: m.hot, new: m.T, was: m.clean });
   s.gloom = (0.94 - 0.3 * m.pool) * ease(s.dark);
+  s.resting = open && s.dark === 1 && !m.end && m.since >= SEAL + 5.8;
   s.wall = wall(s);
   const plain = s.k < 1 && wall(s, 1);
   s.lines.forEach((f, i) => {
@@ -196,6 +207,7 @@ function brushes(s, v, night) {
   return {
     tone, box: q => { trace(q); cx.closePath(); }, fill: (c, a) => { cx.fillStyle = tone(c, a); cx.fill(); }, pen: (c, a, w) => { cx.strokeStyle = tone(c, a); cx.lineWidth = w; cx.stroke(); },
     words(P, str, u, y, size, c, align, a = 0.95, cursor) {
+      if (!v || !a && !cursor) return;
       const o = P(u, y), x = P(u + 0.1, y), d = P(u, y + 0.1);
       cx.save();
       cx.transform((x[0] - o[0]) / 10, (x[1] - o[1]) / 10, (d[0] - o[0]) / 10, (d[1] - o[1]) / 10, o[0], o[1]);
@@ -215,7 +227,18 @@ function show(s) {
   // chain, 0 to 1, then its fading mark; it runs twice more.
   const T = m.since || 0, live = m.found ? 1 - smooth(0, 0.5, m.end) : 0, chain = m.chain || [], dim = (smooth(PIVOT - 0.1, PIVOT + 0.7, T) + 0.3 * smooth(SEAL, SEAL + 0.3, T)) * live;
   const beat = T < RUN ? -1 : T < SEAL + 0.6 ? (T - RUN) / (SEAL - RUN) : T < SEAL + 5.8 ? (T - SEAL - 0.6) % 2.6 / 0.8 : 9, flash = beat < 0 ? 0 : beat < 1 ? smooth(0.8, 1, beat) : max(0, 1 - (beat - 1) / 0.7);
-  const ramp = (a, b, stops) => { const g = cx.createLinearGradient(...a, ...b); stops.forEach(([k, f, a]) => g.addColorStop(k, tone(f, a))); return g; };
+  // Clip a rectangle to the current path. This keeps the same light falloff
+  // without Chrome's first-use stall for gradients painted on arbitrary paths.
+  const ramp = (a, b, stops, half) => {
+    const g = cx.createLinearGradient(...a, ...b);
+    stops.forEach(([k, f, a]) => g.addColorStop(k, tone(f, a)));
+    cx.save();
+    cx.clip();
+    cx.fillStyle = g;
+    if (half) cx.fillRect(0, -half, b[0], 2 * half);
+    else cx.fillRect(s.x - 2 * s.r, s.y - 2 * s.r, 4 * s.r, 4 * s.r);
+    cx.restore();
+  };
   const glow = (x, y, w, h, f, a) => {
     const g = cx.createRadialGradient(0, 0, 0, 0, 0, 1);
     [[0, 1], [0.25, 0.55], [0.6, 0.14], [1, 0]].forEach(([k, b]) => g.addColorStop(k, tone(f, a * b)));
@@ -242,7 +265,8 @@ function show(s) {
       if (kind === 2) for (let k = 0; k < 40; k++) if (chance(k * 3 + i) > 0.55 && chance(k + i * 9) > 0.6 === !!bright) slab(P, -0.86 + k % 10 * 0.175, -0.72 + k % 10 * 0.175, -0.62 + floor(k / 10) * 0.14, 0.1 * (1 - shut));
       paint(bright ? 0.95 : 0.5);
     }
-    if (kind === 3 && shut < 1) { trace(Array.from({ length: 15 }, (_, k) => P(-0.86 + k * 0.122, -0.34 + 0.2 * (1 - shut) * sin(k * 0.9 + i + m.T * 0.8) * chance(k + i * 5)))); cx.lineWidth = 1.2 * (1 - shut); cx.strokeStyle = cx.fillStyle; cx.stroke(); }
+    // The waveform lies beyond the transparent end of the floor reflection.
+    if (kind === 3 && P === p.P && shut < 1) { trace(Array.from({ length: 15 }, (_, k) => P(-0.86 + k * 0.122, -0.34 + 0.2 * (1 - shut) * sin(k * 0.9 + i + m.T * 0.8) * chance(k + i * 5)))); cx.lineWidth = 1.2 * (1 - shut); cx.strokeStyle = cx.fillStyle; cx.stroke(); }
   };
   const screen = p => {
     const { P, F, b } = p, [q, k] = [0, -0.022].map(z => rim(P, z)), warm = p.own ? m.glow * 0.5 * (1 - F) : 0;
@@ -250,9 +274,8 @@ function show(s) {
       // On the floor.
       const M = (u, y) => P(u, 2.16 - y), [a, z] = [P(0, 1.12), P(0, 2.1)];
       box([P(-1, 1.12), P(1, 1.12), P(1, 2.2), P(-1, 2.2)]);
-      cx.fillStyle = ramp(a, z, [[0, 0, 0.16 * b * (1 - 5 * F)], [1, 0, 0]]);
-      cx.fill();
-      if (b > 0.05) content(p, M, x => { cx.fillStyle = ramp(a, z, [[0, 0, 0.42 * x * b * (1 - 5 * F)], [0.9, 0, 0]]); cx.fill(); });
+      ramp(a, z, [[0, 0, 0.16 * b * (1 - 5 * F)], [1, 0, 0]]);
+      if (b > 0.05) content(p, M, x => ramp(a, z, [[0, 0, 0.42 * x * b * (1 - 5 * F)], [0.9, 0, 0]]));
     }
     glow(...p.mid, (q[1][0] - q[0][0]) * 0.95, (q[3][1] - q[0][1]) * 0.95, 0, 0.2 * b * mix(p.L, 1, F));
     box(k);
@@ -261,10 +284,9 @@ function show(s) {
     pen(0, 0.2 * (0.2 + b), 1);
     box(q);
     fill(DARK, 0.9 - 0.4 * p.hush);
-    cx.fillStyle = ramp(q[0], q[2], [[0, 0, 0.2 * b], [0.5, 0, 0.07 * b], [1, 0, 0.12 * b]]);
-    cx.fill();
+    ramp(q[0], q[2], [[0, 0, 0.2 * b], [0.5, 0, 0.07 * b], [1, 0, 0.12 * b]]);
     // Only a screen with something to check has a bright edge: the lamp lights what is on a screen, not its frame.
-    const mine = m.decoys.find(d => d.i === p.i), cand = m.found ? 0 : smooth(0, 0.3, m.T - m.born - (p.own ? m.wait : mine && !mine.clear ? mine.wait : 9));
+    const mine = m.decoys.find(d => d.i === p.i), cand = m.found || !p.own && (!mine || mine.clear) ? 0 : smooth(0, 0.3, m.T - m.born - (p.own ? m.wait : mine.wait));
     pen(warm, max(0.08, min(0.4, 0.85 * b), 0.85 * b * clamp(3 * F), 0.85 * cand, p.hush * max(0.2, least(0.08)), F > 0.5 && least(0.14)), mix(1, 1.5, max(F, cand)));
     if (b > 0.03) content(p, P, x => fill(0, mix(x * b, max(0.32, least(0.1)), clamp(F)) * (p.own ? 1 - 0.6 * dim : 1)));
     box([P(-0.5, -1), P(0.1, -1), P(-0.5, 1), P(-1, 1), P(-1, 0.6)]);
@@ -363,8 +385,8 @@ function show(s) {
       }
       // Each thread comes from its screen at the side.
       chain.forEach(c => {
-        const far = s.wall[c.from], d = link(c.from, c.far), on = bow(far.P((d[0] + d[1]) / 2, height(s, m, c.from, c.far) + 0.05), P(c.from % 5 ? dashes(p.i, c.row).pop()[1] + 0.02 : RAIL, middle(c.row))), head = clamp((c.q - 0.1) / 0.42), tail = clamp((c.q - 0.3) / 0.42);
         if (c.q <= 0.1 || !seen(c.row)) return;
+        const far = s.wall[c.from], d = link(c.from, c.far), on = bow(far.P((d[0] + d[1]) / 2, height(s, m, c.from, c.far) + 0.05), P(c.from % 5 ? dashes(p.i, c.row).at(-1)[1] + 0.02 : RAIL, middle(c.row))), head = clamp((c.q - 0.1) / 0.42), tail = clamp((c.q - 0.3) / 0.42);
         trace(Array.from({ length: 17 }, (_, k) => on(head * k / 16)));
         pen(1, 0.8 * (1 - 0.35 * smooth(1, 1.8, c.q)) * live, 1.6);
         if (tail < 1) { trace(Array.from({ length: 9 }, (_, k) => on(mix(tail, head, k / 8)))); pen(1, 0.95, min(2.2, s.r * 0.015)); glow(...on(head), s.r * 0.09, s.r * 0.09, 1, 0.85 * (1 - tail)); }
@@ -405,13 +427,12 @@ function show(s) {
   mixing(1);
   cx.save();
   cx.transform(c, d, -d, c, x0, y0);
-  for (let i = 1; i < 11; i++) {
+  for (let i = 1; lamp && i < 11; i++) {
     const e = s.r * 0.027 * i, f = e * 0.08;
     box([[0, -f], [long, -e], [long, e], [0, f]]);
-    cx.fillStyle = ramp([0, 0], [long, 0], [[0, 1, 0], [0.12, 1, 0.055 * lamp], [0.6, 1, 0.032 * lamp], [1, 1, 0]]);
-    cx.fill();
+    ramp([0, 0], [long, 0], [[0, 1, 0], [0.12, 1, 0.055 * lamp], [0.6, 1, 0.032 * lamp], [1, 1, 0]], e);
   }
-  for (let i = 0; i < 60; i++) {
+  for (let i = 0; lamp && i < 60; i++) {
     const px = s.x - x0 + s.r * (1.9 * chance(i * 5 + 2) - 0.95 + 0.05 * sin(m.T * 0.3 + i)), py = s.y - y0 + s.r * (0.9 - (chance(i * 7) + m.T * 0.012) % 1 * 1.6), a = (px * c + py * d) / long, w = py * c - px * d, on = (1 - smooth(0.4, 1, abs(w) / s.r / (0.02 + 0.25 * a))) * smooth(0.05, 0.3, a) * clamp(5 - 5 * a);
     if (on > 0.02) { cx.beginPath(); cx.arc(a * long, w, 0.5 + 0.7 * chance(i), 0, TAU); fill(1, 0.75 * on * lamp); }
   }
@@ -446,6 +467,16 @@ SCENES.work = {
   square: true,
   room: 1.06,
   live: true,
+  layer(s, scale) {
+    const c = document.createElement('canvas'), r = ceil(1.75 * s.r), x = floor(s.x) - r, y = floor(s.y) - r;
+    c.width = c.height = ceil(2 * r * scale);
+    c.setAttribute('aria-hidden', 'true');
+    Object.assign(c.style, { position: 'absolute', pointerEvents: 'none', zIndex: '-1', left: x + 'px', top: y + 'px', width: 2 * r + 'px', height: 2 * r + 'px' });
+    const layer = c.getContext('2d');
+    layer.setTransform(scale, 0, 0, scale, -x * scale, -y * scale);
+    layer.lineJoin = 'round';
+    return layer;
+  },
   make(s) {
     s.drops = s.r >= 100 ? MANY : FEW;
     s.odd = s.drops.indexOf(0);
@@ -466,8 +497,12 @@ SCENES.work = {
   },
   // The engine's point gives way while the light is elsewhere, and in the dark.
   amber(s) { return [...(s.led ? s.m.at : way(s, s.hunt).pop()), s.led ? size(s) : s.r > 60 ? 3 : 2.2, !s.led || s.m.go ? 1 : max(1 - s.m.pool, 0.65 * clamp(s.m.fly))]; },
-  after(s) {
-    if (s.led) return s.m && show(s);
+  after(s, t, context = HERO.cx) {
+    cx = context;
+    if (s.led) {
+      try { return s.m && show(s); }
+      finally { cx = HERO.cx; }
+    }
     const v = smooth(0.7, 0.98, s.k);
     const h = s.hunt, big = s.r >= 62, few = s.drops === FEW, thick = max(1.4, s.r * (few ? 0.03 : 0.0185)), P = (u, w, z = 0) => glass(s, u, w, z);
     const been = way(s, h), met = smooth(0.94, 1, h.trip), tip = been[been.length - 1], go = ease(clamp((s.k - 0.4) / 0.46)), p = [0, 1].map(i => mix([s.x, s.y][i], tip[i], go)), night = ease(s.dark || 0);

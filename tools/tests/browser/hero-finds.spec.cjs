@@ -256,6 +256,165 @@ test('hidden pictures keep clear of the copy, the buttons and the bars', async (
   }
 });
 
+// Advance in short steps so the animation's own cap on elapsed time still applies.
+async function advanceHero(page, frames) {
+  for (let i = 0; i < frames; i++) await page.clock.fastForward(60);
+}
+
+test('Escape dismisses the hunt during download and releases a stationary pointer after opening', { tag: '@chromium-only' }, async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.setViewportSize({ width: 1024, height: 768 });
+  const start = Date.now();
+  await page.clock.install({ time: new Date(start) });
+  let release, requests = 0;
+  const held = new Promise(resolve => { release = resolve; });
+  await page.route('**/hero-work.js*', async route => {
+    requests++;
+    await held;
+    await route.continue();
+  });
+  await home(page);
+  await page.clock.pauseAt(new Date(start + 180000));
+  const work = page.locator('.hero-find').first(), caption = open(page, 0);
+  const centre = await point(page, 0);
+  // Both input paths are waiting on the same script. Escape must cancel both.
+  const asked = page.waitForRequest('**/hero-work.js*');
+  await page.mouse.move(...centre);
+  await asked;
+  await page.keyboard.press('Tab');
+  await work.focus();
+  expect(await work.evaluate(a => a.matches(':focus-visible'))).toBe(true);
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => {
+    window.huntLoaded = new Promise(resolve => document.querySelector('script[src*="hero-work.js"]').addEventListener('load', () => resolve(true)));
+  });
+  release();
+  await page.evaluate(() => window.huntLoaded);
+  await advanceHero(page, 35);
+  await expect(caption).not.toHaveClass(/is-on/);
+  await expect(work).toBeFocused();
+  await expect(work).toHaveCSS('cursor', 'pointer');
+  await page.mouse.move(512, 60);
+  await page.mouse.move(...centre);
+  await advanceHero(page, 42);
+  await expect(caption).toHaveClass(/is-on/);
+  await expect(work).toHaveCSS('cursor', 'none');
+  await page.keyboard.press('Escape');
+  await advanceHero(page, 40);
+  await expect(caption).not.toHaveClass(/is-on/);
+  await expect(work).toHaveCSS('cursor', 'pointer');
+  await page.evaluate(() => {
+    // Isolate the idle field. An independent ripple intentionally repaints it at display speed.
+    window.heroNet.waves = () => [];
+    const proto = CanvasRenderingContext2D.prototype, clear = proto.clearRect;
+    window.fieldDraws = 0;
+    proto.clearRect = function (...args) {
+      if (this.canvas.classList.contains('hero-field')) window.fieldDraws++;
+      return clear.apply(this, args);
+    };
+  });
+  await page.clock.runFor(500);
+  const draws = await page.evaluate(() => window.fieldDraws);
+  expect(draws).toBeGreaterThan(0);
+  expect(draws).toBeLessThan(9);
+  expect(requests).toBe(1);
+});
+
+test('short windows keep the hunt caption above the name', async ({ page }) => {
+  await page.setViewportSize({ width: 640, height: 501 });
+  await home(page);
+  await page.locator('.hero-find').first().hover();
+  await expect(open(page, 0)).toHaveCSS('opacity', '1');
+  const caption = await open(page, 0).boundingBox();
+  const top = await page.locator('#intro h1').evaluate(el => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    return range.getBoundingClientRect().top;
+  });
+  expect(caption.y + caption.height).toBeLessThan(top);
+});
+
+test('the hunt retries a failed load, advances on its caption and closes after a quick pass over Travel', { tag: '@chromium-only' }, async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.setViewportSize({ width: 1024, height: 768 });
+  let attempts = 0;
+  await page.route('**/hero-work.js*', route => ++attempts === 1 ? route.abort() : route.continue());
+  await page.addInitScript(() => {
+    const proto = CanvasRenderingContext2D.prototype, write = proto.fillText, clear = proto.clearRect;
+    window.hunt = { words: new Set(), invalid: 0, clears: 0 };
+    proto.fillText = function (text, ...rest) {
+      hunt.words.add(text);
+      return write.call(this, text, ...rest);
+    };
+    proto.clearRect = function (...args) {
+      if (this.canvas.closest('#intro') || this.canvas.id === 'nokey') hunt.clears++;
+      return clear.apply(this, args);
+    };
+    for (const prop of ['lineWidth', 'strokeStyle']) {
+      const original = Object.getOwnPropertyDescriptor(proto, prop);
+      Object.defineProperty(proto, prop, { ...original, set(v) {
+        if (String(v).includes('NaN')) hunt.invalid++;
+        original.set.call(this, v);
+      } });
+    }
+  });
+  const start = Date.now();
+  await page.clock.install({ time: new Date(start) });
+  await home(page);
+  const work = page.locator('.hero-find').first(), enter = () => work.dispatchEvent('pointerenter', { pointerType: 'mouse' });
+  const failed = page.waitForEvent('requestfailed', r => r.url().includes('hero-work.js'));
+  await enter();
+  await failed;
+  await expect(open(page, 0)).toHaveClass(/is-on/);
+  await work.dispatchEvent('pointerleave', { pointerType: 'mouse' });
+  await expect(open(page, 0)).not.toHaveClass(/is-on/);
+  await advanceHero(page, 20);
+  const loaded = page.waitForEvent('requestfinished', r => r.url().includes('hero-work.js'));
+  await enter();
+  await loaded;
+  await expect(work).toHaveCSS('border-radius', '22%');
+  await page.clock.pauseAt(new Date(start + 180000));
+  await advanceHero(page, 34);
+  await work.dispatchEvent('pointerleave', { pointerType: 'mouse' });
+  await open(page, 0).dispatchEvent('pointerenter', { pointerType: 'mouse' });
+  await advanceHero(page, 241);
+  expect(await page.evaluate(() => [...hunt.words])).toEqual(expect.arrayContaining(['1 anomaly', '4 correlated', 'possible threat', 'escalated']));
+  expect(await page.evaluate(() => hunt.invalid)).toBe(0);
+  // The quiet wall, field and network each paint at most about ten times per second.
+  async function checkQuiet(limit) {
+    const draws = await page.evaluate(() => hunt.clears);
+    await page.clock.runFor(500);
+    const delta = await page.evaluate(() => hunt.clears) - draws;
+    expect(delta).toBeGreaterThan(0);
+    expect(delta).toBeLessThan(limit);
+  }
+  await checkQuiet(24);
+  await page.evaluate(() => {
+    const [work, travel] = document.querySelectorAll('.hero-find');
+    const send = (el, type) => el.dispatchEvent(new PointerEvent(type, { pointerType: 'mouse' }));
+    send(document.querySelector('.hero-find__caption'), 'pointerleave');
+    send(work, 'pointerenter');
+    send(work, 'pointerleave');
+    send(travel, 'pointerenter');
+    send(travel, 'pointerleave');
+  });
+  await advanceHero(page, 24);
+  await expect(page.locator('.hero-find__caption.is-on')).toHaveCount(0);
+  // A previously loaded wall must yield to the dial in a short, narrow window.
+  await page.setViewportSize({ width: 640, height: 420 });
+  await advanceHero(page, 5);
+  await enter();
+  await advanceHero(page, 32);
+  await expect(open(page, 0)).toHaveClass(/is-on/);
+  expect(await work.evaluate(el => el.style.borderRadius)).toBe('');
+  const caption = await open(page, 0).boundingBox();
+  const headline = await page.locator('[data-scramble-source]').first().boundingBox();
+  expect(caption.y + caption.height).toBeLessThan(headline.y);
+  expect(attempts).toBe(2);
+  await advanceHero(page, 35);
+  await checkQuiet(16);
+});
+
 test('the field keeps its paths until the pictures arrive', { tag: '@chromium-only' }, async ({ page }) => {
   await page.route('**/hero-finds.js*', route => route.abort());
   // main.js asks for the file once the page has loaded. Wait for that request to fail, not for half a second.

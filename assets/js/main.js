@@ -742,9 +742,13 @@ const isPlainClick = event => event.button === 0 && !event.ctrlKey && !event.met
   function dot(x, y, r, style) { ctx.fillStyle = style; ctx.beginPath(); ctx.arc(x, y, r, 0, PI2); ctx.fill(); }
   function ring(x, y, r, style, a0, a1) { ctx.strokeStyle = style; ctx.beginPath(); ctx.arc(x, y, r, a0 || 0, a1 === undefined ? PI2 : a1); ctx.stroke(); }
   function glow(x, y, r, rgb, a) {
-    var g = ctx.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, 'rgba(' + rgb + ',' + a.toFixed(3) + ')'); g.addColorStop(1, 'rgba(' + rgb + ',0)');
+    // Fade the stops themselves. Changing globalAlpha on a gradient makes
+    // Chrome prepare a new GPU pipeline just as a picture starts to open.
+    var alpha = ctx.globalAlpha, g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, 'rgba(' + rgb + ',' + (a * alpha).toFixed(3) + ')'); g.addColorStop(1, 'rgba(' + rgb + ',0)');
+    ctx.globalAlpha = 1;
     dot(x, y, r, g);
+    ctx.globalAlpha = alpha;
   }
   function lit(a, b, s) { return s && ((a === s.from && b === s.to) || (b === s.from && a === s.to)); }
   function clipText() {
@@ -771,17 +775,16 @@ const isPlainClick = event => event.button === 0 && !event.ctrlKey && !event.met
     clipText();
     // The network steps back while a picture is open.
     dim += ((quiet ? 0.16 : 1) - dim) * 0.07;
-    ctx.globalAlpha = dim;
-
     // The lens: a barely-there pool of light with a faint rim.
     if (lens.k > 0.01) {
-      var g = ctx.createRadialGradient(lens.x, lens.y, 0, lens.x, lens.y, LR);
-      g.addColorStop(0, 'rgba(' + TEAL + ',' + (0.045 * lens.k).toFixed(3) + ')');
-      g.addColorStop(0.75, 'rgba(' + TEAL + ',' + (0.02 * lens.k).toFixed(3) + ')');
+      var strength = dim * lens.k, g = ctx.createRadialGradient(lens.x, lens.y, 0, lens.x, lens.y, LR);
+      g.addColorStop(0, 'rgba(' + TEAL + ',' + (0.045 * strength).toFixed(3) + ')');
+      g.addColorStop(0.75, 'rgba(' + TEAL + ',' + (0.02 * strength).toFixed(3) + ')');
       g.addColorStop(1, 'rgba(' + TEAL + ',0)');
       dot(lens.x, lens.y, LR, g);
-      ring(lens.x, lens.y, LR * 0.97, 'rgba(' + TEAL + ',' + (0.07 * lens.k).toFixed(3) + ')');
+      ring(lens.x, lens.y, LR * 0.97, 'rgba(' + TEAL + ',' + (0.07 * strength).toFixed(3) + ')');
     }
+    ctx.globalAlpha = dim;
 
     // The hidden mesh, where the lens, a hunt or a passing wave shows it.
     var shown = [];
@@ -901,7 +904,7 @@ const isPlainClick = event => event.button === 0 && !event.ctrlKey && !event.met
   var canvasRunning = false, rafId = null, canvasOnScreen = true, covered = false, fieldVisibility;
   function frame(t) {
     if (!canvasRunning) { return; }
-    if (window.heroNet.resting && t - last < 48) {
+    if (t - last < window.heroNet.resting) {
       rafId = window.requestAnimationFrame(frame);
       return;
     }
