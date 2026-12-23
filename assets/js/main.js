@@ -800,6 +800,13 @@ const isPlainClick = event => event.button === 0 && !event.ctrlKey && !event.met
   // rests inside a teal ring. lift: how much brighter it is for now. hero-finds.js continues it at the same size.
   function amber(d, t, lift) {
     var s = d.threat.of, size = compactCanvas ? 3.2 : 4.2;
+    // It grows and a ring closes on it as the mouse comes near, and it swells for a moment when a wave or a missed press reaches it.
+    var near = d.near = (d.near || 0) + ((ptr.on && !quiet ? smooth(300, 60, Math.hypot(ptr.x - d.x, ptr.y - d.y)) : 0) - (d.near || 0)) * 0.16;
+    if (near > 0.01) {
+      glow(d.px, d.py, 34 + 26 * near, AMBER, 0.22 * near);
+      ring(d.px, d.py, size + 6 + 34 * (1 - near), 'rgba(' + AMBER + ',' + (0.6 * near * near).toFixed(3) + ')');
+    }
+    size *= 1 + 0.5 * near + 0.6 * hintAt(d, t);
     glow(d.px, d.py, compactCanvas ? 20 : 34, AMBER, 0.32 * d.w + 0.12 * lift);
     if (s.found) { ring(d.px, d.py, size + 5, 'rgba(' + TEAL + ',' + (0.4 * d.w).toFixed(3) + ')'); }
     else {
@@ -884,7 +891,7 @@ const isPlainClick = event => event.button === 0 && !event.ctrlKey && !event.met
       erase(0, 0, 0.6, 1, 1);
       ctx.restore();
     }
-    pictures.forEach(function (s) { if (s.k) { erase(s.x, s.y, s.r * 0.95, s.r * 1.25, Math.min(1, s.k * 2.2)); } });
+    pictures.forEach(function (s) { if (s.k) { erase(s.x, s.y, s.r * 0.95 * s.z, s.r * 1.25 * s.z, Math.min(1, s.k * 2.2)); } });
 
     // Last, a soft edge around the clipped-out text: 8px rings, each erasing
     // what the rings outside it would have stacked up to. No network line ends
@@ -967,7 +974,6 @@ const isPlainClick = event => event.button === 0 && !event.ctrlKey && !event.met
     plant: plant,
     at: pointFor,
     waves: function (t) { return pings.map(function (p) { return [p.x, p.y, radius(p, t), p.far]; }); },
-    ping: function (x, y) { lastPing = 0; ping(x, y, performance.now()); },
     quiet: function (on) { quiet = on; },
     // The opaque match dialog covers this canvas without changing its intersection.
     cover: function (on) { covered = on; if (on) { stop(); } else { start(); } },

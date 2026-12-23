@@ -4,9 +4,10 @@ const { test, expect } = require('./fixtures.cjs');
 const LINKS = ['/work#agentic-ai', '/travel', '/personal', '/projects#squashbot'];
 const open = (page, i) => page.locator('.hero-find__caption').nth(i);
 const point = async (page, i) => { const b = await page.locator('.hero-find').nth(i).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
-// Each picture caps the elapsed time it consumes in one frame.
-async function advanceHero(page, n) {
-  for (let i = 0; i < n; i++) await page.clock.fastForward(60);
+// Each picture caps the elapsed time it consumes in one frame (60 ms), so a longer step runs
+// the clock ahead of the pictures: fewer frames for a test that mostly waits.
+async function advanceHero(page, n, ms = 60) {
+  for (let i = 0; i < n; i++) await page.clock.fastForward(ms);
 }
 
 async function home(page) {
@@ -853,6 +854,89 @@ test('the lights are the only clue, and the ones opened are remembered for the v
   await page.reload();
   await expect(page.locator('#intro')).toHaveClass(/has-finds/);
   expect(await found()).toEqual([true, false, true, false]);
+  await context.close();
+});
+
+// A page with a clock the test turns, far enough in for the lights and the pictures' own state to be there.
+async function leftAlone(page, width, height) {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.setViewportSize({ width, height });
+  await inside(page);
+  await page.clock.install();
+  await page.goto('/index');
+  await page.clock.runFor(400);
+  await turned(page, () => !!window.heroFinds?.length && !!window.heroNet?.at('work'));
+}
+// Turns the clock a frame at a time until the page says so. Short real waits, because a download may be on its way.
+const turned = (page, check) => expect.poll(async () => { await page.clock.fastForward(120); return page.evaluate(check); }, { intervals: [20], timeout: 15000 }).toBe(true);
+
+test('left alone, the lines gather round each light in turn without opening it, and a press that misses is answered', { tag: '@chromium-only' }, async ({ page }) => {
+  // A narrow window has the same four lights and far fewer pixels to draw for thirty seconds.
+  await leftAlone(page, 390, 844);
+  await page.evaluate(() => {
+    window.seen = [];
+    (function look() { window.seen.push(window.heroFinds.map(s => s.k)); requestAnimationFrame(look); })();
+  });
+  await advanceHero(page, 250, 120);
+  const { order, peak, end } = await page.evaluate(() => {
+    const order = [];
+    seen.forEach(frame => frame.forEach((k, i) => { if (k > 0 && order.at(-1) !== i) order.push(i); }));
+    return { order, peak: Math.max(...seen.flat()), end: seen.at(-1) };
+  });
+  // Upper right first, then lower left, upper left and lower right: one round, and no more.
+  expect(order).toEqual([1, 2, 0, 3]);
+  // The start of a picture, never the picture: no caption, nothing marked as opened.
+  expect(peak).toBeGreaterThan(0.4);
+  expect(peak).toBeLessThan(0.62);
+  expect(end).toEqual([0, 0, 0, 0]);
+  await expect(page.locator('.hero-find__caption.is-on')).toHaveCount(0);
+  expect(await page.evaluate(() => [sessionStorage.heroFound || '', window.heroFinds.some(s => s.found)])).toEqual(['', false]);
+  // A click on empty space: the nearest light answers with its wide ring, and still nothing opens.
+  await page.mouse.click(40, 290);
+  expect(await page.evaluate(() => window.heroFinds.map(s => s.touch?.[3] || 0))).toEqual([950, 0, 0, 0]);
+  expect(await page.evaluate(() => window.heroNet.at('work').threat.hint)).toBeGreaterThan(0);
+  await advanceHero(page, 20);
+  await expect(page.locator('.hero-find__caption.is-on')).toHaveCount(0);
+});
+
+test('a hand on a gathering light opens it, and the lines do not gather again that visit', { tag: '@chromium-only' }, async ({ page }) => {
+  await leftAlone(page, 1440, 900);
+  // The first gathering is at the upper-right light, three seconds in.
+  await turned(page, () => window.heroFinds[1].k > 0.15);
+  expect(await page.evaluate(() => [window.heroFinds[1].gathered, window.heroFinds[1].found])).toEqual([true, false]);
+  await page.mouse.move(...await point(page, 1), { steps: 4 });
+  await turned(page, () => window.heroFinds[1].k === 1 && !window.heroFinds[1].shy);
+  await expect(open(page, 1)).toHaveClass(/is-on/);
+  expect(await page.evaluate(() => [window.heroFinds[1].gathered, window.heroFinds[1].found, window.heroFinds[1].z])).toEqual([false, true, 1]);
+  await page.mouse.move(720, 60, { steps: 4 });
+  await page.evaluate(() => {
+    window.again = 0;
+    (function look() { window.again += window.heroFinds.filter(s => s.gathered).length; requestAnimationFrame(look); })();
+  });
+  // Past the seven seconds at which the next light would have had its turn.
+  await advanceHero(page, 85, 120);
+  expect(await page.evaluate(() => [window.again, window.heroFinds.map(s => s.k)])).toEqual([0, [0, 0, 0, 0]]);
+});
+
+test('on a phone a tap that misses is answered by the nearest light, and a swipe that scrolls is not', { tag: '@chromium-only' }, async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'no-preference' });
+  const page = await context.newPage(), cdp = await context.newCDPSession(page);
+  const rings = () => page.evaluate(() => window.heroFinds.map(s => s.touch?.[3] || 0));
+  await inside(page);
+  await home(page);
+  const [x, y] = await point(page, 1);
+  const at = (type, u) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: 200, y: 560 - 300 * u }] });
+  await at('touchStart', 0);
+  for (let i = 1; i <= 10; i++) { await at('touchMove', i / 10); await page.waitForTimeout(16); }
+  await at('touchEnd');
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(40);
+  expect(await rings()).toEqual([0, 0, 0, 0]);
+  await page.evaluate(() => scrollTo(0, 0));
+  await page.waitForTimeout(300);
+  await page.touchscreen.tap(x - 70, y + 75);
+  await expect.poll(rings).toEqual([0, 950, 0, 0]);
+  await expect(page.locator('.hero-find__caption.is-on')).toHaveCount(0);
+  expect(await page.evaluate(() => window.heroFinds.some(s => s.found))).toBe(false);
   await context.close();
 });
 

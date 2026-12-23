@@ -953,7 +953,9 @@ Assert-FileSizeBudget 'assets\js\canvas-background.js' 25
 # 60 -> 62 (23 Dec 2026): the pictures follow the reduced motion setting as it changes, and the cats share the hunt's small canvas.
 # 62 -> 68 (23 Dec 2026): on a phone each further tap plays what happens next, in all four plain pictures.
 # 68 -> 70 (23 Dec 2026): the globe turns under a hand. The hero's two page buttons and their styles left the page.
-Assert-FileSizeBudget 'assets\js\hero-finds.js' 70
+# 70 -> 71 (23 Dec 2026): left alone, the lines gather round a waiting light as a clue, lean in to the mouse, and a
+# press that misses is answered by a ring. The faint wave it replaces left.
+Assert-FileSizeBudget 'assets\js\hero-finds.js' 71
 # work 30 -> 34 (23 Dec 2026): after the find the hunt goes on (linked entries, threads from other screens, the chain,
 # the verdict), and two look-alikes can be ruled out. Fetched at the first hover, about 10 KB gzipped.
 # work 34 -> 36 (23 Dec 2026): each hunt asks a question, marks what to check, can come back clean, and hands over.
