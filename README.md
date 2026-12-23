@@ -67,6 +67,34 @@ Run `tools/site.ps1 quick` with a free port and `PW_SPLIT` unset. A busy port us
 
 To verify, run the Windows PowerShell `test` command above with a free `PW_PORT`. From `tools/tests/browser`, run `npm run quick:record` with `PW_SPLIT` unset after changing browser tests. Check `node quick.cjs --files assets/photo-detective/rounds.js -- --list` for just the two game tests. Use `assets/js/page-transitions.js` in the same command to check both albums. For the previous intermittent hover failure, run `npx playwright test journal-map.spec.cjs -g "pointing at a route stop" --repeat-each=5`.
 
+#### Third review, 23 December 2026
+
+Five Chromium cases now share visits with related checks. All WebKit cases remain. Journal covers also check place filters, one Chengdu phone visit checks both one-photo controls and place tabs, and two map checks reuse the loaded maps. Personal's navigation preview also checks the House photo count. Test the map at its 1279 and 1280 pixel boundary, then hide it and reload. The suite verifies the stop names, route numbers, actual images, failed map requests and absence of a second library download.
+
+The Work walkthrough still measures 18 positions at each of seven widths. It checks each scene after seeking, batching the layout reads in the browser. Projects delivers a late carousel event after cancellation and resets Finance while its script is still pending. Footer tests hold the script until the original photo markup has been laid out. Menu checks verify destinations and brief accidental openings. Missing cards, repeated photos and empty artwork no longer satisfy the updated checks.
+
+On a busy WebKit run, the search retry check timed out while the photo index was still loading. The test now checks the second request and the re-enabled retry button before retrying again. It waits for the successful download before checking the results, query and focus. Run `npx playwright test discovery.spec.cjs -g "survives a second failure" --repeat-each=6` in `tools/tests/browser` to exercise both engines.
+
+The Work and Squash hover check timed out on the hosted runner while waiting for the caption to become opaque. It now hovers the settled target and uses the same reveal check as the neighbouring test before checking opacity. The pointer must still be over the caption after the leave timer. Repeat with `npx playwright test hero-finds.spec.cjs -g "four destinations" --repeat-each=8 --workers=4`.
+
+Across three hosted runs, group C took 188, 192 and 197 seconds. Journal covers and page openings moved to A, navigation shortcuts to B. New specs still run in C. Compare the unsplit list to the three groups after changing this assignment. Both engines and the test title identify a run.
+
+The quick selector compares both sides of the canvas block in `main.js` with the Git base. An edit confined to that block selects Home. Explicit `--files assets/js/main.js` has no diff and keeps shared coverage. Journal theme cards select Travel. Search vocabulary, tags and reviewed covers select Travel and the game, which reads the index. Repeated `--files` options are combined, and a misspelt flag or ambiguous base stops the run. New recordings reuse resource numbers for unchanged paths to reduce unrelated diffs when random photos change.
+
+Run the Windows PowerShell `test` command above for full verification and `quick` before pushing. From `tools/tests/browser`, run `npm run test:unit` for selector, map and simulation checks. These examples exercise selection, the group inventory and timing-sensitive interactions.
+
+```powershell
+node quick.cjs --files journals/explore-themes.json -- --list
+node quick.cjs --files journals/photo-tags.json -- --list
+npx playwright test --list
+foreach ($group in 'a','b','c') {
+    $env:PW_SPLIT = $group
+    npx playwright test --list
+}
+Remove-Item Env:PW_SPLIT
+npx playwright test -g "at 1280px the map|walkthrough keeps|Desktop: a clicked|crossing a tab|defers distant|defer distant" --repeat-each=3
+```
+
 ## Layout
 
 - `assets/` styles, scripts, fonts, downloads · `images/` source media · `images-webp/` WebP overlay the build prefers

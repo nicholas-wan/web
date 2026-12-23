@@ -55,8 +55,24 @@ async function checkRoutes(page, slug, count) {
     const day5 = page.locator('#main h2[id^="trip-section-"]', { hasText: 'Day 5' }).first().locator('..');
     await expect(day5.locator('.has-photos', { hasText: 'Hohenzollernbrücke' })).toHaveCount(1);
   }
-  if (slug === 'travel_2025_japan') await expect(page.locator('.travel-route-summary').first()).toContainText('Hiroshima Castle');
-  if (slug === 'travel_2026_chengdu_zhangjiajie') await expect(page.locator('.travel-route-summary').nth(2)).toHaveText('Chengdu IFS → Taikoo Li');
+  // These read-only place filter checks formerly opened four journals for
+  // every one of their edits. Confirm the gallery ran before checking absence.
+  if (!count) {
+    await expect(page.locator('.journal-gallery-shell').first()).toBeAttached();
+    await expect(page.locator('.journal-place-filter')).toHaveCount(0);
+  }
+  if (slug === 'travel_2025_japan') {
+    await expect(page.locator('.travel-route-summary').first()).toContainText('Hiroshima Castle');
+    const hiroshima = page.locator('section', { has: page.locator('h2', { hasText: 'Hiroshima' }) }).locator('.journal-place-filter button');
+    await expect(hiroshima.first()).toHaveText(/^All\s*\d+$/);
+    await expect(hiroshima.nth(1)).toHaveText(/^Atomic Bomb Dome\s*1$/);
+  }
+  if (slug === 'travel_2026_chengdu_zhangjiajie') {
+    await expect(page.locator('.travel-route-summary').nth(2)).toHaveText('Chengdu IFS → Taikoo Li');
+    await expect(page.locator('#trip-section-1 ~ .journal-gallery-shell')).toHaveCount(1);
+    await expect(page.locator('#trip-section-1 ~ .journal-gallery-shell .journal-place-filter')).toHaveCount(0);
+    await expect(page.locator('#trip-section-6 ~ .journal-gallery-shell .journal-place-filter')).toHaveCount(1);
+  }
 }
 
 // The content column loses its outer gutters below 481px. Check the

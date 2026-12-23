@@ -97,15 +97,21 @@ test('Chengdu stops own exactly their photos, count within the place and offer t
   await page.locator('.place-card').getByRole('button', { name: 'View 2 photos', exact: true }).last().click();
   const context = page.locator('.lightbox__context');
   await expect(context).toHaveText(/1 of 2 · Day 6$/);
+  const image = page.locator('img.lightbox__image');
+  // Both stops have two photos on Day 6. The counter alone cannot detect
+  // a return to the first photo of Tianmen Cave instead of a change of stop.
+  await expect(image).toHaveAttribute('src', /\/day6\/tianmen-cave(?:-\d+)?\./);
   await expect(page.locator('.lightbox__place-thumb')).toHaveCount(2);
   await page.getByRole('button', { name: 'Next media', exact: true }).click();
   await expect(context).toHaveText(/2 of 2 · Day 6$/);
   const nextStop = page.getByRole('button', { name: 'Next stop: Glass Skywalk' });
   await nextStop.click();
   await expect(context).toHaveText(/2 of 2 · Day 6$/);
+  await expect(image).toHaveAttribute('src', /\/day6\/tianmen-stairway-view(?:-\d+)?\./);
   await page.evaluate(() => { const at = Date.now() + 400; Date.now = () => at; });
   await nextStop.click();
   await expect(context).toHaveText(/1 of 2 · Day 6$/);
+  await expect(image).toHaveAttribute('src', /\/day6\/skywalk-couple(?:-\d+)?\./);
 });
 
 test('Back closes the lightbox, keeps the page and its scroll, and a quick reopen stays open', async ({ page }) => {
@@ -242,27 +248,31 @@ test('a priced stop without photos opens a card with no photos or View button', 
 
 // Fix round (18 Nov 2026, owner: "make sure it looks compact and tidy, especially on mobile").
 test('the phone sheet stays compact: one row of photos, "+N" only past four, one primary button and quiet map links', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/travel_2026_chengdu_zhangjiajie');
+  await openStop(page, 4, '72 Wonder Tower');
+  const sheet = page.locator('.place-card__sheet');
+  await expect(page.locator('.place-card')).toHaveClass(/is-visible/);
   for (const [width, height] of [[390, 844], [320, 640]]) {
-    await page.setViewportSize({ width, height });
-    await page.goto('/travel_2026_chengdu_zhangjiajie');
-    await openStop(page, 4, '72 Wonder Tower');
-    const sheet = page.locator('.place-card__sheet');
-    await expect(page.locator('.place-card')).toHaveClass(/is-visible/);
+    if (width === 320) await page.setViewportSize({ width, height });
     const box = await sheet.boundingBox();
     expect(box.height, width + 'px sheet').toBeLessThanOrEqual(height * 0.6);
-    const thumbs = await sheet.locator('.place-card__photos img').evaluateAll(images => images.map(image => image.getBoundingClientRect().top));
+    const thumbs = await sheet.locator('.place-card__photos img:visible').evaluateAll(images => images.map(image => image.getBoundingClientRect().top));
+    expect(thumbs, width + 'px thumbnails').toHaveLength(4);
     expect(new Set(thumbs).size, 'one row').toBe(1);
+    await expect(sheet.locator('.place-card__more')).toHaveCount(0);
     // One full-width primary action; the map apps are two soft buttons side by side, 44px tall.
     const view = await sheet.locator('.place-card__view').boundingBox();
     expect(Math.round(view.height)).toBe(44);
     expect(view.width).toBeGreaterThan(box.width * 0.85);
-    const links = await sheet.locator('.place-card__map').evaluateAll(items => items.map(item => Math.round(item.getBoundingClientRect().height)));
-    expect(links.length).toBe(2);
-    expect(links).toEqual([44, 44]);
+    const links = await sheet.locator('.place-card__map').evaluateAll(items => items.map(item => item.getBoundingClientRect()));
+    expect(links.map(r => Math.round(r.height))).toEqual([44, 44]);
+    expect(links[0].top).toBeCloseTo(links[1].top, 0);
+    expect(links[0].right).toBeLessThanOrEqual(links[1].left);
     const hours = await sheet.locator('dd').nth(0).evaluate(dd => dd.getBoundingClientRect().height / parseFloat(getComputedStyle(dd).lineHeight));
     expect(Math.round(hours), width + 'px hours lines').toBe(2);
-    await page.keyboard.press('Escape');
   }
+  await page.keyboard.press('Escape');
 
   // Seven photos: four thumbnails, the last marked +3.
   await openStop(page, 2, 'Red Panda Forest Park');
@@ -319,10 +329,6 @@ test('a cancelled drag springs the sheet back, and a sheet left mid-drag reopens
   expect(await inline()).toEqual(['', '']);
   await context.close();
 });
-
-// "Tab and Shift+Tab stay inside the place card in Chromium and WebKit" is in
-// gallery-accessibility.spec.cjs, which runs in both engines (23 Dec 2026): here it launched a
-// second browser inside the Chromium test.
 
 test('one or two photos fill the card at a real picture shape from the 800w file', async ({ page }) => {
   // Owner, 18 Nov 2026: a single photo was a thin, blurry strip ("really small and looks stretched").

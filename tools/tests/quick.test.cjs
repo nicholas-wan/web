@@ -1,8 +1,42 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { builtFile, checkOptions, checkCoverage, ruleFor } = require('./browser/quick.cjs');
+const { builtFile, canvasOnly, checkOptions, checkCoverage, resourceTable, ruleFor } = require('./browser/quick.cjs');
 
 const selects = (source, pathname) => ruleFor(source, null, true).match(builtFile(pathname));
+
+test('recordings keep stable resource IDs while adding and retiring photo folders', () => {
+  const home = '/index.html', work = '/work.html', a = '/images/travel/a/', b = '/images/travel/b/';
+  const first = resourceTable([work, home, a, home]);
+  assert.deepEqual(first, [a, home, work]);
+  const changed = resourceTable([b, work, home], first);
+  assert.deepEqual(changed, [b, home, work]);
+  assert.deepEqual(resourceTable([home, b, a, work], changed), [b, home, work, a]);
+  assert.deepEqual(resourceTable([home, work], changed), [work, home]);
+  assert.deepEqual(resourceTable([], first), []);
+});
+
+test('a canvas-only edit leaves both halves of the shared main script untouched', () => {
+  const before = 'head\n/*Canvas*/\ndraw\n/*Canvas end*/\ntail';
+  const after = before.replace('draw', 'move\ndraw');
+  assert.ok(canvasOnly(before, after));
+  assert.ok(canvasOnly(after, before));
+  for (const changed of [before, after + '!', after.slice(1), after.replace('/*Canvas*/', ''), after + '/*Canvas*/', before + after]) {
+    assert.equal(canvasOnly(before, changed), false, changed);
+  }
+  // Without a diff the same source could affect any page that loads main.
+  assert.ok(selects('assets/js/main.js', '/assets/js/main.js'));
+});
+
+test('Travel builds theme cards, and the game also consumes the photo index', () => {
+  for (const name of ['photo-tags', 'tag-vocabulary', 'explore-covers', 'explore-themes']) {
+    const file = 'journals/' + name + '.json';
+    assert.ok(selects(file, '/travel'), name);
+    assert.equal(selects(file, '/travel_2025_japan'), false, name);
+    assert.equal(selects(file, '/play/'), name !== 'explore-themes', name);
+    assert.equal(selects(file, '/assets/data/photo-index.json'), name !== 'explore-themes', name);
+  }
+  assert.ok(selects('journals/manifest.json', '/travel_2025_japan'));
+});
 
 test('inline transitions cover the albums even though they omit main.js', () => {
   const source = 'assets/js/page-transitions.js';
@@ -58,6 +92,15 @@ test('quick runs reject inherited CI groups, empty file lists and filtered recor
   assert.throws(() => checkOptions(['--files', '--dry'], []), /at least one/);
   assert.throws(() => checkOptions(['--record'], ['--grep', 'house']), /filters/);
   assert.throws(() => checkOptions(['--record', '--files', 'house.html'], []), /filters/);
+});
+
+test('quick never ignores a second file list or silently falls back on an invalid option', () => {
+  const input = ['--files', '.\\house.html', '--dry', '--files', 'assets/js/../css/projects.css'];
+  assert.deepEqual(checkOptions(input, []), { dry: true, files: ['house.html', 'assets/css/projects.css'] });
+  assert.deepEqual(checkOptions(['--base', 'HEAD~1'], []), { base: 'HEAD~1' });
+  for (const args of [['--file', 'house.html'], ['--files', ''], ['--base'], ['--base', 'HEAD', '--files', 'work.html'], ['--base', 'HEAD', '--base', 'other']]) {
+    assert.throws(() => checkOptions(args, []), /quick argument|file name|--base/);
+  }
 });
 
 test('a recording must cover every Chromium test, even within a partially recorded file', () => {

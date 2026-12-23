@@ -1,4 +1,4 @@
-const { test, expect } = require('./fixtures.cjs');
+const { test, expect, withHeldRequest } = require('./fixtures.cjs');
 
 // Demo state and wording that no browser engine can change: these run in Chromium only. The webkit-smoke project
 // leaves out this tag (playwright.config.cjs). Layout, fonts, motion, touch, focus, scrolling, lazy loading and dates stay in both.
@@ -60,16 +60,17 @@ test('Phone frames fit with reset, avoid overflow, and let scroll escape the lis
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   // Phones drop the floating return-to-top: it sat on the demos' buttons.
   await expect(page.locator('#return-to-top')).toBeHidden();
-  for (const id of ['squashbot', 'nag-bot', 'finance-tracker', 'travel-packing']) {
-    const intro = await page.locator(`#${id} .app-card__intro`).boundingBox();
-    expect(intro.y + intro.height).toBeLessThan((await page.locator(`#${id} .app-phone`).boundingBox()).y);
-  }
-  for (const id of ['squashbot', 'nag-bot', 'finance-tracker', 'travel-packing']) {
-    const app = page.locator(`#${id}`);
-    expect((await app.locator('figure.app-card__demo').boundingBox()).height).toBeLessThan(659);
-    const foot = await app.locator('.app-card__foot').boundingBox();
-    const phone = await app.locator('.app-phone').boundingBox();
-    expect(foot.y + foot.height).toBeLessThan(phone.y + 2);
+  const frames = await page.locator('.app-card').evaluateAll(cards => cards.map(card => {
+    const rect = selector => card.querySelector(selector).getBoundingClientRect();
+    return { id: card.id, intro: rect('.app-card__intro').bottom, foot: rect('.app-card__foot').bottom,
+      phone: rect('.app-phone').top, height: rect('figure.app-card__demo').height };
+  }));
+  expect(frames.map(frame => frame.id)).toEqual(['squashbot', 'nag-bot', 'finance-tracker', 'travel-packing']);
+  for (const frame of frames) {
+    expect(frame.intro, frame.id).toBeLessThan(frame.phone);
+    expect(frame.height, frame.id).toBeGreaterThan(0);
+    expect(frame.height, frame.id).toBeLessThan(659);
+    expect(frame.foot, frame.id).toBeLessThan(frame.phone + 2);
   }
   const list = page.locator('.pk-scroll');
   await page.locator('#travel-packing .app-demo').scrollIntoViewIfNeeded();
@@ -344,11 +345,17 @@ test('Companion devices follow their phones on wide screens and never load on na
   const sq = page.locator('#squashbot');
   await expect(sq.locator('.cpl-n')).toContainText('slots left on Court 1');
   const narrow = await page.context().newPage(), narrowLoads = [];
-  narrow.on('request', (r) => { if (r.url().includes('projects-companions.js')) narrowLoads.push(r.url()); });
+  // One cold visit for both scripts. projects.js starts both from the same
+  // 1100px media query, including when an already open window grows.
+  narrow.on('request', r => {
+    const file = new URL(r.url()).pathname.split('/').pop();
+    if (/^projects-(companions|laptop)\.js$/.test(file)) narrowLoads.push(file);
+  });
   await narrow.setViewportSize({ width: 1024, height: 800 });
   await narrow.goto('/projects');
   await narrow.waitForLoadState('load');
   await expect(narrow.locator('.cpn').first()).toBeHidden();
+  await expect(narrow.locator('#travel-packing .pkl')).toBeHidden();
   expect(narrowLoads).toHaveLength(0);
   await narrow.setViewportSize({ width: 1366, height: 900 });
   await show(narrow, 'travel-packing');
@@ -357,11 +364,11 @@ test('Companion devices follow their phones on wide screens and never load on na
   await expect(narrow.locator('.pkl-cabin.extended')).toBeVisible();
   await expect(narrow.locator('.pk-status-title')).toHaveText('40 days to go');
   await expect(narrow.locator('.pkl-psay b')).toHaveText('40 days to go');
-  expect(narrowLoads).toHaveLength(1);
+  expect(narrowLoads.sort()).toEqual(['projects-companions.js', 'projects-laptop.js']);
   await narrow.close();
 });
 
-test('Packing laptop follows the phone on wide screens and never loads on narrow ones', CHROMIUM_ONLY, async ({ page }) => {
+test('Packing laptop follows the phone and resets on wide screens', CHROMIUM_ONLY, async ({ page }) => {
   const loads = [];
   page.on('request', (r) => { if (r.url().includes('projects-laptop.js')) loads.push(r.url()); });
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -379,14 +386,7 @@ test('Packing laptop follows the phone on wide screens and never loads on narrow
   await expect(lap.locator('.pkl-row.is-packed .pkl-name', { hasText: 'Passport' })).toHaveCount(1);
   await app.getByRole('button', { name: 'Start over Travel Packing' }).click();
   await expect(lap.locator('.pkl-bar > span').first()).toHaveText('7 of 20 packed');
-  const narrow = await page.context().newPage(), narrowLoads = [];
-  narrow.on('request', (r) => { if (r.url().includes('projects-laptop.js')) narrowLoads.push(r.url()); });
-  await narrow.setViewportSize({ width: 1024, height: 800 });
-  await narrow.goto('/projects');
-  await narrow.waitForLoadState('load');
-  await expect(narrow.locator('#travel-packing .pkl')).toBeHidden();
-  expect(narrowLoads).toHaveLength(0);
-  await narrow.close();
+  expect(loads).toHaveLength(1);
 });
 
 test('Packing computes quantities, packs essentials, filters and resets', CHROMIUM_ONLY, async ({ page }) => {
@@ -471,14 +471,17 @@ test('Desktop: a clicked tab plays at once, and focus in a card ends the carouse
   const link = page.locator('#squashbot a.app-card__repo');
   await link.focus();
   await expect(rail).not.toHaveClass(/is-auto/);
-  // A 10 s wait stood here to outlast SquashBot's 9 s turn. A turn comes only when the chosen tab's pj-fill animation
-  // ends, and that animation lasts the rail's --dwell (projects.css; the animationend listener in projects.js). So the
-  // fill must be gone, and with the dwell cut to 0.3 s a fill left running would end and turn the card well inside the
-  // 1.5 s waited. Running the page's timers 10 s ahead lets the SquashBot preview play out, as it did during the old wait.
-  expect(await rail.locator('[aria-selected=true]').evaluate(tab => getComputedStyle(tab, '::after').animationName)).toBe('none');
-  await rail.evaluate(el => el.style.setProperty('--dwell', '.3s'));
+  // A late animationend from the cancelled fill must not advance the rail.
+  // Dispatch it explicitly: shortening a cancelled animation and waiting
+  // for it cannot exercise projects.js's stale-event guard.
+  const tab = rail.locator('[aria-selected=true]');
+  const fill = () => tab.evaluate(e => getComputedStyle(e, '::after').animationName);
+  expect(await fill()).toBe('none');
+  await tab.evaluate(el => el.dispatchEvent(new AnimationEvent('animationend', {
+    animationName: 'pj-fill', pseudoElement: '::after', bubbles: true
+  })));
   await page.clock.runFor(10000);
-  await page.waitForTimeout(1500);
+  expect(await fill()).toBe('none');
   await expect(rail.locator('[aria-selected=true]')).toHaveAttribute('aria-controls', 'squashbot');
   await expect(page.locator('#squashbot')).toBeVisible();
   await expect(link).toBeFocused();
@@ -885,8 +888,10 @@ test('Finance preview shows a flagged charge check, taps Done and back, and rest
   const [sheetTop, phoneMid] = await demo.evaluate(d => [d.querySelector('.f-sheet').getBoundingClientRect().top, (r => r.top + r.height / 2)(d.getBoundingClientRect())]);
   expect(sheetTop).toBeGreaterThan(phoneMid);
   // Drawn at 0.9 so no Finance text lands under 10px on a phone (0.8 put 42% of it there).
-  expect(await demo.evaluate(d => Math.min(...[...d.querySelectorAll('.fd *')].filter(e => e.offsetHeight && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()))
-    .map(e => parseFloat(getComputedStyle(e).fontSize) * e.getBoundingClientRect().height / e.offsetHeight)))).toBeGreaterThanOrEqual(10);
+  const sizes = await demo.evaluate(d => [...d.querySelectorAll('.fd *')].filter(e => e.offsetHeight && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()))
+    .map(e => parseFloat(getComputedStyle(e).fontSize) * e.getBoundingClientRect().height / e.offsetHeight));
+  expect(sizes.length).toBeGreaterThan(0);
+  expect(Math.min(...sizes)).toBeGreaterThanOrEqual(10);
   await page.clock.runFor(3750);
   await expect(demo.locator('.f-sheet-wrap')).toBeHidden();
   await expect(title).toHaveText('Possible card testing');
@@ -1191,8 +1196,10 @@ test('Finance tabs keep 12px phone labels after scaling and fit the active label
   for (const [width, height] of [[320, 568], [390, 844], [568, 320]]) {
     await page.setViewportSize({ width, height });
     await tabs.first().scrollIntoViewIfNeeded();
-    await tabs.filter({ hasText: 'Insurance' }).click();
-    await expect.poll(() => tabs.evaluateAll(buttons => buttons.every(button => {
+    const insurance = tabs.filter({ hasText: 'Insurance' });
+    await insurance.click();
+    await expect(insurance).toHaveAttribute('aria-pressed','true');
+    await expect.poll(() => tabs.evaluateAll(buttons => buttons.length === 5 && buttons.every(button => {
       const size = parseFloat(getComputedStyle(button).fontSize);
       const scale = button.getBoundingClientRect().height / button.offsetHeight;
       return size >= 12 && size * scale >= 11.99 && button.scrollWidth <= button.clientWidth;
@@ -1201,16 +1208,14 @@ test('Finance tabs keep 12px phone labels after scaling and fit the active label
 });
 
 test('Start over clears actions queued before the Finance demo arrives', async ({ page }) => {
-  let release;
-  const gate = new Promise(resolve => { release = resolve; });
-  await page.route('**/projects-finance.js*', async route => { await gate; await route.continue(); });
   const card = page.locator('#finance-tracker');
-  try {
+  await withHeldRequest(page, '**/projects-finance.js*', async () => {
     // WebKit waits for the delayed module before firing load.
     await page.goto('/projects#finance-tracker', { waitUntil: 'domcontentloaded' });
     await card.locator('.pj-try').click();
     await card.locator('.app-demo__reset').click();
-  } finally { release(); }
+    await expect(card.locator('.app-demo')).toHaveAttribute('aria-busy','true');
+  });
   await expect(card.locator('.app-demo')).toHaveAttribute('data-initialized','1');
   const selected = card.locator('.f-tab[aria-pressed=true]');
   await expect(selected).toHaveText('Overview');

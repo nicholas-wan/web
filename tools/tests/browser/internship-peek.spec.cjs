@@ -8,6 +8,11 @@ test('Cyber Detection plays the three full charts inline and pauses on request o
  // otherwise miss the packet, which crosses the graph in only 900 ms.
  await page.clock.install();
  await page.clock.pauseAt(await page.evaluate(()=>Date.now()+1000));
+ // anomaly-peek.js caps each frame at 100 ms. Use that full interval for
+ // long stretches between observations instead of drawing 1,062 frames.
+ const advance=async ms=>{
+  for(let left=ms;left>0;left-=100)await page.clock.fastForward(Math.min(100,left));
+ };
  await page.setViewportSize({width:390,height:844});
  await page.emulateMedia({reducedMotion:'no-preference'});
  await page.goto('/work');
@@ -26,7 +31,9 @@ test('Cyber Detection plays the three full charts inline and pauses on request o
  const y=await page.evaluate(()=>scrollY);
  const tag=row.locator('.peek-tag').locator('..');
  await expect(selected).not.toHaveClass(/is-paused/);
- await page.clock.runFor(5000);
+ const start=await progress();
+ await advance(5000);
+ expect(await progress()).not.toBe(start);
  await expect(tag).toHaveCSS('opacity','1');
  await pause.click();
  await expect(pause).toHaveAccessibleName('Play charts');
@@ -36,13 +43,21 @@ test('Cyber Detection plays the three full charts inline and pauses on request o
  await pause.click();
  // Each chart has an eight-second slot. Inspect the series at 9s and
  // the moving packet one second into the graph at 17s.
- await page.clock.runFor(4000);
+ await advance(4000);
+ await expect(selected).toHaveAttribute('data-peek-card','series');
  await expect(selected.locator('.peek-line')).toBeVisible();
  await expect(selected.locator('.peek-flag').first()).toBeVisible();
  expect((await row.boundingBox()).height).toBe(h);
- await page.clock.runFor(8000);
+ await advance(8000);
+ await expect(selected).toHaveAttribute('data-peek-card','graph');
  await expect(selected.locator('.peek-odd')).toBeVisible();
- await expect(selected.locator('.peek-odd-packet')).toHaveAttribute('visibility','visible');
+ const packet=selected.locator('.peek-odd-packet');
+ await expect(packet).toHaveAttribute('visibility','visible');
+ const position=()=>packet.evaluate(el=>[el.getAttribute('cx'),el.getAttribute('cy')]);
+ const from=await position();
+ await page.clock.runFor(100);
+ await expect(packet).toHaveAttribute('visibility','visible');
+ expect(await position()).not.toEqual(from);
  expect((await row.boundingBox()).height).toBe(h);
  expect(await page.evaluate(()=>scrollY)).toBe(y);
  await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}));
@@ -174,13 +189,15 @@ test('internship peeks: hover previews, click pins, focus drops a foreign pin, E
  // the phone, the classifier's route is drawn to its leaf, and the flag is
  // pinned to the photo.
  await expect(league.locator('svg.league-brand-scene:not(.league-brand-scene--m) .lg-bar')).toHaveCount(3);
+ await expect(league.locator('svg.league-brand-scene')).toHaveCount(2);
  for(const scene of await league.locator('svg.league-brand-scene').all()){
   await expect(scene.locator('.lg-keys text')).toHaveText(['Photo','Bio','Interests']);
   await expect(scene.locator('.lg-beams path')).toHaveCount(3);
   await expect(scene.locator('.lg-beams path').first()).toHaveCSS('opacity','0');
  }
- for(const link of await league.locator('svg.league-brand-scene:not(.league-brand-scene--m) .lg-link').all())await expect(link).toHaveCSS('stroke-dashoffset','0px');
- for(const frame of await league.locator('svg.league-brand-scene:not(.league-brand-scene--m) .lg-frame').all())await expect(frame).toHaveCSS('opacity','0');
+ const leagueDesktop=league.locator('svg.league-brand-scene:not(.league-brand-scene--m)');
+ expect(await leagueDesktop.locator('.lg-link').evaluateAll(es=>es.map(e=>getComputedStyle(e).strokeDashoffset))).toEqual(Array(3).fill('0px'));
+ expect(await leagueDesktop.locator('.lg-frame').evaluateAll(es=>es.map(e=>getComputedStyle(e).opacity))).toEqual(Array(3).fill('0'));
  await expect(league.locator('svg.league-brand-scene:not(.league-brand-scene--m) .lg-route')).toHaveCSS('stroke-dashoffset','0px');
  await expect(league.locator('svg.league-brand-scene:not(.league-brand-scene--m) .lg-caps text')).toHaveText(['Signals','Model','Risk']);
  await expect(league.locator('svg.league-brand-scene:not(.league-brand-scene--m) .lg-badge')).toHaveCSS('opacity','1');
@@ -192,7 +209,9 @@ test('internship peeks: hover previews, click pins, focus drops a foreign pin, E
  await expect(league.locator('svg.league-brand-scene:not(.league-brand-scene--m) .lg-mark text')).toHaveText(['THE','league']);
  await expect(league.locator('svg.league-brand-scene:not(.league-brand-scene--m) .lg-name')).toHaveText('James M.');
  await expect(league.locator('svg.league-brand-scene:not(.league-brand-scene--m) .lg-key text')).toHaveText(['Education','Profession','Interests','Groups']);
- await expect(league.locator('svg.league-brand-scene:not(.league-brand-scene--m) .lg-seps rect')).toHaveCount(await league.locator('svg.league-brand-scene:not(.league-brand-scene--m) .lg-sep').count());
+ const separators=await leagueDesktop.locator('.lg-sep').count();
+ expect(separators).toBeGreaterThan(0);
+ await expect(leagueDesktop.locator('.lg-seps rect')).toHaveCount(separators);
  expect(await page.evaluate(async()=>{await document.fonts.ready;return ['italic 900 8px "League Mark"','8px "League Serif"','italic 8px "League Serif"'].every(f=>document.fonts.check(f));})).toBe(true);
  await page.keyboard.press('Escape');
  // Shopee's final frame: the title highlight and every word row, with solid
@@ -215,8 +234,9 @@ test('internship peeks: hover previews, click pins, focus drops a foreign pin, E
  }
  await expect(shopee.locator('svg.sp-brand:not(.sp-brand--m) .sp-d-note tspan')).toHaveText(['Breaks the title','into tokens.','Predicts the','attributes.','Fills in the','product specs.']);
  for(const slot of await shopee.locator('svg.sp-brand:not(.sp-brand--m) .sp-slot').all())await expect(slot).toHaveCSS('opacity','1');
- for(const edge of await shopee.locator('svg.sp-brand:not(.sp-brand--m) .sp-edge').all())await expect(edge).toHaveCSS('stroke-dasharray','none');
- for(const rect of await shopee.locator('svg.sp-brand:not(.sp-brand--m) .sp-chip rect').all())expect(await rect.getAttribute('fill-opacity')).toBeNull();
+ const shopeeDesktop=shopee.locator('svg.sp-brand:not(.sp-brand--m)');
+ expect(await shopeeDesktop.locator('.sp-edge').evaluateAll(es=>es.map(e=>getComputedStyle(e).strokeDasharray))).toEqual(Array(4).fill('none'));
+ expect(await shopeeDesktop.locator('.sp-chip rect').evaluateAll(es=>es.map(e=>e.getAttribute('fill-opacity')))).toEqual(Array(3).fill(null));
  // The listing is set in Figtree (Shopee's own face is not free), in the
  // app's weights: medium title, regular meta, a dark value column.
  expect(await page.evaluate(async()=>{await document.fonts.ready;return ['400','500','700'].every(w=>document.fonts.check(w+' 11px Figtree'));})).toBe(true);
@@ -234,6 +254,7 @@ test('internship peeks: hover previews, click pins, focus drops a foreign pin, E
  const words=await ab.locator('svg.lgab-scene:not(.lgab-scene--m) text').allTextContents();
  expect(words).toEqual(expect.arrayContaining(['Match rate by design','How likely','Match rate','A · Border','B · Badge','Most compatible']));
  expect(words.join(' ')).not.toMatch(/\bCI\b|Ship|better|confidence|\d+%/);
+ await expect(ab.locator('svg.lgab-scene')).toHaveCount(2);
  for(const scene of await ab.locator('svg.lgab-scene').all()){
   const story=await scene.evaluate(s=>s.getAttribute('aria-label')+' '+s.textContent);
   expect(story).not.toMatch(/significan|winner|is higher/i);
@@ -300,6 +321,8 @@ test('internship peeks: hover previews, click pins, focus drops a foreign pin, E
  // The previous assertions pause the scene's animations mid-flight, so use
  // the button's click event to close it without waiting for visual stability.
  await chip(shopee).dispatchEvent('click');
+ await expect(chip(shopee)).toHaveAttribute('aria-expanded','false');
+ await expect(card(shopee)).toHaveAttribute('inert','');
  await expect(chip(league)).toHaveAttribute('aria-expanded','false');
  await expect(card(league)).toHaveAttribute('inert','');
 });

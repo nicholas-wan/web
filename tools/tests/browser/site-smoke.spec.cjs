@@ -1,4 +1,4 @@
-const { test, expect } = require('./fixtures.cjs');
+const { test, expect, withHeldRequest } = require('./fixtures.cjs');
 const BASE = 'http://127.0.0.1:' + (process.env.PW_PORT || '4321'); // matches playwright.config.cjs
 
 test('nested missing URLs retain working assets and recovery links', { tag: '@chromium-only' }, async ({ page }) => {
@@ -134,11 +134,9 @@ test('the staged hero entrance plays once per visit', { tag: '@chromium-only' },
   await page.setViewportSize({ width: 1440, height: 900 });
   const nameAnimation = () => page.evaluate(() => getComputedStyle(document.querySelector('#intro h1')).animationName);
   await page.goto('/index');
-  await page.waitForLoadState('load');
   expect(await nameAnimation()).not.toBe('none');
   await page.goto('/work');
   await page.goto('/index');
-  await page.waitForLoadState('load');
   expect(await page.evaluate(() => document.documentElement.classList.contains('hero-seen'))).toBe(true);
   expect(await nameAnimation()).toBe('none');
 });
@@ -835,10 +833,10 @@ test('home has three links in nav order, arriving as one block', async ({ page }
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.setViewportSize({ width: 430, height: 932 });
   await page.goto('/');
-  await page.waitForLoadState('load');
   const cards = page.locator('.homepage .homepage-link');
   await expect(cards.locator('.homepage-link__label')).toHaveText(['Selected work', 'Projects', 'Personal']);
-  await expect(cards.nth(1)).toHaveAttribute('href', 'projects');
+  expect(await cards.evaluateAll(links => links.map(link => link.getAttribute('href'))))
+    .toEqual(['work#selected-work', 'projects', 'personal']);
   await expect(cards.locator('.homepage-link__desc')).toHaveCount(3);
   await expect(cards.locator('.home-preview')).toHaveCount(3);
   await expect(cards.nth(1)).toContainText('Book a squash court');
@@ -864,7 +862,6 @@ test('clicking into Travel from another page keeps the page alive and renders th
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/personal');
-  await page.waitForLoadState('load');
   await page.waitForTimeout(1000);
   // A crash would leave later waits hanging until the test timeout, so race it.
   const crashed = page.waitForEvent('crash', { timeout: 0 }).then(() => 'crashed', () => 'closed');
@@ -1173,15 +1170,27 @@ test('Home renders the name and scramble from the small hero fonts', async ({ pa
   await expect(page.locator('#intro h1 em')).toHaveText('Wan');
 });
 
+// main.js runs after the page markup and blocks DOMContentLoaded. Give the
+// native lazy loader a paint before the footer installs its observer. A fixed
+// delay could expire before first layout without ever testing this interval.
+async function visitWithLateFooter(page, path, ...deferred) {
+  await withHeldRequest(page, '**/main.js*', async () => {
+    await page.goto(path, { waitUntil: 'commit' });
+    await page.locator('script[src*="assets/js/main.js"]').waitFor({ state: 'attached', timeout: 5000 });
+    // Check the original markup before Personal can take a source off a waiting slideshow frame.
+    for (const name of deferred) await expect(page.locator(`img[src*="${name}"]`).first()).toBeAttached();
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    await expect(page.locator('html')).toHaveClass(/preparing-photos/);
+  });
+  await page.waitForLoadState('load');
+  await expect(page.locator('html')).not.toHaveClass(/preparing-photos/);
+}
+
 test('Desktop journals defer distant lead photos even when the footer script arrives late', { tag: '@chromium-only' }, async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.route('**/main.js*', async route => {
-    await new Promise(resolve => setTimeout(resolve, 300));
-    await route.continue();
-  });
   const hits = [];
   page.on('request', request => hits.push(request.url()));
-  await page.goto('/travel_2026_chengdu_zhangjiajie');
+  await visitWithLateFooter(page, '/travel_2026_chengdu_zhangjiajie');
   const photo = page.locator('.brick img[data-lead][src*="panda-in-bamboo"]');
   const tile = photo.locator('..');
   await expect(tile).toHaveClass(/awaiting-photo/);
@@ -1192,6 +1201,7 @@ test('Desktop journals defer distant lead photos even when the footer script arr
   await tile.evaluate(e => e.scrollIntoView({ block: 'center', behavior: 'instant' }));
   await expect(tile).toBeInViewport();
   await expect.poll(() => photo.evaluate(e => e.naturalWidth)).toBeGreaterThan(0);
+  expect(hits.some(url => url.includes('panda-in-bamboo'))).toBe(true);
   expect(await tile.evaluate(e => e.offsetHeight)).toBe(height);
 });
 
@@ -1206,19 +1216,16 @@ test('Mobile defers distant photos without moving the destination when it loads'
   const height = await photo.locator('..').evaluate(e => e.offsetHeight);
   await photo.evaluate(e => e.parentNode.scrollIntoView({ block: 'center' }));
   await expect.poll(() => photo.evaluate(e => e.naturalWidth)).toBeGreaterThan(0);
+  expect(hits.some(url => url.includes('worldsquare1'))).toBe(true);
   expect(await photo.locator('..').evaluate(e => e.offsetHeight)).toBe(height);
-  // Make the native lazy loader run before the footer observer can attach.
-  await page.route('**/main.js*', async route => {
-    await new Promise(resolve => setTimeout(resolve, 300));
-    await route.continue();
-  });
-  await page.goto('/personal');
+  await visitWithLateFooter(page, '/personal', 'cats-5');
   await expect(page.locator('img[src*="cats-banner"]').first()).toBeVisible();
   expect(hits.some(url => /cats-5|ndu2/.test(url))).toBe(false);
   const lastCover = page.locator('img[src*="ndu2"]').first();
   await lastCover.locator('..').scrollIntoViewIfNeeded();
   await expect.poll(() => lastCover.evaluate(e => e.naturalWidth)).toBeGreaterThan(0);
-  await page.goto('/projects');
+  expect(hits.some(url => url.includes('ndu2'))).toBe(true);
+  await visitWithLateFooter(page, '/projects', 'nag-family');
   await expect(page.locator('.sq-chip').first()).toBeVisible();
   expect(hits.some(url => url.includes('nag-family'))).toBe(false);
   await page.close();

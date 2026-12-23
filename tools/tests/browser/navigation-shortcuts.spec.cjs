@@ -1,10 +1,11 @@
 const {test, expect, withHeldRequest} = require('./fixtures.cjs');
 
-test('navigation under a stationary mouse leaves shortcuts closed until the mouse moves', async ({page}) => {
+test('navigation under a stationary mouse leaves shortcuts closed until the mouse moves', async ({page, baseURL}) => {
   await page.setViewportSize({width:1366,height:844});
-  await page.goto('/travel');
+  // Use an absolute URL so there is no need for a throwaway visit to Travel.
+  const personal = new URL('/personal', baseURL).href;
   // Frame navigation preserves the cursor over the same tab in the new document.
-  await page.setContent('<iframe style="position:fixed;inset:0;border:0;width:100%;height:100%" src="/personal"></iframe>');
+  await page.setContent(`<iframe style="position:fixed;inset:0;border:0;width:100%;height:100%" src="${personal}"></iframe>`);
   const frame = page.frameLocator('iframe');
   const work = frame.locator('#nav a[href="work"]');
   await work.click();
@@ -23,12 +24,23 @@ test('crossing a tab quickly stays closed and choosing a Work demo from Personal
   await page.goto('/personal');
   const popup = page.locator('.nav-shortcuts:popover-open');
   const work = page.locator('#nav a[href="work"]');
+  // A popup can open and disappear again during the 240 ms leave delay.
+  // A single assertion after the delay would miss this flash.
+  await page.evaluate(() => {
+    window.shortcutOpenings = 0;
+    document.addEventListener('beforetoggle', event => {
+      if (event.newState === 'open' && event.target.matches('.nav-shortcuts')) window.shortcutOpenings++;
+    }, true);
+  });
   const box = await work.boundingBox();
   await page.mouse.move(box.x + 10, box.y + 15);
   await page.mouse.move(5,500);
   await page.waitForTimeout(300);
   await expect(popup).toHaveCount(0);
+  expect(await page.evaluate(() => window.shortcutOpenings)).toBe(0);
   await work.hover();
+  await expect(popup).toBeVisible();
+  expect(await page.evaluate(() => window.shortcutOpenings)).toBe(1);
   await popup.getByRole('link',{name:/Plan a threat hunt/}).click();
   await expect(page).toHaveURL(/\/work#demo-agentic$/);
   await expect(page.locator('#agentic-ai .hn-stage')).toBeInViewport({ratio:.9});
@@ -46,6 +58,8 @@ test('Escape after a chevron click stays closed through small movements on the s
   const box = await button.boundingBox();
   await page.mouse.move(box.x + box.width / 2 + 2, box.y + box.height / 2);
   await page.keyboard.press('Escape');
+  await expect(popup).toHaveCount(0);
+  await page.mouse.move(box.x + box.width / 2 - 2, box.y + box.height / 2);
   await page.waitForTimeout(350);
   await expect(popup).toHaveCount(0);
   await page.mouse.move(5,500);
@@ -68,6 +82,8 @@ test('desktop hover previews a section, follows the pointer into its menu and le
   await expect(menu).toBeVisible();
   await page.locator('#nav a[href="projects"]').hover();
   await expect(menu.locator('.nav-topic')).toHaveText('Project demos');
+  await page.locator('#nav a[href="personal"]').hover();
+  await expect(menu.locator('a[href$="/house"]')).toContainText('10 photos');
   await page.keyboard.press('Escape');
   await expect(menu).toHaveCount(0);
   await work.click();
@@ -182,6 +198,8 @@ test('phone shortcuts open demos and chapter lists on demand', async ({browser})
     await page.goto('/'+path);
     await page.locator('#navPanelToggle').tap();
     await expect(panel.locator('.links a')).toHaveCount(5);
+    // Work and Travel each have three entries. A count alone cannot identify the active group.
+    await expect(panel.locator('.nav-topic a')).toHaveAttribute('href', new RegExp('/' + path + '$'));
     await expect(panel.locator('.nav-cards a')).toHaveCount(count);
     expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true);
     if (path === 'work') {
@@ -274,25 +292,18 @@ test('short windows keep the menu inside the viewport and the last shortcut reac
 
 test('a late album viewer cannot open behind the phone menu', async ({ page }) => {
   await page.setViewportSize({width:390,height:844});
-  let release;
-  const delay = new Promise(resolve => { release = resolve; });
-  await page.route('**/gallery-viewer.js*', async route => { await delay; await route.continue(); });
-  try {
+  await withHeldRequest(page, '**/gallery-viewer.js*', async () => {
     // Pre-wedding became the book with its own menu (21 Dec 2026); a journal still pairs the viewer with the shared one.
     await page.goto('/travel_2025_japan');
     await page.locator('img.content-image').first().click();
+    await expect(page.locator('.lightbox')).toHaveCount(0);
     await page.locator('#navPanelToggle').click();
     await expect(page.locator('#navPanel .nav-topic')).toBeVisible();
-  } finally { release(); }
+  });
   await expect(page.locator('.lightbox')).toHaveCount(1);
+  await expect(page.locator('#navPanel .nav-topic')).toBeVisible();
   await expect(page.locator('body')).not.toHaveClass(/lightbox-open/);
   await page.locator('#navPanel .close').click();
   await page.locator('img.content-image').first().click();
   await expect(page.locator('.lightbox')).toHaveClass(/is-visible/);
-});
-
-test('Personal counts the ten selectable House photographs', async ({ page }) => {
-  await page.goto('/personal');
-  await page.locator('#nav a[href^="personal"]').first().hover();
-  await expect(page.locator('.nav-shortcuts:popover-open a[href$="/house"]')).toContainText('10 photos');
 });

@@ -16,7 +16,9 @@ test('the hero links to four destinations and a mouse can move from Work and Squ
   await expect(page.locator('.hero-find')).toHaveCount(4);
   expect(await page.locator('.hero-find').evaluateAll(all => all.map(a => new URL(a.href).pathname + new URL(a.href).hash))).toEqual(LINKS);
   for (const i of [0, 3]) {
-    await page.mouse.move(...await point(page, i), { steps: 4 });
+    await page.locator('.hero-find').nth(i).hover();
+    // The picture unfolds before the caption fades in. Verify both stages.
+    await revealed(page, i);
     await expect(open(page, i)).toHaveCSS('opacity', '1');
     await expect(page.locator('.hero-find__caption.is-on')).toHaveCount(1);
     // The caption is a link too, so moving on to it keeps the picture open.
@@ -26,6 +28,7 @@ test('the hero links to four destinations and a mouse can move from Work and Squ
     // even if the caption failed to cancel it.
     await page.waitForTimeout(320);
     await expect(open(page, i)).toHaveClass(/is-on/);
+    expect(await open(page, i).evaluate(caption => caption.matches(':hover'))).toBe(true);
   }
   await page.mouse.move(720, 60, { steps: 4 });
   await expect(page.locator('.hero-find__caption.is-on')).toHaveCount(0);
