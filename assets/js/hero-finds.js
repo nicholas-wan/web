@@ -7,7 +7,8 @@
    closes. main.js loads this file after the page and owns the network behind
    it (window.heroNet, absent under reduced motion).
    The desktop court uses the plain preview until Play game. Other mouse
-   pictures fetch their own scene on first hover. */
+   pictures fetch their own scene on first hover, and a finger's first tap
+   fetches the cats or the wall. */
 (function () {
   'use strict';
 
@@ -20,6 +21,8 @@
   // The pictures for a mouse keep playing for as long as they are open.
   const files = document.querySelector('script[data-finds]');
   let net, still, LOOP;
+  // Which pictures fetch their own scene. A finger has the cats and the wall, a mouse has them all.
+  const rich = id => !still && (fine || id === 'personal' || id === 'work');
 
   // Every line under a title is a fact from the page it opens.
   const ITEMS = {
@@ -123,7 +126,8 @@
 
   /* ---------- finding one: mouse, tap, keyboard ---------- */
 
-  let finds = [], focus = null, touched = 0, builtW = 0, builtH = 0, wait = 0, pressed = '', clue = 0, clues = 0;
+  let finds = [], focus = null, touched = 0, builtW = 0, builtH = 0, wait = 0, pressed = '', clue = 0, clues = 0, asked = 0;
+  const spot = e => { const o = intro.getBoundingClientRect(); return [e.clientX - o.left, e.clientY - o.top]; };
   const reach = s => s.r < 46 ? Math.max(60, s.r * 2) : Math.max(88, Math.min(150, s.r * 1.1));
   const resize = (s, d) => { s.link.style.width = s.link.style.height = d + 'px'; };
   const shrink = s => { s.wide = false; resize(s, reach(s)); s.link.style.borderRadius = ''; };
@@ -143,7 +147,7 @@
     still = motion.matches;
     LOOP = fine && !still;
     net = still ? null : window.heroNet;
-    SCENES = LOOP ? live : plain;
+    SCENES = still ? plain : LOOP ? live : touch;
     builtW = innerWidth;
     builtH = innerHeight;
     clearTimeout(wait);
@@ -154,7 +158,7 @@
     finds.forEach(s => { s.link.remove(); s.tag.remove(); });
     const box = measure();
     finds = spots(box).map(s => Object.assign(s, { k: 0, v: 0, found: found.includes(s.id), hush: 0 }));
-    SCENES.work = LOOP && wall && wideEnough(finds[0]) ? wall : dial;
+    SCENES.work = !still && wall && wideEnough(finds[0]) ? wall : dial;
     finds.forEach(s => addLink(s, box));
     if (net) { net.quiet(false); net.plant(finds); }
     layout(box);
@@ -225,7 +229,7 @@
       tag.style.width = '138px';
       tag.lastChild.style.whiteSpace = 'normal';
     }
-    const edge = (LOOP ? liveEdge : EDGE)[s.id];
+    const edge = (rich(s.id) ? liveEdge : EDGE)[s.id];
     const w = tag.offsetWidth, h = tag.offsetHeight, gap = s.r * edge[0] + 13;
     const x = s.place === 'under' ? s.x - w / 2 : s.place === 'right' ? s.x + gap : s.x - gap - w;
     let y = above ? Math.max(8, s.y - s.r - 14 - h) : s.place === 'under' ? s.y + s.r * edge[1] + 14 : (s.cy || s.y) - h / 2;
@@ -255,13 +259,18 @@
       }
       ready(s, () => {
         if (s.over !== came || full) return;
-        s.held = LOOP && !!SCENES[s.id].live && (s.led || s.k < 0.06);
+        s.held = rich(s.id) && !!SCENES[s.id].live && (s.led || s.k < 0.06);
         if (s.held) s.led = true;
         wait = setTimeout(() => show(s), Math.max(0, 90 - performance.now() + came));
       });
     });
     function track(e) {
-      if (still || e.pointerType !== 'mouse') return;
+      if (still) return;
+      if (e.pointerType !== 'mouse') {
+        // A finger drawn across the picture leads the light too.
+        if (focus === s && s.goal) { s.goal = spot(e); s.idle = 0; }
+        return;
+      }
       // Keyboard previews play on their own until the first mouse movement.
       const scene = SCENES[s.id];
       if (s.keyed && focus === s && !s.led && scene.take) {
@@ -270,7 +279,7 @@
         s.idle = 0;
         expand(s);
       }
-      const o = intro.getBoundingClientRect(), at = [e.clientX - o.left, e.clientY - o.top];
+      const at = spot(e);
       // A hand that rests still trembles, so only a real move or a lively wiggle counts.
       if (s.mouse) s.stir = (s.stir || 0) + Math.hypot(at[0] - s.mouse[0], at[1] - s.mouse[1]);
       s.mouse = at;
@@ -307,6 +316,8 @@
     link.addEventListener('blur', e => { if (!full && focus === s && s.keyed && !tag.contains(e.relatedTarget)) show(null); s.keyed = false; });
     // With a finger the first tap shows the picture, and each later one plays
     // what happens next. The caption is the way to the page.
+    // The cats and the wall follow the finger: the light goes where it taps.
+    if (!LOOP) link.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') ready(s, () => {}); });
     link.addEventListener('click', e => {
       if (court) {
         e.preventDefault();
@@ -315,13 +326,32 @@
         s.play.focus({ preventScroll: true });
         return;
       }
-      if (focus !== s && (pressed ? pressed !== 'mouse' : !fine)) { e.preventDefault(); show(s); }
-      else if (focus === s && !LOOP && !still && pressed && pressed !== 'mouse') {
+      const at = pressed ? spot(e) : [s.x, s.y], now = performance.now();
+      if (focus !== s && (pressed ? pressed !== 'mouse' : !fine)) {
         e.preventDefault();
-        const o = intro.getBoundingClientRect();
-        const x = e.clientX - o.left, y = e.clientY - o.top;
-        // The globe can turn before a waiting tap is played, so settle which city was touched now.
-        s.tap = s.press = [x, y, s.act = performance.now(), SCENES[s.id].aim?.(s, x, y)];
+        if (LOOP) return show(s);
+        s.touch = [...at, now];
+        const mine = ++asked;
+        ready(s, () => {
+          if (mine !== asked) return;
+          if (SCENES[s.id].live && (s.led || s.k < 0.06)) {
+            s.led = s.held = true;
+            s.goal = at;
+            s.idle = 0;
+          }
+          show(s);
+        });
+      } else if (focus === s && !LOOP && !still && pressed && pressed !== 'mouse') {
+        e.preventDefault();
+        const scene = SCENES[s.id];
+        s.touch = [...at, s.act = now];
+        if (s.led) {
+          s.goal = scene.tap?.(s, at) || at;
+          s.idle = 0;
+        } else {
+          // The globe can turn before a waiting tap is played, so settle which city was touched now.
+          s.tap = [...at, now, scene.aim?.(s, ...at)];
+        }
       }
     });
   }
@@ -557,9 +587,9 @@
   // upgrade the court, and a failed download leaves a working preview.
   const parts = window.heroPictures;
   // A smaller screen cannot fit the projected verdict. Keep the dial there.
-  const wideEnough = s => s.r >= 96;
+  const wideEnough = s => s.r >= (fine ? 96 : 56);
   function ready(s, run, launch = false) {
-    const id = s.id, src = LOOP && files && files.dataset[id];
+    const id = s.id, src = rich(id) && files && files.dataset[id];
     if (!src || (s.play && (!launch || matchScene)) || (id === 'work' && (!wideEnough(s) || wall))) return run();
     parts.load(id, src, launch).then(() => {
       if (!finds.includes(s)) return;
@@ -570,7 +600,7 @@
           matchScene = SCENES.projects;
           SCENES.projects = preview;
         } else {
-          if (id === 'work') wall = SCENES.work;
+          if (id === 'work') SCENES.work = wall = live.work;
           fit(s);
         }
       }
@@ -580,7 +610,7 @@
 
   function expand(s) {
     // Keep the back corners and the path down to Play inside one hit area.
-    resize(s, Math.max(reach(s), s.r * (s.play ? 2.16 : s.led ? 2.24 : 2)));
+    resize(s, Math.max(reach(s), s.r * (s.play ? 2.16 : s.goal ? 2.08 : s.led ? 2.24 : 2)));
     s.link.style.borderRadius = s.play ? '5%' : s.led ? '22%' : '';
   }
 
@@ -602,6 +632,7 @@
       } else {
         o.tag.classList.remove('is-on');
         o.tap = null;
+        if (o.goal) o.held = false;
         if (o.game) { o.held = false; o.away = false; }
         // A mouse that slips off a picture can catch it again until it has mostly gone.
         o.wide = !s && o.led && o.k > 0.3;
@@ -631,11 +662,14 @@
       }
     });
     finds.forEach(s => {
+      // A tapped light crosses quickly and lands softly, so that eyes and paws can follow it.
+      if (s.goal) s.mouse = (s.mouse || s.goal).map((c, i) => mix(c, s.goal[i], 1 - Math.exp(-dt / 90)));
       s.hold = s.led && s.mouse ? clamp((s.hold || 0) + (s.held ? dt / 220 : -dt / 420)) : 0;
-      if (s.led && s !== focus && !s.held && !s.k && !s.hold) { s.led = false; s.mouse = s.parked = null; }
+      if (s.led && s !== focus && !s.held && !s.k && !s.hold) { s.led = false; s.mouse = s.parked = s.goal = null; }
       // Holding still puts the lights out, moving brings them back at once. A picture that plays by itself sets s.dusk.
       // A stationary first hover must have time to land before the globe goes dark.
-      s.idle = s.id === 'travel' && s.k < 1 ? 0 : (s.idle || 0) + dt / 1000;
+      // After a tap there is no hand on the picture, so the lights stay on about twice as long.
+      s.idle = s.id === 'travel' && s.k < 1 ? 0 : (s.idle || 0) + dt / (s.goal ? 2200 : 1000);
       s.stir = (s.stir || 0) * Math.exp(-dt / 300);
       const dusk = s.led ? +(s.k === 1 && (s.held || s.onTag) && s.idle > 1.3) : s.k ? s.dusk || 0 : 0;
       s.dark = !s.k ? 0 : s.led ? clamp((s.dark || 0) + (dusk ? dt / 1500 : -dt / 260)) : dusk;
@@ -654,11 +688,11 @@
       const reveal = s.play ? .55 : s.id === 'personal' || s.id === 'projects' ? .72 : .64;
       if (on && s.k > reveal) s.tag.classList.add('is-on');
       if (on && was === 0) {
-        Object.assign(s, { t0: now, act: now, n: 0, tap: null, press: null, shot: null, old: null, marks: [9], stop: null });
+        Object.assign(s, { t0: now, act: now, n: 0, tap: null, shot: null, old: null, marks: [9], stop: null });
         if (!LOOP) s.tag.lastChild.textContent = ITEMS[s.id].sub;
       }
       // One tap waits for a picture that is still busy with the last.
-      if (on && s.tap && s.k === 1 && SCENES[s.id].next(s, now, ...s.tap)) {
+      if (on && s.tap && s.k === 1 && SCENES[s.id].next?.(s, now, ...s.tap)) {
         s.n++;
         s.b0 = s.act = now;
         s.tap = null;
@@ -1094,7 +1128,8 @@
     }
   };
 
-  const live = SCENES, plain = { ...live };
+  // A finger has the plain pictures, except the cats and the wall once they have loaded.
+  const live = SCENES, plain = { ...live }, touch = { ...live, get personal() { return live.personal; } };
   const preview = live.projects, dial = live.work;
 
   // A sitting cat in profile, feet at 0,0, about 70 tall.
@@ -1206,7 +1241,7 @@
   }
 
   // What a picture's own file may use.
-  const HERO = { AMBER, COURT, DARK, HOME, INK, PALE, PLACES, RAD, SCENES: live, TAU, get LOOP() { return LOOP; }, angle, arc, clamp, court, cx, dot, ease, land, light, match, mix, onGlobe, onSphere, polygon, projectGlobe, rgba, ring, smooth, get still() { return still; }, trace, turned, get K() { return K; } };
+  const HERO = { AMBER, COURT, DARK, HOME, INK, PALE, PLACES, RAD, SCENES: live, TAU, get LOOP() { return !still; }, angle, arc, clamp, court, cx, dot, ease, land, light, match, mix, onGlobe, onSphere, polygon, projectGlobe, rgba, ring, smooth, get still() { return still; }, trace, turned, get K() { return K; } };
 
   /* ---------- drawing ---------- */
 
@@ -1483,7 +1518,7 @@
       dot(x, y, mix(size, to[2], u) * (1 - 0.35 * ember), 0.95 * (1 - 0.45 * ember) * (1 - (to[3] || 0) * smooth(0.68, 0.8, s.k)));
     });
     // A finger is answered at once, even when the picture has to finish first.
-    open.forEach(({ press: q }) => {
+    if (!full) finds.forEach(({ touch: q }) => {
       const e = q ? clamp((t - q[2]) / 520) : 1;
       if (e < 1) ring(q[0], q[1], 7 + 15 * e * (2 - e), 0.6 * (1 - e), 1.4);
     });
@@ -1546,13 +1581,13 @@
     const separate = s?.led && scene.restMs && s.k === 1 && !finds.some(o => o !== s && o.k);
     if (separate) drawLayer(s, t, scene);
     else dropLayer();
-    const busy = separate ? s.dark > 0 && s.dark < 1 : finds.some(o => o.hold > 0 || o.k > 0 &&
-      (o.k < 1 || (o.id === 'work' && SCENES.work === dial ? t - o.act < 2900 : LOOP || t - o.act < 4400)));
+    const busy = separate ? s.dark > 0 && s.dark < 1 : finds.some(o => o.hold > 0 || o.touch && t - o.touch[2] < 520 || o.k > 0 &&
+      (o.k < 1 || (o.id === 'work' && SCENES.work === dial ? t - o.act < 2900 : LOOP || o.led || t - o.act < 4400)));
     const interval = night ? 48 : busy ? 0 : 95;
     // Minimum milliseconds between network paints, including the touch dial.
     const settled = separate ? s.resting : scene === dial && !busy;
     const touchGlobe = !LOOP && s?.id === 'travel' && s.k === 1 && t - s.act >= 4400;
-    if (net) net.resting = settled ? 95 : night || touchGlobe ? 48 : 0;
+    if (net) net.resting = settled ? 95 : night || touchGlobe || (separate && s.goal) ? 48 : 0;
     if (stale || t - drawnAt >= interval || net?.waves(t).length) { draw(t, separate); drawnAt = t; }
     stale = false;
     // Reduced motion draws once per change and stops.
@@ -1567,10 +1602,11 @@
   document.addEventListener('pointerdown', e => {
     pressed = e.pointerType;
     touched = performance.now();
-    if (pressed !== 'mouse' && !e.target.closest('.hero-find, .hero-find__caption')) show(null);
+    if (pressed !== 'mouse' && !e.target.closest('.hero-find, .hero-find__caption')) { asked++; show(null); }
   });
   // Cancel pending reveals but keep the downloaded scenes for a fresh hover.
   function dismiss() {
+    asked++;
     clearTimeout(wait);
     clearTimeout(closing);
     finds.forEach(s => {

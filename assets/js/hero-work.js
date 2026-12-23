@@ -1,5 +1,5 @@
-/* Home's hidden picture for a mouse: A control room. Move over the wall of screens and your light reads them, until one row turns amber.
-   hero-finds.js fetches it at the first hover and lends it the drawing tools in HERO. See docs/contracts/home.md. */
+/* Home's hidden picture: A control room. Move or tap over the wall of screens and your light reads them, until one row turns amber.
+   hero-finds.js fetches it at the first hover or tap and lends it the drawing tools in HERO. See docs/contracts/home.md. */
 window.heroPictures.work = function (HERO) {
 'use strict';
 const { AMBER, DARK, PALE, SCENES, TAU, clamp, dot, ease, light, LOOP, mix, polygon, ring, smooth, still, trace } = HERO;
@@ -68,7 +68,7 @@ function wall(s, flat) {
     const wave = clamp((m.since - 0.12 - 0.13 * far) / 0.3), again = clamp((m.end - 0.25 - 0.13 * far) / 0.35), gone = m.found && !own && !flat ? wave * (1 - again) * (1 - 0.75 * call) : 0;
     const L = flat ? 0 : m.lit[i] * (1 - F), R = 1 - 0.09 * L + 0.14 * ease(gone), a = c * TURN, dx = clamp((m.at[0] - s.x) / s.r - LENS * Math.tan(a) + 0.5) - 0.5, dy = clamp((m.at[1] - s.y) / s.r + 0.08 - LENS * row * RISE / cos(a) + 0.5) - 0.5;
     const yaw = mix(a - 0.8 * L * dx, -0.12 * m.lean[0], F) - 0.7 * sin(PI * clamp(F)) * Math.sign(c), tip = mix(0.7 * L * dy, -0.05 + 0.08 * m.lean[1], F);
-    const Z = R * cos(a), near = 1 / mix(1 / Z, 4, F), C = [ex * F + mix(R * sin(a) / Z, 0, F) * near, ey * F + mix(row * RISE / Z, 0.08, F) * near, near], hw = mix(0.182, 0.262, F), hh = 0.19, [sy, cy, sp, cp] = [sin(yaw), cos(yaw), sin(tip), cos(tip)];
+    const Z = R * cos(a), near = 1 / mix(1 / Z, 4, F), C = [ex * F + mix(R * sin(a) / Z, 0, F) * near, ey * F + mix(row * RISE / Z, 0.08, F) * near, near], hw = mix(0.182, front(s), F), hh = 0.19, [sy, cy, sp, cp] = [sin(yaw), cos(yaw), sin(tip), cos(tip)];
     const P = (u, v, z = 0) => {
       u *= hw; v *= hh;
       const d = LENS / (C[2] - u * sy + v * cy * sp - z * cy * cp);
@@ -88,6 +88,8 @@ function frame(all, i) {
   });
   return i < 2 ? [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => all[7].P(u * x * 2, v * x * 2)) : [...edge(0, -e), ...edge(2, e).reverse()];
 }
+// Half the width of the screen at the front. On a phone its words need more of the picture.
+const front = s => s.r < 100 ? 0.3 : 0.262;
 const rim = (P, z) => [P(-1, -1, z), P(1, -1, z), P(1, 1, z), P(-1, 1, z)];
 // A screen has this many rows. They make room for a chart as it flies. Then its pitch, and where its row j is.
 const rows = s => s.r < 100 ? 6 : 9, crown = (m, i) => i === m.hot ? mix(TOP, -0.26, m.fly) : TOP, step = (s, m, i) => (FLOOR - crown(m, i)) / rows(s), height = (s, m, i, j) => crown(m, i) + (j - m.pos[i]) * step(s, m, i);
@@ -108,7 +110,9 @@ function hunt(s, t) {
   m.t = t;
   m.T += dt;
   // The first 1.3 seconds of stillness start once all the leads can be seen.
-  if (!m.n && !m.found && (m.hot < 0 || m.T - m.born < 1)) s.idle = 0;
+  if ((!m.n || s.goal) && !m.found && (m.hot < 0 || m.T - m.born < 1)) s.idle = 0;
+  // A tap leaves no hand on the wall, so the lights also wait for the chain, and for the way back to the next hunt.
+  if (s.goal && m.found) s.idle = m.end ? 0 : m.since < SEAL ? min(s.idle, 0.5) : s.idle;
   m.dark = s.dark;
   m.up = s.k > 0.7 ? m.up + dt : 0;
   m.lean = m.lean.map((a, i) => a + ((to[i] - [s.x, s.y][i]) / s.r * s.hold * (1 - ease(s.dark)) - a) * (1 - Math.exp(-dt / 0.22)));
@@ -167,8 +171,8 @@ function hunt(s, t) {
   const pace = m.n ? 1.2 : 1;
   m.since = m.found && (m.T - m.found) * pace;
   if (m.found) { m.glow = 1; if (open && s.idle < 0.6) m.idle += dt * pace; }
-  // Waking shows the find again for a moment.
-  if (wake && m.pool < 0.8) m.idle = max(m.idle, 3.6);
+  // Waking shows the find again for a moment, once its story has been told.
+  if (wake && m.pool < 0.8 && m.since > SEAL) m.idle = max(m.idle, 3.6);
   if (m.end || m.idle > 5 || m.done && m.T - m.done > 0.9) m.end += dt;
   m.fly = m.found ? m.end ? 1 - ease(clamp(m.end / 0.9)) : ease(clamp((m.since - 0.1) / 0.75)) + 0.05 * sin(PI * clamp((m.since - 0.6) / 0.5)) : 0;
   if (m.found) {
@@ -401,19 +405,19 @@ function show(s) {
       // No label is larger than the link's own words (16px), nor under 11px.
       const landed = chain.filter(c => c.q > 0.6).length, say = T >= SENT ? 'escalated' : T >= SEAL ? 'possible threat' : landed ? landed + 1 + ' correlated' : '1 anomaly';
       const turn = max(...[SEAL, SENT, ...chain.map(c => c.t + 0.6)].map(t => 1 - clamp(abs(T - t) / 0.09)));
-      words((u, y) => P(u / 0.262, y / 0.19), say, 0, -0.138, max(4.6, 480 / s.r), 1, 'center', m.alarm * (1 - 0.5 * turn));
+      words((u, y) => P(u / front(s), y / 0.19), say, 0, -0.138, max(4.6, 480 / s.r), 1, 'center', m.alarm * (1 - 0.5 * turn));
     }
   };
-  // Over the wall: what the hunt asks, which shows before the wall does (never under 10px); under it how much there is to
+  // Over the wall: what the hunt asks, which shows before the wall does (never under 10px); under it, no smaller, how much there is to
   // look through, then how many candidates are left, and at the end where the finding goes.
   const top = (u, y) => [s.x + u * s.r, s.y + y * s.r], young = smooth(0, 0.4, m.T - m.new), left = m.decoys.filter(d => !d.clear).length + !m.clean, sifted = m.hot >= 0 && m.T - m.born > 0.95;
   // The count swells for a moment as it changes, and a hunt that finds nothing says so.
   const swell = max(0, ...[m.born + 0.95, ...m.decoys.map(d => d.clear)].map(t => t ? 1 - clamp(abs(m.T - t - 0.12) / 0.25) : 0)), over = m.found ? 1 - smooth(0, 0.3, m.since) : 1 - smooth(END - 0.3, END, m.end);
-  brushes(s, smooth(0.3, 0.6, s.k), night).words(top, m.asks[m.n % 5], 0, -0.875, max(8.6, 1000 / s.r), 0, 'center', 0.75 * young * max(over, m.back || 0));
+  brushes(s, smooth(0.3, 0.6, s.k), night).words(top, m.asks[m.n % 5], 0, -0.72 - max(0.155, 12 / s.r), max(8.6, 1000 / s.r), 0, 'center', 0.75 * young * max(over, m.back || 0));
   if (!v) return;
   glow(s.x, s.y + s.r * 0.36, s.r * 1.1, s.r * 0.2, 0, 0.13 * (1 - m.alarm));
   const wall = [...s.wall].sort((a, b) => b.z - a.z);
-  words(top, m.back ? 'escalated to analyst' : m.done ? m.end < 0.9 ? 'no threat found' : 'hunt documented' : sifted ? left + (left === 1 ? ' lead' : ' leads') : (2.4 + 0.7 * (m.n * 2 % 5)).toFixed(1) + 'M events', 0, -0.72, 12.5 * (1 + 0.12 * swell), +!!m.back, 'center', m.back * smooth(0.5, 0.9, m.end) || clamp(m.up * 2 - 0.4) * young * over * (1 - 0.6 * max(0, 1 - abs(m.end - 0.9) / 0.12)));
+  words(top, m.back ? 'escalated to analyst' : m.done ? m.end < 0.9 ? 'no threat found' : 'hunt documented' : sifted ? left + (left === 1 ? ' lead' : ' leads') : (2.4 + 0.7 * (m.n * 2 % 5)).toFixed(1) + 'M events', 0, -0.72, max(12.5, 1000 / s.r) * (1 + 0.12 * swell), +!!m.back, 'center', m.back * smooth(0.5, 0.9, m.end) || clamp(m.up * 2 - 0.4) * young * over * (1 - 0.6 * max(0, 1 - abs(m.end - 0.9) / 0.12)));
   wall.forEach(screen);
   // The chain, drawn across the wall as its screen goes back.
   if (m.back && chain.length) {
@@ -485,6 +489,15 @@ SCENES.work = {
     s.m = null;
     s.gloom = 0.62 * ease(s.dark || 0);
     s.lines.forEach((f, i) => { f.a = (1 - s.gloom) * (i < n ? mix(0.6, 0.06, smooth(0.72, 1, s.k)) : [0.6, 0.95, 0.6, 0.4][i - n]); });
+  },
+  // A finger's tap sends the light to the nearest thing left to check. After the verdict it starts the next hunt.
+  tap(s, at) {
+    const m = s.m;
+    if (!m || m.hot < 0) return;
+    if (m.found && m.since > SEAL + 0.6) m.idle = 9;
+    if (m.found || m.done) return;
+    const near = p => hypot(p[0] - at[0], p[1] - at[1]);
+    return [...(m.clean ? [] : [m.target]), ...m.decoys.filter(d => !d.clear).map(d => s.wall[d.i].P((d.dash[0] + d.dash[1]) / 2, height(s, m, d.i, d.row + 0.3)))].sort((a, b) => near(a) - near(b))[0];
   },
   // The engine's point gives way while the light is elsewhere, and in the dark.
   amber(s) { return [...(s.led ? s.m.at : way(s, s.hunt).pop()), s.led ? size(s) : s.r > 60 ? 3 : 2.2, !s.led || s.m.go ? 1 : max(1 - s.m.pool, 0.65 * clamp(s.m.fly))]; },

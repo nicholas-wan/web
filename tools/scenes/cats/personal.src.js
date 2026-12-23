@@ -178,7 +178,7 @@ function reach(kind, i, [A, far], [x, y, size], stand, t, taps, from) {
   const hits = times(taps, j => (from ? 0 : LAND[kind]) + 0.24 * j), h = hits[hits.length - 1] + 0.06, end = h + 0.42;
   // `from`: the point has gone, so the leg goes home from where it is.
   const now = glide([...from ? [[0, ...from]] : [[0, ...rest], [0.12, ...rest], [0.24, ...hang], [0.1 + hits[0] / 2, ...lift], ...hits.flatMap((x, j) => [[x - 0.07, ...j ? mid(hit, over, 0.8) : over], [x, ...hit]]), [h, ...hit]], ...from && from[4] < 0.6 ? [] : [[h + 0.16, ...lift]], [end - 0.1, ...hang], [end, ...rest]], t), [a, d, bend, paw, roll] = now;
-  const u = (from ? 1 : smooth(0.12, 0.24, t)) * (1 - smooth(end - 0.1, end, t)), S = mid(Q, S0, roll), W = go(S, a, d, m), E = go(mid(S, W, 0.48), a - PI / 2, d / 2 * tan(bend), m), tip = go(W, paw, 17, m), up = mid(stand[0], stand[1], -0.8);
+  const u = (from ? from.u : smooth(0.12, 0.24, t)) * (1 - smooth(end - 0.1, end, t)), S = mid(Q, S0, roll), W = go(S, a, d, m), E = go(mid(S, W, 0.48), a - PI / 2, d / 2 * tan(bend), m), tip = go(W, paw, 17, m), up = mid(stand[0], stand[1], -0.8);
   return assign(limb(blend([[up[0], up[1], 9], ...stand], [go(S, a, -6, m), mid(S, E, 0.5), mid(E, mid(S, W, 0.5), 0.3), mid(E, W, 0.6), W, tip].map((p, i) => [...p, [mocha ? i ? 28 : 38 : 26, mocha && i ? 30 : 38, 33, 25, 22, 31][i] * size]), u), u && m * u), { up: u, S, W, now, tip, hit: hits, end, fan: 1 + 0.3 * roll, Q, shove: [S[0] - Q[0], S[1] - Q[1]].map(v => v * u), cut: i ? [6 + 5 * u, 6 + 4 * u] : [6 + 4 * u, 6 + 5 * u], high: roll * smooth(1, 2.1, A), lean: from ? 0 : t < 0.3 ? -1 : t < h ? -0.4 : 0, pat: +(kind > 4) * roll, dy: from ? 0 : roll * cos(A) });
 }
 // The story lasts PASS, told in a second less: the wait at the right is hurried.
@@ -257,7 +257,7 @@ function arms(L, n, roots, stand, D, P, go, ready, calm) {
     if (!A.at && A.t < o.end - 0.45) { spring(A, 'px', g[0], 16, L.dt); spring(A, 'py', g[1], 16, L.dt); }
     if (A.t > next - 0.02 && (dist(o.tip, D) < 27 ? L.hit = 1 : A.t > next + 0.05)) { if (!A.at && dist(o.tip, D) > 60) { A.taps = A.done + 1; A.wide = 1; } A.done++; }
     // The point has gone, or the light: slow down, and home from there.
-    if (!A.at && A.t < o.end - 0.42 && (!ready || g[2] > A.lim)) { A.q *= 1 - 24 * L.dt; if (A.q < 0.5) assign(A, { at: o.now, t: 0, q: 1, done: 1, taps: 1 }); }
+    if (!A.at && A.t < o.end - 0.42 && (!ready || g[2] > A.lim)) { A.q *= 1 - 24 * L.dt; if (A.q < 0.5) assign(A, { at: assign(o.now, { u: o.up }), t: 0, q: 1, done: 1, taps: 1 }); }
     const m = i ? 1 : -1; A.lean = o.lean * m; A.high = -o.high * m; A.dy = o.dy; A.pat = o.pat;
     if (A.t > o.end) { A.on = -1; A.cool = L.t + (A.wide ? any(0.7, 1.4) : any(0.05, 0.26)); }
   }
@@ -287,7 +287,8 @@ function play(s, dt) {
   const own = spring(L, 'own', +(L.z > 1 && abs(D[0] - 146) < 60 && D[1] > 306 && D[1] < 394), L.z > 1 ? 8 : 25);
   /* To sleep: slow blinks, a look away; Mocha sinks, Latte leans over for a few licks; then chests go down, paws are tucked,
      and last the heads. Awake: ears, eyes, heads, and then the rest. */
-  if (!night) L.licks = any(2, 4) | 0, L.n = 0;
+  // Woken in the middle of a lick, she finishes it first, or her head would drop at once.
+  if (!night) { if (L.n % 1) L.n = min(Math.ceil(L.n), L.n + dt * 2.5); else L.licks = any(2, 4) | 0, L.n = 0; }
   const lean0 = get('lean'), nod0 = get('nod2'), tuck0 = get('tuck'), doze = ease2(L, 'doze', +(nt > 0.7 || lean0 > 0.35), night ? 9 : 14), lean = ease2(L, 'lean', +(nt > 1 && doze > 0.4 || get('sleep') > 0.4), night ? 6.5 : 14), flat = spring(L, 'flat', +(night && lean > 0.1), night ? 8 : 16);
   if (night && lean > 0.9 && L.n < L.licks) L.n = min(L.licks, L.n + dt * 1.5);
   const sleep = spring(L, 'sleep', +(night ? L.n >= L.licks : tuck0 > 0.6 || L.up < 0.4 && get('sleep') > 0.5), night ? 4.5 : 7), tuck = spring(L, 'tuck', +(night ? sleep > 0.5 : nod0 > 0.6 || L.up < 0.5 && tuck0 > 0.5), night ? 7 : 9), nod = ease2(L, 'nod', +(night ? tuck > 0.6 : L.up < 0.58 && nod0 > 0.5), night ? 6 : 10), low = [nod, ease2(L, 'nk', +(night ? nod > 0.35 : L.up < 0.42 && get('nk2') > 0.5), night ? 5 : 11)].map(n => mix(0.4 * sleep, 1, n));
