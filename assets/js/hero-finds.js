@@ -126,7 +126,9 @@
 
   /* ---------- finding one: mouse, tap, keyboard ---------- */
 
-  let finds = [], focus = null, touched = 0, builtW = 0, builtH = 0, wait = 0, pressed = '', clue = 0, clues = 0, asked = 0;
+  let finds = [], focus = null, touched = 0, builtW = 0, builtH = 0, wait = 0, pressed = '', asked = 0;
+  // gather: the light whose lines are gathering as a clue. gathers: how many have. hand: the mouse in the hero.
+  let gather = null, gathers = 0, gatherAt = -7e3, hand = null;
   // Which pictures this visitor has opened, kept while the tab is open.
   const opened = new Set();
   try { (sessionStorage.heroFound || '').split(' ').forEach(id => id && opened.add(id)); } catch {}
@@ -159,7 +161,7 @@
     focus = null;
     finds.forEach(s => { s.link.remove(); s.tag.remove(); });
     const box = measure();
-    finds = spots(box).map(s => Object.assign(s, { k: 0, v: 0, found: opened.has(s.id), hush: 0, swing: [0, 0] }));
+    finds = spots(box).map(s => Object.assign(s, { k: 0, v: 0, shy: 0, z: 1, near: 0, found: opened.has(s.id), hush: 0, swing: [0, 0] }));
     SCENES.work = !still && wall && wideEnough(finds[0]) ? wall : dial;
     finds.forEach(s => addLink(s, box));
     if (net) { net.quiet(false); net.plant(finds); }
@@ -623,7 +625,7 @@
     if (!src || (s.play && (!launch || matchScene)) || (id === 'work' && (!wideEnough(s) || wall))) return run();
     parts.load(id, src, launch).then(() => {
       if (!finds.includes(s)) return;
-      if (parts[id] && (launch || !s.k)) {
+      if (parts[id] && (launch || !s.k || s.gathered)) {
         parts[id](HERO);
         delete parts[id];
         if (launch) {
@@ -661,6 +663,7 @@
 
   function show(s) {
     if (full || s === focus || (s && focus?.loading)) return;
+    gather = null;
     clearTimeout(closing);
     if (s && !s.lines) fit(s);
     const now = performance.now();
@@ -729,20 +732,32 @@
       if (s.fling) s.act = now;
       s.link.style.cursor = s !== focus ? '' : s.id === 'travel' ? s.grab?.on ? 'grabbing' : 'grab' : s.held && s.hold > 0.5 ? 'none' : '';
       if (s.wide && s.k < 0.3) shrink(s);
-      const on = s === focus, was = s.k;
+      const on = s === focus, was = s.k, clue = !focus && gather?.s === s;
+      // A gathering is a smaller, fainter start to a picture: s.shy eases between the two and s.z is its size.
+      if (on) s.gathered = false;
+      s.shy = mix(s.shy, s.gathered ? 1 : 0, clue && !was ? 1 : 1 - Math.exp(-dt / 170));
+      if (s.shy < .002) s.shy = 0;
+      s.z = 1 - (small ? .5 : .46) * s.shy;
       if (still) s.k = +on;
       else {
         const duration = s.play ? 900 : 1400;
-        const to = on ? (was || hasRoom(s) ? 1 / duration : 0) : -1 / (focus ? 420 : 800);
+        const to = on ? (was || hasRoom(s) ? 1 / duration : 0) : clue ? (s.k < .46 ? 1 / 2300 : 0) : -1 / (focus ? 420 : s.gathered ? 1500 : 800);
         s.v += (to - s.v) * (1 - Math.exp(-dt / 110));
         s.k = clamp(s.k + s.v * dt);
         if (!s.k || s.k === 1) s.v = 0;
+        // The lines gather, rest for half a second and go home.
+        if (clue && s.k >= .46 && now - (gather.top ||= now) > 520) gather = null;
+        if (!s.k && !clue) s.gathered = false;
       }
+      // The lines lean in to a waiting light as the mouse comes near it.
+      const near = hand && !focus && !s.k ? smooth(300, 60, Math.hypot(hand[0] - s.x, hand[1] - s.y)) : 0;
+      if (Math.abs(near - s.near) > .003) { s.near = mix(s.near, near, 1 - Math.exp(-dt / 130)); stale = true; }
+      else s.near = near;
       if (!s.k) { s.swing = [0, 0]; s.fling = s.grab = null; }
       // Fade Play in during the fold so it is ready when the court settles.
       const reveal = s.play ? .55 : s.id === 'personal' || s.id === 'projects' ? .72 : .64;
       if (on && s.k > reveal) s.tag.classList.add('is-on');
-      if (on && was === 0) {
+      if ((on || clue) && was === 0) {
         Object.assign(s, { t0: now, act: now, n: 0, tap: null, shot: null, old: null, marks: [9], stop: null });
         if (!LOOP) s.tag.lastChild.textContent = ITEMS[s.id].sub;
       }
@@ -755,15 +770,21 @@
     });
   }
 
-  // A visitor who has not found one yet sees a faint wave from a waiting point, six times at most.
+  // A visitor who has not opened one yet sees the lines gather round a waiting light and let go: the start of its
+  // picture, small and faint. Once at each light, seven seconds apart, and never again after the first one is opened.
   function hint(now) {
-    if (!net || focus || clues > 5 || now - touched < 4500 || now - clue < (clues ? 11000 : 4500)) return;
-    const left = finds.filter(s => !s.found);
-    if (!left.length) return;
-    const s = left[clues % left.length];
-    clue = now;
-    clues++;
-    net.ping(s.x, s.y);
+    // A resize plants the lights again, so a gathering under way is over.
+    if (gather && !finds.includes(gather.s)) gather = null;
+    if (!net || still || full || focus || gather || gathers > 3 || now - touched < 3000 || now - gatherAt < 7000 || finds.some(s => s.found)) return;
+    const s = finds[[1, 2, 0, 3][gathers] % finds.length];
+    if (!s) return;
+    gathers++;
+    gatherAt = now;
+    if (!s.lines) fit(s);
+    if (!hasRoom(s)) return;
+    gather = { s };
+    s.gathered = true;
+    wake();
   }
 
   /* ---------- the field and its lines ---------- */
@@ -1421,6 +1442,7 @@
         let m = 0;
         if (mine && s !== mine && s.hole > 1) m = shove(away(s, dx, dy), s.hole);
         if (s.swell && d2 < 14400) m += s.swell * Math.exp(-d2 / 1900);
+        if (s.near && d2 < 62500) m -= .3 * s.near * Math.exp(-d2 / 8000);
         x += dx * m;
         y += dy * m;
       }
@@ -1432,12 +1454,13 @@
   // The same line on its way to being line i of a picture: it winds in to a
   // ring round the middle, then takes its shape.
   function carry(s, f, i, p) {
-    const n = s.lines.length, lag = 0.16 * i / n, wind = (s.k - lag * 0.48) / 0.6;
+    // In a gathering every line finishes winding in, so it rests as tidy rings close to the light.
+    const n = s.lines.length, lag = 0.16 * i / n, wind = (s.k - lag * 0.48) / (0.6 - 0.22 * s.shy);
     // Overlap travel, shaping and folding. A smoothstep here halves the
     // peak speed of the old cubic ease as the rings turn into corners.
     const form = smooth(.4 + lag * .38, (f.from ? .75 : .84) + lag * .38, s.k);
     const fold = f.from ? smooth(.61, .965, s.k) : 1;
-    const r = s.r * (i + 1.2) / (n + 0.2), from = f.from || f.p, q = f.now;
+    const r = s.r * s.z * (i + 1.2) / (n + 0.2), from = f.from || f.p, q = f.now;
     for (let k = 0; k < K; k++) {
       const ex = p[k * 2] - s.x, ey = p[k * 2 + 1] - s.y, d = Math.min(1, Math.sqrt(ex * ex + ey * ey) / s.far), w = smooth(0, 1, wind * 1.17 - d * .17);
       const m = along(f, k) * 2, twist = (1 - w) * w * 0.5, c = Math.cos(twist), n2 = Math.sin(twist);
@@ -1449,7 +1472,7 @@
     f.done = smooth(.66, 1, f.t);
   }
   function pictureLine(s, f, calm, share) {
-    const a = mix(calm, f.a, smooth(0, 1, f.t)) * share, done = f.done;
+    const a = mix(calm, f.a, smooth(0, 1, f.t) * (1 - 0.55 * s.shy)) * share, done = f.done;
     if (a < 0.004) return;
     const colour = INK.map((v, i) => Math.round(mix(v, PALE[i], done)));
     cx.lineWidth = mix(ink, f.w * (s.r < 60 ? 0.85 : 1.1), f.t);
@@ -1487,7 +1510,7 @@
     borrow();
     finds.forEach(s => {
       s.push = ease(clamp(s.k * 1.7));
-      s.hole = room(s) * s.push;
+      s.hole = room(s) * s.push * s.z;
       s.swell = still ? 0 : (0.1 + 0.13 * Math.pow(Math.max(0, Math.sin(t / 1500 + s.x)), 3)) * (1 - smooth(0, 0.4, s.k));
     });
     if (!separate) open.forEach(s => { if (SCENES[s.id].tick) SCENES[s.id].tick(s, t); });
@@ -1549,8 +1572,8 @@
     // Clear ground under each open picture and its caption.
     cx.globalCompositeOperation = 'destination-out';
     open.forEach(s => {
-      rub(s.x, s.y, room(s) * 1.3, room(s) * 1.3, 0.77, s.push);
-      rub(s.box.x + s.box.w / 2, s.box.y + s.box.h / 2, s.box.w * 0.72, s.box.h * 1.25, 0.68, 0.92 * smooth(0.25, 0.6, s.k));
+      rub(s.x, s.y, room(s) * 1.3 * s.z, room(s) * 1.3 * s.z, 0.77, s.push);
+      rub(s.box.x + s.box.w / 2, s.box.y + s.box.h / 2, s.box.w * 0.72, s.box.h * 1.25, 0.68, 0.92 * smooth(0.25, 0.6, s.k) * (1 - s.shy));
     });
 
     cx.globalCompositeOperation = 'source-over';
@@ -1580,10 +1603,11 @@
       light(x, y, mix(glow, small ? 12 : 17, u), 0.32 * (1 - 0.55 * smooth(0.3, 0.9, s.k)) * lit * (s.led ? 1 - (to[3] || 0) : 1));
       dot(x, y, mix(size, to[2], u) * (1 - 0.35 * ember), 0.95 * (1 - 0.45 * ember) * (1 - (to[3] || 0) * smooth(0.68, 0.8, s.k)));
     });
-    // A finger is answered at once, even when the picture has to finish first.
+    // A finger is answered at once, even when the picture has to finish first. A press that
+    // missed is answered by a light with a wider, slower ring: q[3] is how long that one lasts.
     if (!full) finds.forEach(({ touch: q }) => {
-      const e = q ? clamp((t - q[2]) / 520) : 1;
-      if (e < 1) ring(q[0], q[1], 7 + 15 * e * (2 - e), 0.6 * (1 - e), 1.4);
+      const e = q ? clamp((t - q[2]) / (q[3] || 520)) : 1;
+      if (e < 1) ring(q[0], q[1], 7 + (q[3] ? 40 : 15) * e * (2 - e), (q[3] ? 0.75 : 0.6) * (1 - e), 1.4);
     });
   }
 
@@ -1644,7 +1668,7 @@
     const separate = s?.led && scene.restMs && s.k === 1 && !finds.some(o => o !== s && o.k);
     if (separate) drawLayer(s, t, scene);
     else dropLayer();
-    const busy = separate ? s.dark > 0 && s.dark < 1 : finds.some(o => o.hold > 0 || o.touch && t - o.touch[2] < 520 || o.k > 0 &&
+    const busy = separate ? s.dark > 0 && s.dark < 1 : finds.some(o => o.hold > 0 || o.touch && t - o.touch[2] < (o.touch[3] || 520) || o.k > 0 &&
       (o.k < 1 || (o.id === 'work' && SCENES.work === dial ? t - o.act < 2900 : LOOP || o.led || t - o.act < 4400)));
     const interval = night ? 48 : busy ? 0 : 95;
     // Minimum milliseconds between network paints, including the touch dial.
@@ -1662,6 +1686,18 @@
     if (!raf && base.length) raf = requestAnimationFrame(tick);
   }
 
+  intro.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') hand = spot(e); });
+  intro.addEventListener('pointerleave', () => { hand = null; });
+  // A press in the hero that misses every light is answered by the nearest one still waiting.
+  intro.addEventListener('click', e => {
+    if (!net || focus || full || e.target.closest('a, button')) return;
+    const at = spot(e), far = o => Math.hypot(o.x - at[0], o.y - at[1]);
+    const s = finds.filter(o => !o.found).sort((a, b) => far(a) - far(b))[0], p = s && net.at(s.id);
+    if (!s) return;
+    s.touch = [s.x, s.y, performance.now(), 950];
+    if (p) p.threat.hint = s.touch[2];
+    wake();
+  });
   document.addEventListener('pointerdown', e => {
     pressed = e.pointerType;
     touched = performance.now();
