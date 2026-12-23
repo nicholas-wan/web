@@ -52,7 +52,9 @@ function query(s, T) {
 // Holding still puts the lights out.
 const size = s => max(3.6, s.r * 0.032), TURN = 0.3927, RISE = 0.42, LENS = 0.7, TOP = -0.6, FLOOR = 0.86;
 // After the find, in seconds: the entry is marked, three more come in, the signal runs, the verdict.
-const LOCK = 0.95, PIVOT = 1.55, GAP = 0.62, RUN = 3.4, SEAL = 4.1, RAIL = -0.93, SLOT = 0.058;
+const LOCK = 0.8, PIVOT = 1.2, RUN = 2.95, SEAL = 3.45, SENT = 5.2, END = 2.7, RAIL = -0.93, SLOT = 0.058;
+// What a hunt sets out to answer.
+const ASKS = ['moving between machines?', 'stolen credentials?', 'data leaving?', 'new admin account?', 'contacting attacker?'];
 const any = list => list[floor(Math.random() * list.length)], shuffled = list => list.map(v => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map(v => v[1]);
 // What each screen shows over its rows: 0 nothing, 1 bars, 2 heat, 3 a trace.
 const KIND = [0, 1, 2, 0, 3, 2, 0, 3, 1, 0, 0, 3, 1, 0, 2];
@@ -60,8 +62,8 @@ const KIND = [0, 1, 2, 0, 3, 2, 0, 3, 1, 0, 0, 3, 1, 0, 2];
 function wall(s, flat) {
   const m = s.m, [ex, ey] = [0.06 * m.lean[0], 0.05 * m.lean[1]];
   return KIND.map((kind, i) => {
-    const c = i % 5 - 2, row = floor(i / 5) - 1, own = !flat && i === m.hot, F = own ? m.fly : 0, far = hypot(c - m.hot % 5 + 2, row - floor(m.hot / 5) + 1);
-    const from = !flat && m.chain && m.chain.find(c => c.from === i), call = from ? from.call : 0;
+    const c = i % 5 - 2, row = floor(i / 5) - 1, own = !flat && !m.clean && i === m.hot, F = own ? m.fly : 0, far = hypot(c - m.hot % 5 + 2, row - floor(m.hot / 5) + 1);
+    const from = !flat && m.chain && m.chain.find(c => c.from === i), call = from ? from.call : 0, out = !flat && m.decoys.find(d => d.i === i && d.clear);
     const wave = clamp((m.since - 0.12 - 0.13 * far) / 0.3), again = clamp((m.end - 0.25 - 0.13 * far) / 0.35), gone = m.found && !own && !flat ? wave * (1 - again) * (1 - 0.75 * call) : 0;
     const L = flat ? 0 : m.lit[i] * (1 - F), R = 1 - 0.09 * L + 0.14 * ease(gone), a = c * TURN, dx = clamp((m.at[0] - s.x) / s.r - LENS * Math.tan(a) + 0.5) - 0.5, dy = clamp((m.at[1] - s.y) / s.r + 0.08 - LENS * row * RISE / cos(a) + 0.5) - 0.5;
     const yaw = mix(a - 0.8 * L * dx, -0.12 * m.lean[0], F) - 0.7 * sin(PI * clamp(F)) * Math.sign(c), tip = mix(0.7 * L * dy, -0.05 + 0.08 * m.lean[1], F);
@@ -71,8 +73,8 @@ function wall(s, flat) {
       const d = LENS / (C[2] - u * sy + v * cy * sp - z * cy * cp);
       return [s.x + s.r * (C[0] + u * cy + v * sy * sp - z * sy * cp - ex) * d, s.y + s.r * ((C[1] + v * cp + z * sp - ey) * d - 0.08)];
     };
-    const on = clamp((m.up - 0.12 * hypot(c, row)) / 0.3), flash = sin(PI * wave) + sin(PI * again) * 0.6;
-    return { i, row, kind, own, F, P, L, call, z: C[2] - own * F, mid: P(0, 0), hush: gone, b: on * ((own ? mix(mix(0.36, 1, L), 0.8, F) : max(0.8 * call, mix(0.36, 1, L) * (1 - gone) + (m.found ? 0.5 * flash : 0)))) };
+    const on = clamp((m.up - 0.12 * hypot(c, row)) / 0.3), flash = sin(PI * wave) + sin(PI * again) * 0.6, off = out ? smooth(0.1, 0.6, m.T - out.clear) * (1 - smooth(END - 0.5, END, m.end)) : 0;
+    return { i, row, kind, own, F, P, L, call, z: C[2] - own * F, mid: P(0, 0), hush: gone, b: on * (1 - 0.4 * m.clean * sin(PI * clamp(m.end / END))) * mix(1, 0.42, off) * ((own ? mix(mix(0.36, 1, L), 0.8, F) : max(0.8 * call, mix(0.36, 1, L * (1 - 0.8 * off)) * (1 - gone) + (m.found ? 0.5 * flash : 0)))) };
   });
 }
 // The page's rings straighten into frames, each inside the next: the middle screen, its column, then ever more of the
@@ -89,9 +91,11 @@ const rim = (P, z) => [P(-1, -1, z), P(1, -1, z), P(1, 1, z), P(-1, 1, z)];
 // A screen has this many rows. They make room for a chart as it flies. Then its pitch, and where its row j is.
 const rows = s => s.r < 100 ? 6 : 9, crown = (m, i) => i === m.hot ? mix(TOP, -0.26, m.fly) : TOP, step = (s, m, i) => (FLOOR - crown(m, i)) / rows(s), height = (s, m, i, j) => crown(m, i) + (j - m.pos[i]) * step(s, m, i);
 const dashes = (i, j) => entry(j * 17 + 1000 * i).map(([a, e, b]) => [a * 1.16, e * 1.16, b]);
+// The block a linked entry sits on: at the outer end of its row, which the screen at the front never covers.
+const link = (i, j) => { const d = dashes(i, j); return d[i % 5 ? d.length - 1 : 1]; };
 function hunt(s, t) {
-  const to = s.mouse || [s.x, s.y], apart = (p, q) => hypot(p[0] - q[0], p[1] - q[1]) / s.r, fresh = n => ({ n, hot: -1, glow: 0, found: 0, since: 0, hunt: 0, idle: 0, end: 0, alarm: 0, fly: 0, chain: null, decoys: [] });
-  if (!s.m || s.k < 0.05) s.m = { t, T: 2, up: 0, at: to, pool: 1, go: 0, dark: 0, lean: [0, 0], lit: KIND.map(() => 0), pos: KIND.map((_, i) => 9 * chance(i)), ...fresh(0) };
+  const to = s.mouse || [s.x, s.y], apart = (p, q) => hypot(p[0] - q[0], p[1] - q[1]) / s.r, fresh = n => ({ n, hot: -1, glow: 0, found: 0, since: 0, hunt: 0, idle: 0, end: 0, alarm: 0, fly: 0, chain: null, decoys: [], clean: 0, done: 0 });
+  if (!s.m || s.k < 0.05) s.m = { t, T: 2, up: 0, at: to, pool: 1, go: 0, dark: 0, lean: [0, 0], lit: KIND.map(() => 0), pos: KIND.map((_, i) => 9 * chance(i)), asks: shuffled(ASKS), new: 0, ...fresh(0) };
   const m = s.m, dt = min(0.05, (t - m.t) / 1000), wake = s.dark < m.dark, rest = s.dark > 0.12 && !wake, open = s.held && s.k === 1, go = (k, to, secs) => { m[k] += max(-dt / secs, min(dt / secs, to - m[k])); };
   m.t = t;
   m.T += dt;
@@ -102,7 +106,9 @@ function hunt(s, t) {
   KIND.forEach((_, i) => { if (i !== m.hot && !(m.found ? m.chain && m.chain.some(c => c.from === i) : m.decoys.some(d => d.i === i))) m.pos[i] += dt * (0.5 + 0.9 * chance(i * 3 + 1)); });
   let all = wall(s);
   // The entry: a long run on any row of any screen, but not where the light is, nor where the last one was. Two more
-  // screens each hide a run that only looks like one.
+  // screens (one to three) each hide a run that only looks like one. All are marked to check, one after another.
+  // The second hunt of a visit comes back clean, and about one in three after it: then the entry is one more
+  // look-alike. Never the first, never two running.
   if (open && m.hot < 0 && m.up > 0.6) {
     const N = rows(s), pitch = (FLOOR - TOP) / N;
     const hide = p => {
@@ -111,11 +117,15 @@ function hunt(s, t) {
       const long = runs.filter(([, d]) => d[1] - d[0] > 0.2);
       return any(long.length ? long : runs);
     };
-    const own = any(all.filter(p => p.i !== m.last && apart(p.mid, to) > 0.36)), others = shuffled(all.filter(p => p !== own));
+    const own = any(all.filter(p => p.i !== m.last && apart(p.mid, to) > 0.36)), others = shuffled(all.filter(p => p !== own)).slice(0, 1 + floor(Math.random() * 3));
+    const order = [own, ...others].map(p => p.i).sort((a, b) => a - b), wait = p => 0.3 + 0.22 * order.indexOf(p.i);
     m.hot = own.i;
     [m.row, m.dash] = hide(own);
     m.rest = m.pos[m.hot];
-    m.decoys = others.slice(0, 2).map(p => { const [row, dash] = hide(p); return { i: p.i, row, dash, glow: 0, clear: 0 }; });
+    m.born = m.T;
+    m.wait = wait(own);
+    m.clean = +(m.n === 1 || m.n > 1 && !m.was && Math.random() < 0.36);
+    m.decoys = [...others, ...(m.clean ? [own] : [])].map(p => { const [row, dash] = p === own ? [m.row, m.dash] : hide(p); return { i: p.i, row, dash, glow: 0, clear: 0, wait: wait(p) }; });
     all = wall(s);
   }
   const p = all[m.hot], spot = p && (u => p.P(mix(m.dash[0], m.dash[1], u), height(s, m, m.hot, m.row + 0.3))), was = m.at;
@@ -126,24 +136,30 @@ function hunt(s, t) {
   m.at = m.go ? m.at.map((c, i) => mix((alone ? m.target : to)[i], c, Math.exp(-dt * (alone ? 6 * m.go : 14)))) : to;
   all.forEach((q, i) => { m.lit[i] += (m.pool * ease(s.hold) * (1 - smooth(0.12, 0.62, apart(q.mid, m.at))) - m.lit[i]) * (1 - Math.exp(-dt / 0.13)); });
   if (p && open && !m.found) {
-    // It pulses after a second's search.
     if (s.idle < 0.6) m.hunt += dt;
-    // It shows near the light, and pulses by itself only after a few seconds' search.
-    const gap = q => min(...[0, 0.25, 0.5, 0.75, 1].map(u => apart(q, spot(u)))), hint = smooth(2, 3.2, m.hunt) * (0.68 - 0.3 * cos((m.hunt - 2) * 4.2));
-    m.glow = max(0.8 * (1 - smooth(0.06, 0.42, gap(m.at))), hint, m.glow - dt / 0.3);
-    // The other two warm as the light nears, and a touch clears them.
+    // It warms as the light nears, and pulses by itself only after a few seconds' search. A touch needs no aim: the
+    // reach is never under 13px.
+    const age = m.T - m.born, reach = max(0.1, 13 / s.r), gap = q => min(...[0, 0.25, 0.5, 0.75, 1].map(u => apart(q, spot(u)))), hint = smooth(2, 3.2, m.hunt) * (0.68 - 0.3 * cos((m.hunt - 2) * 4.2));
+    m.glow = max(0.8 * (1 - smooth(0.08, 0.6, gap(m.at))), hint, m.glow - dt / 0.3);
+    // The other two warm as well, and a touch rules them out.
     m.decoys.forEach(d => {
       const far = apart(m.at, all[d.i].P((d.dash[0] + d.dash[1]) / 2, height(s, m, d.i, d.row + 0.3)));
-      d.glow = max(d.clear ? 0 : 0.62 * (1 - smooth(0.06, 0.4, far)), d.glow - dt / 0.3);
-      if (!d.clear && far < 0.09) d.clear = m.T;
+      d.glow = max(d.clear ? 0 : 0.62 * (1 - smooth(0.08, 0.6, far)), d.glow - dt / 0.3);
+      if (!d.clear && far < reach && age > 0.95) d.clear = m.T;
     });
-    if ((alone || m.hunt > 0.3) && [0, 0.2, 0.4, 0.6, 0.8].some(k => gap(m.at.map((c, i) => mix(c, was[i], k))) < 0.1)) m.found = m.T;
+    // A visitor who touches nothing still sees the hunt: it goes on by itself.
+    const todo = m.decoys.find(d => !d.clear);
+    if (m.clean && todo && (m.hunt > 5.5 || alone) && m.T - (m.swept || 0) > 0.5) m.swept = todo.clear = m.T;
+    if (m.clean && !m.done && !m.decoys.some(d => !d.clear)) m.done = m.T;
+    if (!m.clean && age > 0.95 && (m.hunt > (m.n ? 5.5 : 4) || (alone || m.hunt > 0.3) && [0, 0.2, 0.4, 0.6, 0.8].some(k => gap(m.at.map((c, i) => mix(c, was[i], k))) < reach))) m.found = m.T;
   }
-  m.since = m.found && m.T - m.found;
-  if (m.found) { m.glow = 1; if (open && s.idle < 0.6) m.idle += dt; }
+  // A visitor has seen the first hunt, so later ones move faster.
+  const pace = m.n ? 1.2 : 1;
+  m.since = m.found && (m.T - m.found) * pace;
+  if (m.found) { m.glow = 1; if (open && s.idle < 0.6) m.idle += dt * pace; }
   // Waking shows the find again for a moment.
-  if (wake && m.pool < 0.8) m.idle = max(m.idle, 4.2);
-  if (m.end || m.idle > 6.3) m.end += dt;
+  if (wake && m.pool < 0.8) m.idle = max(m.idle, 3.6);
+  if (m.end || m.idle > 5 || m.done && m.T - m.done > 0.9) m.end += dt;
   m.fly = m.found ? m.end ? 1 - ease(clamp(m.end / 0.9)) : ease(clamp((m.since - 0.1) / 0.75)) + 0.05 * sin(PI * clamp((m.since - 0.6) / 0.5)) : 0;
   if (m.found) {
     // The hunt goes on. Three earlier entries, each from a screen at the side, and their places on the strip of time.
@@ -154,18 +170,18 @@ function hunt(s, t) {
       do up = shuffled(N > 6 ? [1, 2, 3, 4, 5] : [1, 2, 3, 4]).slice(0, 3).sort(); while (up[2] - up[0] < 3);
       m.mid = N > 6 ? 6 : 4;
       m.spike = max(9, min(28, Math.round(((m.dash[0] + m.dash[1]) / 2 + 0.841) / SLOT)));
-      m.chain = up.map((o, k) => ({ row: m.row - o, from: sides[k], far: ceil(m.pos[sides[k]]) + N - 3, tick: m.spike - max(k + 1, Math.round(m.spike * [0.2, 0.48, 0.8][k])), t: PIVOT + GAP * k }));
+      m.chain = up.map((o, k) => ({ row: m.row - o, from: sides[k], far: ceil(m.pos[sides[k]]) + N - 3, tick: m.spike - max(k + 1, Math.round(m.spike * [0.2, 0.48, 0.8][k])), t: PIVOT + 0.5 * k }));
     }
     // Going back, the screens that held the chain show their entries once more.
     const live = 1 - smooth(0, 0.5, m.end);
-    m.back = smooth(0.15, 0.5, m.end) * (1 - smooth(1.8, 2.25, m.end));
+    m.back = smooth(0.15, 0.5, m.end) * (1 - smooth(END - 0.5, END - 0.05, m.end));
     m.chain.forEach(c => { c.q = m.since - c.t; c.call = max(smooth(0, 0.2, c.q) * mix(1, 0.35, smooth(1, 1.8, c.q)) * live, m.back); c.lit = smooth(0.5, 0.7, c.q) * live; });
     // Its screen scrolls the entry to a place with room above for the others.
     m.pos[m.hot] = mix(m.rest, m.row - m.mid, ease(clamp(m.fly)));
   }
   go('alarm', +(m.since > 0.35 && !m.end), 0.35);
   go('pool', +!(m.since > 1 && rest), 0.3);
-  if (m.end > 2.3) Object.assign(m, fresh(m.n + 1), { last: m.hot });
+  if (m.end > END) Object.assign(m, fresh(m.n + 1), { last: m.hot, new: m.T, was: m.clean });
   s.gloom = (0.94 - 0.3 * m.pool) * ease(s.dark);
   s.wall = wall(s);
   const plain = s.k < 1 && wall(s, 1);
@@ -196,9 +212,9 @@ function show(s) {
   const m = s.m, v = smooth(0.7, 0.98, s.k), night = ease(s.dark || 0), N = rows(s), least = a => a / (1 - s.gloom), beam = m.pool * ease(s.hold) * v, mixing = w => { cx.globalCompositeOperation = w ? 'lighter' : 'source-over'; };
   const { tone, box, fill, pen, words } = brushes(s, v, night);
   // The hunt after the find. dim: the entries that are not part of it step back. beat: the signal's run along the
-  // chain, 0 to 1, then its fading mark; it runs again every few seconds.
+  // chain, 0 to 1, then its fading mark; it runs twice more.
   const T = m.since || 0, live = m.found ? 1 - smooth(0, 0.5, m.end) : 0, chain = m.chain || [], dim = (smooth(PIVOT - 0.1, PIVOT + 0.7, T) + 0.3 * smooth(SEAL, SEAL + 0.3, T)) * live;
-  const beat = T < RUN ? -1 : T < SEAL + 0.6 ? (T - RUN) / (SEAL - RUN) : (T - SEAL - 0.6) % 2.6 / 0.8, flash = beat < 0 ? 0 : beat < 1 ? smooth(0.8, 1, beat) : max(0, 1 - (beat - 1) / 0.7);
+  const beat = T < RUN ? -1 : T < SEAL + 0.6 ? (T - RUN) / (SEAL - RUN) : T < SEAL + 5.8 ? (T - SEAL - 0.6) % 2.6 / 0.8 : 9, flash = beat < 0 ? 0 : beat < 1 ? smooth(0.8, 1, beat) : max(0, 1 - (beat - 1) / 0.7);
   const ramp = (a, b, stops) => { const g = cx.createLinearGradient(...a, ...b); stops.forEach(([k, f, a]) => g.addColorStop(k, tone(f, a))); return g; };
   const glow = (x, y, w, h, f, a) => {
     const g = cx.createRadialGradient(0, 0, 0, 0, 0, 1);
@@ -209,6 +225,8 @@ function show(s) {
     cx.fillRect(-1, -1, 2, 2);
     cx.restore();
   };
+  // A thread from one place to another, bowed upwards; a short one bows less.
+  const bow = (A, B) => u => [0, 1].map(i => (1 - u) * (1 - u) * A[i] + 2 * u * (1 - u) * [(A[0] + B[0]) / 2, min(A[1], B[1]) - min(s.r * 0.16, 0.4 * hypot(A[0] - B[0], A[1] - B[1]))][i] + u * u * B[i]);
   const slab = (P, a, e, y, h) => { [[a, y], [e, y], [e, y + h], [a, y + h]].forEach(([u, w], i) => cx[i ? 'lineTo' : 'moveTo'](...P(u, w))); cx.closePath(); };
   const content = (p, P, paint) => {
     const { i, kind } = p, shut = p.own ? clamp(2 * p.F) : 0, from = kind ? mix(0.02, crown(m, i), shut) : crown(m, i), pitch = step(s, m, i);
@@ -245,13 +263,28 @@ function show(s) {
     fill(DARK, 0.9 - 0.4 * p.hush);
     cx.fillStyle = ramp(q[0], q[2], [[0, 0, 0.2 * b], [0.5, 0, 0.07 * b], [1, 0, 0.12 * b]]);
     cx.fill();
-    pen(warm, max(0.08, 0.85 * b, p.hush * max(0.2, least(0.08)), F > 0.5 && least(0.14)), mix(1, 1.5, max(F, p.L)));
+    // Only a screen with something to check has a bright edge: the lamp lights what is on a screen, not its frame.
+    const mine = m.decoys.find(d => d.i === p.i), cand = m.found ? 0 : smooth(0, 0.3, m.T - m.born - (p.own ? m.wait : mine && !mine.clear ? mine.wait : 9));
+    pen(warm, max(0.08, min(0.4, 0.85 * b), 0.85 * b * clamp(3 * F), 0.85 * cand, p.hush * max(0.2, least(0.08)), F > 0.5 && least(0.14)), mix(1, 1.5, max(F, cand)));
     if (b > 0.03) content(p, P, x => fill(0, mix(x * b, max(0.32, least(0.1)), clamp(F)) * (p.own ? 1 - 0.6 * dim : 1)));
     box([P(-0.5, -1), P(0.1, -1), P(-0.5, 1), P(-1, 1), P(-1, 0.6)]);
     fill(0, 0.05 * b);
-    const tall = 0.56 * step(s, m, p.i);
-    // A run that only looked like the entry: it warms near the light. A touch rules it out: its row flashes, then
-    // gives way to a line struck across the screen. (A tick was tried: too small, and it can read as a match.)
+    const tall = 0.56 * step(s, m, p.i), age = m.T - m.born;
+    // The mark on a run to check closes in on it, and breathes.
+    const tag = (d, y, on, out) => {
+      if (on <= 0 || m.found) return;
+      const g = 0.07 + 0.5 * (1 - smooth(0, 0.4, on)), a = smooth(0, 0.25, on) * (0.82 + 0.18 * sin(m.T * 3.2));
+      const mid = P((d[0] + d[1]) / 2, y + tall / 2), ping = clamp((on - 1.3) / 0.7), went = out ? m.T - out : -1, off = smooth(0, 0.3, went);
+      if (went < 0) glow(...mid, s.r * 0.085, s.r * 0.07, 0, 0.5 * a);
+      box([[d[0] - g, y - 1.3 * g], [d[1] + g, y - 1.3 * g], [d[1] + g, y + tall + 1.3 * g], [d[0] - g, y + tall + 1.3 * g]].map(q => P(...q)));
+      pen(0, mix(0.95 * a, max(0.4, least(0.2)), off), 1.2);
+      // Ruled out, it stays as a struck box. Once, early, it sends out a ring: something to go to.
+      if (off) { trace([P(d[0] - g, y + tall / 2), P(mix(d[0] - g, d[1] + g, off), y + tall / 2)]); pen(0, max(0.5, least(0.25)), 1.2); }
+      else if (ping && ping < 1) { cx.beginPath(); cx.arc(...mid, s.r * mix(0.04, 0.17, ease(ping)), 0, TAU); pen(0, 0.6 * (1 - ping), 1.2); }
+    };
+    // A run that only looked like the entry: it warms near the light. A touch rules it out: its row flashes and goes
+    // dim, so does its screen, and its mark stays as a dim struck box. (A tick, and a line struck right across the
+    // screen, were tried: both read as marking a match.)
     if (!m.found) m.decoys.forEach(d => {
       if (d.i !== p.i || b < 0.05) return;
       const y = height(s, m, d.i, d.row), went = d.clear ? m.T - d.clear : -1, out = went < 0 ? 1 : mix(1.9, 0.18, smooth(0.1, 0.6, went));
@@ -260,13 +293,12 @@ function show(s) {
         dashes(d.i, d.row).forEach(q => { if (q[0] === d.dash[0] === !!own) slab(P, q[0], q[1], y, tall); });
         fill(own * d.glow, min(1, max(0.95 * d.glow * own, 0.7 * b * out)));
       }
-      if (went >= 0) { trace([P(-0.88, y + tall / 2), P(mix(-0.88, 0.88, smooth(0.05, 0.4, went)), y + tall / 2)]); pen(0, max(0.9 * b, least(0.3)), 1.6); }
-      if (went >= 0 && went < 0.5) { cx.beginPath(); cx.arc(...P((d.dash[0] + d.dash[1]) / 2, y + tall / 2), s.r * mix(0.03, 0.2, ease(went * 2)), 0, TAU); pen(0, 0.8 * (1 - went * 2), 1.4); }
+      tag(d.dash, y, age - d.wait, d.clear);
     });
     // A screen at the side that holds an earlier entry of the same host.
     const sent = chain.find(c => c.from === p.i);
     if (sent && p.call > 0.02) {
-      const y = height(s, m, p.i, sent.far), d = dashes(p.i, sent.far)[1];
+      const y = height(s, m, p.i, sent.far), d = link(p.i, sent.far);
       cx.beginPath();
       slab(P, d[0], d[1], y, tall);
       fill(1, p.call);
@@ -275,8 +307,9 @@ function show(s) {
       mixing(0);
     }
     if (!p.own) return;
-    const [a, e] = m.dash, y = height(s, m, p.i, m.row), h = tall, g = m.glow * (1 - smooth(1.7, 2.25, m.end)), [x0, y0] = P(a, y), [x1, y1] = P(e, y + h), burn = 0.85 + 0.15 * cos(PI * m.since) + 0.5 * flash, w = x1 - x0, puff = mix(0.12, 0.3, F) * s.r, X = (x0 + x1) / 2, Y = (y0 + y1) / 2;
+    const [a, e] = m.dash, y = height(s, m, p.i, m.row), h = tall, g = m.glow * (1 - smooth(END - 0.6, END - 0.05, m.end)), [x0, y0] = P(a, y), [x1, y1] = P(e, y + h), burn = 0.85 + 0.15 * cos(PI * m.since) + 0.5 * flash, w = x1 - x0, puff = mix(0.12, 0.3, F) * s.r, X = (x0 + x1) / 2, Y = (y0 + y1) / 2;
     const U = k => -0.841 + k * SLOT, middle = j => height(s, m, p.i, j) + h / 2, seen = j => height(s, m, p.i, j) > crown(m, p.i) - 0.01, disc = (q, r) => { cx.beginPath(); cx.arc(...q, r, 0, TAU); };
+    tag(m.dash, y, age - m.wait);
     mixing(1);
     glow(X, Y, w / 2 + puff, puff, 1, mix(0.6, 0.36, clamp(F)) * g * burn);
     if (F > 0.5) {
@@ -290,18 +323,18 @@ function show(s) {
       dashes(p.i, m.row).forEach(d => { if (d[0] === a === !!own) slab(P, d[0] - 0.012 * F * own, d[1] + 0.012 * F * own, y - 0.02 * F * own, h + 0.04 * F * own); });
       fill(own ? g : m.alarm, mix(0.7 * b, own ? 1 : 0.85, own ? g : m.alarm));
     }
-    // The earlier entries. Each wakes when its thread lands: the host in amber, the rest bright.
+    // The earlier entries. Each wakes when its thread lands: the host in amber, the rest bright and a little warm.
     chain.forEach(c => {
       if (!seen(c.row)) return;
       const yy = height(s, m, p.i, c.row), near = beat >= 0 && beat < 1 ? 1 - clamp(abs(mix(middle(chain[2].row), middle(m.row), ease(beat)) - middle(c.row)) / 0.09) : 0;
       for (const host of [0, 1]) {
         cx.beginPath();
         dashes(p.i, c.row).forEach((d, n) => { if (n === 1 === !!host) slab(P, d[0], d[1], yy, h); });
-        fill(host * c.lit, mix(mix(0.7 * b, max(0.32, least(0.1)), clamp(F)) * (1 - 0.6 * dim), min(1, (host ? 1 : 0.8) + 0.2 * near), c.lit));
+        fill((host ? 1 : 0.22) * c.lit, mix(mix(0.7 * b, max(0.32, least(0.1)), clamp(F)) * (1 - 0.6 * dim), (host ? 1 : 0.58) + 0.2 * near, c.lit));
       }
     });
     if (F > 0.5) {
-      // A strip of time over the rows, with the entry's spike. The line on it goes back to each earlier entry.
+      // A strip of time over the rows, with the entry's spike. Each earlier entry lights its own moment.
       cx.beginPath();
       for (let k = 0; k < 30; k++) if (k !== m.spike && !chain.some(c => c.tick === k)) { const t = 0.03 + 0.1 * chance(k + p.i * 9); slab(P, U(k) - 0.017, U(k) + 0.017, -0.36 - t, t); }
       fill(0, max(0.32, least(0.1)) * m.alarm);
@@ -310,22 +343,17 @@ function show(s) {
       cx.beginPath();
       slab(P, U(m.spike) - 0.017, U(m.spike) + 0.017, -0.36 - up, up);
       fill(1, m.alarm);
-      let at = m.spike;
-      chain.forEach(c => { at = mix(at, c.tick, ease(clamp((c.q - 0.08) / 0.42))); });
-      if (beat >= 0 && T < SEAL + 0.6) at = mix(at, m.spike, ease(clamp(beat)));
-      trace([P(U(at), -0.33), P(U(at), -0.66)]);
-      pen(1, 0.85 * smooth(PIVOT - 0.2, PIVOT, T) * (1 - smooth(SEAL, SEAL + 0.3, T)) * live, 1.3);
       // Corners close on the entry.
       const lock = smooth(LOCK, LOCK + 0.35, T), pad = mix(0.3, 0.035, ease(lock)), tip = 0.05;
       if (lock) [[a - pad, y - pad * 1.2, 1, 1], [e + pad, y - pad * 1.2, -1, 1], [e + pad, y + h + pad * 1.2, -1, -1], [a - pad, y + h + pad * 1.2, 1, -1]].forEach(([u, w, i, j]) => { trace([P(u + tip * i, w), P(u, w), P(u, w + tip * 1.4 * j)]); pen(1, lock * live, 1.4); });
       // The rail at the left joins them into a chain, and the signal runs down it to the entry.
-      const node = (j, on, big, x = RAIL, to = x * 0.935) => { if (on > 0.01 && seen(j)) { trace([P(x, middle(j)), P(to, middle(j))]); pen(1, 0.7 * on, 1.1); disc(P(x, middle(j)), s.r * big * on); fill(1, on); } };
+      const node = (j, on, big) => { if (on > 0.01 && seen(j)) { trace([P(RAIL, middle(j)), P(RAIL * 0.935, middle(j))]); pen(1, 0.7 * on, 1.1); disc(P(RAIL, middle(j)), s.r * big * on); fill(1, on); } };
       let top = middle(m.row);
       chain.forEach(c => { top = mix(top, middle(c.row), smooth(0.5, 0.78, c.q)); });
       trace([P(RAIL, middle(m.row)), P(RAIL, top)]);
       pen(1, 0.85 * lock * live, 1.5);
       node(m.row, lock * live, 0.026);
-      chain.forEach(c => { node(c.row, c.lit * (1 + 0.45 * sin(PI * clamp((c.q - 0.5) / 0.4))), 0.02); if (c.from % 5) node(c.row, c.lit, 0.014, -RAIL, max(...dashes(p.i, c.row).map(d => d[1])) + 0.02); });
+      chain.forEach(c => { node(c.row, c.lit * (1 + 0.45 * sin(PI * clamp((c.q - 0.5) / 0.4))), 0.02); });
       mixing(1);
       if (beat >= 0 && beat < 1 && chain.length) {
         const q = P(RAIL, mix(middle(chain[2].row), middle(m.row), ease(beat)));
@@ -335,37 +363,45 @@ function show(s) {
       }
       // Each thread comes from its screen at the side.
       chain.forEach(c => {
-        const far = s.wall[c.from], d = dashes(c.from, c.far)[1], A = far.P((d[0] + d[1]) / 2, height(s, m, c.from, c.far) + 0.05), B = P(c.from % 5 ? -RAIL : RAIL, middle(c.row)), M = [(A[0] + B[0]) / 2, min(A[1], B[1]) - s.r * 0.16];
-        const on = u => [0, 1].map(i => (1 - u) * (1 - u) * A[i] + 2 * u * (1 - u) * M[i] + u * u * B[i]), head = clamp((c.q - 0.1) / 0.42), tail = clamp((c.q - 0.3) / 0.42);
+        const far = s.wall[c.from], d = link(c.from, c.far), on = bow(far.P((d[0] + d[1]) / 2, height(s, m, c.from, c.far) + 0.05), P(c.from % 5 ? dashes(p.i, c.row).pop()[1] + 0.02 : RAIL, middle(c.row))), head = clamp((c.q - 0.1) / 0.42), tail = clamp((c.q - 0.3) / 0.42);
         if (c.q <= 0.1 || !seen(c.row)) return;
         trace(Array.from({ length: 17 }, (_, k) => on(head * k / 16)));
-        pen(1, 0.6 * (1 - 0.6 * smooth(1, 1.8, c.q)) * live, 1.4);
+        pen(1, 0.8 * (1 - 0.35 * smooth(1, 1.8, c.q)) * live, 1.6);
         if (tail < 1) { trace(Array.from({ length: 9 }, (_, k) => on(mix(tail, head, k / 8)))); pen(1, 0.95, min(2.2, s.r * 0.015)); glow(...on(head), s.r * 0.09, s.r * 0.09, 1, 0.85 * (1 - tail)); }
       });
       mixing(0);
-      // The verdict: the screen's own edge brightens once. A lead becomes a threat only when the chain is whole, and
-      // it is flagged, not closed, so it stays amber.
+      // The verdict: the chain's rows and the screen's own edge brighten once. A lead becomes a threat only when the
+      // chain is whole, and it is flagged, not closed, so it stays amber.
       const stamp = clamp((T - SEAL) / 1.1);
-      if (stamp && stamp < 1 && live) { box(q); pen(0, 0.95 * min(1, stamp * 12) * (1 - stamp) ** 1.6, 2.6); }
-      const landed = chain.filter(c => c.q > 0.6).length, say = T >= SEAL ? 'threat flagged' : landed ? landed + 1 + ' linked' : '1 lead';
-      const turn = max(...[SEAL, ...chain.map(c => c.t + 0.6)].map(t => 1 - clamp(abs(T - t) / 0.09)));
-      words((u, y) => P(u / 0.262, y / 0.19), say, 0, -0.138, T >= SEAL ? 5.3 : 6.2, 1, 'center', m.alarm * (1 - 0.85 * turn));
+      if (flash) { mixing(1); chain.forEach(c => seen(c.row) && glow(P(0, 0)[0], P(0, middle(c.row))[1], s.r * 0.6, s.r * 0.07, 1, 0.4 * flash * live)); mixing(0); }
+      if (stamp && stamp < 1 && live) { box(q); pen(1, 0.95 * min(1, stamp * 12) * (1 - stamp) ** 1.6, 2.6); }
+      // Then it goes to a person: over the wall as the screen goes back, on the screen if it stays (the lights out).
+      // No label is larger than the link's own words (16px), nor under 11px.
+      const landed = chain.filter(c => c.q > 0.6).length, say = T >= SENT ? 'sent to analyst' : T >= SEAL ? 'possible threat' : landed ? landed + 1 + ' events linked' : '1 event found';
+      const turn = max(...[SEAL, SENT, ...chain.map(c => c.t + 0.6)].map(t => 1 - clamp(abs(T - t) / 0.09)));
+      words((u, y) => P(u / 0.262, y / 0.19), say, 0, -0.138, max(4.6, 480 / s.r), 1, 'center', m.alarm * (1 - 0.5 * turn));
     }
   };
+  // Over the wall: what the hunt asks, which shows before the wall does (never under 10px); under it how much there is to
+  // look through, then how many candidates are left, and at the end where the finding goes.
+  const top = (u, y) => [s.x + u * s.r, s.y + y * s.r], young = smooth(0, 0.4, m.T - m.new), left = m.decoys.filter(d => !d.clear).length + !m.clean, sifted = m.hot >= 0 && m.T - m.born > 0.95;
+  // The count swells for a moment as it changes, and a hunt that finds nothing says so.
+  const swell = max(0, ...[m.born + 0.95, ...m.decoys.map(d => d.clear)].map(t => t ? 1 - clamp(abs(m.T - t - 0.12) / 0.25) : 0)), over = m.found ? 1 - smooth(0, 0.3, m.since) : 1 - smooth(END - 0.3, END, m.end);
+  brushes(s, smooth(0.3, 0.6, s.k), night).words(top, m.asks[m.n % 5], 0, -0.875, max(8.6, 1000 / s.r), 0, 'center', 0.75 * young * max(over, m.back || 0));
   if (!v) return;
   glow(s.x, s.y + s.r * 0.36, s.r * 1.1, s.r * 0.2, 0, 0.13 * (1 - m.alarm));
   const wall = [...s.wall].sort((a, b) => b.z - a.z);
-  words((u, y) => [s.x + u * s.r, s.y + y * s.r], '2,400 events', 0, -0.72, 12.5, 0, 'center', clamp(m.up * 2 - 0.4) * (m.found ? max(1 - smooth(0, 0.3, m.since), smooth(0.9, 1.3, m.end)) : 1));
+  words(top, m.back ? 'sent to analyst' : m.done ? m.end < 0.9 ? 'no threat found' : 'logged for review' : sifted ? left + ' to check' : (2.4 + 0.7 * (m.n * 2 % 5)).toFixed(1) + 'M events', 0, -0.72, 12.5 * (1 + 0.12 * swell), +!!m.back, 'center', m.back * smooth(0.5, 0.9, m.end) || clamp(m.up * 2 - 0.4) * young * over * (1 - 0.6 * max(0, 1 - abs(m.end - 0.9) / 0.12)));
   wall.forEach(screen);
   // The chain, drawn across the wall as its screen goes back.
   if (m.back && chain.length) {
     const at = (i, j, d) => s.wall[i].P((d[0] + d[1]) / 2, height(s, m, i, j) + 0.05), home = at(m.hot, m.row, m.dash);
     mixing(1);
-    chain.forEach(c => { const q = at(c.from, c.far, dashes(c.from, c.far)[1]); trace([q, home]); pen(1, 0.6 * m.back, 1.3); glow(...q, s.r * 0.09, s.r * 0.09, 1, 0.7 * m.back); });
+    chain.forEach(c => { const q = at(c.from, c.far, link(c.from, c.far)), on = bow(q, home); trace(Array.from({ length: 17 }, (_, k) => on(k / 16))); pen(1, 0.6 * m.back, 1.5); glow(...q, s.r * 0.09, s.r * 0.09, 1, 0.4 * m.back); });
     mixing(0);
   }
   // The lamp's beam, through dust.
-  const [x, y] = m.at, x0 = s.x + s.r * 0.12 * m.lean[0], y0 = s.y + s.r * 0.96, long = hypot(x - x0, y - y0) || 1, c = (x - x0) / long, d = (y - y0) / long, lamp = beam * smooth(0.05, 0.4, long / s.r);
+  const [x, y] = m.at, x0 = s.x + s.r * 0.12 * m.lean[0], y0 = s.y + s.r * 0.96, long = hypot(x - x0, y - y0) || 1, c = (x - x0) / long, d = (y - y0) / long, lamp = beam * smooth(0.05, 0.4, long / s.r) * (1 - 0.65 * clamp(m.fly));
   mixing(1);
   cx.save();
   cx.transform(c, d, -d, c, x0, y0);
@@ -429,7 +465,7 @@ SCENES.work = {
     s.lines.forEach((f, i) => { f.a = (1 - s.gloom) * (i < n ? mix(0.6, 0.06, smooth(0.72, 1, s.k)) : [0.6, 0.95, 0.6, 0.4][i - n]); });
   },
   // The engine's point gives way while the light is elsewhere, and in the dark.
-  amber(s) { return [...(s.led ? s.m.at : way(s, s.hunt).pop()), s.led ? size(s) : s.r > 60 ? 3 : 2.2, !s.led || s.m.go ? 1 : 1 - s.m.pool]; },
+  amber(s) { return [...(s.led ? s.m.at : way(s, s.hunt).pop()), s.led ? size(s) : s.r > 60 ? 3 : 2.2, !s.led || s.m.go ? 1 : max(1 - s.m.pool, 0.65 * clamp(s.m.fly))]; },
   after(s) {
     if (s.led) return s.m && show(s);
     const v = smooth(0.7, 0.98, s.k);
