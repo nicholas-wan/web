@@ -54,7 +54,7 @@ const size = s => max(3.6, s.r * 0.032), TURN = 0.3927, RISE = 0.42, LENS = 0.7,
 // After the find, in seconds: the entry is marked, three more come in, the signal runs, the verdict.
 const LOCK = 0.8, PIVOT = 1.2, RUN = 2.95, SEAL = 3.45, SENT = 5.2, END = 2.7, RAIL = -0.93, SLOT = 0.058;
 // What a hunt sets out to answer.
-const ASKS = ['moving between machines?', 'stolen credentials?', 'data leaving?', 'new admin account?', 'contacting attacker?'];
+const ASKS = ['lateral movement?', 'credential access?', 'data exfiltration?', 'privilege escalation?', 'C2 beaconing?'];
 const any = list => list[floor(Math.random() * list.length)], shuffled = list => list.map(v => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map(v => v[1]);
 // What each screen shows over its rows: 0 nothing, 1 bars, 2 heat, 3 a trace.
 const KIND = [0, 1, 2, 0, 3, 2, 0, 3, 1, 0, 0, 3, 1, 0, 2];
@@ -377,7 +377,7 @@ function show(s) {
       if (stamp && stamp < 1 && live) { box(q); pen(1, 0.95 * min(1, stamp * 12) * (1 - stamp) ** 1.6, 2.6); }
       // Then it goes to a person: over the wall as the screen goes back, on the screen if it stays (the lights out).
       // No label is larger than the link's own words (16px), nor under 11px.
-      const landed = chain.filter(c => c.q > 0.6).length, say = T >= SENT ? 'sent to analyst' : T >= SEAL ? 'possible threat' : landed ? landed + 1 + ' events linked' : '1 event found';
+      const landed = chain.filter(c => c.q > 0.6).length, say = T >= SENT ? 'escalated' : T >= SEAL ? 'possible threat' : landed ? landed + 1 + ' correlated' : '1 anomaly';
       const turn = max(...[SEAL, SENT, ...chain.map(c => c.t + 0.6)].map(t => 1 - clamp(abs(T - t) / 0.09)));
       words((u, y) => P(u / 0.262, y / 0.19), say, 0, -0.138, max(4.6, 480 / s.r), 1, 'center', m.alarm * (1 - 0.5 * turn));
     }
@@ -391,7 +391,7 @@ function show(s) {
   if (!v) return;
   glow(s.x, s.y + s.r * 0.36, s.r * 1.1, s.r * 0.2, 0, 0.13 * (1 - m.alarm));
   const wall = [...s.wall].sort((a, b) => b.z - a.z);
-  words(top, m.back ? 'sent to analyst' : m.done ? m.end < 0.9 ? 'no threat found' : 'logged for review' : sifted ? left + ' to check' : (2.4 + 0.7 * (m.n * 2 % 5)).toFixed(1) + 'M events', 0, -0.72, 12.5 * (1 + 0.12 * swell), +!!m.back, 'center', m.back * smooth(0.5, 0.9, m.end) || clamp(m.up * 2 - 0.4) * young * over * (1 - 0.6 * max(0, 1 - abs(m.end - 0.9) / 0.12)));
+  words(top, m.back ? 'escalated to analyst' : m.done ? m.end < 0.9 ? 'no threat found' : 'hunt documented' : sifted ? left + (left === 1 ? ' lead' : ' leads') : (2.4 + 0.7 * (m.n * 2 % 5)).toFixed(1) + 'M events', 0, -0.72, 12.5 * (1 + 0.12 * swell), +!!m.back, 'center', m.back * smooth(0.5, 0.9, m.end) || clamp(m.up * 2 - 0.4) * young * over * (1 - 0.6 * max(0, 1 - abs(m.end - 0.9) / 0.12)));
   wall.forEach(screen);
   // The chain, drawn across the wall as its screen goes back.
   if (m.back && chain.length) {

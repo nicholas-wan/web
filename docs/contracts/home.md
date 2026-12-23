@@ -1,5 +1,11 @@
 # Home contracts
 
+- 23 Dec 2026, later still. **Threat hunting uses proper cyber terms** (owner: "not sure about what is calling home", then "i rather have proper cyber terms"). This overrides the plain words of the entry below; the rest of that entry holds.
+  - Questions: "lateral movement?", "credential access?", "data exfiltration?", "privilege escalation?", "C2 beaconing?".
+  - Wall: "2.4M events", "N leads" ("1 lead"), "no threat found", "hunt documented", "escalated to analyst".
+  - Front screen: "1 anomaly", "N correlated", "possible threat", "escalated".
+  - Kept short on purpose: "N events correlated" and "escalated to analyst" ran into the threads at the top of the front screen.
+
 - 23 Dec 2026, later. **Threat hunting: each hunt asks a question, and some come back clean** (owner, by relay from another session: "go through 2 more rounds of blind, research based review and improvements and scoring"). Two more rounds on the entry below; where they differ, this one holds. Only `hero-work.js` changed.
   - A hunt opens with its question over the wall, before the wall shows: "moving between machines?", "stolen credentials?", "data leaving?", "new admin account?", "contacting attacker?", shuffled per visit. Under it the count: "2.4M events", then "N to check".
   - The machine marks two to four entries with a mint box (one ring from each as it appears), and only a screen with a marked entry has a bright edge. The visitor's lamp rules each in or out. Ruled out: the box dims with a line struck through it, the count steps down, and the screen stays dim even under the lamp. The full-screen strike and the look-alikes that only warmed near the light are gone.
