@@ -133,10 +133,68 @@ test('Travel retries a failed hover, selects a stationary city and wakes from a 
   });
   expect(paints).toBeGreaterThan(0);
   expect(paints).toBeLessThan(26);
+  // Seoul is only twelve pixels from Tokyo. The old fixed threshold slept through this move.
+  await page.mouse.move(x + 31, y - 40);
+  await expect(label).toHaveText('Seoul', { timeout: 9000 });
   await page.mouse.move(x + 21, y + 60);
   await page.waitForFunction(() => !window.heroNet.resting);
+  await expect(label).toHaveText('Perth', { timeout: 9000 });
+  await open(page, 1).hover();
+  await page.waitForFunction(() => window.heroNet.resting);
   await expect(label).toHaveText('Perth');
+  // Pass across the next point too quickly to open it. Travel still has to close.
+  await page.evaluate(() => {
+    const send = (el, type) => el.dispatchEvent(new PointerEvent(type, { pointerType: 'mouse' }));
+    send(document.querySelectorAll('.hero-find__caption')[1], 'pointerleave');
+    const next = document.querySelectorAll('.hero-find')[3];
+    send(next, 'pointerenter');
+    send(next, 'pointerleave');
+  });
+  await expect(page.locator('.hero-find__caption.is-on')).toHaveCount(0);
   expect(errors).toEqual([]);
+});
+
+test('Escape cancels a Travel hover while the script is on its way', { tag: '@chromium-only' }, async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  let resume;
+  const release = new Promise(resolve => { resume = resolve; });
+  await page.route('**/hero-travel.js*', async route => { await release; await route.continue(); });
+  await home(page);
+  const link = page.locator('.hero-find').nth(1);
+  const width = await link.evaluate(el => el.style.width);
+  const request = page.waitForEvent('request', r => r.url().includes('hero-travel.js'));
+  await link.dispatchEvent('pointerenter', { pointerType: 'mouse' });
+  await request;
+  await page.keyboard.press('Escape');
+  const done = page.waitForEvent('requestfinished', r => r.url().includes('hero-travel.js'));
+  resume();
+  await done;
+  // Outlast the plain globe's fallback and the pending hover delay.
+  await page.waitForTimeout(500);
+  expect(await link.evaluate(el => el.style.width)).toBe(width);
+  await expect(open(page, 1)).not.toHaveClass(/is-on/);
+});
+
+test('Travel is clear of Menu on short screens and a resting touch preview slows the network', { tag: '@chromium-only' }, async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 844, height: 540 }, isMobile: true, hasTouch: true, reducedMotion: 'no-preference' });
+  const page = await context.newPage();
+  await home(page);
+  for (const [width, height] of [[844, 540], [375, 480]]) {
+    const link = page.locator('.hero-find').nth(1);
+    if (width !== 844) {
+      await link.evaluate(el => el.dataset.old = '1');
+      await page.setViewportSize({ width, height });
+      await expect(page.locator('.hero-find[data-old]')).toHaveCount(0);
+    }
+    await page.touchscreen.tap(...await point(page, 1));
+    await revealed(page, 1);
+    const menu = await page.locator('#navPanelToggle').boundingBox(), box = await link.boundingBox();
+    expect(box.x + box.width).toBeLessThanOrEqual(menu.x);
+  }
+  await page.waitForFunction(() => window.heroNet.resting);
+  await page.touchscreen.tap(...await point(page, 1));
+  await expect(page).toHaveURL(/\/travel$/);
+  await context.close();
 });
 
 test('a first tap opens a picture and a second follows it', async ({ browser }) => {

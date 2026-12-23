@@ -316,6 +316,12 @@ The [WSF competition ball specification](https://www.klubben.no/media/multicase/
 
 ### Homepage Travel globe
 
+The second review on 23 Dec 2026 found that Menu could take a Travel tap in a short window. A quick pass across another point could also leave the globe open. The layout now reserves room beside Menu, the picture closes independently of the next hover, and resizing restores the network brightness. Escape dismisses even a pending hover. Small movements can reach a neighbouring city after dusk. Resting on the caption lets the globe dim, and a settled touch preview slows the background. The opening reuses the same circle coordinates across lines.
+
+- On the [second local comparison](http://localhost:4794/compare#menu), watch the tap land beside Menu at 844 × 540. On the [working homepage](http://localhost:4794/index), try the centre of Travel at 375 × 480 and 900 × 540. The first tap should reveal the globe, the second should follow its link.
+- Try [nearby cities](http://localhost:4794/compare#near), [crossing Squash](http://localhost:4794/compare#cross) and [resting on the caption](http://localhost:4794/compare#caption). Look for Düsseldorf after Paris, the field returning after the pointer leaves, and the redraw counter slowing over the caption. Resize an open picture and check that the background brightens again.
+- The browser checks below cover short screens, caption rest, nearby cities, cancellation during a download, and a fast pass between points. Run them on an unused preview port.
+
 On 23 Dec 2026, a stationary first hover could miss a city, a failed download stayed failed until reload, and the whole field kept redrawing at full speed at night. The globe now waits until opening finishes before starting its idle timer. Both canvas layers slow to about 20 redraws per second at night and stop when covered by the sticky navigation. The globe reuses its grid and skips the contour transition once fully open. The plain view and tour now share the same raised routes, including both long flights to North America.
 
 - Compare [first hover](http://localhost:4746/compare) and [steering and night](http://localhost:4746/compare#night) in the local review. On the [working homepage](http://localhost:4746/index), hover on the upper-right point, move up and right toward Tokyo and stop. The gate should stay lit at night. Move again to wake the globe. Scroll to About and back to check that both layers resume.

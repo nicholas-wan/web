@@ -103,6 +103,13 @@
         Object.assign(out[1], { r, x: menuBox.left - 12 - r, y });
       }
     }
+    // Even when there is no room to enlarge the upper pair, Menu must
+    // leave the Travel link and the whole drawn globe reachable.
+    const trip = out[1];
+    if (menuBox?.width && trip.y - Math.max(30, trip.r * 1.12) < menuFoot + 2 && trip.x + trip.r > menuBox.left) {
+      const r = Math.min(trip.r, Math.max(20, (b.t - 14) / 2));
+      Object.assign(trip, { r, x: menuBox.left - r - 12, y: Math.max(26, b.t - 10 - r) });
+    }
     if (out[2].r < 60 && b.al > 60) {
       const r = Math.min(58, (b.al - 24) / 2, (b.w - b.ar - 24) / 2), y = b.b + 10 + r, cy = Math.min(y, (b.b + b.foot) / 2);
       if (r > out[2].r + 3 && y + r < Math.min(b.h, innerHeight) - 8) {
@@ -119,7 +126,8 @@
   const reach = s => s.r < 46 ? Math.max(60, s.r * 2) : Math.max(88, Math.min(150, s.r * 1.1));
   const resize = (s, d) => { s.link.style.width = s.link.style.height = d + 'px'; };
   const shrink = s => { s.wide = false; resize(s, reach(s)); s.link.style.borderRadius = ''; };
-  const later = (ms, find) => { clearTimeout(wait); wait = setTimeout(() => show(find), ms); };
+  // Crossing a new point may cancel its opening, never the old picture's exit.
+  let closing = 0;
 
   function build() {
     if (full) return sizeCourt();
@@ -129,13 +137,14 @@
     builtW = innerWidth;
     builtH = innerHeight;
     clearTimeout(wait);
+    clearTimeout(closing);
     focus = null;
     const found = finds.filter(s => s.found).map(s => s.id);
     finds.forEach(s => { s.link.remove(); s.tag.remove(); });
     const box = measure();
     finds = spots(box).map(s => Object.assign(s, { k: 0, v: 0, found: found.includes(s.id), hush: 0 }));
     finds.forEach(addLink);
-    if (net) net.plant(finds);
+    if (net) { net.quiet(false); net.plant(finds); }
     layout(box);
     wake();
   }
@@ -205,15 +214,18 @@
     mouse(link, 'pointerenter', () => {
       if (full || s.returning) return;
       const came = performance.now();
-      s.over = true;
+      s.over = came;
       s.away = false;
       clearTimeout(wait);
-      if (focus === s && s.led) { s.held = true; return; }
+      if (focus === s) {
+        clearTimeout(closing);
+        if (s.led) { s.held = true; return; }
+      }
       ready(s, () => {
-        if (!s.over || full) return;
+        if (s.over !== came || full) return;
         s.held = LOOP && !!SCENES[s.id].live && (s.led || s.k < 0.06);
         if (s.held) s.led = true;
-        later(Math.max(0, 90 - performance.now() + came), s);
+        wait = setTimeout(() => show(s), Math.max(0, 90 - performance.now() + came));
       });
     });
     function track(e) {
@@ -222,7 +234,13 @@
       // A hand that rests still trembles, so only a real move or a lively wiggle counts.
       if (s.mouse) s.stir = (s.stir || 0) + Math.hypot(at[0] - s.mouse[0], at[1] - s.mouse[1]);
       s.mouse = at;
-      if (s.stir > 16 || !s.parked || Math.hypot(s.mouse[0] - s.parked[0], s.mouse[1] - s.parked[1]) > 14) { s.parked = s.mouse; s.idle = 0; }
+      // Paris and Düsseldorf can be only five pixels apart. Ignore one-pixel
+      // jitter without making a deliberate move to the next city wake too late.
+      const travel = s.id === 'travel', distance = s.parked && Math.hypot(at[0] - s.parked[0], at[1] - s.parked[1]);
+      if (!s.parked || (travel ? distance > Math.max(1, s.r / 32) : s.stir > 16 || distance > 14)) {
+        s.parked = at;
+        s.idle = 0;
+      } else if (travel && s.dark === 1) return;
       if (s.k) wake();
     }
     link.addEventListener('pointermove', track);
@@ -231,10 +249,16 @@
       s.over = s.held = false;
       clearTimeout(wait);
       if (focus !== s || s.loading || tag.contains(document.activeElement)) return;
-      later(ms, null);
+      clearTimeout(closing);
+      closing = setTimeout(() => show(null), ms);
     }
     mouse(link, 'pointerleave', () => leave(260));
-    mouse(tag, 'pointerenter', () => { if (focus === s) clearTimeout(wait); });
+    mouse(tag, 'pointerenter', () => {
+      if (focus !== s) return;
+      clearTimeout(closing);
+      // Keep the last city under the light while the caption is hovered.
+      if (s.id === 'travel' && s.led) s.held = true;
+    });
     mouse(tag, 'pointerleave', () => leave(220));
     link.addEventListener('focus', () => { if (!s.returning && link.matches(':focus-visible')) { s.keyed = true; ready(s, () => { if (s.keyed) show(s); }); } });
     link.addEventListener('blur', e => { if (!full && focus === s && s.keyed && !tag.contains(e.relatedTarget)) show(null); s.keyed = false; });
@@ -257,6 +281,7 @@
     if (full || !matchScene) return;
     SCENES.projects = matchScene;
     clearTimeout(wait);
+    clearTimeout(closing);
     s.held = s.led = true;
     s.keyed = s.over = false;
     show(s);
@@ -513,6 +538,7 @@
 
   function show(s) {
     if (full || s === focus || (s && focus?.loading)) return;
+    clearTimeout(closing);
     if (s && !s.lines) fit(s);
     const now = performance.now();
     focus = s;
@@ -601,13 +627,14 @@
   // K: points along a line. N: lines. base: the field at rest. work: each line this frame.
   let K = 288, N = 34, W = 0, H = 0, DPR = 1, small = false, ink = 1.85, frame, box, base = [], work = [];
   // For each line, the picture that has borrowed it, how much it still counts in the field, and its place there.
-  let owner = [], weight = [], place = [];
+  let owner = [], weight = [], place = [], circle;
 
   function layout(b) {
     box = b;
     const s = drawing.getBoundingClientRect(), o = intro.getBoundingClientRect();
     small = innerWidth <= 736;
     K = small ? 168 : 288;
+    circle = loop(a => [Math.cos(a), Math.sin(a)]);
     N = small ? 27 : 34;
     ink = innerWidth <= 980 ? 1.55 : 1.85;
     W = Math.round(o.width);
@@ -1127,9 +1154,9 @@
     const fold = f.from ? smooth(.61, .965, s.k) : 1;
     const r = s.r * (i + 1.2) / (n + 0.2), from = f.from || f.p, q = f.now;
     for (let k = 0; k < K; k++) {
-      const ex = p[k * 2] - s.x, ey = p[k * 2 + 1] - s.y, d = Math.min(1, Math.hypot(ex, ey) / s.far), w = smooth(0, 1, wind * 1.17 - d * .17);
-      const m = along(f, k) * 2, a = k * TAU / K, twist = (1 - w) * w * 0.5, c = Math.cos(twist), n2 = Math.sin(twist);
-      const X = mix(s.x + r * Math.cos(a), mix(from[m], f.p[m], fold), form), Y = mix(s.y + r * Math.sin(a), mix(from[m + 1], f.p[m + 1], fold), form);
+      const ex = p[k * 2] - s.x, ey = p[k * 2 + 1] - s.y, d = Math.min(1, Math.sqrt(ex * ex + ey * ey) / s.far), w = smooth(0, 1, wind * 1.17 - d * .17);
+      const m = along(f, k) * 2, twist = (1 - w) * w * 0.5, c = Math.cos(twist), n2 = Math.sin(twist);
+      const X = mix(s.x + r * circle[2 * k], mix(from[m], f.p[m], fold), form), Y = mix(s.y + r * circle[2 * k + 1], mix(from[m + 1], f.p[m + 1], fold), form);
       q[k * 2] = mix(s.x + ex * c - ey * n2, X, w);
       q[k * 2 + 1] = mix(s.y + ex * n2 + ey * c, Y, w);
     }
@@ -1290,7 +1317,9 @@
     hint(t);
     // At night only the globe's slow drift and the lamps need frames.
     const night = focus?.id === 'travel' && focus.held && focus.k === 1 && focus.dark === 1;
-    if (net) net.resting = night;
+    // A plain touch globe already rests at 10 Hz. Slow the dimmed network too.
+    const settled = !LOOP && focus?.id === 'travel' && focus.k === 1 && t - focus.t0 >= 4400;
+    if (net) net.resting = night || settled;
     const busy = finds.some(s => s.hold > 0 || s.k > 0 && (s.k < 1 || LOOP || t - s.t0 < 4400));
     const interval = night ? 48 : busy ? 0 : 95;
     if (stale || t - drawnAt >= interval || net?.waves(t).length) { draw(t); drawnAt = t; }
@@ -1309,16 +1338,22 @@
     touched = performance.now();
     if (pressed !== 'mouse' && !e.target.closest('.hero-find, .hero-find__caption')) show(null);
   });
+  function dismiss() {
+    clearTimeout(wait);
+    clearTimeout(closing);
+    finds.forEach(s => { s.over = s.keyed = s.held = false; });
+    show(null);
+  }
   document.addEventListener('keydown', e => {
     pressed = '';
     if (e.key === 'Escape') {
       if (full) { e.preventDefault(); if (!e.repeat) escapeCourt(true); }
-      else { clearTimeout(wait); show(null); }
+      else dismiss();
     }
   });
   document.addEventListener('visibilitychange', wake);
   // Coming back from a picture's page finds the hero at rest again.
-  window.addEventListener('pageshow', e => { if (e.persisted) { exitCourt(); clearTimeout(wait); show(null); wake(); } });
+  window.addEventListener('pageshow', e => { if (e.persisted) { exitCourt(); dismiss(); wake(); } });
 
   function begin() {
     build();

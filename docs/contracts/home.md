@@ -1,5 +1,9 @@
 # Home contracts
 
+- 23 Dec 2026. **Travel follow-up.** Reserve Menu space even if there is no room to increase the picture radius. An 844 × 540 touch view and a 900 × 540 desktop window must let the point take the first press. Keep the first tap and second tap behaviour.
+  - A new picture can open after the hover delay. Let the previous one finish closing if the visitor crosses another point too quickly to open it. Reset dimming when a resize clears focus. Escape and a cached page return cancel pending opens, including downloads still in flight.
+  - Use the globe radius to distinguish a move between close cities from tiny pointer jitter. Resting on Travel's caption keeps the last city, its lamp, the link cursor and the usual dusk timer. Keep the touch field near 10 redraws per second and its dimmed network near 20 after the 4.4-second reveal. Resume normal drawing when closing.
+
 - 23 Dec 2026. **Squash contact and recovery.** See [the second review](../history/squash-review.md#contact-and-recovery).
   - Estimate the clean return using the same pursuit, clearance, stretch and swing checks as play. Prepare the stance for the anticipated contact, including volleys. Hide the target when a chase has no projected contact. Keep the actual rally moving until the point is decided.
   - After the old ball fades, accept one fresh serve choice during the break. A later valid tap replaces it. Preserve the decision for the full break, alternate boxes on a hold and replay a let from the same box. A movement key carried over from the rally cannot select a box.
