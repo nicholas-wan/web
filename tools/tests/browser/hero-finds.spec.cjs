@@ -495,11 +495,6 @@ test('hidden pictures keep clear of the copy, the buttons and the bars', async (
   }
 });
 
-// Advance in short steps so the animation's own cap on elapsed time still applies.
-async function advanceHero(page, frames) {
-  for (let i = 0; i < frames; i++) await page.clock.fastForward(60);
-}
-
 test('Escape dismisses the hunt during download and releases a stationary pointer after opening', { tag: '@chromium-only' }, async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.setViewportSize({ width: 1024, height: 768 });
