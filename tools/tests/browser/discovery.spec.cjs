@@ -89,9 +89,19 @@ test('retry respects a query edited after failure and survives a second failure'
   await expect(retry).toBeVisible();
   await page.getByRole('searchbox').fill('red panda');
   await retry.click();
+  // The first failure has the same message. Check the second request and its
+  // recovery before asking the browser to retry again.
+  await expect.poll(() => requests).toBe(2);
+  await expect(retry).toBeEnabled();
   await expect(page.locator('#photo-search-status')).toHaveText('Photo search is unavailable right now.');
-  await retry.click();
+  const [index] = await Promise.all([
+    page.waitForResponse('**/photo-index.json*', { timeout: 15000 }),
+    retry.click()
+  ]);
+  expect(index.ok()).toBe(true);
+  expect(await index.finished()).toBeNull();
   await expect(page.locator('.photo-hit').first()).toBeVisible();
+  await expect(retry).toBeHidden();
   await expect(page.getByRole('searchbox')).toHaveValue('red panda');
   await expect(page.getByRole('searchbox')).toBeFocused();
   expect(requests).toBe(3);

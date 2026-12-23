@@ -9,13 +9,13 @@ for (const trip of ['2026_guangzhou', '2026_chengdu_zhangjiajie', '2025_japan', 
     for (const width of [390, 768, 1280]) {
       await page.setViewportSize({ width, height: 1000 });
       const tall = page.locator('.guangzhou-gallery__brick--tall');
-      const count = await tall.count();
-      expect(count, trip + ' should have tall photos at ' + width + 'px').toBeGreaterThan(0);
+      const count = trip === '2026_guangzhou' ? 4 : 1;
+      await expect(tall, trip + ' tall photos at ' + width + 'px').toHaveCount(count);
       for (let i = 0; i < count; i++) {
         const tile = tall.nth(i);
         await tile.scrollIntoViewIfNeeded();
-        await tile.locator('img').evaluate(img => img.decode());
-        const geometry = await tile.evaluate(el => {
+        const geometry = await tile.evaluate(async el => {
+          await el.querySelector('img').decode();
           const box = el.getBoundingClientRect();
           const media = el.querySelector('.content-image').getBoundingClientRect();
           const content = el.querySelector('.content').getBoundingClientRect();
@@ -26,7 +26,9 @@ for (const trip of ['2026_guangzhou', '2026_chengdu_zhangjiajie', '2025_japan', 
             rows: grid.gridTemplateRows.split(' ').map(parseFloat)
           };
         });
+        expect(geometry.width, width + 'px tile ' + i).toBeGreaterThan(0);
         if (width > 736) {
+          expect(geometry.rows.length, width + 'px tile ' + i).toBeGreaterThanOrEqual(2);
           expect(Math.abs(geometry.height - (geometry.width * 1.5 + geometry.gap)), width + 'px').toBeLessThan(1);
           expect(Math.abs(geometry.mediaHeight - geometry.height), width + 'px').toBeLessThan(1);
           expect(Math.max(...geometry.rows) - Math.min(...geometry.rows), width + 'px').toBeLessThan(1);

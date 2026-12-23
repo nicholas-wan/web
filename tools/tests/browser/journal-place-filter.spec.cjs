@@ -5,9 +5,18 @@ const { test, expect } = require('./fixtures.cjs');
 
 const day6 = page => page.locator('#trip-section-6 ~ .journal-gallery-shell');
 
-test('Chengdu Day 6 filters its photos by place on phones', async ({ page }) => {
+test('Chengdu phone galleries keep controls when filtered to one photo, but omit them for one-photo days', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/travel_2026_chengdu_zhangjiajie');
+  await test.step('only galleries with several photos start with controls', async () => {
+    const shells = await page.locator('.journal-gallery-shell').evaluateAll(nodes => nodes.map(node => ({
+      tiles: node.querySelectorAll('.brick').length,
+      controls: node.querySelectorAll('.journal-gallery-controls').length
+    })));
+    expect(shells.some(shell => shell.tiles === 1)).toBe(true);
+    for (const shell of shells) expect(shell.controls).toBe(shell.tiles > 1 ? 1 : 0);
+    await expect(page.locator('#trip-section-1 ~ .journal-gallery-shell .journal-gallery-controls')).toHaveCount(0);
+  });
   const shell = day6(page);
   const chips = shell.locator('.journal-place-filter button');
   await expect(chips).toHaveText(['All 11', 'Grand Canyon Glass Bridge 1', 'Tianmen Mountain 4', 'Tianmen Cave 2', 'Glass Skywalk 2', 'Dayong Bridge Park 2']);
@@ -39,6 +48,12 @@ test('Chengdu Day 6 filters its photos by place on phones', async ({ page }) => 
   await expect(tiles).toHaveCount(11);
   await expect(counter).toHaveText('1 / 11');
   await expect(gallery).toHaveAttribute('aria-label', '11 photos');
+
+  // Filtering down to one photo keeps the row, so the gallery does not jump between tabs.
+  await chips.filter({ hasText: 'Grand Canyon Glass Bridge' }).click();
+  await expect(tiles).toHaveCount(1);
+  await expect(counter).toHaveText('1 / 1');
+  await expect(shell.locator('.journal-gallery-controls')).toBeVisible();
 });
 
 test('desktop filtered tiles reflow from the first grid cell', async ({ page }) => {
@@ -47,7 +62,9 @@ test('desktop filtered tiles reflow from the first grid cell', async ({ page }) 
   const shell = day6(page);
   await shell.scrollIntoViewIfNeeded();
   await shell.locator('.journal-place-filter button', { hasText: 'Skywalk' }).click();
-  const boxes = await shell.locator('.brick:visible').evaluateAll(tiles => tiles.map(tile => tile.getBoundingClientRect().toJSON()));
+  const tiles = shell.locator('.brick:visible');
+  await expect(tiles.locator('.content-title')).toHaveText(['Glass Skywalk', 'Glass Skywalk']);
+  const boxes = await tiles.evaluateAll(items => items.map(tile => tile.getBoundingClientRect().toJSON()));
   const grid = await shell.locator('.masonry').evaluate(node => node.getBoundingClientRect().toJSON());
   expect(boxes).toHaveLength(2);
   expect(Math.abs(boxes[0].left - grid.left)).toBeLessThan(1);
@@ -55,24 +72,6 @@ test('desktop filtered tiles reflow from the first grid cell', async ({ page }) 
   expect(Math.abs(boxes[1].top - boxes[0].top)).toBeLessThan(1);
   expect(boxes[1].left).toBeGreaterThan(boxes[0].right);
   expect(boxes[1].left - boxes[0].right).toBeLessThan(20);
-});
-
-test('days with photos at fewer than two places, and journals without routes, get no chips', async ({ page }) => {
-  await page.goto('/travel_2026_chengdu_zhangjiajie');
-  const rows = await page.locator('.journal-place-filter').evaluateAll(filters => filters.map(filter => filter.closest('section').querySelector('h2').id));
-  expect(rows).not.toContain('trip-section-1');
-  expect(rows).toContain('trip-section-6');
-  // Japan's Hiroshima chapter has photos at four stops, in route order (the station went with the
-  // highlights-only trim, 19 Nov 2026).
-  await page.goto('/travel_2025_japan');
-  const hiroshima = page.locator('section', { has: page.locator('h2', { hasText: 'Hiroshima' }) }).locator('.journal-place-filter button');
-  await expect(hiroshima.first()).toHaveText(/^All\s*\d+$/);
-  await expect(hiroshima.nth(1)).toHaveText(/^Atomic Bomb Dome\s*1$/);
-  for (const slug of ['travel_2019_siliconvalley', 'travel_2024_germany']) {
-    await page.goto('/' + slug);
-    await expect(page.locator('.journal-gallery-shell').first()).toBeAttached();
-    await expect(page.locator('.journal-place-filter'), slug).toHaveCount(0);
-  }
 });
 
 test('at 320px All stays in view once the place chips scroll, and every chip is a 44px target', async ({ browser }) => {
@@ -131,6 +130,7 @@ test('a chosen place tab scrolls wholly into view, clear of the fade at All', as
     const row = shell.locator('.journal-place-filter__places');
     const chips = row.locator('button');
     const count = await chips.count();
+    expect(count, width + 'px place chips').toBe(5);
     // Left to right, then back to the first place.
     for (const at of [...Array(count).keys(), 0]) {
       await chips.nth(at).tap();
@@ -146,26 +146,4 @@ test('a chosen place tab scrolls wholly into view, clear of the fade at All', as
     }
   }
   await context.close();
-});
-
-// Fix round 3: a gallery of one photo showed "1 / 1" beside two dead arrows.
-test('phone galleries of a single photo have no counter or arrows; a one-photo place tab keeps them', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/travel_2026_chengdu_zhangjiajie');
-  const shells = await page.locator('.journal-gallery-shell').evaluateAll(nodes => nodes.map(node => ({
-    tiles: node.querySelectorAll('.brick').length,
-    controls: node.querySelectorAll('.journal-gallery-controls').length
-  })));
-  expect(shells.some(shell => shell.tiles === 1)).toBe(true);
-  for (const shell of shells) expect(shell.controls).toBe(shell.tiles > 1 ? 1 : 0);
-  await expect(page.locator('#trip-section-1 ~ .journal-gallery-shell .journal-gallery-controls')).toHaveCount(0);
-
-  // Filtering down to one photo keeps the row, so the gallery does not jump between tabs.
-  const shell = day6(page);
-  await shell.scrollIntoViewIfNeeded();
-  const single = shell.locator('.journal-place-filter__places button').filter({ has: page.locator('span', { hasText: /^1$/ }) }).first();
-  await single.click();
-  await expect(shell.locator('.brick:visible')).toHaveCount(1);
-  await expect(shell.locator('.journal-gallery-count')).toHaveText('1 / 1');
-  await expect(shell.locator('.journal-gallery-controls')).toBeVisible();
 });

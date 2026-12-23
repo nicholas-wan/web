@@ -55,13 +55,14 @@ test('the walkthrough pauses off screen and in a short window still plays',async
  const first=await progress(page);
  await expect.poll(()=>progress(page)).not.toBe(first);
  await page.evaluate(()=>scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'}));
- await page.waitForTimeout(300);
+ await expect(hunt(page)).toHaveAttribute('data-playing','false');
  const away=await progress(page);
  await page.waitForTimeout(500);
  expect(await progress(page)).toBe(away);
  // A window shorter than the walkthrough can never show 60% of it: most of the window is enough.
  await page.setViewportSize({width:844,height:390});
  await hunt(page).locator('.hn-stage').evaluate(el=>el.scrollIntoView({block:'start',behavior:'instant'}));
+ await expect(hunt(page)).toHaveAttribute('data-playing','true');
  const short=await progress(page);
  await expect.poll(()=>progress(page)).not.toBe(short);
 });
@@ -76,21 +77,28 @@ for(const widths of [[1920,1366,1024],[890,768],[390,320]]){
     await page.setViewportSize({width,height:900});
     await hunt(page).locator('.hn-stage').scrollIntoViewIfNeeded();
    }
-   const sizes=new Set();
-   for(let ms=0;ms<=LENGTH;ms+=1500){
-    // One round trip for each held moment (a seek, a 60ms wait and a measurement until 22 Dec 2026). hold() in work-hunt.js
-    // paints at once and the stage drops its transitions for two frames. The step captions under the stage still fade, and
-    // the small-text list reads their opacity, so their transitions are finished first: the frame measured is the settled one.
-    const m=await hunt(page).evaluate(async(el,ms)=>{
+   // Resize schedules layoutNow() on the next animation frame. Wait once
+   // per width. Each hold() then paints synchronously with transitions off
+   // on the stage. Finish any caption fades before measuring that moment.
+   const frames=await hunt(page).evaluate(async(el,length)=>{
+    await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+    const frames=[];
+    for(let ms=0;ms<=length;ms+=1500){
      el.dispatchEvent(new CustomEvent('hunt-seek',{detail:ms}));
-     await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
      for(const a of el.getAnimations({subtree:true}))if(a instanceof CSSTransition)a.finish();
      const stage=el.querySelector('.hn-stage').getBoundingClientRect(),pane=el.querySelector('.hn-pane').getBoundingClientRect();
      const spill=[...el.querySelectorAll('.hn-scene,.hn-learn-f,.hn-res,.hn-ask,.hn-plan li')].filter(s=>s.checkVisibility({opacityProperty:true})).map(s=>Math.round(s.getBoundingClientRect().bottom-pane.bottom)).filter(n=>n>1);
      // Only phones are held to the 12px floor, so wider windows skip the walk over every element.
      const small=innerWidth<=736?[...el.querySelectorAll('*')].filter(e=>e.children.length===0&&e.textContent.trim()&&e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden'&&+getComputedStyle(e).opacity>.1&&parseFloat(getComputedStyle(e).fontSize)<12).map(e=>e.className+' '+getComputedStyle(e).fontSize):[];
-     return {at:el.querySelector('.hn-seek').valueAsNumber,h:Math.round(el.getBoundingClientRect().height),stage:Math.round(stage.height),over:document.documentElement.scrollWidth-innerWidth,spill,small};
-    },ms);
+     frames.push({at:el.querySelector('.hn-seek').valueAsNumber,scene:el.querySelector('.hn-stage').dataset.scene,h:Math.round(el.getBoundingClientRect().height),stage:Math.round(stage.height),over:document.documentElement.scrollWidth-innerWidth,spill,small});
+    }
+    return frames;
+   },LENGTH);
+   expect(frames).toHaveLength(18);
+   expect([...new Set(frames.map(m=>m.scene))]).toEqual(['report','plan','card']);
+   const sizes=new Set();
+   for(const [index,m] of frames.entries()){
+    const ms=index*1500;
     expect(m.at,'the requested frame was painted').toBe(ms);
     expect(m.stage).toBeGreaterThan(0);
     sizes.add(m.h+'/'+m.stage);
@@ -111,13 +119,19 @@ test('a step button brings the scene back on screen on a phone; pausing leaves t
  // The step row sits under the console: with it at the top of the screen the console is out of view.
  await step.evaluate(el=>el.scrollIntoView({block:'start',behavior:'instant'}));
  expect(await stage.evaluate(el=>el.getBoundingClientRect().top)).toBeLessThan(0);
+ await step.evaluate(el=>el.closest('button').addEventListener('click',()=>{
+  window.huntLanded=false;
+  document.addEventListener('scrollend',()=>{window.huntLanded=true;},{once:true});
+ },{once:true}));
  await step.tap();
+ await page.waitForFunction(()=>window.huntLanded,undefined,{timeout:5000});
  const inset=await page.evaluate(()=>parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop)||0);
  await expect.poll(()=>stage.evaluate(el=>Math.round(el.getBoundingClientRect().top))).toBeGreaterThanOrEqual(Math.floor(inset)-1);
  await expect(hunt(page).locator('.hn-caps li').nth(1)).toHaveAttribute('data-state','now');
- await page.waitForTimeout(1200);
+ await expect(hunt(page)).toHaveAttribute('data-playing','true');
  const y=await page.evaluate(()=>scrollY);
  await hunt(page).locator('.hn-ctrl').evaluate(el=>el.click());
+ await expect(hunt(page)).toHaveAttribute('data-playing','false');
  await page.waitForTimeout(400);
  expect(await page.evaluate(()=>scrollY)).toBe(y);
  await page.close();
@@ -153,7 +167,8 @@ test('seeking holds a finding and each evidence time goes back to its source',as
   await scrub(LENGTH);
   await expect(movie.locator('.hn-rv-s')).toHaveText('Awaiting the analyst’s decision');
   await links.nth(k).click();
-  await page.waitForTimeout(240);
+  await expect(movie).toHaveAttribute('data-playing','false');
+  await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
   await expect(slider).toHaveValue(String(ms));
   await expect(movie.locator('.hn-trail li[data-on=true]')).toHaveCount(k+1);
  }

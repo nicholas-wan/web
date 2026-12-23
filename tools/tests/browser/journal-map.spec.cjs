@@ -27,8 +27,8 @@ const toDay = (page, n) => page.evaluate(n => {
   window.scrollTo(0, heading.getBoundingClientRect().top + window.scrollY - 110);
 }, n);
 
-test('from 1280px the map sits beside the days, names the whole trip, then follows the day being read', async ({ page }) => {
-  const asked = await open(page);
+test('at 1280px the map follows the day, restores the whole trip and remembers Hide map', async ({ page }) => {
+  const asked = await open(page, { width: 1280 });
   await ready(page);
   await expect(page.locator('.journal-map__card')).toHaveText('Whole trip');
   await expect(page.locator('.journal-map__area')).toHaveCount(2);
@@ -47,11 +47,13 @@ test('from 1280px the map sits beside the days, names the whole trip, then follo
   await toDay(page, 5);
   await expect(page.locator('.journal-map__card')).toHaveText(/^Day 5 · 6 stops · \d+ km by road$/);
   await expect(page.locator('.travel-section-nav a.is-active')).toHaveAttribute('href', '#trip-section-5');
-  // Six stops; pins that stand close together merge, and their numbers still add up.
+  // Merged pins may group non-adjacent stops. Match all names to their
+  // route numbers so a duplicate and a missing stop cannot cancel out.
   const numbered = await page.locator('.journal-map .map-pin').evaluateAll(pins => pins.flatMap(pin => pin.dataset.names.split('|')));
-  expect(numbered).toHaveLength(6);
-  // The route's stops carry their pin's number.
-  await expect(page.locator('#trip-section-5 ~ .travel-journal__route [data-pin]').first()).toHaveAttribute('data-pin', '1');
+  const stops = await page.locator('#trip-section-5 ~ .travel-journal__route [data-pin]').evaluateAll(nodes =>
+    nodes.map(node => ({ name: node.textContent.trim(), number: node.dataset.pin })));
+  expect(stops.map(stop => stop.number)).toEqual(['1', '2', '3', '4', '5', '6']);
+  expect(numbered.sort()).toEqual(stops.map(stop => stop.name).sort());
   // The panel stays pinned under the day strip.
   const pinned = await page.evaluate(() => document.querySelector('.journal-map__panel').getBoundingClientRect().top - document.querySelector('.travel-section-nav').getBoundingClientRect().bottom);
   expect(pinned).toBeGreaterThanOrEqual(0);
@@ -60,6 +62,7 @@ test('from 1280px the map sits beside the days, names the whole trip, then follo
   // Scrolling back up to the cover returns to the whole trip.
   await page.evaluate(() => window.scrollTo(0, 0));
   await expect(page.locator('.journal-map__card')).toHaveText('Whole trip');
+  await test.step('Hide map restores the story and skips MapLibre on reload', () => checkHideMap(page, asked));
 });
 
 test('pointing at a route stop lights its pin and its leg; a pin with a card opens the place card', async ({ page }) => {
@@ -88,39 +91,38 @@ test('pointing at a route stop lights its pin and its leg; a pin with a card ope
   await expect(page.locator('.place-card__title')).toHaveText('Panda Valley');
 });
 
-test('Hide map restores the built layout, is remembered, and never fetches the map library again', async ({ page }) => {
-  await open(page);
-  await ready(page);
+async function checkHideMap(page, asked) {
   await toDay(page, 3);
+  await expect(page.locator('.travel-section-nav a.is-active')).toHaveAttribute('href', '#trip-section-3');
   const before = await page.evaluate(() => document.getElementById('trip-section-3').getBoundingClientRect().top);
   await page.locator('.journal-map-toggle').click();
   await expect(page.locator('.journal-map-toggle')).toHaveText('Show map');
   await expect(page.locator('.journal-map-days')).toHaveCount(0);
-  expect(await page.evaluate(() => document.querySelectorAll('#main > section.travel-journal__day').length)).toBe(7);
-  expect(await page.evaluate(() => document.querySelector('#main > section.travel-journal__day').getAttribute('style') || '')).toBe('');
+  const days = page.locator('#main > section.travel-journal__day');
+  await expect(days).toHaveCount(7);
+  expect(await days.evaluateAll(nodes => nodes.filter(node => node.getAttribute('style')).length)).toBe(0);
   await expect(page.locator('[data-pin]')).toHaveCount(0);
   // The reader stays on the heading they were reading.
   await expect.poll(() => page.evaluate(() => document.getElementById('trip-section-3').getBoundingClientRect().top)).toBeCloseTo(before, 0);
 
-  const asked = [];
-  page.on('request', request => asked.push(request.url()));
+  expect(asked.some(url => /maplibre-gl/.test(url))).toBe(true);
+  asked.length = 0;
   await page.reload();
   await expect(page.locator('.journal-map-toggle')).toHaveText('Show map');
   expect(asked.some(url => /maplibre-gl/.test(url))).toBe(false);
   await page.locator('.journal-map-toggle').click();
   await ready(page);
   await expect(page.locator('#main > .journal-map-days > section')).toHaveCount(7);
-});
+}
 
-for (const width of [390, 1100]) {
+for (const width of [390, 1279]) {
   test(`under 1280px there is no map and nothing of it is fetched (${width}px)`, async ({ page }) => {
     const asked = await open(page, { width, height: 844 });
-    await page.waitForLoadState('load');
-    // travel-nav.js adds the map script inside the load handler and nowhere later, so a request
-    // would be on its way before goto returned. It only has to be reported: in 100 trial runs
-    // of a build that asked for it, it was seen within 2 ms of load. 100 ms leaves a slow CI
-    // runner fifty times that (22 Dec 2026; this waited 400 ms).
-    await page.waitForTimeout(100);
+    // travel-nav appends the map script synchronously during load. goto
+    // waits for load. Check both the markup and the requests, and establish
+    // that we reached a journal that actually supports the map.
+    await expect(page.locator('[data-journal-map]')).toHaveCount(1);
+    await expect(page.locator('script[src*="journal-map"]')).toHaveCount(0);
     expect(asked.filter(url => /journal-map|maplibre|assets\/data\/maps/.test(url))).toEqual([]);
     await expect(page.locator('.journal-map-toggle, .journal-map-days')).toHaveCount(0);
   });
@@ -136,8 +138,9 @@ async function expectPlainStory(page) {
 }
 
 test('a map that cannot load steps aside: the built layout, and no chip', async ({ page }) => {
-  await open(page, { tiles: 'down' });
+  const asked = await open(page, { tiles: 'down' });
   await expectPlainStory(page);
+  expect(asked.some(url => /tiles\.openfreemap\.org\/styles\//.test(url)), 'the blocked style was requested').toBe(true);
 });
 
 test('when WebGL is unavailable the journal immediately restores the story without saving a preference', async ({ page }) => {
@@ -146,12 +149,16 @@ test('when WebGL is unavailable the journal immediately restores the story witho
   await page.addInitScript(() => {
     const getContext = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function (type, ...args) {
-      if (type.includes('webgl')) return null;
+      if (type.includes('webgl')) {
+        window.webglBlocked = true;
+        return null;
+      }
       return getContext.call(this, type, ...args);
     };
   });
   await open(page);
   await expectPlainStory(page);
+  expect(await page.evaluate(() => window.webglBlocked)).toBe(true);
   await expect(page.locator('[data-pin]')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
@@ -170,7 +177,8 @@ for (const [path, days, second, card] of [
   ['/travel_2025_japan', 5, 'trip-section-2', /^Osaka & Nara · 11 stops · \d+ km by road$/]
 ]) {
   test(`the map sits beside the story and names the section on ${path}`, async ({ page }) => {
-    await open(page, { path });
+    const australia = path === '/travel_2024_australia';
+    await open(page, { path, height: australia ? 880 : 800 });
     await ready(page);
     const layout = await page.evaluate(() => {
       const story = document.querySelector('.journal-map-days > section').getBoundingClientRect();
@@ -179,18 +187,19 @@ for (const [path, days, second, card] of [
       return { days: document.querySelectorAll('.journal-map-days > section').length, gap: map.left - story.right, right: innerWidth - map.right, inset: heading.left - story.left, overflow: document.documentElement.scrollWidth - innerWidth, borders: [...document.querySelectorAll('.journal-map-days > section')].filter(s => parseFloat(getComputedStyle(s).borderTopWidth)).length, pinned: getComputedStyle(document.querySelector('.journal-map__panel')).position };
     });
     expect(layout).toEqual({ days, gap: 20, right: 16, inset: 24, overflow: 0, borders: 0, pinned: 'sticky' });
+    if (australia) await test.step('map pins and filters follow the place named in the caption', () => checkFitzroy(page));
     await page.evaluate(id => { const h = document.getElementById(id); window.scrollTo(0, h.getBoundingClientRect().top + scrollY - 140); }, second);
     await expect(page.locator('.journal-map__card')).toHaveText(card);
     // Hiding the map gives back the page exactly as it was built.
     await page.locator('.journal-map-toggle').click();
     await expect(page.locator('.journal-map-days')).toHaveCount(0);
-    expect(await page.evaluate(() => [...document.querySelectorAll('#main h2[id^="trip-section-"]')].filter(h => h.closest('section').getAttribute('style')).length)).toBe(0);
+    const headings = page.locator('#main h2[id^="trip-section-"]');
+    await expect(headings).toHaveCount(days);
+    expect(await headings.evaluateAll(nodes => nodes.filter(h => h.closest('section').getAttribute('style')).length)).toBe(0);
   });
 }
 
-test('map pins and filters use the gallery owner when the place is in the caption', async ({ page }) => {
-  await open(page, { path: '/travel_2024_australia', height: 880 });
-  await ready(page);
+async function checkFitzroy(page) {
   await expect(page.locator('.journal-map__canvas')).toBeVisible();
   await toDay(page, 1);
   const pin = page.locator('.map-pin[data-names="Fitzroy Gardens"]');
@@ -212,4 +221,5 @@ test('map pins and filters use the gallery owner when the place is in the captio
   await page.locator('.brick').filter({ hasText: 'Fitzroy Gardens' }).first().hover();
   await expect(pin).toHaveClass(/is-hot/);
   await expect(tab).toHaveClass(/is-map-on/);
-});
+  await page.mouse.move(0, 0);
+}

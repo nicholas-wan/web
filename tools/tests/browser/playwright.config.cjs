@@ -5,19 +5,13 @@ const port = process.env.PW_PORT || '4321';
 // Balance elapsed time with four workers per runner. Playwright's --shard
 // grouped the slow travel sweeps together. Files outside a and b always run
 // in c, including new specs. Group a also uploads the Pages artifact.
-// In December the median browser step took 201 / 169 / 333 seconds before
-// moving discovery to a and travel loading and route photos to b.
-// 22 Dec 2026: c had grown to 334 of 574 tests as new specs landed in it, and
-// its browser step took 450 s (median of 20 runs) against 247 and 273.
-// 23 Dec 2026: the suite's test time fell by about half (waits removed,
-// no stored state or trace per test, engine-neutral tests out of WebKit), which
-// left a at 133 s of local test time against 351 and 320. Site smoke moved to
-// a; discovery and discovery mix, prewed, journal covers and route photos went
-// back to c. By local test time the groups are now about 279 / 277 / 247 s.
-// Keep c the lightest group, since every new spec lands there.
+// 23 Dec 2026: c took 188 / 192 / 197 seconds across three hosted runs,
+// against medians of 111 for a and 139 for b. Move journal covers and
+// page openings to a, and navigation shortcuts to b. Keep room in c
+// for new specs and check the three lists against the unsplit run.
 const SPLITS = {
-  a: ['site-smoke', 'travel', 'travel-navigation', 'travel-review', 'work-hunt'],
-  b: ['projects', 'hero-finds', 'travel-loading', 'internship-peek']
+  a: ['site-smoke', 'travel', 'travel-navigation', 'travel-review', 'work-hunt', 'journal-covers', 'page-openings'],
+  b: ['projects', 'hero-finds', 'travel-loading', 'internship-peek', 'navigation-shortcuts']
 };
 const files = names => `[\\\\/](?:${names.map(n => n.replace(/[-.]/g, '\\$&')).join('|')})\\.spec\\.cjs$`;
 const split = process.env.PW_SPLIT;

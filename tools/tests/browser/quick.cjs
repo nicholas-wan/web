@@ -35,13 +35,6 @@ const argv = process.argv.slice(2);
 const split = argv.indexOf('--');
 const extra = split < 0 ? [] : argv.slice(split + 1);
 const args = split < 0 ? argv : argv.slice(0, split);
-const flag = name => args.includes(name);
-const valuesAfter = (name, options = args) => {
-  const at = options.indexOf(name);
-  if (at < 0) return null;
-  const end = options.findIndex((value, index) => index > at && value.startsWith('--'));
-  return options.slice(at + 1, end < 0 ? undefined : end);
-};
 
 const specFiles = () => fs.readdirSync(here).filter(name => name.endsWith('.spec.cjs')).sort();
 const specHash = name => crypto.createHash('sha1').update(fs.readFileSync(path.join(here, name), 'utf8').replace(/\r\n/g, '\n')).digest('hex').slice(0, 12);
@@ -67,7 +60,28 @@ function checkOptions(args, extra, split) {
   if (args.includes('--record') && (extra.length || args.length !== 1)) {
     throw new Error('Recording needs the full Chromium suite. Use --record without filters.');
   }
-  if (args.includes('--files') && !valuesAfter('--files', args).length) throw new Error('--files needs at least one changed file.');
+  // Ignoring a misspelt option or a second --files used to leave a clean
+  // checkout reporting success without running the requested checks.
+  const options = {};
+  for (let at = 0; at < args.length; at++) {
+    const arg = args[at];
+    if (arg === '--record') options.record = true;
+    else if (arg === '--dry') options.dry = true;
+    else if (arg === '--base') {
+      if (options.base || !args[at + 1] || args[at + 1].startsWith('-')) throw new Error('--base needs exactly one revision.');
+      options.base = args[++at];
+    } else if (arg === '--files') {
+      if (at + 1 === args.length || args[at + 1].startsWith('--')) throw new Error('--files needs at least one changed file.');
+      options.files ||= [];
+      while (at + 1 < args.length && !args[at + 1].startsWith('--')) {
+        const file = args[++at].replace(/\\/g, '/');
+        if (!file.trim()) throw new Error('Empty file name in --files.');
+        options.files.push(path.posix.normalize(file));
+      }
+    } else throw new Error('Unknown quick argument ' + arg + '. Pass Playwright options after --.');
+  }
+  if (options.base && options.files) throw new Error('Choose either --base or --files.');
+  return options;
 }
 
 const hashes = () => Object.fromEntries(specFiles().map(name => [name, specHash(name)]));
@@ -102,6 +116,18 @@ function checkCoverage(specs, tests, stats) {
   }
 }
 
+// Photos and game hands vary from run to run. Sorting the whole table
+// renumbered hundreds of unchanged tests when one new folder appeared.
+// Keep surviving indices, fill gaps, then append any new paths.
+function resourceTable(paths, previous = []) {
+  const pending = new Set(paths);
+  const kept = previous.slice(0, pending.size).map(name => pending.delete(name) ? name : null);
+  const added = [...pending].sort();
+  let next = 0;
+  const table = kept.map(name => name ?? added[next++]);
+  return table.concat(added.slice(next));
+}
+
 function saveRecording(log, specs, stats) {
   const tests = {};
   for (const line of fs.readFileSync(log, 'utf8').split('\n').filter(Boolean)) {
@@ -110,7 +136,17 @@ function saveRecording(log, specs, stats) {
     for (const pathname of paths) files.add(builtFile(pathname));
   }
   checkCoverage(specs, tests, stats);
-  const resources = [...new Set(Object.values(tests).flatMap(set => [...set]))].sort();
+  let previous;
+  if (fs.existsSync(mapFile)) {
+    // A fresh recording can also repair an interrupted write or merge.
+    try {
+      const map = JSON.parse(fs.readFileSync(mapFile, 'utf8'));
+      if (Array.isArray(map?.resources)) previous = map.resources;
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) throw error;
+    }
+  }
+  const resources = resourceTable(Object.values(tests).flatMap(set => [...set]), previous);
   const index = new Map(resources.map((name, at) => [name, at]));
   const out = { specs, resources, tests: {} };
   for (const key of Object.keys(tests).sort()) out.tests[key] = [...tests[key]].map(name => index.get(name)).sort((a, b) => a - b);
@@ -189,10 +225,26 @@ const PARTIALS = {
 // build.ps1 inlines transitions even on the albums, which do not load main.js.
 // photo-detective.ps1 also copies the atlas projection and recolours its map.
 const gamePage = name => name === '/play/index.html';
+const travelPage = name => name === '/travel.html';
 const INLINED = {
   'assets/js/page-transitions.js': name => /^\/[^/]+\.html$/.test(name),
-  'assets/js/travel-seeds.js': name => name === '/travel.html'
+  'assets/js/travel-seeds.js': travelPage,
+  'journals/explore-themes.json': travelPage
 };
+
+// build.ps1 extracts the marked block into Home's canvas-background.js.
+// Compare both sides, including deletions. Missing, repeated or moved
+// boundaries must not hide a change to the shared script.
+function canvasOnly(before, after) {
+  const pattern = /\/\*Canvas\*\/[\s\S]*?\/\*Canvas end\*\//;
+  const shared = text => {
+    const parts = text.split(pattern);
+    if (parts.length !== 2 || parts.some(part => /\/\*Canvas(?: end)?\*\//.test(part))) return null;
+    return parts;
+  };
+  const a = shared(before), b = shared(after);
+  return !!(a && b && a[0] === b[0] && a[1] === b[1] && before !== after);
+}
 
 // What one changed file selects: { all }, { none }, { spec } or { match }, each with the reason shown.
 // A match that no recorded test loads falls back to `unused` ('all' or 'none').
@@ -204,6 +256,10 @@ function ruleFor(file, base, explicit) {
   if (/^(docs|\.claude|\.github)\//.test(file) || /\.(md|txt)$/i.test(file) || /^\.[a-z]+$/.test(file) || file === 'CNAME') return { none: 'not part of the built pages' };
   if (file.startsWith('tools/')) return { all: 'build, check or test tooling' };
   if (file === 'journals/_template.html') return { none: 'the template is not built' };
+  if (INLINED[file]) return { match: INLINED[file], why: 'the pages it is written into', unused: 'all' };
+  if (/^journals\/(photo-tags|tag-vocabulary|explore-covers)\.json$/.test(file)) {
+    return { match: built => travelPage(built) || gamePage(built) || built === '/assets/data/photo-index.json', why: 'Travel search and the photo deck', unused: 'all' };
+  }
   if (/^journals\/maps\/travel_[^/]+\.json$/.test(file)) {
     const page = '/' + name.replace(/\.json$/, '.html');
     return { match: built => built === page || built === '/assets/data/maps/' + name || gamePage(built), why: 'this journal map and the photo deck', unused: 'all' };
@@ -217,7 +273,10 @@ function ruleFor(file, base, explicit) {
     if (!targets) return { all: 'the shared stylesheet' };
     return { match: withNamingPages(targets), why: targets.map(target => path.posix.basename(target)).join(', '), unused: 'all' };
   }
-  if (INLINED[file]) return { match: INLINED[file], why: 'the pages it is written into', unused: 'all' };
+  if (file === 'assets/js/main.js' && !explicit && base &&
+      canvasOnly(git('show', base + ':' + file), fs.readFileSync(path.join(root, file), 'utf8'))) {
+    return { match: built => built === '/index.html' || built === '/assets/js/canvas-background.js', why: 'only the homepage canvas changed', unused: 'all' };
+  }
   if (file === 'assets/photo-detective/contours.svg') return { match: built => built === '/travel.html' || built === '/play/contours.svg' || gamePage(built), why: 'the game and its invitation on Travel', unused: 'all' };
   if (file.startsWith('assets/photo-detective/')) return { match: gamePage, why: 'Photo Detective', unused: 'all' };
   if (file.startsWith('vendor/maplibre-gl/')) return { match: withNamingPages(['/assets/' + file]), why: 'journals using MapLibre', unused: 'all' };
@@ -236,16 +295,14 @@ function ruleFor(file, base, explicit) {
   return { all: 'not a file this script knows how to map' };
 }
 
-function choose() {
+function choose({ files: explicit, base }) {
   if (!fs.existsSync(mapFile)) return { all: true, lines: ['test-resources.json is missing: run "node quick.cjs --record".'] };
   const map = JSON.parse(fs.readFileSync(mapFile, 'utf8'));
   const loads = Object.entries(map.tests).map(([key, list]) => [key, list.map(at => map.resources[at])]);
-  const explicit = valuesAfter('--files');
-  let base = (valuesAfter('--base') || [])[0];
   if (!base && !explicit) {
     try { base = git('merge-base', 'HEAD', 'origin/master').trim(); } catch (error) { return { all: true, lines: ['origin/master is not known here, so everything runs.'] }; }
   }
-  const files = explicit ? explicit.map(file => file.replace(/\\/g, '/')) : changedFiles(base);
+  const files = explicit || changedFiles(base);
   const lines = [explicit ? 'Files given:' : `Changed since ${base.slice(0, 8)} (${files.length} file${files.length === 1 ? '' : 's'}):`];
   const tests = new Set(), specs = new Set();
   let all = false;
@@ -276,13 +333,13 @@ function choose() {
 }
 
 function main() {
-  checkOptions(args, extra, process.env.PW_SPLIT);
-  if (flag('--record')) return record();
-  const choice = choose();
+  const options = checkOptions(args, extra, process.env.PW_SPLIT);
+  if (options.record) return record();
+  const choice = choose(options);
   console.log(choice.lines.join('\n'));
   if (choice.all) {
     console.log('\nRunning the whole browser suite.');
-    return flag('--dry') ? 0 : playwright([], {});
+    return options.dry ? 0 : playwright([], {});
   }
   if (!choice.specs.length && !choice.tests.length) {
     console.log('\nNo browser tests to run for this change.');
@@ -291,7 +348,7 @@ function main() {
   const whole = choice.specs.length ? `${choice.specs.length} whole spec${choice.specs.length === 1 ? '' : 's'}` : '';
   const some = choice.tests.length ? `${choice.tests.length} of ${choice.total} recorded tests` : '';
   console.log(`\nRunning ${[whole, some].filter(Boolean).join(' and ')}, in Chromium and where they apply in WebKit.`);
-  if (flag('--dry')) {
+  if (options.dry) {
     console.log([...choice.specs, ...choice.tests].join('\n'));
     return 0;
   }
@@ -303,4 +360,4 @@ function main() {
 }
 
 if (require.main === module) process.exitCode = main();
-module.exports = { builtFile, checkOptions, checkCoverage, ruleFor };
+module.exports = { builtFile, canvasOnly, checkOptions, checkCoverage, resourceTable, ruleFor };

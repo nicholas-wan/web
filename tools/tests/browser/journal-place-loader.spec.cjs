@@ -54,7 +54,9 @@ test('a card still loading never opens over a lightbox opened meanwhile, nor onc
   // A held script holds the load event too.
   await page.goto(journal, { waitUntil: 'domcontentloaded' });
   const length = await page.evaluate(() => history.length);
-  await route(page, 6).locator('.has-card', { hasText: 'Tianmen Cave' }).click();
+  const stop = route(page, 6).locator('.has-card', { hasText: 'Tianmen Cave' });
+  await stop.click();
+  await expect(stop).toHaveClass(/is-loading/);
   await page.locator('#trip-section-6 ~ .journal-gallery-shell .content').first().click();
   const viewer = page.locator('.lightbox');
   await expect(viewer).toHaveClass(/is-visible/);
@@ -77,6 +79,7 @@ test('a card still loading never opens over a lightbox opened meanwhile, nor onc
   await waiting.click();
   await expect(waiting).toHaveClass(/is-loading/);
   await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(waiting).not.toBeInViewport();
   late();
   await expect(waiting).not.toHaveClass(/is-loading/);
   await cardStarted(page);
@@ -95,7 +98,9 @@ test('a card still loading never opens after a lightbox was opened and closed me
   const held = new Promise(resolve => { release = resolve; });
   await page.route(cardScript, async routed => { await held; await routed.continue(); });
   await page.goto(journal, { waitUntil: 'domcontentloaded' });
-  await route(page, 6).locator('.has-card', { hasText: 'Tianmen Cave' }).click();
+  const stop = route(page, 6).locator('.has-card', { hasText: 'Tianmen Cave' });
+  await stop.click();
+  await expect(stop).toHaveClass(/is-loading/);
   const viewer = page.locator('.lightbox');
   await page.locator('#trip-section-6 ~ .journal-gallery-shell .content').first().click();
   await expect(viewer).toHaveClass(/is-visible/);
@@ -111,11 +116,14 @@ test('phones load the card as a folded route comes near, before any tap', async 
   const context = await browser.newContext({ baseURL: test.info().project.use.baseURL,
     viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
   const page = await context.newPage();
-  await page.goto(journal);
-  const day6 = route(page, 6);
-  // Folded, the stops are not rendered, so they could never be watched.
-  await expect(day6.locator('.has-card').first()).toBeHidden();
-  await day6.evaluate(node => node.scrollIntoView({ block: 'center' }));
+  // Chengdu's first two days show their stops immediately, so even a loader
+  // watching individual stops passed there. Every route in Japan is folded.
+  await page.goto('/travel_2025_japan');
+  const folded = route(page, 1);
+  await expect(folded.locator('.has-card').first()).toBeAttached();
+  await expect(page.locator('.has-card:visible')).toHaveCount(0);
+  await folded.evaluate(node => node.scrollIntoView({ block: 'center' }));
+  await expect(folded).toBeInViewport();
   await expect.poll(() => page.evaluate(() => typeof window.travelPlaceCard)).toBe('function');
   await context.close();
 });

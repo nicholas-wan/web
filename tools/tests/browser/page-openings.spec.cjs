@@ -1,4 +1,5 @@
 const { test, expect } = require('./fixtures.cjs');
+const journals = require('../../../journals/manifest.json');
 
 // Work left this set on 15 Dec 2026: on its dark band the page name is one label line, "Experience / Selected work"
 // (docs/contracts/work.md, "Dark band"). Personal, which shared Work's placement, is the reference now.
@@ -62,17 +63,21 @@ test('three featured journals have visible links and photos at 320, 375 and 1366
       await expect(page.getByRole('heading', { level: 1, name: 'Travel journals' })).toBeVisible();
       const links = page.locator('.travel-features a.trip-feature');
       await expect(links).toHaveCount(3);
+      const slugs = await links.evaluateAll(items => items.map(link => link.getAttribute('href')));
+      expect(new Set(slugs).size, 'different journals on all three cards').toBe(3);
+      expect(journals.map(journal => journal.slug)).toEqual(expect.arrayContaining(slugs));
       if (width <= 736) {
         // Do not let a missing label group disappear from Math.min's input.
         await expect(links.locator('.trip-feature__meta')).toHaveCount(3);
-        await expect(page.locator('.mobile-journal-card .date').first()).toBeVisible();
+        const dates = page.locator('.mobile-journal-card .date');
+        await expect(dates).toHaveCount(journals.length);
+        await expect(dates.first()).toBeVisible();
         const sizes = await page.locator('.trip-feature h1, .trip-feature__meta, .mobile-journal-card .date')
           .evaluateAll(labels => labels.map(label => parseFloat(getComputedStyle(label).fontSize)));
         expect(Math.min(...sizes)).toBeGreaterThanOrEqual(12);
       }
       await Promise.all((await links.all()).map(async link => {
         await expect(link).toBeInViewport({ ratio: .99 });
-        await expect(link).toHaveAttribute('href', /^travel_20/);
         await expect(link.locator('img')).toBeVisible();
         await expect.poll(() => link.locator('img').evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
         expect(await link.evaluate(a => a.scrollHeight - a.clientHeight)).toBeLessThanOrEqual(1);
@@ -230,6 +235,7 @@ test.describe('Travel opening photos', () => {
           await img.decode();
           return [img.currentSrc, img.loading, img.fetchPriority];
         })));
+        expect(new Set(photos.map(([url]) => url)).size, 'different cover on each journal').toBe(3);
         await expect(page.locator('head link[rel=preload][as=image]')).toHaveCount(1);
         for (const [i, [url, loading, priority]] of photos.entries()) {
           expect(loading).toBe('eager');
