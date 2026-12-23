@@ -206,6 +206,47 @@ These figures replace the table above. No blind round has scored the new players
 
 **Still open after round 3.** At Club random keys still win (11 to 5.1), which the last play reviewer marked down. There is no contact-timing skill: any key pressed before the ball arrives is played. Reviewers also asked for coaching above Club, a per-shot table on the end card and red court lines at rest. These were left: the first two are deliberate (Club is the forgiving level, and the match rewards the choice of shot), and the script is at its 50 KB limit.
 
+## Realism pass, 23 December 2026
+
+[Before and after](http://localhost:4830/) (`node lab/squash-realism/serve.mjs`) · [Working game](http://localhost:4830/after/index#squash)
+
+A later pass applied the research that compared the game's model with the real sport. The owner set the aim: realistic shot physics and accurate rules, and no extra drops from the bot ("drops are boring to play against the bot"). The [homepage contract](../contracts/home.md) holds the decisions.
+
+**Method.** A headless copy of the game played 96 games a level for each scripted style, with the same seeds before and after each fix. Textbook is length with a boast every sixth shot, an occasional kill, a counter-drop to a boast and a lob to a drop. Coach follows the Club coach's advice at every level. Slow hands press 0.4 to 0.7 s after the bot's shot. A script is not a person: the figures show whether the levels kept their order, not how the game feels. The scripts are local (`lab/squash-realism/ladder.cjs`).
+
+### Cut is backspin
+
+The flight started every cut shot spinning the wrong way. A flat 8 m/s ball with a cut of 2 left the front wall 0.75 m/s upward. It now leaves 0.75 m/s downward. Clean taps from the same contact, distances from the front wall:
+
+| Shot | First bounce | Second bounce |
+| --- | --- | --- |
+| Kill from mid-court | 3.25 m → 2.26 m | 5.91 m at 1.02 s → 5.08 m at 0.93 s |
+| Kill from the back | 3.17 m → 2.21 m | 5.77 m at 1.11 s → 4.95 m at 1.01 s |
+| Drop from the front | 1.31 m → 0.90 m | 2.27 m at 1.20 s → 2.19 m at 1.11 s |
+| Drop from the back | 1.03 m → 0.75 m | 2.61 m at 1.65 s → 2.92 m at 1.66 s |
+| Lob from mid-court | 8.32 m → 7.97 m | 9.52 m at 2.74 s → 9.65 m at 2.65 s |
+
+A drop from deep arrives falling. The wall no longer slows that fall, so the ball comes off the floor higher (apex 0.29 m → 0.40 m).
+
+| Scripted check (Club / Competitive / Pro) | Before | After |
+| --- | --- | --- |
+| Rally length, textbook, shots | 7.7 / 9.3 / 9.6 | 7.4 / 9.2 / 9.3 |
+| Rally length, coach, shots | 9.0 / 11.4 / 12.6 | 9.2 / 11.6 / 12.7 |
+| Games won of 96, textbook | 96 / 30 / 1 | 96 / 39 / 2 |
+| Games won of 96, coach | 96 / 82 / 22 | 96 / 75 / 12 |
+| Games won of 96, coach, slow hands | 95 / 67 / 12 | 96 / 54 / 4 |
+| Games won of 96, random keys | 96 / 38 / 4 | 92 / 42 / 9 |
+| Games won of 96, random keys, slow hands | 65 / 6 / 0 | 61 / 8 / 1 |
+| Games won of 96, held drive only | 60 / 0 / 0 | 72 / 1 / 0 |
+| Your kill winners, textbook | 217 / 141 / 85 | 240 / 200 / 106 |
+| Your drop winners, coach | 116 / 204 / 154 | 86 / 138 / 101 |
+| Bot kill winners, coach | 92 / 235 / 398 | 94 / 286 / 496 |
+| Bot drop winners, coach | 13 / 81 / 110 | 12 / 54 / 108 |
+
+One shot on repeat (kill, drop, boast or lob, 24 games each) won 2 of 96 games at Club and 1 above it before, and 3 and 0 after.
+
+**Drop retunes tried and left out.** Half the cut, a wall height of 0.68 m with half the cut, and a wall height of 0.66 m. Coach drop winners at Competitive were 138 with no retune and 137, 165 and 147 with the three, against 204 before the fix. With slow hands they were 159, then 183, 152 and 164. That spread is the noise between runs. The lower heights raised drop faults from the back from 1.7% to 4.0% and 5.7%.
+
 ## Verification and handoff
 
 1. Run `powershell.exe -NoProfile -File tools/site.ps1 check` on Windows. The clean verification covered 18 generated pages. Keep the existing budgets. The game is near its 30 KiB limit and the common hero script is near 60 KiB.

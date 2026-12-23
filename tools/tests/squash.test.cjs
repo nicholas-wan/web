@@ -77,6 +77,31 @@ test('seven strokes follow distinct physical paths', () => {
   assert.ok(strike('Drive', p, 1, 1).floor.p[2] < strike('Drive', p, 1, .1).floor.p[2]);
 });
 
+test('cut is backspin: it brings the ball down off the front wall, so kills and drops die short', () => {
+  // The same flat ball with and without cut. Speed up the wall just after contact.
+  const rise = f => {
+    const i = f.path.indexOf(f.wall), a = f.path[i], b = f.path[i + 2];
+    return (b.p[1] - a.p[1]) / (b.t - a.t);
+  };
+  const from = [3.2, 1, 9], flat = flight(from, [0, 0, 8]), cut = flight(from, [0, 0, 8], 2), top = flight(from, [0, 0, 8], -2);
+  assert.ok(rise(cut) < rise(flat) - .5 && rise(top) > rise(flat) + .5);
+  assert.ok(cut.floor.p[2] > flat.floor.p[2] + .15 && top.floor.p[2] < flat.floor.p[2] - .15);
+  assert.ok(cut.end < flat.end && flat.end < top.end);
+  // Clean taps. A drop first bounces within a metre of the front wall from
+  // anywhere, and a kill from mid-court or deeper within two and a half.
+  for (const p of [[1.4, .5, 7.2], [1.6, .6, 4.2], [1, .45, 2], [2.2, 1.3, 5.2]]) {
+    for (const side of [0, 3.2]) {
+      const at = [side ? 6.4 - p[0] : p[0], p[1], p[2]];
+      const drop = api.playerShot('Drop', at, 0, 0, .4), kill = api.playerShot('Kill', at, 0, 0, .4);
+      assert.equal(drop.fault || kill.fault, undefined);
+      assert.ok(drop.floor.p[2] > 8.75, 'drop ' + at + ' ' + drop.floor.p[2]);
+      if (p[2] < 5 && p[1] < 1) assert.ok(kill.floor.p[2] > 7.25, 'kill ' + at + ' ' + kill.floor.p[2]);
+      // The second bounce of a kill stays in front of the short line.
+      assert.ok(kill.path[kill.path.length - 1].p[2] > 3.4, 'kill end ' + at);
+    }
+  }
+});
+
 test('singles court edges, service box and ball match the standard dimensions in metres', () => {
   const c = api.COURT;
   assert.deepEqual([c.length, c.width, c.front, c.rear, c.tin, c.service, c.short, c.box, api.R * 2],

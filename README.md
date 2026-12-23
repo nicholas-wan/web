@@ -311,6 +311,10 @@ To check in Chrome, hover the upper-left amber point on Home. Keep still until t
 
 ### Homepage squash
 
+**Realism pass, 23 Dec 2026, night.** [Compare before and after on localhost](http://localhost:4830/) (`node lab/squash-realism/serve.mjs`) or [play the working page](http://localhost:4830/after/index#squash). The pass applies the day's research on the real sport, one fix at a time. Each drawing on the comparison page runs the old and new flight code from the same swing on one clock.
+
+- **Cut is backspin.** A kill, drop or lob now comes down off the front wall. It used to kick up and carry. To check, press **Play game**, serve with J and tap I on the bot's return: the ball should dip after the wall and first bounce about two metres out. The [measurements](docs/history/squash-review.md#realism-pass-23-december-2026) cover landings, rally length and winners by shot.
+
 **Second review, 23 Dec 2026.** [Play in desktop Chrome on localhost](http://localhost:4796/index#squash) or [watch the paired replays](http://localhost:4796/compare#serve). Click **Play game** and press J. Tap K as the bot swings to see amber prepare for a volley. On a later return, wait until the gold ring nearly runs out. If the player cannot reach the ball, “Chasing” replaces “Ready” and the red target disappears. The guide estimates a clean shot. A tired or rushed swing may still miss.
 
 After winning a point, wait for the service box to light, then tap L followed by J. The decision stays visible and the last serve plays once. A/D changes the box only after winning back the serve or at the start. A let repeats the same box. [Review footwork, interference, repeated lobs and test results](docs/history/squash-review.md#contact-and-recovery).

@@ -33,8 +33,10 @@ window.heroPictures.projects = function (HERO) {
   // Advance at up to 1/100 s per step. Resolve the time of contact *inside*
   // the step, so a fast shot cannot cut a corner or skip the tin at low fps.
   const low = [R, R, R], high = [W - R, 5.64 - R, L - R];
+  // Cut is backspin. The underside of the ball turns towards the front wall,
+  // so the wall drags the ball down and a cut shot dies sooner.
   function flight(origin, launch, slice = 0, serve = false) {
-    const v = launch.slice(), spin = [slice, 0, 0], path = [], hits = [];
+    const v = launch.slice(), spin = [-slice, 0, 0], path = [], hits = [];
     let p = origin, t = 0, wall, floor, fault;
     path.push({ p, t });
     while (t < 4 && hits.length < 16) {
