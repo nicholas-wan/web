@@ -9,7 +9,9 @@ for (const trip of ['2026_guangzhou', '2026_chengdu_zhangjiajie', '2025_japan', 
     for (const width of [390, 768, 1280]) {
       await page.setViewportSize({ width, height: 1000 });
       const tall = page.locator('.guangzhou-gallery__brick--tall');
-      for (let i = 0; i < await tall.count(); i++) {
+      const count = await tall.count();
+      expect(count, trip + ' should have tall photos at ' + width + 'px').toBeGreaterThan(0);
+      for (let i = 0; i < count; i++) {
         const tile = tall.nth(i);
         await tile.scrollIntoViewIfNeeded();
         await tile.locator('img').evaluate(img => img.decode());

@@ -14,16 +14,27 @@ async function show(page, id) {
 // sizes share nothing: they ran one after another on one page until 23 Dec 2026, and most of that time was clicks.
 const sideBySide = (page, sizes, check) => Promise.all(sizes.map(async (size, i) => check(i ? await page.context().newPage() : page, size)));
 
-test('Projects loads the title cut without either full serif font', async ({ page }) => {
-  const fonts = [];
+test('Projects loads only the title cut and defers Packing code and styles until nearby', async ({ page }) => {
+  const fonts = [], packing = [];
   page.on('request', request => {
     if (request.url().includes('/merriweather-')) fonts.push(request.url().split('/').pop());
+    const url = new URL(request.url());
+    const file = url.pathname.split('/').pop();
+    if (/^projects-packing\.(css|js)$/.test(file)) packing.push(file + url.search);
   });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/projects');
   await page.evaluate(() => document.fonts.ready);
   await expect(page.locator('#portfolio-title')).toHaveText('Side projects');
   expect(fonts).toEqual(['merriweather-projects.woff2']);
+  await expect(page.locator('#squashbot [data-initialized]')).toBeVisible();
+  expect(packing).toEqual([]);
+  await page.locator('#travel-packing .app-demo').scrollIntoViewIfNeeded();
+  await expect(page.locator('.pk-cname')).toHaveCount(3);
+  expect(packing.sort()).toEqual([
+    expect.stringMatching(/^projects-packing\.css\?v=[a-f0-9]+$/),
+    expect.stringMatching(/^projects-packing\.js\?v=[a-f0-9]+$/)
+  ]);
 });
 
 test('Projects has four equal apps, sample labels and safe source links between Work and Personal', CHROMIUM_ONLY, async ({ page }) => {
@@ -260,18 +271,6 @@ test('Finance follows the selected statement through categories and keeps curren
   await expect(cash.locator('.f-d')).toBeHidden();
 });
 
-test('The last demo loads its code and styles only near the packing list', async ({page}) => {
-  const loaded = [];
-  page.on('request', req => { if (/projects-packing\.(css|js)\?v=/.test(req.url())) loaded.push(req.url()); });
-  await page.setViewportSize({width:390,height:844});
-  await page.goto('/projects');
-  await expect(page.locator('#squashbot [data-initialized]')).toBeVisible();
-  expect(loaded).toHaveLength(0);
-  await page.locator('#travel-packing .app-demo').scrollIntoViewIfNeeded();
-  await expect(page.locator('.pk-cname')).toHaveCount(3);
-  expect(loaded).toHaveLength(2);
-});
-
 test('Finance chart, masking, drill-down and the five phone tabs reset independently', CHROMIUM_ONLY, async ({ page }) => {
   await page.goto('/projects');
   await show(page, 'finance-tracker');
@@ -434,16 +433,21 @@ test('Previews serialize, resume after swipes and hand over after a tap', CHROMI
   await expect(app.locator('[data-pm]')).not.toContainText('C4');
 });
 
-test('A phone preview starts at 70% on screen and plays on through a short scroll', async ({ page }) => {
+test('A phone preview starts with three quarters visible and plays on through a short scroll', async ({ page }) => {
   // 13 Nov 2026 review: at 85% a 62%-screen flick jumped over a whole preview, and a 160px glance stopped one.
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.setViewportSize({ width: 390, height: 664 });
   await page.goto('/projects');
   const app = page.locator('#squashbot .app-demo');
-  await app.evaluate(d => { const r = d.getBoundingClientRect(); scrollBy(0, r.bottom - innerHeight + r.height * .25); });
+  // Clip the top quarter. Clipping the bottom instead let a downward wheel
+  // reveal more of the phone and never tested the lower stop threshold.
+  await app.evaluate(d => { const r = d.getBoundingClientRect(); scrollBy(0, r.top + r.height * .25); });
   await expect(app).toHaveAttribute('data-playing', '1');
+  await expect(app).toBeInViewport({ ratio: .74 });
+  await expect(app).not.toBeInViewport({ ratio: .76 });
   await page.mouse.wheel(0, 160);
-  await page.waitForTimeout(1000);
+  await expect(app).not.toBeInViewport({ ratio: .70 });
+  await expect(app).toBeInViewport({ ratio: .40 });
   await expect(app).toHaveAttribute('data-playing', '1');
 });
 
@@ -480,11 +484,11 @@ test('Desktop: a clicked tab plays at once, and focus in a card ends the carouse
   await expect(link).toBeFocused();
 });
 
-test('Reset hover stays teal and demo headings do not change the page outline', CHROMIUM_ONLY, async ({ page }) => {
+test('Reset hover uses the project colour and demo headings do not change the page outline', CHROMIUM_ONLY, async ({ page }) => {
   await page.goto('/projects');
   const reset=page.getByRole('button',{name:'Start over SquashBot'});
   await reset.hover();
-  expect(await reset.evaluate(e => getComputedStyle(e).color)).not.toBe('rgb(24, 191, 239)');
+  await expect(reset).toHaveCSS('color', 'rgb(106, 178, 242)');
   await expect(page.locator('.app-demo h1, .app-demo h2, .app-demo h3, .app-demo [role="heading"]')).toHaveCount(0);
   await page.locator('.app-demo__skip').first().focus();
   await page.keyboard.press('Enter');
@@ -965,9 +969,17 @@ test('SquashBot dates start from the coming Friday, whatever today is', async ({
 test('Phones keep the kind line at 12px on one line, and a landscape phone still plays its preview', async ({ page }) => {
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 700 });
-    await page.goto('/projects');
-    const kinds = await page.locator('.app-card__kind').evaluateAll((ks) => ks.map((k) => [parseFloat(getComputedStyle(k).fontSize), k.scrollWidth - k.clientWidth]));
-    for (const [size, over] of kinds) { expect(size).toBeGreaterThanOrEqual(12); expect(over).toBeLessThanOrEqual(0); }
+    if (width === 320) await page.goto('/projects');
+    await page.evaluate(() => document.fonts.ready);
+    const kinds = await page.locator('.app-card__kind').evaluateAll(ks => ks.map(k => ({
+      size: parseFloat(getComputedStyle(k).fontSize), width: k.clientWidth, over: k.scrollWidth - k.clientWidth
+    })));
+    expect(kinds).toHaveLength(4);
+    for (const kind of kinds) {
+      expect(kind.width).toBeGreaterThan(0);
+      expect(kind.size).toBeGreaterThanOrEqual(12);
+      expect(kind.over).toBeLessThanOrEqual(0);
+    }
   }
   // 844x390: the demo is taller than the window, so it counts by the share of the window it fills.
   await page.emulateMedia({ reducedMotion: 'no-preference' });

@@ -4,18 +4,60 @@ const rgb = hex => 'rgb(' + hex.slice(1).match(/../g).map(pair => parseInt(pair,
 
 // The chapter remains the fallback when a scene opens its exact photo.
 const fuji = '#photo=2025_japan/day14_hakone/fuji2';
+// Chapter, name, trip facts and number of stops with photos.
 const scenes = {
-  travel_2017_seoul: [3, 'Soyanggang'],
-  travel_2019_siliconvalley: [3, 'Monterey'],
-  travel_2022_europe: [7, 'Lucerne'],
-  travel_2023_perth: [3, 'Rottnest Island'],
-  travel_2023_usacanada: [9, 'Niagara Falls'],
-  travel_2024_australia: [3, 'Great Ocean Road'],
-  travel_2024_germany: [3, 'Kleve'],
-  travel_2025_japan: [5, 'Tokyo'],
-  travel_2026_chengdu_zhangjiajie: [5, 'Wulingyuan'],
-  travel_2026_guangzhou: [5, 'Canton Tower']
+  travel_2017_seoul: [3, 'Soyanggang', '9 days · 7 stops · 11 photos', 7],
+  travel_2019_siliconvalley: [3, 'Monterey', '9 months · 62 photos', 0],
+  travel_2022_europe: [7, 'Lucerne', '11 days · 34 stops · 89 photos', 26],
+  travel_2023_perth: [3, 'Rottnest Island', '11 days · 32 stops · 120 photos', 29],
+  travel_2023_usacanada: [9, 'Niagara Falls', '19 days · 60 stops · 250 photos', 54],
+  travel_2024_australia: [3, 'Great Ocean Road', '13 days · 40 stops · 86 photos', 30],
+  travel_2024_germany: [3, 'Kleve', '23 days · 53 photos', 0],
+  travel_2025_japan: [5, 'Tokyo', '17 days · 53 stops · 113 photos', 26],
+  travel_2026_chengdu_zhangjiajie: [5, 'Wulingyuan', '7 days · 20 stops · 55 photos', 18],
+  travel_2026_guangzhou: [5, 'Canton Tower', '6 days · 21 stops · 55 photos', 15]
 };
+
+// Read-only checks share the cover visit, so a change to one journal no
+// longer loads the other nine. Stats are measured at the same 390px width.
+// Check route ownership before opening the scene link on desktop.
+async function checkTripStats(page, slug, line) {
+  const stats = page.locator('.travel-journal__stats');
+  await expect(stats).toHaveText(line);
+  await expect(stats).toBeVisible();
+  const { banner, row } = await stats.evaluate(node => ({
+    banner: document.querySelector('.journal-banner').getBoundingClientRect(),
+    row: node.getBoundingClientRect()
+  }));
+  // The fade can extend below the photograph to accommodate a longer introduction.
+  expect(row.top).toBeGreaterThanOrEqual(banner.bottom - 1);
+  expect(row.height).toBeLessThan(48);
+  if (slug === 'travel_2026_chengdu_zhangjiajie') {
+    await expect(stats.locator('b')).toHaveText(['7', '20', '55']);
+    await expect(stats).not.toContainText(/[¥$]/);
+    expect(banner.top).toBeLessThan(100);
+    expect(row.top).toBeGreaterThan(banner.bottom);
+    const date = await page.locator('.guangzhou-day__date').first().boundingBox();
+    expect(date.y).toBeGreaterThan(row.bottom);
+  }
+}
+
+async function checkRoutes(page, slug, count) {
+  await expect(page.locator('.has-photos')).toHaveCount(count);
+  if (slug === 'travel_2023_perth') {
+    // Perth titles every Day 3 photo "Rottnest Island" and names the bay in the text, so the bay wins.
+    const day3 = page.locator('#main h2[id^="trip-section-"]', { hasText: 'Day 3' }).first().locator('..');
+    await expect(day3.locator('.has-photos', { hasText: 'Porpoise Bay' })).toHaveAttribute('aria-label', 'Open the place card for Porpoise Bay (4 photos)');
+    await expect(day3.locator('.has-photos', { hasText: 'Rottnest Island' }).first()).toHaveAttribute('aria-label', 'Open the place card for Rottnest Island (5 photos)');
+  }
+  if (slug === 'travel_2022_europe') {
+    // Accents fold: "Cologne // Hohenzollernbrücke".
+    const day5 = page.locator('#main h2[id^="trip-section-"]', { hasText: 'Day 5' }).first().locator('..');
+    await expect(day5.locator('.has-photos', { hasText: 'Hohenzollernbrücke' })).toHaveCount(1);
+  }
+  if (slug === 'travel_2025_japan') await expect(page.locator('.travel-route-summary').first()).toContainText('Hiroshima Castle');
+  if (slug === 'travel_2026_chengdu_zhangjiajie') await expect(page.locator('.travel-route-summary').nth(2)).toHaveText('Chengdu IFS → Taikoo Li');
+}
 
 // The content column loses its outer gutters below 481px. Check the
 // narrowest inset layout as well as the switch to a panoramic cover.
@@ -25,8 +67,8 @@ const scenes = {
 // no fragment, and the pointer off the cover. Checks that only read the page
 // are asked for together, so a width costs a few round trips, not twenty.
 const widths = [320, 360, 390, 481, 841, 1366];
-for (const [slug, [id, chapter]] of Object.entries(scenes)) {
-  test(`the ${slug} cover stays legible and reaches its chapter at every width`, async ({ page }) => {
+for (const [slug, [id, chapter, stats, photoStops]] of Object.entries(scenes)) {
+  test(`the ${slug} cover, trip facts, route photos and chapter link`, async ({ page }) => {
     await page.setViewportSize({ width: widths[0], height: 844 });
     await page.goto('/' + slug);
     const cover = page.locator('.travel-journal__hero');
@@ -93,6 +135,8 @@ for (const [slug, [id, chapter]] of Object.entries(scenes)) {
           expect(layout.lines).toBeLessThanOrEqual(width < 360 ? 2 : 1);
         }
         expect(layout.overlaps).toBe(false);
+        if (width === 390) await test.step('trip facts below the banner', () => checkTripStats(page, slug, stats));
+        if (width === 1366) await test.step('route photos and summaries', () => checkRoutes(page, slug, photoStops));
         if (width > 840) await link.hover();
         const lightLink = width <= 840 && theme.tone === 'light';
         await expect(link).toHaveCSS('color', rgb(lightLink ? theme.accent : theme.ink));
@@ -179,11 +223,19 @@ test('Japan retains the Tokyo chapter link without the photo viewer', async ({ p
 });
 
 test('an AVIF load error preserves the journal banner and its phone crop', async ({ page }) => {
-  await page.route('**/*-phone-*.avif', route => route.abort());
+  const blocked = [];
+  await page.route('**/*-phone-*.avif', route => {
+    blocked.push(route.request().url());
+    return route.abort();
+  });
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 844 });
     for (const slug of ['travel_2023_perth', 'travel_2024_germany', 'travel_2025_japan']) {
+      // Japan offers AVIF only on phones. site-smoke checks its desktop JPEG.
+      if (width > 736 && slug === 'travel_2025_japan') continue;
+      blocked.length = 0;
       await page.goto('/' + slug);
+      expect(blocked.some(url => url.includes('/' + slug.slice('travel_'.length) + '/')), slug + ' at ' + width + 'px should request AVIF').toBe(true);
       const image = page.locator('.travel-journal__hero picture img').first();
       await expect.poll(() => image.evaluate(i => i.complete && i.naturalWidth > 0 && i.currentSrc)).toMatch(
         slug === 'travel_2025_japan' && width === 390 ? /-phone-\d+\.webp$/ : /\.(webp|jpg)$/);

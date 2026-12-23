@@ -76,10 +76,12 @@ test('desktop About settles with the photo and cards in one frame', async ({ pag
   for (const [width, height] of [[1440, 900], [1366, 768], [820, 1180]]) {
     await page.setViewportSize({ width, height });
     await page.goto('/index');
-    await page.waitForLoadState('load');
-    await page.locator('#about-me').evaluate(e => e.scrollIntoView());
-    await expect.poll(() => page.evaluate(() => document.querySelector('.intro-swipe').style.getPropertyValue('--p'))).toMatch(/^(1\.0000|0\.99)/);
-    await expect.poll(() => page.evaluate(() => getComputedStyle(document.querySelector('.homepage-link:last-child')).opacity)).toBe('1');
+    // Measure the final layout. The phone About link separately tests smooth scrolling and Back.
+    await page.locator('#about-me').evaluate(e => e.scrollIntoView({ behavior: 'instant' }));
+    await page.waitForFunction(() =>
+      Number(document.querySelector('.intro-swipe').style.getPropertyValue('--p')) >= .99 &&
+      getComputedStyle(document.querySelector('.homepage-link:last-child')).opacity === '1',
+      null, { timeout: 5000 });
     const frame = await page.evaluate(() => {
       const photo = document.querySelector('.intro-swipe__photo img').getBoundingClientRect();
       const cards = document.querySelector('.homepage-links').getBoundingClientRect();
@@ -107,10 +109,11 @@ test('desktop About copy arrives with the photo, not after it', { tag: '@chromiu
   for (const [width, height] of [[1440, 900], [1366, 768], [1920, 1080]]) {
     await page.setViewportSize({ width, height });
     await page.goto('/index');
-    await page.waitForLoadState('load');
-    const navTop = await page.evaluate(() => document.getElementById('nav').getBoundingClientRect().top + scrollY);
-    await page.evaluate(y => window.scrollTo(0, y), navTop);
-    await expect.poll(() => page.evaluate(() => parseFloat(document.querySelector('.intro-swipe').style.getPropertyValue('--p')))).toBeGreaterThan(0.8);
+    await page.evaluate(() => window.scrollTo({
+      top: document.getElementById('nav').getBoundingClientRect().top + scrollY, behavior: 'instant'
+    }));
+    await page.waitForFunction(() => Number(document.querySelector('.intro-swipe').style.getPropertyValue('--p')) > .8,
+      null, { timeout: 5000 });
     const frame = await page.evaluate(() => {
       const photo = document.querySelector('.intro-swipe__photo img').getBoundingClientRect();
       const title = document.querySelector('.intro-swipe__text h2').getBoundingClientRect();
@@ -163,6 +166,17 @@ test('desktop Home leaves short wheel movements alone in both directions', { tag
   expect(second).toBeGreaterThan(0);
 });
 
+// Measure capped type on the existing phone and desktop layouts, without two extra visits to Home.
+async function checkLinkType(page, width, title, desc) {
+  const size = await page.locator('.homepage .homepage-link__label, .homepage .homepage-link__desc')
+    .evaluateAll(labels => labels.map(el => parseFloat(getComputedStyle(el).fontSize)));
+  expect(size).toHaveLength(6);
+  for (let i = 0; i < size.length; i += 2) {
+    expect(Math.abs(size[i] - title), width + 'px title').toBeLessThan(0.05);
+    expect(Math.abs(size[i + 1] - desc), width + 'px description').toBeLessThan(0.05);
+  }
+}
+
 test('phone About fits the album, bio and all three links', async ({ browser }) => {
   // One phone for all five screens (a new browser context each until 23 Dec 2026). Each size still gets its own load,
   // as a first view of Home in a visit: the flag that marks the hero entrance as seen is cleared after each.
@@ -171,9 +185,12 @@ test('phone About fits the album, bio and all three links', async ({ browser }) 
   for (const [width, height] of [[390, 844], [390, 664], [320, 568], [360, 640], [430, 932]]) {
     await page.setViewportSize({ width, height });
     await page.goto(BASE + '/index');
-    const top = await page.evaluate(() => document.querySelector('.intro-swipe').getBoundingClientRect().top + scrollY);
-    await page.evaluate(y => window.scrollTo(0, Math.ceil(y)), top);
-    await expect.poll(() => page.evaluate(() => document.querySelector('.intro-swipe').style.getPropertyValue('--photo-p'))).toMatch(/^(1.0000|0.99)/);
+    if (width === 390 && height === 844) await checkLinkType(page, width, 15, 12.61);
+    await page.evaluate(() => window.scrollTo({
+      top: Math.ceil(document.querySelector('.intro-swipe').getBoundingClientRect().top + scrollY), behavior: 'instant'
+    }));
+    await page.waitForFunction(() => Number(document.querySelector('.intro-swipe').style.getPropertyValue('--photo-p')) >= .99,
+      null, { timeout: 5000 });
     const frame = await page.evaluate(() => {
       const scene = document.querySelector('.intro-swipe').getBoundingClientRect();
       const head = document.querySelector('.intro-swipe__head').getBoundingClientRect();
@@ -181,6 +198,7 @@ test('phone About fits the album, bio and all three links', async ({ browser }) 
       const photo = document.querySelector('.intro-swipe__photo img').getBoundingClientRect();
       const links = document.querySelector('.homepage-links').getBoundingClientRect();
       return { above: head.top - scene.top, below: scene.bottom - copy.bottom,
+        bioGap: links.top - document.querySelector('.intro-swipe__text .aboutblock').getBoundingClientRect().bottom,
         height: photo.height, gap: links.top - copy.bottom, remaining: innerHeight - links.bottom,
         left: photo.left, right: photo.right, vw: innerWidth };
     });
@@ -190,6 +208,10 @@ test('phone About fits the album, bio and all three links', async ({ browser }) 
     expect(frame.below).toBeLessThan(10);
     expect(frame.height).toBeGreaterThanOrEqual(149);
     expect(frame.gap).toBeGreaterThanOrEqual(12);
+    if (width === 390 && height === 844) {
+      expect(frame.bioGap).toBeGreaterThan(19);
+      expect(frame.bioGap).toBeLessThan(26);
+    }
     expect(frame.remaining).toBeGreaterThanOrEqual(4);
     expect(frame.left).toBeGreaterThanOrEqual(0);
     expect(frame.right).toBeLessThanOrEqual(frame.vw);
@@ -301,7 +323,7 @@ test('phone deep links land with the day date visible below the toolbar', async 
     // 22 Dec 2026). The landing in travel-nav.js looks every 160 ms and makes any correction it owes within two looks
     // of the page going quiet, then stops. So wait, on the page's own timers, until the page and its fonts have loaded,
     // the photos on screen have arrived and the heading has held still for five looks 100 ms apart; 5 s at most.
-    await page.evaluate(id => new Promise(resolve => {
+    await page.evaluate(id => new Promise((resolve, reject) => {
       const heading = document.getElementById(id), began = performance.now();
       let top = null, still = 0;
       (function look() {
@@ -310,7 +332,8 @@ test('phone deep links land with the day date visible below the toolbar', async 
           [...document.images].some(image => !image.complete && image.getBoundingClientRect().bottom > 0 && image.getBoundingClientRect().top < innerHeight);
         still = loading || at !== top ? 0 : still + 1;
         top = at;
-        if (still >= 5 || performance.now() - began >= 5000) resolve();
+        if (still >= 5) resolve();
+        else if (performance.now() - began >= 5000) reject(new Error(location.pathname + '#' + id + ' did not settle'));
         else setTimeout(look, 100);
       })();
     }), id);
@@ -324,12 +347,25 @@ test('phone deep links land with the day date visible below the toolbar', async 
   await context.close();
 });
 
+// Probe a separate image. WebKit's AVIF support depends on the host, and a
+// broken picture on the page should never count as evidence for fallback.
+async function supportsAvif(page, browserName) {
+  if (browserName === 'chromium') return true;
+  const sample = require('node:fs').readFileSync(require.resolve('../../../images/travel/2025_japan/japan_banner_japan-phone-480.avif'));
+  const supported = await page.evaluate(async data => {
+    const image = new Image();
+    image.src = 'data:image/avif;base64,' + data;
+    return image.decode().then(() => true, () => false);
+  }, sample.toString('base64'));
+  return supported;
+}
+
 // Check actual requests as well as currentSrc. A mismatched preload can
 // silently fetch the fallback in addition to the image that gets painted.
 // WebKit runs the two marked cases, one for each way a phone's fallback is named when the host has no AVIF
 // decoder: the Japan phone WebP and another journal's WebP without the phone- prefix. The desktop JPEG case
 // ran there too until 23 Dec 2026, when WebKit's desktop-only tests were dropped.
-// The other six differ only in which tier the srcset arithmetic picks, which Chromium covers.
+// The other seven differ only in which tier the srcset arithmetic picks, which Chromium covers.
 for (const [slug, stem, width, scale, tier, webkit] of [
   ['2025_japan', 'japan_banner_japan', 390, 3, 'phone-1200.avif', true],
   ['2025_japan', 'japan_banner_japan', 390, 2, 'phone-800.avif'],
@@ -350,19 +386,14 @@ for (const [slug, stem, width, scale, tier, webkit] of [
     });
     await page.goto('/travel_' + slug);
     const banner = page.locator('img.journal-banner');
-    await expect.poll(() => banner.evaluate(image => image.complete && image.naturalWidth > 0)).toBe(true);
-    await page.waitForTimeout(500);
-    // WebKit's AVIF decoder depends on the host. Probe a different asset
-    // without a network request so a broken picture cannot pass as fallback.
-    const sample = require('node:fs').readFileSync(require.resolve('../../../images/travel/2025_japan/japan_banner_japan-phone-480.avif'));
-    const supportsAvif = await page.evaluate(async data => {
-      const image = new Image();
-      image.src = 'data:image/avif;base64,' + data;
-      return image.decode().then(() => true, () => false);
-    }, sample.toString('base64'));
-    if (browserName === 'chromium') expect(supportsAvif).toBe(true);
+    // The preload and responsive image are both selected during initial layout.
+    // Observe the decoded picture after fonts and a paint, without a fixed delay.
+    await banner.evaluate(async image => {
+      await Promise.all([image.decode(), document.fonts.ready]);
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    });
     const fallback = width > 1200 ? '.jpg' : tier.replace('.avif', '.webp').replace('phone-', slug === '2025_japan' ? 'phone-' : '');
-    const file = supportsAvif ? tier : fallback;
+    const file = await supportsAvif(page, browserName) ? tier : fallback;
     const expected = stem + (file === '.jpg' ? file : '-' + file);
     expect(await banner.evaluate(image => image.currentSrc.split('/').pop())).toBe(expected);
     expect(banners).toEqual([expected]);
@@ -658,13 +689,38 @@ const finishTransitions = locator => locator.evaluate(el => {
 // 'About album keeps the portrait frame and supports both arrows' checks that reduced motion swaps without a turn.
 test('the About album dissolves between photos and takes presses made during a turn', { tag: '@chromium-only' }, async ({ browser }) => {
   const page = await openAlbum(browser, { viewport: { width: 1440, height: 900 }, reducedMotion: 'no-preference' });
+  // Hold the first fade at its start. A busy runner can miss all 380 ms between click() and the next read.
+  await page.locator('.album-frame').evaluate(frame => {
+    const observer = new MutationObserver(() => {
+      if (!frame.classList.contains('is-turning')) return;
+      observer.disconnect();
+      for (const image of frame.querySelectorAll('img')) {
+        for (const track of image.getAnimations()) track.pause();
+      }
+    });
+    observer.observe(frame, { attributes: true, attributeFilter: ['class'] });
+  });
   await page.getByRole('button', { name: 'Next photo' }).click();
   await expect(turning(page)).toHaveCount(1);
-  // Subtle (owner): the photo stays in its frame, never swinging off it.
-  const drift = await page.evaluate(() => { const frame = document.querySelector('.album-frame'), all = document.getAnimations().filter(a => a.effect.target.parentElement === frame);
-    let most = 0; for (const part of [0, 0.25, 0.5, 0.75, 0.99]) { all.forEach(a => { a.pause(); a.currentTime = part * a.effect.getTiming().duration; }); const f = frame.getBoundingClientRect(); frame.querySelectorAll('img').forEach(i => { most = Math.max(most, Math.abs(i.getBoundingClientRect().x - f.x) / f.width); }); }
-    all.forEach(a => a.play()); return most; });
+  // A hard cut can also have zero drift. Check the incoming photo fades in, too.
+  const { drift, opacity } = await turning(page).evaluate(frame => {
+    const images = [...frame.querySelectorAll('img')];
+    const tracks = images.flatMap(image => image.getAnimations());
+    const bounds = frame.getBoundingClientRect();
+    let drift = 0;
+    const opacity = [0, .25, .5, .75, .99].map(part => {
+      for (const track of tracks) track.currentTime = part * track.effect.getTiming().duration;
+      for (const image of images) drift = Math.max(drift, Math.abs(image.getBoundingClientRect().x - bounds.x) / bounds.width);
+      return Number(getComputedStyle(images[1]).opacity);
+    });
+    for (const track of tracks) track.play();
+    return { drift, opacity };
+  });
   expect(drift).toBeLessThan(0.001);
+  expect(opacity[0]).toBeCloseTo(0);
+  expect(opacity[2]).toBeGreaterThan(0);
+  expect(opacity[2]).toBeLessThan(1);
+  expect(opacity[4]).toBeCloseTo(1);
   const backing = await page.locator('.album-frame').evaluate(frame => getComputedStyle(frame, '::before').backgroundImage);
   expect(backing).not.toContain('url(');
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
@@ -794,39 +850,11 @@ test('home has three links in nav order, arriving as one block', async ({ page }
       labels.map(label => [Math.round(label.getBoundingClientRect().top), label.scrollWidth - label.clientWidth]));
     expect(new Set(headings.map(([top]) => top)).size).toBe(1);
     expect(headings.every(([, overflow]) => overflow <= 1)).toBeTruthy();
+    if (width === 1440) await checkLinkType(page, width, 16.32, 13.44);
   }
-});
-
-// 17 Nov 2026: the links' type is capped, so it no longer grows with the base-size step above
-// 1680px (titles were 23.9px at 1920).
-test('home links keep capped type, and phones leave a short gap under the bio', async ({ browser }) => {
-  // The two desktop sizes share one load (a load each until 23 Dec 2026): CSS alone sizes the type, so it is read
-  // again after the resize. The phone keeps its own touch context.
-  for (const sizes of [[[1920, 1080, 18, 14.5], [1440, 900, 16.32, 13.44]], [[390, 844, 15, 12.61]]]) {
-    const phone = sizes[0][0] < 737;
-    const context = await browser.newContext({ viewport: { width: sizes[0][0], height: sizes[0][1] }, isMobile: phone, hasTouch: phone, reducedMotion: 'no-preference' });
-    const page = await context.newPage();
-    await page.goto(BASE + '/index');
-    await page.waitForLoadState('load');
-    for (const [width, height, title, desc] of sizes) {
-      await page.setViewportSize({ width, height });
-      const size = await page.evaluate(() => [...document.querySelectorAll('.homepage .homepage-link__label, .homepage .homepage-link__desc')].map((el) => parseFloat(getComputedStyle(el).fontSize)));
-      expect(size).toHaveLength(6);
-      for (let i = 0; i < size.length; i += 2) {
-        expect(Math.abs(size[i] - title), width + 'px title').toBeLessThan(0.05);
-        expect(Math.abs(size[i + 1] - desc), width + 'px description').toBeLessThan(0.05);
-      }
-    }
-    if (phone) {
-      const top = await page.evaluate(() => document.querySelector('.intro-swipe').getBoundingClientRect().top + scrollY);
-      await page.evaluate((y) => window.scrollTo(0, Math.ceil(y)), top);
-      await expect.poll(() => page.evaluate(() => document.querySelector('.intro-swipe').style.getPropertyValue('--photo-p'))).toMatch(/^(1.0000|0.99)/);
-      const gap = await page.evaluate(() => document.querySelector('.homepage-links').getBoundingClientRect().top - document.querySelector('.intro-swipe__text .aboutblock').getBoundingClientRect().bottom);
-      expect(gap).toBeGreaterThan(19);
-      expect(gap).toBeLessThan(26);
-    }
-    await context.close();
-  }
+  // Above 1680px the title used to jump to 23.9px.
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await checkLinkType(page, 1920, 18, 14.5);
 });
 
 // With the speculation rules in the head, WebKit crashed the page on a link click into
@@ -849,6 +877,20 @@ test('clicking into Travel from another page keeps the page alive and renders th
   await expect(page.locator('.photo-explore__cards > a').first()).toBeVisible();
   expect(await page.evaluate(() => document.readyState)).toBe('complete');
 });
+
+// Count requests, including a duplicate of the same URL or a cancelled preload.
+function watchAlbum(page, coverPattern) {
+  const errors = [], covers = [], fonts = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('response', response => {
+    if (response.status() >= 400) errors.push(response.status() + ' ' + response.url());
+  });
+  page.on('request', request => {
+    if (coverPattern.test(request.url())) covers.push(request.url());
+    if (request.resourceType() === 'font') fonts.push(new URL(request.url()).pathname.split('/').pop());
+  });
+  return { errors, covers, fonts };
+}
 
 // Pre-wedding is the turning book (21 Dec 2026): an album page with its own bar, one cover file per screen,
 // a page turn by key, the viewer on a photo, the strip and its own way back to the Personal timeline.
@@ -924,23 +966,14 @@ for (const [name, viewport] of [['phone', { width: 390, height: 844 }], ['laptop
   });
 
   test(`prewed opens on its book with its own menu on a ${name}`, { tag: name === 'laptop' ? '@chromium-only' : [] }, async ({ page, browserName }) => {
-    const errors = [], covers = new Set(), fonts = [];
-    page.on('pageerror', error => errors.push(error.message));
-    page.on('response', response => {
-      if (response.status() >= 400) errors.push(response.status() + ' ' + response.url());
-      if (/prewed\/0053-/.test(response.url())) covers.add(response.url());
-    });
-    page.on('request', request => {
-      if (request.resourceType() === 'font') fonts.push(new URL(request.url()).pathname.split('/').pop());
-    });
+    const { errors, covers, fonts } = watchAlbum(page, /prewed\/0053-/);
     await page.setViewportSize(viewport);
     await page.goto('/prewed');
     const at = () => page.evaluate(() => [...document.querySelectorAll('#stage > .view')].findIndex(view => !view.hidden));
     const cover = page.locator('.cover-photo img');
     await expect.poll(() => cover.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
-    expect(covers.size).toBe(1);
-    // WebKit on Windows has no AVIF: it takes the WebP or JPEG cover from the img.
-    expect([...covers][0]).toMatch(browserName === 'webkit' ? /0053-min(?:-\d+)?\.(?:webp|jpg)$/ : /0053-\d+\.avif$/);
+    expect(covers).toEqual([await cover.evaluate(img => img.currentSrc)]);
+    expect(covers[0]).toMatch(await supportsAvif(page, browserName) ? /0053-\d+\.avif$/ : /0053-min(?:-\d+)?\.(?:webp|jpg)$/);
     await expect(page.locator('h1')).toHaveText('Nicholas & Yingxian');
     const work = page.locator('#sections a[href="work"]');
     if (name === 'phone') {
@@ -987,21 +1020,13 @@ for (const [name, viewport] of [['phone', { width: 390, height: 844 }], ['laptop
 // House is the album page (20 Dec 2026): a full-screen cover, its own menu and footer, AVIF photos.
 for (const [name, viewport] of [['phone', { width: 390, height: 844 }], ['laptop', { width: 1440, height: 900 }]]) {
   test(`house opens on one cover with its own menu on a ${name}`, { tag: name === 'laptop' ? '@chromium-only' : [] }, async ({ page, browserName }) => {
-    const errors = [], covers = new Set(), fonts = [];
-    page.on('pageerror', error => errors.push(error.message));
-    page.on('response', response => {
-      if (response.status() >= 400) errors.push(response.status() + ' ' + response.url());
-      if (/residence-entry-/.test(response.url())) covers.add(response.url());
-    });
-    page.on('request', request => {
-      if (request.resourceType() === 'font') fonts.push(new URL(request.url()).pathname.split('/').pop());
-    });
+    const { errors, covers, fonts } = watchAlbum(page, /residence-entry-/);
     await page.setViewportSize(viewport);
     await page.goto('/house');
     const cover = page.locator('.cover-photo img');
     await expect.poll(() => cover.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
     expect((await cover.boundingBox()).width).toBeGreaterThan(viewport.width - 20);
-    expect(covers.size).toBe(1);
+    expect(covers).toEqual([await cover.evaluate(img => img.currentSrc)]);
     await expect(page.locator('h1')).toHaveText(/The Wan\s*Residence/);
     const work = page.locator('#sections a[href="work"]');
     if (name === 'phone') {
@@ -1017,8 +1042,7 @@ for (const [name, viewport] of [['phone', { width: 390, height: 844 }], ['laptop
     const photo = page.locator('#frame-1 img');
     await photo.scrollIntoViewIfNeeded();
     await expect.poll(() => photo.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
-    // WebKit on Windows has no AVIF: the page switches it to each photo's WebP set.
-    expect(await photo.evaluate(img => img.currentSrc)).toMatch(browserName === 'webkit' ? /residence-1-\d+\.webp$/ : /residence-1-\d+\.avif$/);
+    expect(await photo.evaluate(img => img.currentSrc)).toMatch(await supportsAvif(page, browserName) ? /residence-1-\d+\.avif$/ : /residence-1-\d+\.webp$/);
     await photo.click();
     const viewer = page.getByRole('dialog', { name: 'Media viewer' });
     await expect(viewer).toBeVisible();

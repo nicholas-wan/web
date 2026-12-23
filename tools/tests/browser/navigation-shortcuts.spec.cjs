@@ -1,4 +1,4 @@
-const {test, expect} = require('./fixtures.cjs');
+const {test, expect, withHeldRequest} = require('./fixtures.cjs');
 
 test('navigation under a stationary mouse leaves shortcuts closed until the mouse moves', async ({page}) => {
   await page.setViewportSize({width:1366,height:844});
@@ -96,26 +96,34 @@ for (const width of [390,1366]) test('Travel leads with the animated journals at
   }
 });
 
-test('early phone taps wait for shortcuts and still navigate if loading fails', async ({page}) => {
-  await page.setViewportSize({width:390,height:844});
-  for (const fail of [false,true]) {
+// Ensure the tap really happens during a pending import. Releasing the route
+// immediately after click() can let a missing or late request go unnoticed.
+async function withPendingShortcuts(page, fail, exercise) {
+  await withHeldRequest(page, '**/nav-shortcuts.js*', async () => {
     await page.goto('/work');
-    let resume;
-    const gate = new Promise(resolve => { resume = resolve; });
-    await page.route('**/nav-shortcuts.js*', async route => {
-      await gate;
-      await (fail ? route.abort() : route.continue());
-    }, {times:1});
-    await page.locator('#navPanelToggle').click();
-    await page.locator('#navPanel .links a[href="projects"]').click();
-    resume();
-    if (fail) await expect(page).toHaveURL(/\/projects$/);
-    else {
-      await expect(page.locator('#navPanel .nav-cards a')).toHaveCount(4);
-      await page.locator('#navPanel .links a[href="personal"]').press('Space');
-      await expect(page.locator('#navPanel .nav-cards a')).toHaveCount(2);
+    await page.locator('#navPanelToggle').tap();
+    await exercise();
+  }, { fail });
+}
+
+test.describe('Slow shortcut import', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test('early phone taps wait for shortcuts and still navigate if loading fails', async ({page}) => {
+    for (const fail of [false,true]) {
+      await withPendingShortcuts(page, fail, async () => {
+        await page.locator('#navPanel .links a[href="projects"]').tap();
+        await expect(page).toHaveURL(/\/work$/);
+        await expect(page.locator('#navPanel .nav-cards a')).toHaveCount(0);
+      });
+      if (fail) await expect(page).toHaveURL(/\/projects$/);
+      else {
+        await expect(page.locator('#navPanel .nav-cards a')).toHaveCount(4);
+        await page.locator('#navPanel .links a[href="personal"]').press('Space');
+        await expect(page.locator('#navPanel .nav-cards a')).toHaveCount(2);
+      }
     }
-  }
+  });
 });
 
 test('modified link clicks leave the phone menu and its preview in place', async ({ page }) => {
@@ -154,11 +162,11 @@ test('phone sections preview in place before choosing a page or a demo', async (
     await expect(shortcuts).toHaveCount(count);
     const artwork = shortcuts.locator(key === 'work' || key === 'travel' ? 'svg[aria-hidden=true]' : 'img[alt=""]');
     await expect(artwork).toHaveCount(count);
-    await expect.poll(() => artwork.evaluateAll(nodes => nodes.every(node => {
+    await expect.poll(() => artwork.evaluateAll((nodes, count) => nodes.length === count && nodes.every(node => {
       const bounds = node.getBoundingClientRect();
       const loaded = node instanceof HTMLImageElement ? node.naturalWidth > 0 : node.getBBox().width > 0;
       return loaded && bounds.width >= 22 && bounds.right <= node.nextElementSibling.getBoundingClientRect().left;
-    }))).toBe(true);
+    }), count)).toBe(true);
     await expect(page).toHaveURL(/\/index$/);
   }
   await panel.locator('.nav-cards a').nth(1).tap();
@@ -235,23 +243,13 @@ test.describe('Compact menu repeat taps', () => {
   });
 
   test('two taps still work before shortcuts arrive', async ({ page }) => {
-    let resume;
-    const gate = new Promise(resolve => { resume = resolve; });
-    await page.route('**/nav-shortcuts.js*', async route => {
-      await gate;
-      await route.continue();
-    }, { times: 1 });
-    try {
-      await page.goto('/work');
-      await page.locator('#navPanelToggle').tap();
+    await withPendingShortcuts(page, false, async () => {
       const tile = page.locator('#navPanel .links a[href="travel"]');
       await tile.tap();
       await expect(page).toHaveURL(/\/work$/);
       await tile.tap();
       await expect(page).toHaveURL(/\/travel$/);
-    } finally {
-      resume();
-    }
+    });
   });
 });
 

@@ -3,18 +3,36 @@ const { test, expect } = require('./fixtures.cjs');
 
 test.use({ reducedMotion: 'no-preference', viewport: { width: 1440, height: 900 } });
 
-async function court(page) {
-  await page.goto('/index');
+async function court(page, viaLink = false) {
+  await page.goto(viaLink ? '/index#squash' : '/index');
   await expect(page.locator('#intro')).toHaveClass(/has-finds/);
   const point = page.locator('.hero-find[href$="#squashbot"]');
   const tag = page.locator('.hero-find__caption:has(a[href$="#squashbot"])');
   const play = tag.getByRole('button', { name: 'Play game' });
   const dialog = page.getByRole('dialog', { name: 'Squash game' });
   const field = dialog.locator('canvas');
-  await point.hover();
-  await expect(play).toHaveCSS('visibility', 'visible');
-  await expect(tag).toHaveCSS('opacity', '1');
+  if (viaLink) await expect(play).toBeFocused();
+  else {
+    await point.hover();
+    await expect(play).toHaveCSS('visibility', 'visible');
+    await expect(tag).toHaveCSS('opacity', '1');
+  }
   return { point, tag, play, dialog, field };
+}
+
+// Use the site's direct invitation for game checks. The preview and download
+// checks still cross the field by mouse and wait for the full reveal.
+async function match(page) {
+  const controls = await court(page, true);
+  // The bot deliberately mishits some returns. Use the unit suite's seed
+  // (1731) while the match starts, then restore normal randomness for play.
+  const random = await page.evaluateHandle(() => Math.random);
+  await page.evaluate(() => { Math.random = () => 1730.5 / 2147483646; });
+  await controls.play.click();
+  await expect(controls.field).toBeFocused();
+  await page.evaluate(original => { Math.random = original; }, random);
+  await random.dispose();
+  return controls;
 }
 
 // You serve first. Serve whenever the prompt is up, and wait for the bot's
@@ -131,8 +149,7 @@ test('a click survives leaving the court and resizing during download', async ({
 });
 
 test('Club starts selected and Competitive is available before the first serve', async ({ page }) => {
-  const { play, field, dialog } = await court(page);
-  await play.click();
+  const { field, dialog } = await match(page);
   const levels = dialog.getByRole('group', { name: 'Difficulty' });
   await expect(levels.getByRole('button', { name: 'Club' })).toHaveAttribute('aria-pressed', 'true');
   await expect(levels.getByRole('button', { name: 'Pro', exact: true })).toBeDisabled();
@@ -146,9 +163,7 @@ test('Club starts selected and Competitive is available before the first serve',
 });
 
 test('the whole difficulty bar clears the drawn front wall after the zoom', async ({ page }) => {
-  const { play, dialog, field } = await court(page);
-  await play.click();
-  await expect(field).toBeFocused();
+  const { dialog, field } = await match(page);
   const level = dialog.locator('.court-level');
   for (const [width, height] of [[1905, 848], [1280, 720], [1024, 640]]) {
     await page.setViewportSize({ width, height });
@@ -176,9 +191,7 @@ test('a failed download keeps the preview and can be retried', async ({ page }) 
 });
 
 test('only keys start play and the last selected shot wins', async ({ page }) => {
-  const { play, tag, dialog, field } = await court(page);
-  await play.click();
-  await expect(field).toBeFocused();
+  const { tag, dialog } = await match(page);
   await expect(tag).toHaveAttribute('data-call', /Press J/);
   await page.mouse.dblclick(720, 410);
   await page.mouse.move(4, 4);
@@ -192,12 +205,11 @@ test('only keys start play and the last selected shot wins', async ({ page }) =>
   await expect(dialog.locator('kbd.armed')).toHaveText('K');
   await expect(tag).toHaveAttribute('data-call', 'You · Drop');
   await expect(dialog.locator('kbd.armed')).toHaveCount(0);
-  await expect(page).toHaveURL(/\/index$/);
+  await expect(page).toHaveURL(/\/index#squash$/);
 });
 
 test('Tab pauses play, a shot key resumes and project navigation is separate', async ({ page }) => {
-  const { play, tag, dialog, field } = await court(page);
-  await play.click();
+  const { tag, dialog, field } = await match(page);
   await expect(tag).toHaveAttribute('data-call', /Press J/);
   await page.keyboard.press('w');
   await expect(tag).toHaveAttribute('data-call', 'Your serve · A/D picks the box · J serve · L lob · I hard');
@@ -214,34 +226,39 @@ test('Tab pauses play, a shot key resumes and project navigation is separate', a
   await expect(page).toHaveURL(/\/projects#squashbot$/);
 });
 
-test('the match waits for a player who has stepped away', async ({ page }) => {
-  const { play, tag } = await court(page);
-  await play.click();
+test('a missed return awards one point, the bot serves, and a second miss pauses the match', async ({ page }) => {
+  await page.clock.install();
+  const { tag, dialog } = await match(page);
   await expect(tag).toHaveAttribute('data-call', /Press J/);
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  // The game caps a frame at 80 ms. Advance in those steps and inspect the
+  // scoreboard every 320 ms, well within the 2.45 s break between points.
+  const until = async call => {
+    for (let i = 0; i < 32; i++) {
+      for (let frame = 0; frame < 4; frame++) await page.clock.fastForward(80);
+      if (await tag.getAttribute('data-call') === call) return;
+    }
+    expect(await tag.getAttribute('data-call')).toBe(call);
+  };
   await page.keyboard.press('j');
-  // No key after the serve: two points go by untouched, then the game holds itself.
-  await expect(tag).toHaveAttribute('data-call', /^Paused, you were away/, { timeout: 30000 });
-  await expect(tag.locator('small')).toContainText('Bot 2');
-  await page.waitForTimeout(1500);
-  await expect(tag.locator('small')).toContainText('Bot 2');
-});
-
-test('a missed return awards one point, preserves both totals and starts the next rally', async ({ page }) => {
-  const { play, tag, dialog } = await court(page);
-  await play.click();
-  await expect(tag).toHaveAttribute('data-call', /Press J/);
-  await page.keyboard.press('j');
+  await page.clock.runFor(48);
   await expect(tag).toHaveAttribute('data-call', 'Your serve');
-  await expect(tag).toHaveAttribute('data-call', 'Two bounces · Bot +1', { timeout: 15000 });
+  await until('Two bounces · Bot +1');
   await expect(dialog.getByRole('status')).toHaveText(/You 0, Bot 1/);
-  await expect(tag).toHaveAttribute('data-call', 'Bot serves');
+  await until('Bot serves');
   await expect(dialog.locator('.court-score')).toHaveText('You 0');
   await expect(dialog.locator('.court-bot')).toHaveText('Bot 1');
+  const paused = 'Paused, you were away · Any play key resumes · Esc exits';
+  await until(paused);
+  await expect(dialog.locator('.court-bot')).toHaveText('Bot 2');
+  // Outlast a full restart and another missed return (1.5 s did neither).
+  await page.clock.runFor(7000);
+  await expect(tag).toHaveAttribute('data-call', paused);
+  await expect(dialog.locator('.court-bot')).toHaveText('Bot 2');
 });
 
 test('desktop keys aim a drive across the court and change sides before contact', async ({ page }) => {
-  const { play, tag, dialog } = await court(page);
-  await play.click();
+  const { tag, dialog } = await match(page);
   await expect(tag).toHaveAttribute('data-call', /Press J/);
   await botHits(page, tag);
   await page.keyboard.press('a');
@@ -258,8 +275,7 @@ test('desktop keys aim a drive across the court and change sides before contact'
 });
 
 test('you serve first with a choice of serve, and the board shows pace and legs', async ({ page }) => {
-  const { play, tag, dialog } = await court(page);
-  await play.click();
+  const { tag, dialog } = await match(page);
   await expect(tag).toHaveAttribute('data-call', 'You are amber, on the right · Press J to serve');
   await expect(dialog.locator('.court-key')).toHaveText('Game to 11 · You serve');
   await expect(dialog.locator('kbd.tip')).toHaveText(['J']);
@@ -272,8 +288,7 @@ test('you serve first with a choice of serve, and the board shows pace and legs'
 });
 
 test('the Club coach lights a key without moving the keys, and Competitive has no coach', async ({ page }) => {
-  const { point, play, tag, dialog } = await court(page);
-  await play.click();
+  const { point, play, tag, dialog } = await match(page);
   await expect(tag).toHaveAttribute('data-call', /Press J/);
   await expect(dialog.locator('.court-tip')).toHaveText('Coach: J is the safe serve. L and I can miss');
   const keyU = dialog.locator('kbd', { hasText: 'U' });
@@ -295,8 +310,7 @@ test('the Club coach lights a key without moving the keys, and Competitive has n
 });
 
 test('Space drives, the arrows move, and Escape pauses before it exits', async ({ page }) => {
-  const { play, tag, dialog, field } = await court(page);
-  await play.click();
+  const { tag, dialog, field } = await match(page);
   await expect(tag).toHaveAttribute('data-call', /Press J/);
   await botHits(page, tag);
   await page.keyboard.down('ArrowLeft');
@@ -316,8 +330,7 @@ test('Space drives, the arrows move, and Escape pauses before it exits', async (
 });
 
 test('the laptop layout keeps the score and every key visible', async ({ page }) => {
-  const { play, tag, dialog } = await court(page);
-  await play.click();
+  const { tag, dialog } = await match(page);
   await expect(tag).toHaveAttribute('data-call', /Press J/);
   await page.setViewportSize({ width: 1024, height: 640 });
   await expect(dialog.locator('kbd')).toHaveCount(9);

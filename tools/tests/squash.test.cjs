@@ -8,7 +8,7 @@ const path = require('node:path');
 const hero = name => fs.readFileSync(path.join(__dirname, '../../assets/js/hero-' + name + '.js'), 'utf8');
 const common = hero('finds');
 const source = hero('projects').replace('  SCENES.projects =', `
-  return { game, flight, strike, playerShot, COURT, R, blocks, call, restitution, place, rebound, run, player, court, keyboard, reply, recover, racket, T, REACH, slip, advise, pace, tire };
+  return { game, flight, strike, playerShot, COURT, R, blocks, call, restitution, place, rebound, run, player, court, keyboard, reply, recover, clearSpot, racket, T, REACH, slip, advise, pace, tire };
   SCENES.projects =`);
 const setup = [
   common.match(/const COURT = .*;/)[0],
@@ -353,6 +353,26 @@ test('T recovery yields when the receiver needs the centre', () => {
   assert.ok(Math.abs(step[0] - 3.2) < .5);
   g.you.p = api.T;
   assert.equal(api.recover(g, g.you, g.foe, aim), g.clear);
+});
+
+test('the waiting player clears a deep ball down the middle on either side of the T', () => {
+  // A match played with the same seed can end without a single central drive.
+  // Give the real recovery code four known contacts with the receiver in place.
+  const g = focusedGame(1).game;
+  g.yours = true;
+  g.time = .8;
+  g.you.p = [...api.T];
+  for (const side of [-1, 1]) {
+    for (const depth of [1.5, 2.5]) {
+      const x = api.COURT.width / 2 + side * .2, ball = [x, .8, depth];
+      g.foe.p = [x - side * .6, 0, depth];
+      g.clear = api.clearSpot(g.you.p, g.foe.p, ball);
+      const target = api.recover(g, g.foe, g.you, ball);
+      const label = 'ball ' + ball + ', target ' + target;
+      assert.ok(Math.abs(target[0] - x) > .9, label);
+      assert.ok(!api.blocks(target, ball), label);
+    }
+  }
 });
 
 test('amber recovers to the T without overriding WASD or an assisted return', () => {

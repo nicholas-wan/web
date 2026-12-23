@@ -63,16 +63,20 @@ test('three featured journals have visible links and photos at 320, 375 and 1366
       const links = page.locator('.travel-features a.trip-feature');
       await expect(links).toHaveCount(3);
       if (width <= 736) {
+        // Do not let a missing label group disappear from Math.min's input.
+        await expect(links.locator('.trip-feature__meta')).toHaveCount(3);
+        await expect(page.locator('.mobile-journal-card .date').first()).toBeVisible();
         const sizes = await page.locator('.trip-feature h1, .trip-feature__meta, .mobile-journal-card .date')
           .evaluateAll(labels => labels.map(label => parseFloat(getComputedStyle(label).fontSize)));
         expect(Math.min(...sizes)).toBeGreaterThanOrEqual(12);
       }
-      for (const link of await links.all()) {
+      await Promise.all((await links.all()).map(async link => {
         await expect(link).toBeInViewport({ ratio: .99 });
         await expect(link).toHaveAttribute('href', /^travel_20/);
+        await expect(link.locator('img')).toBeVisible();
         await expect.poll(() => link.locator('img').evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
         expect(await link.evaluate(a => a.scrollHeight - a.clientHeight)).toBeLessThanOrEqual(1);
-      }
+      }));
       await expect(page.locator('.journal-years')).toBeVisible();
     });
   }
@@ -111,6 +115,8 @@ test('internship entries contain text and keep descriptions with tags at 320, 37
         const tags = card.querySelector('.case-study__tags').getBoundingClientRect();
         return {
           id: card.id, top: box.top, bottom: box.bottom, left: box.left, width: box.width, overflow,
+          description: card.querySelector('.case-study__lede').innerText.trim(),
+          ledeHeight: lede.height, tagsHeight: tags.height,
           company: { left: company.left, right: company.right, top: company.top, bottom: company.bottom },
           body: { left: body.left, top: body.top },
           tagGap: tags.top - lede.bottom,
@@ -121,6 +127,9 @@ test('internship entries contain text and keep descriptions with tags at 320, 37
       expect(cards).toHaveLength(3);
       for (const card of cards) {
         expect(card.overflow, card.id + ' text overflow').toEqual([]);
+        expect(card.description, card.id + ' description').not.toBe('');
+        expect(card.ledeHeight, card.id + ' description height').toBeGreaterThan(0);
+        expect(card.tagsHeight, card.id + ' tags height').toBeGreaterThan(0);
         if (width <= 736) expect(card.ledeSize, card.id + ' phone text floor').toBeGreaterThanOrEqual(12);
         expect(Math.abs(card.left - cards[0].left), card.id + ' entry left edge').toBeLessThanOrEqual(1);
         expect(Math.abs(card.width - cards[0].width), card.id + ' entry width').toBeLessThanOrEqual(1);
@@ -153,7 +162,11 @@ test('section and journal pagers tint only the destination on hover', async ({ p
     await expect(links).toHaveCount(2);
     for (const link of await links.all()) {
       const label = link.locator('span');
+      // Move the cursor off the pager before sampling. The previous page can
+      // leave it on the same link when the next page is scrolled into view.
+      await page.mouse.move(0, 0);
       const original = await label.evaluate(el => getComputedStyle(el).color);
+      await expect(link.locator('strong')).not.toHaveCSS('color', tint);
       await link.hover();
       await expect(link).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
       await expect(label).toHaveCSS('color', original);
@@ -233,12 +246,13 @@ test.describe('Travel opening photos', () => {
 });
 
 test('both Home actions fit on short landscape phones', async ({ page }) => {
+  await page.setViewportSize({ width: 568, height: 320 });
+  await page.goto('/');
+  const buttons = page.locator('.portfolio-hero__actions .portfolio-hero__cta');
+  await expect(buttons).toHaveCount(2);
   for (const [width, height] of [[568, 320], [667, 375], [736, 414], [737, 414]]) {
     await page.setViewportSize({ width, height });
-    await page.goto('/');
     await page.evaluate(() => document.fonts.ready);
-    const buttons = page.locator('.portfolio-hero__actions .portfolio-hero__cta');
-    await expect(buttons).toHaveCount(2);
     for (const button of await buttons.all()) {
       await expect(button).toBeInViewport({ ratio: .99 });
       expect(await button.evaluate(b => b.scrollWidth - b.clientWidth)).toBeLessThanOrEqual(1);

@@ -449,7 +449,20 @@ test.describe('destination scene interactions', () => {
     // Read once, as above: a tour that restarted would have a scene active at this instant.
     expect(await active.count()).toBe(0);
     await expect(page.locator('.journal-chronology')).not.toHaveClass(/is-touring/);
-    await expect.poll(() => page.locator('.journal-chronology .authored-scene').evaluateAll(es => es.flatMap(e => e.getAnimations({ subtree: true })).filter(a => a.playState === 'running').length), { intervals: [50], timeout: 2200 }).toBe(0);
+    const running = () => page.locator('.journal-chronology .authored-scene').evaluateAll(es =>
+      es.flatMap(e => e.getAnimations({ subtree: true })).filter(a => a.playState === 'running').length);
+    await expect.poll(running, { intervals: [50], timeout: 2200 }).toBe(0);
+    await test.step('changing motion preference interrupts a fresh hover and prevents replay', async () => {
+      await hoverScene(trips.first(), trips.first().locator('.chronology-name'));
+      await expect(trips.first().locator('.authored-scene')).toHaveClass(/is-active/);
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await expect(active).toHaveCount(0);
+      await page.mouse.move(0, 0);
+      await page.keyboard.press('Tab');
+      await trips.nth(1).focus();
+      await expect(active).toHaveCount(0);
+      expect(await running()).toBe(0);
+    });
   });
 
   test('a quiet loupe opens the scene a reader is on without changing the tile link', async ({ page }) => {
@@ -491,19 +504,4 @@ test.describe('destination scene interactions', () => {
     await expect.poll(() => page.locator('.mobile-journal-row .authored-scene.is-focus').evaluate(e => getComputedStyle(e).boxShadow)).toContain('22px');
   });
 
-  test('changing reduced-motion preference stops a scene and prevents replay', async ({ page }) => {
-    await page.setViewportSize({ width: 1366, height: 1080 });
-    await page.goto('/travel');
-    await page.locator('.journal-chronology').scrollIntoViewIfNeeded();
-    const trips = page.locator('.journal-chronology .chronology-trip');
-    await hoverScene(trips.first(), trips.first().locator('.chronology-name'));
-    await expect(page.locator('.journal-chronology .authored-scene.is-active')).toHaveCount(1);
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await expect(page.locator('.journal-chronology .authored-scene.is-active')).toHaveCount(0);
-    await page.mouse.move(0, 0);
-    await page.keyboard.press('Tab');
-    await trips.nth(1).focus();
-    await expect(page.locator('.journal-chronology .authored-scene.is-active')).toHaveCount(0);
-    expect(await page.locator('.journal-chronology .authored-scene').evaluateAll(es => es.flatMap(e => e.getAnimations({ subtree: true })).filter(a => a.playState === 'running').length)).toBe(0);
-  });
 });

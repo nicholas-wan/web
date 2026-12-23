@@ -88,6 +88,10 @@ for (const [width, height] of [[320, 568], [390, 844], [844, 390], [768, 1024], 
     await settled(page);
     const picker = page.getByRole('combobox', { name: 'Explore a trip', exact: true });
     const trips = await picker.locator('option').evaluateAll(options => options.map(o => o.value));
+    // A missing option used to silently remove that itinerary from the sweep.
+    const markers = await page.locator('.travel-map__marker[data-map-trip]').evaluateAll(es => es.map(e => e.dataset.mapTrip));
+    expect(new Set(markers).size).toBe(10);
+    expect([...trips].sort()).toEqual(['', ...new Set(markers)].sort());
     for (const trip of trips) {
       await picker.selectOption(trip);
       const fitted = await settled(page);
@@ -98,6 +102,7 @@ for (const [width, height] of [[320, 568], [390, 844], [844, 390], [768, 1024], 
           const bounds = document.querySelector('.travel-map__viewport').getBoundingClientRect();
           return {
             count: links.length,
+            trips: [...new Set(links.map(link => link.dataset.mapTrip))],
             numbers: links.reduce((sum, link) => sum + link.querySelectorAll('.travel-map__detail-number').length, 0),
             outside: links.filter(link => {
               const dot = link.querySelector('.travel-map__detail-dot').getBoundingClientRect();
@@ -107,14 +112,17 @@ for (const [width, height] of [[320, 568], [390, 844], [844, 390], [768, 1024], 
           };
         });
         expect(stops.count).toBeGreaterThan(0);
+        expect(stops.trips).toEqual([trip]);
         expect(fitted.labels).toBe(stops.count);
         expect(stops.numbers).toBe(stops.count);
         expect(stops.outside).toEqual([]);
       }
       const zoomIn = page.getByRole('button', { name: 'Zoom in', exact: true });
       // A tightly clustered trip may already fit at the maximum zoom.
-      if (await zoomIn.isEnabled()) await zoomIn.click();
-      await settled(page);
+      if (await zoomIn.isEnabled()) {
+        await zoomIn.click();
+        await settled(page);
+      }
       const stop = page.locator('.travel-map__detail.is-trip-active:not(.is-label-offscreen) .travel-map__detail-label, .travel-map__label-list:not([hidden]) a').filter({ visible: true }).first();
       if (trip && await stop.count()) {
         // Keyboard activation also covers destination accessibility.

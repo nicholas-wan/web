@@ -31,23 +31,14 @@ let seed = true;
 // site's own files a test asks for. quick.cjs turns that into
 // test-resources.json, which picks the tests to run for a change. A missing
 // address counts as the 404 page, which is what the reader is served.
-function recordLoads(context) {
-  let info;
-  try { info = base.test.info(); } catch (error) { return; }
-  const fs = require('fs');
-  const origin = new URL(info.project.use.baseURL).origin;
-  const seen = new Set();
-  const note = pathname => {
-    if (seen.has(pathname)) return;
-    seen.add(pathname);
-    fs.appendFileSync(process.env.PW_RECORD, JSON.stringify([info.titlePath[0], info.titlePath.slice(1), pathname]) + '\n');
-  };
+let recording;
+function recordLoads(context, { origin, seen }) {
   context.on('request', request => {
     const url = new URL(request.url());
-    if (url.origin === origin) note(url.pathname);
+    if (url.origin === origin) seen.add(url.pathname);
   });
   context.on('response', response => {
-    if (response.status() === 404 && response.request().resourceType() === 'document' && new URL(response.url()).origin === origin) note('/404.html');
+    if (response.status() === 404 && response.request().resourceType() === 'document' && new URL(response.url()).origin === origin) seen.add('/404.html');
   });
 }
 
@@ -57,16 +48,43 @@ const test = base.test.extend({
     browser.newContext = async (options, ...rest) => {
       const context = await newContext(options, ...rest);
       if (seed && (!options || options.storageState === undefined)) await context.addInitScript(hideJournalMap);
-      if (process.env.PW_RECORD) recordLoads(context);
+      if (recording) recordLoads(context, recording);
       return context;
     };
     await use(browser);
     browser.newContext = newContext;
   }, { scope: 'worker' }],
-  journalMapChoice: [async ({ storageState }, use) => {
+  journalMapChoice: [async ({ storageState }, use, info) => {
     seed = storageState === undefined;
-    await use();
+    if (!process.env.PW_RECORD) return use();
+    // One line per test across all of its contexts. Avoid a synchronous file
+    // open on the hot path of every network request while recording.
+    const seen = new Set();
+    recording = { origin: new URL(info.project.use.baseURL).origin, seen };
+    try { await use(); } finally { recording = undefined; }
+    if (info.status !== 'passed') return;
+    if (!seen.size) throw new Error('No local requests to record for ' + info.title);
+    const [file, ...titles] = info.titlePath;
+    require('fs').appendFileSync(process.env.PW_RECORD, JSON.stringify([file, titles, [...seen]]) + '\n');
   }, { auto: true }]
 });
 
-module.exports = { ...base, test };
+// Exercise a cold interaction while its request is definitely pending.
+// Release it even if the check fails, so teardown never waits on the route.
+async function withHeldRequest(page, pattern, exercise, { fail = false } = {}) {
+  let release, requested = false;
+  const gate = new Promise(resolve => { release = resolve; });
+  await page.route(pattern, async route => {
+    requested = true;
+    await gate;
+    await (fail ? route.abort() : route.continue());
+  }, { times: 1 });
+  try {
+    await exercise();
+    await base.expect.poll(() => requested, { message: 'intercepted ' + pattern }).toBe(true);
+  } finally {
+    release();
+  }
+}
+
+module.exports = { ...base, test, withHeldRequest };

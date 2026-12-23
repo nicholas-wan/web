@@ -7,6 +7,9 @@ const path = require('node:path');
 const hero = name => fs.readFileSync(path.join(__dirname, '../../assets/js/hero-' + name + '.js'), 'utf8');
 const common = hero('finds');
 const setup = [
+  // Keep the VM's own Math in lexical scope. Resolving a global through
+  // the context for every trig call dominated the frame-by-frame test.
+  'const Math = globalThis.Math;',
   ...['TAU', 'clamp', 'mix', 'smooth', 'ease'].map(n => common.match(new RegExp('const ' + n + ' = .*;'))[0]),
   common.match(/const HOME = [\s\S]*?const onGlobe = .*;/)[0],
   hero('travel'),
@@ -40,13 +43,23 @@ test('the globe follows vertical movement and immediate reversals through a sele
 // The landmarks (23 Dec 2026). A canvas that only remembers what is drawn with a round pen: the landmark alone.
 const landmarks = () => {
   const inked = [], seen = { alpha: 1 };
-  let line = [];
-  const cx = new Proxy({ lineCap: 'butt' }, {
-    get: (o, k) => k in o ? o[k] : k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : k === 'measureText' ? () => ({ width: 50 })
-      : k === 'beginPath' ? () => { line = []; } : k === 'moveTo' || k === 'lineTo' ? (x, y) => line.push([x, y])
-      : k === 'stroke' ? () => { if (o.lineCap === 'round') { inked.push(...line); seen.alpha += +String(o.strokeStyle).match(/,([^,]+)\)$/)[1]; } } : () => {},
-    set: (o, k, v) => { o[k] = v; return true; }
-  });
+  const line = [];
+  // Reuse the canvas methods and the path buffer instead of allocating
+  // functions for every property access and points for unrelated routes.
+  function point(x, y) { if (this.lineCap === 'round') line.push([x, y]); }
+  const cx = {
+    lineCap: 'butt', moveTo: point, lineTo: point,
+    beginPath() { line.length = 0; },
+    stroke() {
+      if (this.lineCap !== 'round') return;
+      inked.push(...line);
+      seen.alpha += +String(this.strokeStyle).match(/,([^,]+)\)$/)[1];
+    },
+    createRadialGradient: () => ({ addColorStop() {} }),
+    measureText: () => ({ width: 50 }),
+    arc() {}, ellipse() {}, fill() {}, fillRect() {}, fillText() {},
+    save() {}, restore() {}, scale() {}, translate() {}, setLineDash() {}
+  };
   const scenes = { travel: { after() {}, amber: () => [0, 0, 3] } }, out = {};
   vm.runInNewContext(setup.replace('onGlobe})', "onGlobe, cx, land: [], PALE: [157, 244, 222], AMBER: '255,184,84', light() {}, dot() {}, ring() {}, still: false}); out.at = (s, i) => onGlobe(s, PLACES[i]);"),
     { window: { heroPictures: {} }, SCENES: scenes, cx, out, queueMicrotask() {} });

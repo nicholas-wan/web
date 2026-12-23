@@ -30,7 +30,8 @@ test('travel deferred photos at 320, 390 and 1366',async({page})=>{for(const wid
  await expect(feature.locator('h2')).toHaveText(width <= 736 ? 'Chengdu' : 'Chengdu & Zhangjiajie', {useInnerText:true});
  await expect(feature.locator('p')).toContainText('Zhangjiajie');
  const hidden=page.locator('.travel-grid > .travel-card img');
- expect(await hidden.evaluateAll(es=>es.every(e=>!e.getAttribute('src')))).toBe(true);
+ await expect(hidden).toHaveCount(10);
+ expect(await hidden.evaluateAll(es=>es.every(e=>!e.hasAttribute('src')&&!e.hasAttribute('srcset')))).toBe(true);
  // Phones (20 Nov 2026): each row is the scene as the trip's cover, with no photo; photos stay in the journal.
  if(width<=736)await expect(page.locator('.mobile-journal-card img, .journal-cover, .journal-flight')).toHaveCount(0);
  else{await expect(page.locator('.journal-cover.is-ready')).toHaveCount(10);
@@ -128,7 +129,10 @@ test.describe('mobile reading animation',()=>{
   await page.clock.fastForward(11350);
   expect(await states(3)).toEqual(['paused']);expect(await page.evaluate(()=>window.sceneClassChanges)).toBe(0);
   // WebKit once resolved this pause against a bogus clock and parked the ferry at -11s, off the tile.
-  await page.waitForTimeout(100);expect((await anims(3)).every(a=>a.t>=0)).toBe(true);
+  await page.waitForTimeout(100);
+  const resting=await anims(3);
+  expect(resting.length).toBeGreaterThan(0);
+  expect(resting.every(a=>a.t>=0)).toBe(true);
   // A nudge (even a quick one) leaves it resting; about a row of scrolling plays it again.
   await scroll({by:60});await page.clock.runFor(200);expect(await states(3)).toEqual(['paused']);
   await scroll({by:140});await page.clock.runFor(200);expect(await states(3)).toEqual(['running']);
@@ -188,8 +192,9 @@ test.describe('mobile reading animation',()=>{
   // WebKit only restores a scroll position it has had a moment to record.
   await page.waitForTimeout(800);await page.reload();await expect(scenes.nth(3)).toHaveClass(/is-active/);
   // The rail opens Australia 5.625s in; left to themselves its animations start from 0.
-  await expect.poll(async()=>(await times()).length).toBeGreaterThan(0);
-  expect(Math.min(...await times())).toBeGreaterThanOrEqual(5625);
+  let opening;
+  await expect.poll(async()=>{opening=await times();return opening.length;}).toBeGreaterThan(0);
+  expect(Math.min(...opening)).toBeGreaterThanOrEqual(5625);
  });
 });
 

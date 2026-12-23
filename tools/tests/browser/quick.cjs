@@ -5,7 +5,7 @@
 //   node quick.cjs --files assets/js/work-hunt.js work.html     choose for these files
 //   node quick.cjs --base <ref>                                 compare with another commit
 //   node quick.cjs --record   rerun Chromium and rewrite test-resources.json
-//   Anything after "--" goes to Playwright (for example -- --project=chromium).
+//   Outside --record, anything after "--" goes to Playwright (for example -- --project=chromium).
 //
 // The full suite takes about two minutes on this machine and is bound by its
 // processor, so the wait before a push is cut by running less. CI still runs
@@ -45,7 +45,13 @@ const valuesAfter = name => {
 
 const specFiles = () => fs.readdirSync(here).filter(name => name.endsWith('.spec.cjs')).sort();
 const specHash = name => crypto.createHash('sha1').update(fs.readFileSync(path.join(here, name), 'utf8').replace(/\r\n/g, '\n')).digest('hex').slice(0, 12);
-const playwright = (list, env) => spawnSync(process.execPath, [cli, 'test', ...list, ...extra], { cwd: here, stdio: 'inherit', env: { ...process.env, ...env } }).status;
+const playwright = (list, env) => {
+  const result = spawnSync(process.execPath, [cli, 'test', ...list, ...extra], {
+    cwd: here, stdio: 'inherit', windowsHide: true, env: { ...process.env, ...env }
+  });
+  if (result.error) throw result.error;
+  return result.status ?? 1; // A child killed by a signal has no exit code.
+};
 
 // A request path as the built file it serves. Images are kept by folder: one
 // source photo becomes several sizes and formats beside each other.
@@ -56,23 +62,44 @@ function builtFile(pathname) {
   return /^\/images(?:-webp)?\//.test(file) ? path.posix.dirname(file) + '/' : file;
 }
 
+function checkRecording(args, extra, split) {
+  if (split || extra.length || args.length !== 1) {
+    throw new Error('Recording needs the full Chromium suite. Unset PW_SPLIT and use --record without filters.');
+  }
+}
+
+const hashes = () => Object.fromEntries(specFiles().map(name => [name, specHash(name)]));
 function record() {
+  checkRecording(args, extra, process.env.PW_SPLIT);
+  const specs = hashes();
   const log = path.join(os.tmpdir(), `pw-record-${process.pid}.jsonl`);
   fs.rmSync(log, { force: true });
-  const status = playwright(['--project=chromium'], { PW_RECORD: log });
-  if (status !== 0) {
-    console.error('\nThe recording run failed, so test-resources.json was left as it was.');
-    return status || 1;
+  try {
+    const status = playwright(['--project=chromium', '--forbid-only'], { PW_RECORD: log });
+    if (status !== 0) {
+      console.error('\nThe recording run failed, so test-resources.json was left as it was.');
+      return status;
+    }
+    if (JSON.stringify(hashes()) !== JSON.stringify(specs)) throw new Error('Specs changed during recording. Rerun quick:record.');
+    return saveRecording(log, specs);
+  } finally {
+    fs.rmSync(log, { force: true });
   }
+}
+
+function saveRecording(log, specs) {
   const tests = {};
   for (const line of fs.readFileSync(log, 'utf8').split('\n').filter(Boolean)) {
-    const [file, titles, pathname] = JSON.parse(line);
-    (tests[`${file} › ${titles.join(' › ')}`] ||= new Set()).add(builtFile(pathname));
+    const [file, titles, paths] = JSON.parse(line);
+    const files = tests[`${file} › ${titles.join(' › ')}`] ||= new Set();
+    for (const pathname of paths) files.add(builtFile(pathname));
   }
-  fs.rmSync(log, { force: true });
+  const recorded = new Set(Object.keys(tests).map(key => key.split(' › ')[0]));
+  const missing = Object.keys(specs).filter(file => !recorded.has(file));
+  if (missing.length) throw new Error('No recorded loads for ' + missing.join(', ') + '. Check that each spec uses fixtures.cjs.');
   const resources = [...new Set(Object.values(tests).flatMap(set => [...set]))].sort();
   const index = new Map(resources.map((name, at) => [name, at]));
-  const out = { specs: Object.fromEntries(specFiles().map(name => [name, specHash(name)])), resources, tests: {} };
+  const out = { specs, resources, tests: {} };
   for (const key of Object.keys(tests).sort()) out.tests[key] = [...tests[key]].map(name => index.get(name)).sort((a, b) => a - b);
   const text = '{\n"specs": ' + JSON.stringify(out.specs) + ',\n"resources": ' + JSON.stringify(out.resources) + ',\n"tests": {\n'
     + Object.entries(out.tests).map(([key, list]) => JSON.stringify(key) + ': ' + JSON.stringify(list)).join(',\n') + '\n}\n}\n';
@@ -81,7 +108,7 @@ function record() {
   return 0;
 }
 
-const git = (...list) => execFileSync('git', list, { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+const git = (...list) => execFileSync('git', list, { cwd: root, windowsHide: true, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 
 function changedFiles(base) {
   const tracked = git('diff', '--name-only', '--no-renames', '-z', base).split('\0');
@@ -106,6 +133,8 @@ function customCssTargets(base) {
   });
   const targets = new Set();
   const diff = git('diff', '-U0', '--no-renames', base, '--', 'assets/css/custom.css');
+  // A removed boundary can change the old bundle as well as its new neighbour.
+  if (/^[+-].*Route bundle:/m.test(diff)) return null;
   for (const hunk of diff.matchAll(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/gm)) {
     const start = Number(hunk[1]), count = hunk[2] === undefined ? 1 : Number(hunk[2]);
     // A pure deletion names the line before the gap; take both sides of it.
@@ -119,12 +148,17 @@ function customCssTargets(base) {
   return targets.size ? [...targets] : null;
 }
 
-// Some stylesheets are written into the page or fetched only on a cue, so no test asks for the file itself.
-// The built pages still name it; those pages' tests count as loading it.
+// Inline styles, lazy scripts and offscreen images may never be requested.
+// Include the tests of built pages that name them.
+let pages;
 function pagesNaming(built) {
   const dist = path.join(root, 'dist');
-  if (!/^\/(assets|vendor)\//.test(built) || !fs.existsSync(dist)) return [];
-  return fs.readdirSync(dist).filter(name => name.endsWith('.html') && fs.readFileSync(path.join(dist, name), 'utf8').includes(built.slice(1))).map(name => '/' + name);
+  if (!/^\/(assets|vendor|images)\//.test(built) || !fs.existsSync(dist)) return [];
+  // The build is fixed for this invocation. Read each page once even if a
+  // patch touches several scripts and route bundles.
+  pages ??= fs.readdirSync(dist).filter(name => name.endsWith('.html'))
+    .map(name => ['/' + name, fs.readFileSync(path.join(dist, name), 'utf8')]);
+  return pages.filter(([, html]) => html.includes(built.slice(1))).map(([name]) => name);
 }
 function withNamingPages(targets) {
   const all = new Set(targets);
@@ -139,8 +173,13 @@ const PARTIALS = {
   'experience-redirect.html': name => name === '/experience.html',
   'skills-redirect.html': name => name === '/skills.html'
 };
-// Scripts the build writes into the pages instead of serving as files.
-const INLINED = { 'assets/js/page-transitions.js': name => name === '/assets/js/main.js', 'assets/js/travel-seeds.js': name => name === '/travel.html' };
+// build.ps1 inlines transitions even on the albums, which do not load main.js.
+// photo-detective.ps1 also copies the atlas projection and recolours its map.
+const gamePage = name => name === '/play/index.html';
+const INLINED = {
+  'assets/js/page-transitions.js': name => /^\/[^/]+\.html$/.test(name),
+  'assets/js/travel-seeds.js': name => name === '/travel.html'
+};
 
 // What one changed file selects: { all }, { none }, { spec } or { match }, each with the reason shown.
 // A match that no recorded test loads falls back to `unused` ('all' or 'none').
@@ -152,8 +191,8 @@ function ruleFor(file, base, explicit) {
   if (/^(docs|\.claude|\.github)\//.test(file) || /\.(md|txt)$/i.test(file) || /^\.[a-z]+$/.test(file) || file === 'CNAME') return { none: 'not part of the built pages' };
   if (file.startsWith('tools/')) return { all: 'build, check or test tooling' };
   if (file === 'journals/_template.html') return { none: 'the template is not built' };
-  if (/^journals\/travel_[^/]+\.html$/.test(file)) return { match: built => built === '/' + name || built === '/travel.html', why: 'this journal and the Travel page', unused: 'all' };
-  if (file.startsWith('journals/')) return { match: built => built === '/' + file || built === '/travel.html' || journalPage(built), why: 'Travel and every journal', unused: 'all' };
+  if (/^journals\/travel_[^/]+\.html$/.test(file)) return { match: built => built === '/' + name || built === '/travel.html' || gamePage(built), why: 'this journal, Travel and the photo deck', unused: 'all' };
+  if (file.startsWith('journals/')) return { match: built => built === '/' + file || built === '/travel.html' || journalPage(built) || gamePage(built), why: 'Travel, every journal and the photo deck', unused: 'all' };
   if (file.startsWith('partials/')) return PARTIALS[name] ? { match: PARTIALS[name], why: 'the pages built from this partial', unused: 'all' } : { all: 'a partial on every page' };
   if (/^[^/]+\.html$/.test(file)) return { match: built => built === '/' + file, why: 'this page', unused: 'all' };
   if (file === 'assets/css/custom.css') {
@@ -162,7 +201,17 @@ function ruleFor(file, base, explicit) {
     return { match: withNamingPages(targets), why: targets.map(target => path.posix.basename(target)).join(', '), unused: 'all' };
   }
   if (INLINED[file]) return { match: INLINED[file], why: 'the pages it is written into', unused: 'all' };
-  if (/^images(-webp)?\//.test(file)) return { match: built => built === '/' + path.posix.dirname(file) + '/', why: 'tests that load this image folder', unused: 'none' };
+  if (file.startsWith('assets/photo-detective/')) return { match: gamePage, why: 'Photo Detective', unused: 'all' };
+  if (file === 'assets/js/travel-map.js') return { match: withNamingPages(['/' + file, '/play/index.html']), why: 'the atlas and the game projection', unused: 'all' };
+  if (/^images(-webp)?\//.test(file)) {
+    // Both source trees publish under /images/.
+    const image = '/' + file.replace(/^images-webp\//, 'images/');
+    const folder = path.posix.dirname(image) + '/';
+    // A recording sees just one random hand, not every possible game photo.
+    const targets = [folder, ...pagesNaming(image)];
+    if (image.startsWith('/images/travel/')) targets.push('/play/index.html');
+    return { match: built => targets.includes(built), why: 'the image folder, referring pages and any travel deck', unused: 'none' };
+  }
   if (/^(assets|vendor)\//.test(file)) return { match: withNamingPages(['/' + file]), why: 'tests that load it or a page naming it', unused: /\.(js|css|json|html|svg)$/.test(file) ? 'all' : 'none' };
   if (!file.includes('/')) return { match: built => built === '/' + file, why: 'tests that load it', unused: 'none' };
   return { all: 'not a file this script knows how to map' };
@@ -233,4 +282,5 @@ function main() {
   finally { fs.rmSync(list, { force: true }); }
 }
 
-process.exit(main() || 0);
+if (require.main === module) process.exitCode = main();
+module.exports = { builtFile, checkRecording, ruleFor };
