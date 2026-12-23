@@ -10,6 +10,10 @@ test('navigation under a stationary mouse leaves shortcuts closed until the mous
   const work = frame.locator('#nav a[href="work"]');
   await work.click();
   await expect(frame.locator('#portfolio-title')).toBeVisible();
+  // The title is parsed before main.js attaches the pointer listeners.
+  // Start the stationary interval only once the new tab is interactive.
+  await expect(frame.locator('#nav a[href="work"] + .nav-expand')).toBeAttached({timeout:12000});
+  await expect(frame.locator('#nav a[href="work"]:hover')).toHaveCount(1);
   await page.waitForTimeout(450);
   const popup = frame.locator('.nav-shortcuts:popover-open');
   await expect(popup).toHaveCount(0);
@@ -41,7 +45,14 @@ test('crossing a tab quickly stays closed and choosing a Work demo from Personal
   await work.hover();
   await expect(popup).toBeVisible();
   expect(await page.evaluate(() => window.shortcutOpenings)).toBe(1);
-  await popup.getByRole('link',{name:/Plan a threat hunt/}).click();
+  // The new document imports its own shortcut module to handle the hash.
+  // Wait for that download separately from the resulting scroll.
+  const [shortcuts] = await Promise.all([
+    page.waitForResponse('**/nav-shortcuts.js*', {timeout:15000}),
+    popup.getByRole('link',{name:/Plan a threat hunt/}).click()
+  ]);
+  expect(shortcuts.ok()).toBe(true);
+  expect(await shortcuts.finished()).toBeNull();
   await expect(page).toHaveURL(/\/work#demo-agentic$/);
   await expect(page.locator('#agentic-ai .hn-stage')).toBeInViewport({ratio:.9});
   await page.waitForTimeout(500);
