@@ -733,12 +733,20 @@ test('Desktop rotation can be stopped and a chosen project survives reload', CHR
   await expect(rail).toHaveClass(/is-auto/);
   await show(page, 'nag-bot');
   await expect(page).toHaveURL(/#nag-bot$/);
+  // Exercise the live preference change on the initialized page. After a
+  // reload the tab can be visible before the first media-query notification.
+  const play = page.locator('.pj-play');
+  await expect(play).toBeVisible();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(play).toHaveJSProperty('hidden', true);
+  await expect(play).toBeHidden();
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect(play).toBeVisible();
   await page.reload();
   await expect(page.locator('#nag-bot')).toBeVisible();
+  await expect(rail.locator('[aria-controls="nag-bot"]')).toHaveAttribute('aria-selected', 'true');
   await expect(rail).toBeInViewport({ ratio: .95 });
   await expect(rail).not.toHaveClass(/is-auto/);
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await expect(page.locator('.pj-play')).toBeHidden();
 });
 
 test('More features draws larger pictures, keeps a phone on every card, and pages with arrows where the row scrolls', async ({ page }) => {
