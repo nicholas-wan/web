@@ -950,7 +950,8 @@ Assert-FileSizeBudget 'assets\js\main.js' 18
 Assert-FileSizeBudget 'assets\js\canvas-background.js' 25
 # The hidden pictures load after the page (22 Dec 2026), outside the 80 KB ceiling. 12 KB of it is the globe's land.
 # 56 -> 60 (22 Dec 2026): the mouse leads the pictures, and each picture for a mouse is fetched at its first hover.
-Assert-FileSizeBudget 'assets\js\hero-finds.js' 60
+# 60 -> 62 (23 Dec 2026): the pictures follow the reduced motion setting as it changes, and the cats share the hunt's small canvas.
+Assert-FileSizeBudget 'assets\js\hero-finds.js' 62
 # work 30 -> 34 (23 Dec 2026): after the find the hunt goes on (linked entries, threads from other screens, the chain,
 # the verdict), and two look-alikes can be ruled out. Fetched at the first hover, about 10 KB gzipped.
 # work 34 -> 36 (23 Dec 2026): each hunt asks a question, marks what to check, can come back clean, and hands over.
