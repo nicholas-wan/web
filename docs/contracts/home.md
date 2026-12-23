@@ -1,5 +1,16 @@
 # Home contracts
 
+- 23 Dec 2026. **Squash contact and recovery.** See [the second review](../history/squash-review.md#contact-and-recovery).
+  - Estimate the clean return using the same pursuit, clearance, stretch and swing checks as play. Prepare the stance for the anticipated contact, including volleys. Hide the target when a chase has no projected contact. Keep the actual rally moving until the point is decided.
+  - After the old ball fades, accept one fresh serve choice during the break. A later valid tap replaces it. Preserve the decision for the full break, alternate boxes on a hold and replay a let from the same box. A movement key carried over from the rally cannot select a box.
+  - Judge interference along the ball path below head height up to the first front wall impact. On the third consecutive lob or later, a balanced bot may attack a high ball. It favours a controlled volley from deep and can try a kill closer to the front.
+
+- 23 Dec 2026. **Squash controls and match feedback.** These updates take precedence over the earlier squash audit below. See [the review](../history/squash-review.md#serve-and-rally-review).
+  - The active box lights in the server's colour. Keep the ball with the player and honour one valid serve tapped while crossing, even in the same frame as A or D. A dimmed shot key leaves difficulty selection open. Changing difficulty before a rematch keeps the previous winner on serve.
+  - A shot selected while the bot is receiving lights immediately. A direction entered with that queued choice persists. Changing the choice replaces it. Pause releases held keys and freezes power while retaining the return. Escape again exits. The upper left shows the difficulty during play and the server between points.
+  - Keep tap trajectories. A held drop travels faster and lands farther from the front wall. A held lob travels flatter and deeper. The red diamond updates with power. After one bounce the gold arc counts down to the second. The usual assisted footwork and contact limits still apply.
+  - Use fuller prompts for the first two points. On Club, offer a short suggestion during the break after losing a point. Keep the court free of text. At game over, separate awarded strokes from winners and errors, then show the player's shot types by number of actual hits. Count a volley under the shot played. No new storage or eager download.
+
 - 23 Dec 2026. **Travel globe timing and routes.** A hand that stops on a destination during opening should still see it land. Start counting idle time after the globe opens. Keep the 1.3-second pause and the existing transition into night. Once dark, the field and network need about 20 frames per second. Steering, opening, waking and closing run at display speed. Pause both layers when the sticky bar covers the remainder of the hero.
   - Keep the route script on demand. After 400 ms show the plain globe if needed. A late download can take over on the next full opening. A failed request can retry on a new hover after one second. The whole picture and caption still open Travel.
   - Small mouse globes (radius at most 130 px) put the selected city in the caption in place of the trip count, restoring it when the landmark disappears. Larger globes keep names on the sphere. Touch keeps the plain globe and two-tap navigation.

@@ -3,7 +3,7 @@
    See docs/contracts/home.md for sources, approximations and controls. */
 window.heroPictures.projects = function (HERO) {
   'use strict';
-  const { AMBER, COURT, PALE, RAD, SCENES, TAU, clamp, court, cx: c, ease, mix, rgba: ink, smooth, trace } = HERO;
+  const { AMBER, COURT, PALE, SCENES, TAU, clamp, court, cx: c, ease, mix, rgba: ink, smooth, trace } = HERO;
   const { min, max, abs, hypot, sqrt, exp, sin, cos } = Math;
   const { width: W, length: L, rear, front, tin, service, short } = COURT;
   const C = W / 2, T = [C, .85, short], R = .02, G = 9.81;
@@ -148,6 +148,10 @@ window.heroPictures.projects = function (HERO) {
     // drive. Ease off to keep enough elevation to clear the board.
     let vz = soft ? 5.5 + d * .45 : lob ? (pace + d * 1.15) * (1 + 1.5 * err)
       : serving ? pace : min(pace, max(6, d * (name === 'Kill' ? 7.5 : 5.5) / max(.4, .86 - p[1])));
+    // On a tap keep the soft drop and high defensive lob. Holding the key
+    // pushes a drop deeper or punches a flatter lob into the back court.
+    const push = dir ? max(0, q - .4) : 0;
+    if (soft || lob) vz *= 1 + push * (soft ? .45 : .14);
     if (dir && !lob) {
       // Allow time for lift and for a wide finish across the front.
       vz = min(vz, 5.5 * d / max(.1, .75 - p[1]));
@@ -165,7 +169,7 @@ window.heroPictures.projects = function (HERO) {
       vx = side * slope * vz;
     }
     // Lower an ambitious, off-centre finish. A clean soft shot clears the tin.
-    const h = height - edge * (finish ? .29 : .08) + err;
+    const h = height - edge * (finish ? .29 : .08) + err - (lob ? .36 * push : 0);
     const u = d / vz, time = u * (1 + .4 * drag * hypot(d, vx * u));
     // Allow extra travel time after the first bank, then refine the
     // vertical velocity with the measured wall height below.
@@ -287,9 +291,17 @@ window.heroPictures.projects = function (HERO) {
   function call(p, ball, shot) {
     if (shot.fault) return '';
     if (distance(p, ball) < .72) return 'Stroke';
+    let a = shot.path[0].p;
     for (const e of shot.path) {
       if (e.t > shot.wall.t) break;
-      if (e.p[1] < 1.9 && distance(p, e.p) < .45) return 'Stroke';
+      // A fast ball can cross the edge of the opponent between samples.
+      // Judge only the part of the segment below head height.
+      const b = e.p, low = a[1] < b[1] ? a : b, high = low === a ? b : a;
+      if (low[1] < 1.9) {
+        const end = high[1] <= 1.9 ? high : between(low, high, (1.9 - low[1]) / (high[1] - low[1]));
+        if (gap(p, low, end) < .45) return 'Stroke';
+      }
+      a = b;
     }
     return distance(p, ball) < .95 ? 'Let' : '';
   }
@@ -377,6 +389,9 @@ window.heroPictures.projects = function (HERO) {
     if (g.yours && g.shot.name === 'Serve' && !stretched) name = roll < .62 ? 'Drive' : roll < .86 ? 'Crosscourt' : 'Lob';
     else if (g.fed && !stretched && roll < [.9, .78, .66][g.ease]) name = behind ? 'Drop' : fore(p) === fore(g.you.p) ? 'Crosscourt' : 'Drive';
     else if (g.rails >= 2 && air && !stretched && roll < min(.5, .1 * g.rails) - .05 * g.ease) name = 'Kill';
+    // Once the lob is predictable, cut it short from a balanced high volley.
+    else if (g.shot.name === 'Lob' && g.habit >= 3 && air && p[1] > 1 && !stretched && roll < .84 - .14 * g.ease)
+      name = p[2] > 2.75 ? 'Kill' : 'Volley';
     else if (loose && !stretched && roll < (behind ? .93 : .72) - .18 * g.ease) {
       // Punish a player stranded behind the T. If they have stepped up,
       // punch the volley past them into the open corner instead.
@@ -414,25 +429,28 @@ window.heroPictures.projects = function (HERO) {
     d.onkeydown = d.onkeyup = e => {
       const key = arrows[e.key.toLowerCase()] || e.key.toLowerCase(), down = e.type === 'keydown';
       if (down && (e.altKey || e.ctrlKey || e.metaKey)) return;
-      const pick = shotsByKey[key], aim = key === 'a' ? -1 : key === 'd' ? 1 : 0, g = s.game;
+      const pick = shotsByKey[key], aim = key === 'a' ? -1 : key === 'd' ? 1 : 0;
       if (!pick && !['w','a','s','d'].includes(key)) return;
+      // A quick serve can arrive before the zoom has drawn its first frame.
+      const g = s.game || game(s, performance.now()), serving = g.serving || g.crossing;
+      if (down && pick && serving && !serves[pick]) return;
       if (e.target !== canvas) {
         // After Tab the focus sits on a button. A play key brings it back
         // to the court. Space is left alone there: it presses the button.
-        if (!down || key === ' ' || g?.over) return;
+        if (!down || key === ' ' || g.over) return;
         canvas.focus({ preventScroll: true });
       }
       e.preventDefault();
-      if (e.repeat || g?.over) return;
+      if (e.repeat || g.over) return;
       if (!pick) {
         if (down) keys.add(key);
         else keys.delete(key);
         s.help?.querySelector('[data-move="' + key + '"]')?.classList.toggle('down', down);
         s.dir = [keys.has('d') - keys.has('a'), keys.has('w') - keys.has('s')];
         if (aim) {
-          if (down && g?.serving) s.swap = aim;
+          if (down && serving && g.choose) s.swap = aim;
           s.heldAim = down ? aim : s.dir[0];
-          if (s.heldAim && (!g?.yours || g?.pause)) {
+          if (s.heldAim && !g.pause && (!g.yours || s.next)) {
             s.aim = s.heldAim;
             highlight(s);
           }
@@ -440,23 +458,25 @@ window.heroPictures.projects = function (HERO) {
       } else if (!down && s.held === key) {
         // Letting go fixes the power. A tap is a soft, safe swing.
         s.held = '';
-        s.release = g?.w;
+        s.release = g.w;
       }
       if (!down) return;
       s.keyed = true;
       if (s.away) full.resume?.();
-      else if (g?.serving) full.wake?.();
+      else if (g.serving) full.wake?.();
       if (s.away) {
         if (!s.audio) s.audio = sound();
         s.audio.mute(s.silent);
       }
       s.waiting = s.away = s.idle = false;
       // A key pressed while the bot is still swinging is kept for the reply.
-      if (pick && (!g?.pause || g.serving) && !(g?.serving && !serves[pick])) {
+      if (pick && (!g.pause || serving)) {
         s.next = pick;
         s.held = key;
-        s.press = g ? g.w : 0;
+        s.press = g.w;
         s.release = null;
+        if (g.yours && !g.pause && s.heldAim) s.aim = s.heldAim;
+        highlight(s);
       }
     };
   }
@@ -464,21 +484,42 @@ window.heroPictures.projects = function (HERO) {
   const serves = { Drive: 'Serve', Lob: 'Lob', Kill: 'Hard' };
   function highlight(s) {
     if (!s.help) return;
-    const g = s.game, tip = g?.tip, note = s.help.querySelector('.court-tip');
+    const g = s.game, tip = g.tip, note = s.help.querySelector('.court-tip');
     // While you serve, the three serve keys carry their serve names.
-    const serving = !!g && !g.over && g.server && (g.serving || s.waiting);
+    const serving = g.server && (g.serving || g.crossing || s.waiting);
+    const choice = s.next || g.pick;
     s.help.querySelectorAll('kbd[data-shot], kbd[data-aim]').forEach(k => {
-      const shot = k.dataset.shot, active = k.dataset.aim ? +k.dataset.aim === s.aim : shot === g?.pick;
-      k.classList.toggle('armed', active && !g?.pause && !s.away);
+      const shot = k.dataset.shot, active = k.dataset.aim ? +k.dataset.aim === s.aim : shot === choice;
+      k.classList.toggle('armed', active && (!g.pause || serving) && !s.away);
       if (!shot) return;
-      k.classList.toggle('tip', !!tip && !g.pick && tip[0].includes(k.textContent));
+      k.classList.toggle('tip', !!tip && !choice && tip[0].includes(k.textContent));
       const name = ' ' + (serving && serves[shot] || shot);
       if (k.nextSibling.data !== name) k.nextSibling.data = name;
       k.parentNode.classList.toggle('off', serving && !serves[shot]);
     });
     // Before the first serve, say whether this level has the coach.
-    const text = tip?.[1] || (s.waiting && s.level && g && !g.over ? 'No coach at this level' : '');
+    const text = tip?.[1] || (s.waiting && s.level && !g.over ? 'No coach at this level' : '');
     if (note && note.textContent !== text) note.textContent = text;
+    const hint = s.help.querySelector('.court-cue'), instruction = cue(s, serving);
+    if (hint && hint.textContent !== instruction) hint.textContent = instruction;
+  }
+
+  // Keep the last shot or referee's call visible. This line explains the
+  // next action separately, even when the player picks it before the bot hits.
+  function cue(s, serving) {
+    const g = s.game;
+    if (s.away && !s.waiting || g.over) return '';
+    if (s.next && (g.yours || serving)) return (serving ? serves[s.next] : s.next) + ' queued';
+    if (serving) return s.waiting ? 'A or D to choose your box' : g.crossing
+      ? (g.choose ? 'A/D picks the box · ' : '') + 'J to queue a serve' : 'Serves travel diagonally';
+    if (s.waiting || g.pause || g.shot.fault) return '';
+    const opening = g.points + g.bot < 2;
+    if (g.yours) return opening ? 'Pick your next shot early to queue it' : '';
+    if (!g.pick) return opening ? 'Your return · Tap a shot once to run and swing' : 'Your return';
+    if (!g.preview?.contact) return '';
+    if (g.charge >= 2 / 3) return g.pick === 'Drop' ? 'Firm drop · Lands deeper'
+      : g.pick === 'Lob' ? 'Attacking lob · Flatter arc' : 'Power shot · Less control';
+    return opening ? 'A or D to aim · Change until contact' : '';
   }
 
   const volleyAt = (f, t, p, feet) => t > f.wall?.t && t < f.floor.t
@@ -488,20 +529,75 @@ window.heroPictures.projects = function (HERO) {
   // A late choice is helped by a harder sprint, so slow hands still reach the ball.
   const REACT = .3, dash = g => min(7.3, 3.3 / max(.4, 1.1 - max(REACT, g.at || 0)));
 
-  // Estimate a contact only when the choice changes. Run a copy of the
-  // receiver towards the bounce, then use the real launch and rebounds.
-  function forecast(g, aim) {
-    const f = g.shot, runner = { ...g.you }, at = f.floor.t + .055;
-    let p = g.ball;
-    for (let t = g.time + .012; t < f.end; t += .012) {
-      p = place(f, t);
-      if (volleyAt(f, t, p, runner.p)) break;
-      const goal = t < at ? f.floor.p : p;
-      if (t > REACT) run(runner, stance(goal, fore(goal)), g.foe.p, dash(g) * pace(runner), .012);
-      if (t >= at && distance(runner.p, p) <= reachAt(f, t)) break;
+  const stretch = (a, p) => smooth(1.15, REACH, distance(a.p, p));
+  // Advance both players one step. The landing guide uses this same chase,
+  // including clearance, tiring legs, volleys and the last step for a drop.
+  function pursue(g, a, b, step, steer) {
+    const f = g.shot, auto = g.yours, walked = [a.step, b.step];
+    const target = g.target || f.path[f.path.length - 1];
+    const p = g.ball, at = target.t + (auto ? 0 : .055);
+    // A shot key commits the feet to the interception, never the ball.
+    // No cursor test: a ball within the racket span is playable.
+    const volley = !auto && g.pick && !f.fault && volleyAt(f, g.time, p, a.p);
+    const aim = g.time > at || volley ? p : target.p;
+    const ready = auto || g.pick;
+    // Your feet need a moment to read the bot's shot, as the bot's do
+    // yours. A key pressed early, or before the bot swings, gains nothing
+    // on one pressed in that moment.
+    const chase = auto || g.pick && g.time > REACT;
+    const goal = chase ? stance(aim, fore(aim)) : steer || (gap(b.p, a.p, T) > .85 ? T : a.p);
+    const contact = g.preview?.contact;
+    a.next = ready ? max(0, (contact?.t ?? at) - g.time) : 9;
+    a.aim = contact?.p || aim;
+    if (g.time > .045) {
+      // If a volley gets past the opponent, clear the deeper contact.
+      const meeting = auto && g.time > at ? place(f, g.time + .32) : target.p;
+      if (auto && g.time > at && g.time - step <= at) g.clear = clearSpot(b.p, a.p, place(f, at + .55));
+      let recovery = recover(g, a, b, meeting);
+      if (auto && steer && gap(steer, a.p, meeting) > 1 && !blocks(steer, meeting, .5)) recovery = steer;
+      run(b, recovery, a.p, auto ? 5.7 : 4.9, step);
     }
-    const shot = playerShot(g.pick, p, aim, 0, power(g));
-    return { pick: g.pick, aim, name: shot.name, landing: shot.floor?.p };
+    if (!auto || g.time > g.delay) {
+      const free = run(a, goal, b.p, (auto ? g.speed : chase ? dash(g) : 5.7) * pace(a), step);
+      if (ready && !free && distance(a.p, goal) > .35) g.blocked += step;
+      else g.blocked = max(0, g.blocked - step);
+    }
+    tire(a, walked[0], step);
+    tire(b, walked[1], step);
+    const span = distance(a.p, p);
+    // Plant for a controlled shot when possible, but allow a full
+    // stretch to rescue the ball before the second bounce.
+    if (!ready || f.fault || (g.time < at && !volley) || p[1] > 2.25 || p[2] > L - .42 || span > (auto ? 1.31 : reachAt(f, g.time))) return;
+    // If there is time, take a final step instead of clipping a soft
+    // shot into the tin at the very edge of the swing.
+    if (!auto && (g.pick === 'Drop' || g.pick === 'Kill') && span > 1.29
+        && g.time < at + .19 && f.end - g.time > .12) return;
+    return volley ? 'volley' : 'bounce';
+  }
+
+  function intercept(g) {
+    const f = g.shot, sim = { ...g }, a = { ...g.you }, b = { ...g.foe };
+    // Match the recent frame cadence. Check again near contact in case it changes.
+    const frame = max(.008, g.dt);
+    let left = frame;
+    while (sim.time < f.end) {
+      const step = min(left, .012);
+      left -= step;
+      if (left < .00001) left = frame;
+      sim.time += step;
+      if (sim.time >= f.end) break;
+      const p = sim.ball = place(f, sim.time);
+      if (pursue(sim, a, b, step)) return { p, t: sim.time, edge: stretch(a, p) };
+    }
+  }
+  function forecast(g, aim, key) {
+    // An aim or power change alters the launch, not the approach.
+    const old = g.preview, pick = g.pick;
+    const contact = old?.pick === pick && g.time < old.retry ? old.contact : intercept(g);
+    const at = contact?.t ?? g.shot.end;
+    const retry = at - g.time > .18 ? at - .16 : min(at, g.time + .05);
+    const shot = contact && playerShot(pick, contact.p, aim, contact.edge, power(g));
+    return { key, pick, aim, contact, retry, name: shot?.name || pick, landing: !shot?.fault && shot?.floor?.p };
   }
 
   // The coach reads the ball and the bot, and names the percentage shot.
@@ -520,7 +616,22 @@ window.heroPictures.projects = function (HERO) {
     return ['J', 'Drive deep down the wall'];
   }
 
+  // During the break, explain the last miss while the call is still visible.
+  function review(g, reason) {
+    if (reason === 'Two bounces') {
+      if (!g.pick) return 'Tap J once when the bot hits. Your feet follow';
+      if (g.at > .6) return 'Pick sooner. You can change before contact';
+      if (g.soft > 1 || g.habit > 1) return 'The bot reads repeats. Vary your length';
+      return 'Recover to the T. Release the move keys';
+    }
+    if (reason === 'Stroke') return 'Clear the bot’s swing. Let go of the move keys';
+    if (g.shot.name === 'Serve') return 'J serves safely to length';
+    if (reason === 'Out') return 'Try a lower shot. J drives deep';
+    return 'Too low. Try a lob with L to buy time';
+  }
+
   // Stable totals and a separate call. No layout reads during a rally.
+  const levels = ['Club', 'Competitive', 'Pro'];
   function say(s, text, decision = false) {
     const tag = s.tag, small = tag.querySelector('small'), g = s.game;
     tag.classList.add('is-playing');
@@ -531,10 +642,20 @@ window.heroPictures.projects = function (HERO) {
       const cell = small.children[i];
       if (cell && cell.textContent !== label) cell.textContent = label;
     });
-    tag.dataset.call = text;
+    if (s.note) {
+      const stage = max(g.points, g.bot) < 10 ? 'Game to 11' : g.points === g.bot ? 'Win by two'
+        : 'Game ball for ' + (g.points > g.bot ? 'you' : 'bot');
+      const label = g.pause || s.waiting ? g.server ? 'You serve' : 'Bot serves' : levels[s.level];
+      const heading = g.over ? 'Game over' : stage + ' · ' + label;
+      if (s.note.textContent !== heading) s.note.textContent = heading;
+      if (decision) s.status.textContent = text + '. ' + stats[0] + ', ' + stats[2];
+      else if (/^(Paused|You are|Your serve ·)/.test(text)) s.status.textContent = text;
+      else if (/^Paused/.test(s.status.textContent)) s.status.textContent = 'Resumed. ' + stats[0] + ', ' + stats[2];
+    }
+    if (tag.dataset.call !== text) tag.dataset.call = text;
     tag.toggleAttribute('data-decision', decision);
     highlight(s);
-    s.report?.(text, decision, stats);
+    s.report?.();
   }
   const startBall = side => [C + side * 2.1, 1.15, 3.35];
   const serviceStance = side => [C + side * 1.46, 0, 3.12];
@@ -545,13 +666,12 @@ window.heroPictures.projects = function (HERO) {
     let seed = s.seed || 1731;
     const side = s.botFirst ? -1 : 1, here = player(serviceStance(side));
     return { t, w: 0, time: 0, ball: startBall(side), side, points: 0, bot: 0, centre: 0, played: 0, volleys: 0, gone: 0,
-      server: !s.botFirst, choose: true, pause: -9, since: 0, best: 0, top: 0, fast: 0, habit: 0, stat: [0, 0, 0, 0],
+      server: !s.botFirst, choose: true, pause: -9, since: 0, best: 0, top: 0, fast: 0, habit: 0, stat: [0, 0, 0, 0], breakdown: {},
       ease: s.level === 2 ? 0 : s.level === 1 ? 1 : 2,
       you: s.botFirst ? player([C - side * .85, 0, 3.6]) : here, foe: s.botFirst ? here : player(waits(side)),
       random: () => (seed = seed * 16807 % 2147483647) / 2147483647 };
   }
   function game(s, t) {
-    const P = court(s);
     if (!s.game) s.game = fresh(s, t);
     const g = s.game, dt = limit((t - g.t) / 1000, 0, .08), { you, foe } = g;
     if (!dt && g.spot) return g;
@@ -596,6 +716,9 @@ window.heroPictures.projects = function (HERO) {
         if (name === 'Serve') s.keyed = false;
         s.aim = 0;
         g.top = max(g.top, shot.kmh);
+        // Count actual contacts, including the serve. A volley is recorded
+        // under the shot played, and a changed choice never counts twice.
+        (g.breakdown[name] ||= [0, 0, 0])[0]++;
         // Repeat a shot and the bot reads it: it starts sooner, runs
         // harder and waits where that shot lands. Serves do not count.
         if (name !== 'Serve') {
@@ -604,7 +727,6 @@ window.heroPictures.projects = function (HERO) {
         }
         const read = name === 'Serve' ? 0 : min(3, g.habit - 1);
         g.rails = name === 'Drive' ? g.habit : 0;
-        g.drops = name === 'Drop' ? g.habit : 0;
         // Drops and boasts both drag the bot forward, so it counts them together.
         g.soft = name === 'Drop' || name === 'Boast' ? (g.soft || 0) + 1 : name === 'Serve' ? g.soft || 0 : 0;
         g.speed = [3.86, 3.7, 3.3][g.ease] + .2 * read;
@@ -631,16 +753,18 @@ window.heroPictures.projects = function (HERO) {
       s.aim = 0;
       s.next = null;
       s.held = '';
-      g.tip = null;
+      g.tip = !s.level && !won && reason !== 'Let' ? ['', review(g, reason)] : null;
+      g.pick = g.preview = null;
       g.charge = 0;
       g.best = max(g.best, g.rally);
       // A breather between points gives most of the legs back, not all.
       for (const o of [you, foe]) o.legs = mix(o.legs, 1, .6);
       g.let = reason === 'Let';
-      if (g.let) { score('Let · No point, replay'); return; }
+      if (g.let) { g.choose = false; score('Let · No point, replay'); return; }
       // Tally clean winners and the loser's own mistakes. A stroke is neither.
       if (reason === 'Two bounces') g.stat[won ? 0 : 1]++;
       else if (reason !== 'Stroke') g.stat[won ? 3 : 2]++;
+      if (g.yours && reason !== 'Stroke') g.breakdown[g.shot.name][won ? 1 : 2]++;
       if (won) g.points++;
       else g.bot++;
       if (!s.away) s.audio?.tone(won);
@@ -676,29 +800,43 @@ window.heroPictures.projects = function (HERO) {
     if (!g.shot || g.pause) {
       const wait = g.w - g.pause, a = g.server ? you : foe, b = g.server ? foe : you;
       g.gone = smooth(.12, .38, wait) * (1 - smooth(.55, .85, wait));
-      if (wait > .48) g.ball = startBall(g.side);
+      // Leave the call alone. Once the old ball fades, a fresh tap can
+      // prepare the next serve. A direction held over from play cannot.
+      if (g.shot && wait > .55 && g.server && !g.serving && !g.crossing) {
+        g.crossing = true;
+        highlight(s);
+      }
+      if (s.swap && s.swap !== g.side) {
+        g.side = s.swap;
+        g.serving = false;
+        g.crossing = true;
+        if (wait > 2.45) score('Your serve · ' + (g.side < 0 ? 'Left' : 'Right') + ' box');
+      }
+      s.swap = 0;
       run(a, serviceStance(g.side), b.p, 5.3, dt);
       run(b, waits(g.side), a.p, 5, dt);
+      if (wait > .48) {
+        const [x, , z] = a.p;
+        g.ball = [x + limit(x - C, -.64, .64), 1.15, z + .23];
+      }
       if (wait > 2.45 && distance(a.p, serviceStance(g.side)) < .1) {
         if (!g.server) serve();
-        else if (!g.serving) {
-          g.serving = true;
-          s.next = null;
-          if (!s.level) g.tip = ['J', 'Coach: J is the safe serve.\nL and I can miss'];
-          score('Your serve · ' + (g.choose ? 'A/D picks the box · ' : '') + 'J serve · L lob · I hard');
-        } else if (g.choose && (s.swap || s.dir?.[0]) && (s.swap || s.dir[0]) !== g.side) {
-          // A new server may choose the box (rule 5.2). Walk across, then ask
-          // again. A tap is over before the next frame, so the key is kept.
-          g.side = s.swap || s.dir[0];
-          s.swap = g.serving = false;
-          score('Your serve · ' + (g.side < 0 ? 'Left' : 'Right') + ' box');
-        } else if (s.swap) {
-          s.swap = 0;
-        } else if (s.next) serve(s.next, s.next = null);
+        else {
+          if (s.next) {
+            const pick = s.next;
+            s.next = null;
+            g.crossing = false;
+            serve(pick);
+          } else if (!g.serving) {
+            g.crossing = false;
+            g.serving = true;
+            if (!s.level) g.tip = ['J', 'Coach: J is the safe serve.\nL and I can miss'];
+            score('Your serve · ' + (g.choose ? 'A/D picks the box · ' : '') + 'J serve · L lob · I hard');
+          }
+        }
       }
     } else {
       const f = g.shot, auto = g.yours, a = auto ? foe : you, b = auto ? you : foe;
-      const target = g.target || f.path[f.path.length - 1];
       if (s.next && !auto) {
         if (!g.pick) g.at = g.time;
         g.pick = s.next;
@@ -709,10 +847,9 @@ window.heroPictures.projects = function (HERO) {
         // Power builds while the key is held, counted from the bot's swing.
         g.charge = clamp(((s.held ? g.w : s.release ?? g.w) - max(s.press ?? 0, g.since)) / .45);
         const key = g.pick + dir + (g.charge * 6 | 0);
-        if (g.preview?.key !== key) {
-          g.preview = forecast(g, dir);
-          g.preview.key = key;
-          score('Ready · ' + g.preview.name + (dir < 0 ? ' ←' : dir > 0 ? ' →' : ''));
+        if (g.preview?.key !== key || g.time >= g.preview.retry) {
+          g.preview = forecast(g, dir, key);
+          score((g.preview.contact ? 'Ready · ' : 'Chasing · ') + g.preview.name + (dir < 0 ? ' ←' : dir > 0 ? ' →' : ''));
         }
       }
       const [dx, dz] = s.dir || [0, 0];
@@ -721,7 +858,7 @@ window.heroPictures.projects = function (HERO) {
       // Use short substeps for moving bodies and the contact window, even
       // when a frame was delayed. The shot's clock stays in real seconds.
       for (let left = dt; left > .00001 && !g.pause && f === g.shot;) {
-        const step = min(left, .012), walked = [a.step, b.step];
+        const step = min(left, .012);
         left -= step;
         g.time = min(f.end, g.time + step);
         g.played += step;
@@ -732,55 +869,22 @@ window.heroPictures.projects = function (HERO) {
           s.audio?.hit(kind, max(.25, 1 - h.t * .47));
         }
         g.ball = place(f, g.time);
-        const p = g.ball, at = target.t + (auto ? 0 : .055);
-        // A shot key commits the feet to the interception, never the ball.
-        // No cursor test: a ball within the racket span is playable.
-        const volley = !auto && g.pick && !f.fault && volleyAt(f, g.time, p, a.p);
-        const aim = g.time > at || volley ? p : target.p;
+        const p = g.ball, hit = pursue(g, a, b, step, manual && steer);
         const ready = auto || g.pick;
-        // Your feet need a moment to read the bot's shot, as the bot's do
-        // yours. A key pressed early, or before the bot swings, gains nothing
-        // on one pressed in that moment.
-        const chase = auto || g.pick && g.time > REACT;
-        const goal = chase ? stance(aim, fore(aim)) : manual ? steer : gap(b.p, a.p, T) > .85 ? T : a.p;
-        a.next = ready ? max(0, at - g.time) : 9;
-        a.aim = aim;
-        if (g.time > .045) {
-          // If a volley gets past the opponent, clear the deeper contact.
-          const meeting = auto && g.time > at ? place(f, g.time + .32) : target.p;
-          if (auto && g.time > at && g.time - step <= at) g.clear = clearSpot(b.p, a.p, place(f, at + .55));
-          let recovery = recover(g, a, b, meeting);
-          if (auto && manual && gap(steer, a.p, meeting) > 1 && !blocks(steer, meeting, .5)) recovery = steer;
-          run(b, recovery, a.p, auto ? 5.7 : 4.9, step);
-        }
-        if (!auto || g.time > g.delay) {
-          const free = run(a, goal, b.p, (auto ? g.speed : chase ? dash(g) : 5.7) * pace(a), step);
-          if (ready && !free && distance(a.p, goal) > .35) g.blocked += step;
-          else g.blocked = max(0, g.blocked - step);
-        }
-        tire(a, walked[0], step);
-        tire(b, walked[1], step);
         if (g.time >= f.end) {
-          if (!f.fault && ready && g.blocked > .1 && distance(a.p, p) < 2) finish(false, 'Let');
+          if (!f.fault && g.rally > 1 && ready && g.blocked > .1 && distance(a.p, p) < 2) finish(false, 'Let');
           else finish(f.fault ? !auto : auto, f.fault || 'Two bounces');
           break;
         }
-        const span = distance(a.p, p);
-        // Plant for a controlled shot when possible, but allow a full
-        // stretch to rescue the ball before the second bounce.
-        if (!ready || f.fault || (g.time < at && !volley) || p[1] > 2.25 || p[2] > L - .42 || span > (auto ? 1.31 : reachAt(f, g.time))) continue;
-        // If there is time, take a final step instead of clipping a soft
-        // shot into the tin at the very edge of the swing.
-        if (!auto && (g.pick === 'Drop' || g.pick === 'Kill') && span > 1.29
-            && g.time < at + .19 && f.end - g.time > .12) continue;
-        const edge = smooth(1.15, REACH, span), q = power(g);
+        if (!hit) continue;
+        const edge = stretch(a, p), q = power(g);
         const shot = auto ? reply(g, p, edge)
           : playerShot(g.pick, p, dir, edge, q, ...slip(g, g.pick, p, edge, q, you.legs));
         // The server has had time to clear: no let on the return of serve.
         const stop = call(b.p, p, shot);
         if (stop && (stop !== 'Let' || g.rally > 1)) finish(!g.yours, stop);
         else {
-          if (!g.yours && volley) g.volleys++;
+          if (!g.yours && hit === 'volley') g.volleys++;
           send(shot, !g.yours);
         }
       }
@@ -791,7 +895,7 @@ window.heroPictures.projects = function (HERO) {
       const v = Math.round(o.legs * 20) / 20;
       if (o.seen !== v) g.bars[i].style.setProperty('--v', o.seen = v);
     });
-    g.spot = P(...g.ball);
+    g.spot = court(s)(...g.ball);
     return g;
   }
 
@@ -857,6 +961,15 @@ window.heroPictures.projects = function (HERO) {
     }
     fill([P(0, 0, 0), P(W, 0, 0), P(W, 0, L), P(0, 0, L)],
       fade(wall, back, ink(mint, 0), ink(mint, .06), ink(mint, 0)));
+    // Light only the serving box. Let the colour fall away at contact.
+    const serve = g.pause ? smooth(.5, .85, g.w - g.pause) : g.rally === 1 ? 1 - smooth(0, .32, g.time) : 0;
+    if (serve) {
+      const side = g.side < 0 ? 0 : W, edge = side - g.side * COURT.box, z = short - COURT.box;
+      const box = [P(side, 0, short), P(edge, 0, short), P(edge, 0, z), P(side, 0, z)];
+      const colour = g.server ? AMBER : mint;
+      fill(box, ink(colour, .19 * serve));
+      line(box.slice(1), ink(colour, serve), 2);
+    }
     c.restore();
   }
 
@@ -872,6 +985,12 @@ window.heroPictures.projects = function (HERO) {
     const bend = side * sqrt(max(0, (.345 * k) ** 2 / (a * a + b * b || 1) - .25));
     const elbow = [grip[0] - a / 2 - b * bend, grip[1] - b / 2 + a * bend];
     return { centre, angle, grip, elbow };
+  }
+
+  // A last-second change of contact must not move both feet in one frame.
+  function plantFeet(o, step, dt) {
+    const from = o.feet || o.p, d = distance(from, step);
+    return o.feet = d > 9 * dt ? between(from, step, 9 * dt / d) : step;
   }
 
   // A rear view in court space, drawn from match photographs: a crouch
@@ -890,11 +1009,13 @@ window.heroPictures.projects = function (HERO) {
     // Step into a wide contact. Taper the step beyond reach, and unwind
     // after a miss before the players walk back to their service positions.
     const d = aim && distance(o.p, aim);
-    const [x, , z] = d > .5 && !plant ? between(o.p, aim, strike * min(1, d - .5, 4 / d ** 3) / d) : o.p;
+    const step = d > .5 && !plant ? between(o.p, aim, strike * min(1, d - .5, 4 / d ** 3) / d) : o.p;
+    const [x, , z] = plantFeet(o, step, g.dt);
     const k = P.scale(z), running = min(1, hypot(o.vx, o.vz) / 3.8);
     const turn = aim ? (aim[0] < x ? -1 : 1) : o.side;
     const side = o.facing = mix(o.facing ?? turn, turn, 1 - exp(-g.dt / .065));
-    const lunge = strike * (aim ? clamp(1 - aim[1]) : 0), stride = sin(o.step) * running;
+    const bend = strike * (aim ? clamp(1 - aim[1]) : 0), last = o.bend || 0;
+    const lunge = o.bend = last + limit(bend - last, -7 * g.dt, 7 * g.dt), stride = sin(o.step) * running;
     const h = .86 - .3 * lunge - .05 * abs(stride) + .014 * sin(g.t / 420 + gold * 2);
     const point = (a, b, d = 0) => P(x + (a - .12 * plant) * side, b, z + d);
     const hip = point(.1 * lunge, h), chest = point(.07 + .3 * lunge, h + .52 - .16 * lunge, .09);
@@ -911,7 +1032,9 @@ window.heroPictures.projects = function (HERO) {
     c.save();
     c.globalAlpha = v;
     c.lineCap = c.lineJoin = 'round';
-    glow(P(x, 0, z), k * .87, k * .25, light, .13);
+    const ground = P(x, 0, z);
+    oval(ground, k * (.58 + .26 * lunge), k * .12, ink(navy, .48));
+    glow(ground, k * .87, k * .25, light, .13);
     const across = .3 * lunge, high = h + .5 - .16 * lunge;
     const shoulder = point(.24 + across, high, .07), far = point(across - .22, high, .07);
     const free = point(.16 * lunge - .4, h + .26), palm = point(.1 * lunge - .6, h + .34);
@@ -922,7 +1045,9 @@ window.heroPictures.projects = function (HERO) {
       const lead = lunge * clamp(.5 + j * side), trail = lunge - lead;
       const step = stride * j, spread = .31 + .12 * plant + .5 * lead + .3 * trail + .11 * abs(step);
       const fx = limit(x + j * spread + .08 * step, .16, W - .16);
-      const foot = P(fx, .045 + .16 * max(0, -step), max(.04, z + .32 * step + j * side * .13 * lunge));
+      const depth = max(.04, z + .32 * step + j * side * .13 * lunge);
+      const foot = P(fx, .045 + .16 * max(0, -step), depth);
+      oval(P(fx, 0, depth), k * .19, k * .045, ink(navy, .8 - .5 * max(0, -step)));
       const knee = P(x + j * (.23 + .08 * plant + .3 * lead + .07 * trail), h * .56 + .1 * lead - .03 * trail, z + .15 + .17 * step);
       const top = at(hip, j * .075, 0), calf = between(knee, foot, .42);
       parts.push([[top, knee], .118], [[knee, calf], .098], [[calf, foot], .062]);
@@ -984,11 +1109,16 @@ window.heroPictures.projects = function (HERO) {
     fill(null, ink(navy, .84));
     line(null, edge, max(1.1, .04 * u));
     c.clip();
+    // Both sets of strings share the clip, colour and stroke width.
+    c.beginPath();
     for (let i = -6; i <= 6; i++) {
       const j = i * u * .036;
-      line([[-u, j], [u, j]], ink(light, .5), .5);
-      line([[j, -u], [j, u]], ink(light, .5), .5);
+      c.moveTo(-u, j);
+      c.lineTo(u, j);
+      c.moveTo(j, -u);
+      c.lineTo(j, u);
     }
+    line(null, ink(light, .55), .5);
     c.restore();
   }
 
@@ -1040,7 +1170,8 @@ window.heroPictures.projects = function (HERO) {
         line(diamond, ink(red, alpha), 2.2);
         oval([u, w], 2.35, 1.7, ink(red, alpha));
       }
-      // After the first bounce the ring follows the playable ball.
+      // After the bounce the outer ring closes on the moving ball until
+      // the second bounce. The last fraction of the chase is still playable.
       if (f.floor && !g.yours && !g.pause && !f.fault) {
         const u = g.time / f.floor.t, [a, , b] = u < 1 ? f.floor.p : g.ball;
         const mark = P(a, 0, b), r = max(6, P.scale(b) * .33);
@@ -1050,6 +1181,11 @@ window.heroPictures.projects = function (HERO) {
           oval(mark, r * .22, r * .1, ink(AMBER));
           const d = r * (2 - u);
           oval(mark, d, d * .47, ink(AMBER, .2 + u * .48), 1);
+        } else {
+          const left = (f.end - g.time) / (f.end - f.floor.t);
+          c.beginPath();
+          c.ellipse(...mark, r * 1.45, r * .68, 0, -TAU / 4, TAU * (left - .25));
+          line(null, ink(AMBER), 1.8);
         }
       }
     }
@@ -1060,7 +1196,7 @@ window.heroPictures.projects = function (HERO) {
       c.beginPath();
       c.ellipse(at[0], at[1], r, r * .36, 0, -TAU / 4, TAU * (max(.03, g.charge) - .25));
       // Past two thirds the swing is a full one: fast, and loose. The ring says so.
-      line(null, ink(g.charge > .67 ? RED : '255,244,224', .95), 2.8);
+      line(null, ink(g.charge >= 2 / 3 ? RED : '255,244,224', .95), 2.8);
     }
     const players = g.you.p[2] > g.foe.p[2] ? [g.you, g.foe] : [g.foe, g.you];
     for (const o of players) figure(P, g, o, v * (1 - .68 * night));
@@ -1094,72 +1230,85 @@ window.heroPictures.projects = function (HERO) {
 
   // The match view's own styles travel with the match, so the homepage
   // carries none of them until Play game is pressed.
-  const css = `#intro .is-playing small{position:fixed;inset:49px auto auto 3%;display:grid;width:172px;font:600 25px/1.5 Display,Arial,sans-serif;text-align-last:justify;font-variant-numeric:tabular-nums}
-#intro .court-level{position:absolute;left:50%;top:5px;transform:translateX(-50%);font:500 13px Display,Arial,sans-serif;color:#b9d5d9;text-align:center}
-#intro .court-level .court-play{padding:2px 13px;background:none;border-bottom:2px solid #9df4de55;border-radius:0;color:inherit!important}
-#intro .court-level :is([aria-pressed=true],button:enabled:hover){color:#ffca83!important;border-color:currentColor}
-#intro .court-level :disabled{opacity:.55;cursor:default}
-#intro .court-level div{margin-top:3px}
-#intro .court-score{color:#ffca83}
-#intro .court-bot{color:#9df4de}
-#intro :is(.court-rally,.court-pace,.court-legs){order:1;font-size:15px;color:#b9d5d9}
-#intro .court-rally{margin-top:3px;border-top:1px solid #9df4de55;padding-top:6px}
-#intro .court-legs{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;align-items:center;text-align-last:left;margin-top:3px}
-#intro .court-legs i{height:6px;border-radius:3px;color:#ffca83;background:linear-gradient(currentColor 0 0) 0/calc(var(--v,1)*100%) 100% no-repeat,#9df4de40;transition:background-size .25s}
-#intro .court-legs i~i{color:#9df4de}
-#intro .is-playing::after{content:attr(data-call);font:500 19px/1.3 Display,Arial,sans-serif;color:#afe5d6}
-#intro .is-playing[data-decision]::after{color:#ffe1b4;font-weight:600}
-html:has(.court-focus[open]){overflow:hidden;scrollbar-gutter:stable}
-#intro .court-key{position:absolute;top:20px;left:3%;z-index:1;font:600 15px Display,Arial,sans-serif;color:#9df4de}
-#intro .court-help .court-play{font-weight:600;pointer-events:auto;justify-self:start}
-#intro .court-focus{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;padding:0;margin:0;border:0;overflow:hidden;background:radial-gradient(ellipse closest-side,#0a3040,#051422 84%,transparent 145%),repeating-radial-gradient(ellipse 65% 85%,transparent 0 20px,#9df4de0d 21px,transparent 22px),#020912}
-#intro .court-focus .hero-field{z-index:0;pointer-events:auto}
-#intro .court-focus .hero-find__caption{inset:auto 0 4%!important;pointer-events:none}
-#intro .court-focus .hero-find__caption b{position:fixed;top:12px;right:3%;gap:18px;font-size:15px;pointer-events:auto}
-#intro .court-focus b .court-play{color:#9df4de!important;background:transparent;outline:1px solid #9df4de80}
-#intro .court-focus b .court-play:is(:hover,:focus-visible){background:#9df4de22;outline-color:#9df4de}
-#intro .court-focus .court-play:focus-visible{outline:2px solid #ffca83;outline-offset:2px}
-#intro .court-focus .hero-field{transition:opacity .2s}
-#intro .court-focus .hero-field:focus-visible{outline:2px solid #ffca8380;outline-offset:-2px}
-#intro .court-focus:has([data-call^=Paused]) .hero-field{opacity:.4}
-#intro .court-focus:has(.court-sum) .hero-field{opacity:.5}
-#intro .court-focus:has(.court-sum) :is(.court-rally,.court-pace,.court-legs){display:none}
-#intro .is-playing[data-call^=Paused]::after{color:#ffe1b4;font-weight:600}
-#intro :is(.court-help,.court-move){position:fixed;bottom:4%;display:grid;grid-template-columns:auto auto auto;gap:6px 10px}
-#intro .court-help{right:3%;font:500 14px Display,Arial,sans-serif;text-align:center;color:#b9d5d9;pointer-events:none}
-#intro .court-move{left:3%;max-width:190px}
-#intro .court-help span.off{opacity:.35}
-#intro .court-move span{grid-column:1/-1}
-#intro .court-tip{position:absolute;right:0;bottom:100%;width:max-content;max-width:190px;white-space:pre-line;margin-bottom:10px;font-style:normal;font-weight:600;line-height:1.3;color:#ffe1b4;text-align:right}
-#intro .court-help>span:nth-of-type(3){grid-column:1}
-#intro .court-help kbd{display:block;width:34px;margin:0 auto 2px;border:1px solid #9df4de70;border-radius:6px;color:#9df4de;font:600 16px/1.8 Display,Arial,sans-serif}
-#intro .court-help kbd.tip{border-color:#ffca83;color:#ffca83;box-shadow:0 0 0 3px #ffca8338}
-#intro .court-help kbd:is(.armed,.down){background:#ffca83;border-color:#ffca83;color:#051923}
-#intro .court-help:has(.court-sum){inset:50% auto auto 50%;transform:translate(-50%,-52%);display:block;width:max-content;max-width:340px;padding:24px 30px 26px;border:1px solid #9df4de55;border-radius:12px;background:#04121ef2;font-size:15px;line-height:1.4;text-align:left;pointer-events:auto}
-#intro .court-sum strong{display:block;margin-bottom:14px;font:600 30px/1.2 Display,Arial,sans-serif;color:#ffca83}
-#intro .court-sum strong.lost{color:#9df4de}
-#intro .court-sum em{display:block;margin:-6px 0 14px;font-style:normal;font-weight:600;color:#ffe1b4}
-#intro .court-sum table{width:100%;margin:0;border-collapse:collapse;font-variant-numeric:tabular-nums}
-#intro .court-sum :is(thead,tr){border:0;background:none}
-#intro .court-sum :is(th,td){padding:3px 0;font:500 15px/1.4 Display,Arial,sans-serif;letter-spacing:0;text-transform:none;color:#d8ecee;text-align:left}
-#intro .court-sum :is(th,td)+:is(th,td){padding-left:24px;font-weight:600;color:#ffca83;text-align:right}
-#intro .court-sum :is(th,td):last-child{color:#9df4de}
-#intro .court-sum div{margin:10px 0 18px;color:#b9d5d9}`;
+  const css = [
+    '#intro .is-playing small{position:fixed;inset:49px auto auto 3%;display:grid;width:172px;font:600 25px/1.5 Display,Arial,sans-serif;text-align-last:justify;font-variant-numeric:tabular-nums}',
+    '#intro .court-level{position:absolute;left:50%;top:5px;transform:translateX(-50%);font:500 13px Display,Arial,sans-serif;color:#b9d5d9;text-align:center}',
+    '#intro .court-level .court-play{padding:2px 13px;background:none;border-bottom:2px solid #9df4de55;border-radius:0;color:inherit!important}',
+    '#intro .court-level :is([aria-pressed=true],button:enabled:hover){color:#ffca83!important;border-color:currentColor}',
+    '#intro .court-level :disabled{opacity:.55;cursor:default}',
+    '#intro .court-level div{margin-top:3px}',
+    '#intro .court-score{color:#ffca83}',
+    '#intro .court-bot{color:#9df4de}',
+    '#intro :is(.court-rally,.court-pace,.court-legs){order:1;font-size:15px;color:#b9d5d9}',
+    '#intro .court-rally{margin-top:3px;border-top:1px solid #9df4de55;padding-top:6px}',
+    '#intro .court-legs{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;align-items:center;text-align-last:left;margin-top:3px}',
+    '#intro .court-legs i{height:6px;border-radius:3px;color:#ffca83;background:linear-gradient(currentColor 0 0) 0/calc(var(--v,1)*100%) 100% no-repeat,#9df4de40;transition:background-size .25s}',
+    '#intro .court-legs i~i{color:#9df4de}',
+    '#intro .is-playing::after{content:attr(data-call);font:500 19px/1.3 Display,Arial,sans-serif;color:#afe5d6}',
+    '#intro .is-playing[data-decision]::after{color:#ffe1b4;font-weight:600}',
+    'html:has(.court-focus[open]){overflow:hidden;scrollbar-gutter:stable}',
+    '#intro .court-key{position:absolute;top:20px;left:3%;z-index:1;font:600 15px Display,Arial,sans-serif;color:#9df4de}',
+    '#intro .court-help .court-play{font-weight:600;pointer-events:auto;justify-self:start}',
+    '#intro .court-focus{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;padding:0;margin:0;border:0;overflow:hidden;background:radial-gradient(ellipse closest-side,#0a3040,#051422 84%,transparent 145%),repeating-radial-gradient(ellipse 65% 85%,transparent 0 20px,#9df4de0d 21px,transparent 22px),#020912}',
+    '#intro .court-focus .hero-field{z-index:0;pointer-events:auto}',
+    '#intro .court-focus .hero-find__caption{inset:auto 0 max(36px,5%)!important;pointer-events:none}',
+    '#intro .court-cue{position:fixed;inset:auto 0 max(14px,5% - 22px);color:#ffca83;font-size:15px}',
+    '#intro .court-focus .hero-find__caption b{position:fixed;top:12px;right:3%;gap:18px;font-size:15px;pointer-events:auto}',
+    '#intro .court-focus b .court-play{color:#9df4de!important;background:transparent;outline:1px solid #9df4de80}',
+    '#intro .court-focus b .court-play:is(:hover,:focus-visible){background:#9df4de22;outline-color:#9df4de}',
+    '#intro .court-focus .court-play:focus-visible{outline:2px solid #ffca83;outline-offset:2px}',
+    '#intro .court-focus .hero-field{transition:opacity .2s}',
+    '#intro .court-focus .hero-field:focus-visible{outline:none}',
+    '#intro .court-focus:has([data-call^=Paused]) .hero-field{opacity:.4}',
+    '#intro .court-focus:has(.court-sum) .hero-field{opacity:.5}',
+    '#intro .court-focus:has(.court-sum) :is(.court-rally,.court-pace,.court-legs){display:none}',
+    '#intro .is-playing[data-call^=Paused]::after{color:#ffe1b4;font-weight:600}',
+    '#intro :is(.court-help,.court-move){position:fixed;bottom:4%;display:grid;grid-template-columns:repeat(3,1fr);gap:7px 4px;width:178px}',
+    '#intro .court-help{right:3%;font:500 14px Display,Arial,sans-serif;text-align:center;color:#b9d5d9;pointer-events:none}',
+    '#intro .court-move{left:3%}',
+    '#intro .court-help span.off{opacity:.35}',
+    '#intro .court-move span{grid-column:1/-1}',
+    '#intro .court-move span:nth-last-child(-n+2){text-align:left;padding-left:18px}',
+    '#intro .court-move span:nth-last-child(-n+2):before{content:"";display:inline-block;width:13px;height:7px;border:2px solid #ffb854;border-radius:50%;margin-right:11px;vertical-align:1px}',
+    '#intro .court-move span:last-child:before{border-radius:0;border-color:#ff4e53;width:10px;height:10px;transform:rotate(45deg);margin:0 13px 0 1px}',
+    '#intro .court-tip{position:absolute;right:0;bottom:100%;width:max-content;max-width:190px;white-space:pre-line;margin-bottom:10px;font-style:normal;font-weight:600;line-height:1.3;color:#ffe1b4;text-align:right}',
+    '#intro .court-help>span:nth-of-type(3){grid-column:1}',
+    '#intro .court-help kbd{display:block;width:34px;margin:0 auto 2px;border:1px solid #9df4de70;border-radius:6px;color:#9df4de;font:600 16px/1.8 Display,Arial,sans-serif}',
+    '#intro .court-help kbd.tip{border-color:#ffca83;color:#ffca83;box-shadow:0 0 0 3px #ffca8338}',
+    '#intro .court-help kbd:is(.armed,.down){background:#ffca83;border-color:#ffca83;color:#051923}',
+    '#intro .court-help:has(.court-sum){inset:50% auto auto 50%;transform:translate(-50%,-50%);display:block;width:max-content;max-width:94vw;max-height:calc(100% - 148px);overflow:auto;padding:22px 28px;border:1px solid #9df4de55;border-radius:12px;background:#04121ef5;font-size:15px;line-height:1.4;text-align:left;pointer-events:auto}',
+    '#intro .court-sum strong{display:block;margin-bottom:14px;font:600 30px/1.2 Display,Arial,sans-serif;color:#ffca83}',
+    '#intro .court-sum strong.lost{color:#9df4de}',
+    '#intro .court-sum em{display:block;margin:-6px 0 14px;font-style:normal;font-weight:600;color:#ffe1b4}',
+    '#intro .court-sum section{display:flex;gap:32px;align-items:start}',
+    '#intro .court-sum table{width:auto;margin:0;border-collapse:collapse;font-variant-numeric:tabular-nums}',
+    '#intro .court-sum :is(thead,tr){border:0;background:none}',
+    '#intro .court-sum :is(th,td){padding:3px 0;font:500 15px/1.4 Display,Arial,sans-serif;letter-spacing:0;text-transform:none;color:#d8ecee;text-align:left}',
+    '#intro .court-sum :is(th,td)+:is(th,td){padding-left:18px;font-weight:600;color:#ffca83;text-align:right}',
+    '#intro .court-sum :is(th,td):last-child{color:#9df4de}',
+    '#intro .court-sum table+table :is(th,td){color:#d8ecee}',
+    '#intro .court-sum table+table td:nth-child(3){color:#ffca83}',
+    '#intro .court-sum thead tr{border-bottom:1px solid #9df4de55}',
+    '#intro .court-sum div{margin:14px 0 18px;color:#b9d5d9}'
+  ].join('');
 
   SCENES.projects = Object.assign({}, SCENES.projects, {
-    live: true, ball: true, keyboard, before: glass, after: paint, css,
-    help: '<div class="court-move"><span><kbd data-move="w">W</kbd></span><kbd data-move="a" data-aim="-1">A</kbd><kbd data-move="s">S</kbd><kbd data-move="d" data-aim="1">D</kbd><span>Move · A/D aim your shot</span><span>Hold longer: faster, wilder</span><span>Gold ring: the ball lands</span><span>Red diamond: your shot lands</span></div><em class="court-tip"></em>'
+    live: true, ball: true, keyboard, before: glass, after: paint, css, levels,
+    help: '<div class="court-move"><span><kbd data-move="w">W</kbd></span><kbd data-move="a" data-aim="-1">A</kbd><kbd data-move="s">S</kbd><kbd data-move="d" data-aim="1">D</kbd><span>Move · A/D to aim</span><span>Hold a shot for power</span><span>Incoming bounce</span><span>Your target</span></div><div class="court-cue"></div><em class="court-tip"></em>'
       + ['u', 'i', 'j', 'k', 'l']
         .map(key => '<span><kbd data-shot="' + shotsByKey[key] + '">' + key.toUpperCase() + '</kbd> ' + shotsByKey[key] + '</span>').join(''),
     // After the last point: who won the rallies, and who gave them away.
     summary(g, unlocked) {
-      const won = g.points > g.bot, row = (label, a, b) => '<tr><th scope="row">' + label + '</th><td>' + a + '</td><td>' + b + '</td></tr>';
+      const won = g.points > g.bot, shots = Object.entries(g.breakdown);
+      const row = (label, ...cells) => '<tr><th scope="row">' + label + '</th><td>' + cells.join('</td><td>') + '</td></tr>';
+      const table = (head, body) => '<table><thead><tr><th>' + head.join('</th><th>') + '</th></tr></thead><tbody>' + body + '</tbody></table>';
       return '<strong' + (won ? '>You win ' : ' class="lost">Bot wins ') + max(g.points, g.bot) + '–' + min(g.points, g.bot) + '</strong>'
         + (unlocked ? '<em>Pro unlocked. Pick it above the court.</em>' : '')
-        + '<table><thead><tr><td></td><th scope="col">You</th><th scope="col">Bot</th></tr></thead><tbody>'
-        + row('Winners', g.stat[0], g.stat[1]) + row('Errors', g.stat[2], g.stat[3]) + row('Fastest shot, km/h', g.top, g.fast)
-        + '</tbody></table><div>Longest rally ' + g.best + ' shots · ' + g.volleys + ' volleys · '
-        + Math.round(100 * g.centre / (g.played || 1)) + '% of play on the T, the centre of the court</div>';
+        + '<section>' + table(['Match', 'You', 'Bot'], row('Winners', g.stat[0], g.stat[1]) + row('Errors', g.stat[2], g.stat[3])
+          + row('Strokes won', g.points - g.stat[0] - g.stat[3], g.bot - g.stat[1] - g.stat[2]) + row('Fastest, km/h', g.top, g.fast))
+        + (shots.length ? table(['Your shots', 'Hits', 'Winners', 'Errors'], shots.sort((a,b) => b[1][0] - a[1][0]).map(([key, counts]) => row(key, ...counts)).join('')) : '')
+        + '</section><div>Longest rally ' + g.best + ' · Volleys ' + g.volleys + ' · Time on the T '
+        + Math.round(100 * g.centre / (g.played || 1)) + '%</div>';
     },
     amber(s, t) {
       const g = game(s, t);

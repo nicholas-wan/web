@@ -2,6 +2,71 @@
 
 23 December 2026 · Desktop gameplay and interaction review
 
+## Contact and recovery
+
+23 December 2026 · Second review · [Play on localhost](http://localhost:4796/index#squash) · [Paired playback](http://localhost:4796/compare#serve)
+
+| Check | What went wrong | What to watch |
+| --- | --- | --- |
+| [Next serve](http://localhost:4796/compare#serve) | A tap during the walk after a point disappeared. A held direction could change boxes at the end of the walk. | After 550 ms the server can enter a new choice. L then J queues a single length serve after the 2.45 s break. The point stays legible. A let preserves the box. |
+| [Volley](http://localhost:4796/compare#volley) | Amber prepared for the bounce even when taking the ball early. The drawn stance could jump a metre in one frame. | Step through the contact. The feet and racket prepare for the interception. Drawing limits have no effect on court position or legal reach. |
+| [Late return](http://localhost:4796/compare#chase) | Even an unreachable ball produced a red target and a ready call. | The forecast moves copies of both players through the rally checks. It accounts for fatigue, obstruction and the final step on a soft shot. A chase continues without a target if no strike is predicted. |
+| [Third lob](http://localhost:4796/compare#lob) | Repeated high lobs led to long exchanges of routine length. | The bot takes a high ball early if balanced. In this example it takes a risk, catches the tin and loses the point. It uses a more conservative volley farther back. |
+
+The referee also checks each segment of the ball path up to the first front wall impact. The old check could miss a glancing stroke between 10 ms samples. Unit cases cover a low graze, a clear high ball, and ascending and descending crossings of the 1.9 m cutoff.
+
+**Forecast measurements.** Nine simulated matches per build used seeds 1731 through 2395 in steps of 83, rotating Club, Competitive and Pro. The script tapped a random shot 300–850 ms after the bot hit and sometimes aimed left or right. Each prediction was compared with a launch from the real contact using the actual stretch and no random error. The comparison requires an available pre-contact frame and two valid first bounces. A changed decision can alter later rallies, so the sample counts differ.
+
+| Measure | First review | Second review |
+| --- | ---: | ---: |
+| Predicted landing more than 25 cm off at 60 fps | 107 of 549 | 0 of 524 |
+| Misses with a false landing target at 60 fps | 38 of 38 | 0 of 37 |
+| Largest one-frame stance change at 60 fps, metres | 1.00 | 0.16 |
+| Predicted landing more than 25 cm off at variable 8–50 ms frames | 104 of 606 | 1 of 544 |
+| Misses with a false landing target at variable frame times | 36 of 36 | 0 of 36 |
+
+The remaining variable-rate outlier was a crosscourt return 1.2 m off. The guide estimates future contact using the latest frame time. Swing error and the exact timing of later frames still affect the outcome.
+
+**Balance.** Repeating the 132-match protocol below, the varied player won 6, 6 and 1 of six matches on Club, Competitive and Pro. Random taps won 6, 1 and 0. These counts were unchanged. Holding only L won none of the 18 games on either build. Its longest rally fell from 51 to 50 shots on Club, 74 to 36 on Competitive and 58 to 25 on Pro. The bot can still make errors on an attack. The sample measures scripted play.
+
+**Verification.** Windows PowerShell 5.1 checked 18 generated pages and Photo Detective. All 53 squash unit cases passed. The local checkout passed 88 unit and 383 Chromium checks. Headless Chrome opened the working game and all four comparisons. The game script measured 53,177 bytes against the 54,272 byte budget. Verify with the README build and test commands, including the browser checks in `hero-squash.spec.cjs`.
+
+The release combines local game commits `69b1e55f` and `e255e0bf` on top of `22fc02cb`. Its base includes newer tests and excludes three unrelated local homepage commits, so its suite totals differ. The clean publishing build passed 90 unit and 379 Chromium checks. The generated squash module matches the localhost preview byte for byte.
+
+## Serve and rally review
+
+23 December 2026 · [Working game](http://localhost:4786/index#squash) · [Matched playback](http://localhost:4786/compare#box)
+
+| What to check | Previous behaviour | Revised behaviour |
+| --- | --- | --- |
+| [Switch boxes](http://localhost:4786/compare#box) | A then J during the walk dropped the serve. The ball jumped ahead of the player. | The box lights, the player carries the ball and serves once on arrival. |
+| [Queue a return](http://localhost:4786/compare#queue) | The keys stayed dark before the bot hit. An early direction could disappear. | K then J then A shows the current selection immediately and keeps the left aim. The seeded opening plays a crosscourt. |
+| [Drop](http://localhost:4786/compare#drop) and [lob](http://localhost:4786/compare#lob) | The power ring filled with no change to either launch. | Holding K adds pace and length. Holding L trades height for depth. The diamond follows the charged shot. |
+| [Let the return bounce twice](http://localhost:4786/compare#miss) | The ring tracked the ball without showing how much time remained. | An arc drains between bounces. On Club the break gives a suggestion based on the miss. |
+| [Game over](http://localhost:4786/compare#result) | Only aggregate winners and errors were visible. | Both seeded matches ended 11–5. The shot table showed six drive winners, two boast winners and one drop winner. The totals exclude strokes awarded for interference. |
+
+Pause used to clear a buffered choice and could continue charging a released key on resume. A pause now keeps the choice and freezes the charge. The previous winner still serves after changing difficulty on a rematch. The obstruction check at the second bounce now follows the same no-let rule on a return of serve as the swing check.
+
+**Local measurements.** From x 1.2, height 0.6 and depth 3.6 metres, aimed left without random error, a tap and full hold on K travelled at 33 and 40 km/h. The first bounce moved from 1.06 to 1.44 m off the front wall. L went from 70 to 74 km/h and landed 1.38 and 0.94 m from the back glass. These are game measurements at one starting position.
+
+The simulator played 132 matches per version at 40 updates per second. Each style ran six seeds starting at 1731 and increasing by 83, with a 400–700 ms delay before each return. The varied player held straight drives, played a boast every third length opportunity, answered a boast with a drop and a drop with a lob. The other runs tapped random keys, followed Club advice or held one shot throughout. These are tuning checks with scripted players.
+
+| Games won before and after | Club | Competitive | Pro |
+| --- | --- | --- | --- |
+| Varied | 6 → 6 | 6 → 6 | 1 → 1 |
+| Random taps | 6 → 6 | 1 → 1 | 0 → 0 |
+| Coach | 6 → 6 | — | — |
+| Held drive only | 1 → 1 | 0 → 0 | 0 → 0 |
+| Held drop, lob, kill or boast only, six games each | 0 → 0 | 0 → 0 | 0 → 0 |
+
+Club remains forgiving. Repeating lobs can still produce long rallies. The longest in the revised sample reached 74 shots. The shot table groups all serves and counts a volley under its chosen stroke. A let awards no winner or error.
+
+Run the README's Windows PowerShell 5.1 clean check and unit tests, then the Chromium tests in `hero-squash.spec.cjs` and `hero-finds.spec.cjs`. The game styles stay in the on-demand module. Storing the rules as an array lets the existing build trim JavaScript indentation. The scoreboard also travels with the game. The combined build measured 60,808 bytes for the shared script and 51,648 for the game, within the existing 60 and 53 KiB limits.
+
+**Verified locally on 23 December.** The clean build checked 18 pages and Photo Detective. All 81 unit tests and 382 Chromium tests passed. Headless Chrome also checked all six paired scenes, an 11–0 loss at 1024 × 640, the next server after a difficulty change and a paused swing resumed with a movement key. The paired views use the real game scripts on a shared clock with seeded inputs and muted audio. They are local review tools.
+
+## Earlier reviews
+
 [Open Play game in Chrome](http://localhost:4682/index#squash). The paired replays use the local review server on port 4682. Hover the lower-right amber point on a normal homepage visit or use the direct link and choose **Play game**.
 
 ## Loading and idle work

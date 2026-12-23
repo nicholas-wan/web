@@ -321,8 +321,7 @@
     levels.setAttribute('role', 'group');
     levels.setAttribute('aria-label', 'Difficulty');
     try { pro ||= localStorage.getItem('squash.pro') === '1'; } catch {}
-    const names = ['Club', 'Competitive', 'Pro'];
-    const choices = names.map((name, i) => {
+    const choices = scene.levels.map((name, i) => {
       const choice = document.createElement('button');
       choice.type = 'button';
       choice.className = 'court-play';
@@ -346,15 +345,8 @@
       hint.textContent = unlocked ? 'Pro unlocked' : !pro ? 'Beat Competitive to unlock Pro' : '';
       levels.hidden = false;
     }
-    s.report = (text, decision, stats) => {
-      const g = s.game, high = Math.max(g.points, g.bot);
-      const stage = high < 10 ? 'Game to 11' : g.points === g.bot ? 'Win by two'
-        : 'Game ball for ' + (g.points > g.bot ? 'you' : 'bot');
-      s.note.textContent = g.over ? 'Game over' : stage + (g.server ? ' · You serve' : ' · Bot serves');
-      if (decision) s.status.textContent = text + '. ' + stats[0] + ', ' + stats[2];
-      // Prompts and the pause are spoken too, not only the points.
-      else if (/^(Paused|You are|Your serve ·)/.test(text)) s.status.textContent = text;
-      else if (/^Paused/.test(s.status.textContent)) s.status.textContent = 'Resumed. ' + stats[0] + ', ' + stats[2];
+    s.report = () => {
+      const g = s.game;
       if (!s.waiting && !levels.hidden) levels.hidden = true;
       if (!g.over) return;
       const unlocked = !pro && s.level === 1 && g.points > g.bot;
@@ -374,10 +366,10 @@
       selectLevel();
       s.level = level;
       // The winner of a game serves first in the next.
-      s.botFirst = !!s.game?.over && s.game.bot > s.game.points;
+      s.botFirst = s.game?.over ? s.game.bot > s.game.points : s.waiting && s.botFirst;
       s.game = null;
       s.held = '';
-      s.aim = s.heldAim = 0;
+      s.aim = s.heldAim = s.swap = 0;
       s.next = s.dir = null;
       s.seed = 1 + Math.floor(Math.random() * 2147483646);
       s.away = s.waiting = true;
@@ -411,11 +403,12 @@
     const { s, keys } = full;
     s.away = true;
     s.audio?.mute(true);
-    s.heldAim = 0;
+    s.heldAim = s.swap = 0;
+    if (s.held) s.release = s.game?.w;
     s.held = '';
     s.help.querySelectorAll('.down').forEach(k => k.classList.remove('down'));
     keys.clear();
-    s.next = s.dir = null;
+    s.dir = null;
   }
   // Escape in a live rally pauses it, so a slip of the hand does not
   // throw the match away. Escape again, or at any other time, leaves.

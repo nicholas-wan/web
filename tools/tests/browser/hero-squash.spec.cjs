@@ -252,6 +252,7 @@ test('a missed return awards one point, the bot serves, and a second miss pauses
   await page.clock.runFor(48);
   await expect(tag).toHaveAttribute('data-call', 'Your serve');
   await advanceToCall(page, tag, 'Two bounces · Bot +1');
+  await expect(dialog.locator('.court-tip')).toContainText('Tap J once');
   await expect(dialog.getByRole('status')).toHaveText(/You 0, Bot 1/);
   await advanceToCall(page, tag, 'Bot serves');
   await expect(dialog.locator('.court-score')).toHaveText('You 0');
@@ -263,6 +264,57 @@ test('a missed return awards one point, the bot serves, and a second miss pauses
   await page.clock.runFor(7000);
   await expect(tag).toHaveAttribute('data-call', paused);
   await expect(dialog.locator('.court-bot')).toHaveText('Bot 2');
+});
+
+test('a serve picked on the way to the other box and a buffered return both play once', async ({ page }) => {
+  await page.clock.install();
+  const { tag, dialog } = await match(page);
+  const cue = dialog.locator('.court-cue');
+  await expect(cue).toHaveText(/choose your box/);
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  await page.keyboard.press('k');
+  await expect(dialog.locator('.court-level')).toBeVisible();
+  await page.keyboard.press('a');
+  await page.clock.runFor(160);
+  await expect(tag).toHaveAttribute('data-call', /Left box/);
+  await page.keyboard.press('j');
+  await expect(cue).toHaveText('Serve queued');
+  await page.clock.runFor(1000);
+  await expect(tag).toHaveAttribute('data-call', 'Your serve');
+  await page.keyboard.press('k');
+  await expect(cue).toHaveText('Drop queued');
+  await expect(dialog.locator('kbd.armed')).toHaveText('K');
+  await page.keyboard.press('j');
+  await expect(cue).toHaveText('Drive queued');
+  await page.clock.runFor(1450);
+  await expect(tag).toHaveAttribute('data-call', /Ready · Drive/);
+  await expect(dialog.locator('kbd.armed')).toHaveText('J');
+});
+
+test('a point winner can queue the next serve without hiding the call or bypassing alternation', async ({ page }) => {
+  await page.clock.install();
+  const { tag, dialog } = await match(page);
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  await page.keyboard.press('j');
+  await page.clock.runFor(1520);
+  await page.keyboard.press('i');
+  await page.clock.runFor(2480);
+  const cue = dialog.locator('.court-cue');
+  await expect(tag).toHaveAttribute('data-call', 'Two bounces · You +1');
+  await expect(cue).toHaveText('J to queue a serve');
+  await page.keyboard.press('d');
+  await page.keyboard.press('l');
+  await expect(cue).toHaveText('Lob queued');
+  await page.keyboard.press('j');
+  await page.keyboard.press('u');
+  await expect(dialog.locator('kbd.armed')).toHaveText('J');
+  await expect(cue).toHaveText('Serve queued');
+  await page.clock.runFor(900);
+  await expect(tag).toHaveAttribute('data-call', 'Two bounces · You +1');
+  await page.clock.runFor(1100);
+  await expect(tag).toHaveAttribute('data-call', 'Your serve');
+  await expect(dialog.locator('kbd.armed')).toHaveCount(0);
+  await expect(dialog.locator('.court-score')).toHaveText('You 1');
 });
 
 test('desktop keys aim a drive across the court and change sides before contact', async ({ page }) => {
