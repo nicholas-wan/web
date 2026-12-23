@@ -289,6 +289,10 @@ Each page's contracts live in its own file under `docs/contracts/` (moved word f
 
 ### Homepage Mocha and Latte
 
+**Interaction fixes, 23 Dec 2026.** Escape now dismisses a pending or open picture, restores the cursor and releases the field to idle. Returning from the caption wakes the cats even if the pointer comes back to the same spot. Mouse movement takes over a keyboard preview from the current light position and sleeping posture. Changing reduced motion while Home is open switches to the house and stops both canvas loops. Full motion can reuse a downloaded scene.
+
+To verify, hover over the lower-left point and press Escape without moving the pointer. Repeat with a slow first download. Move off and back, then go to **Outside work**, wait for sleep and retrace the last few pixels into the picture. Also try Tab to the cats, move the mouse into the picture and press Enter. Toggle reduced motion while the cats are open, then restore it and hover again. Run the interaction checks from `tools/tests/browser` with `npx playwright test hero-finds.spec.cjs --project=chromium -g "Mocha"`.
+
 **23 Dec 2026.** The cats used to redraw the full contour field on every frame, even in deep sleep. Once their opening finishes, they now share the small canvas mechanism used by the Work picture. The drawing, movement clock and spacing are unchanged. The field slows between waves. After grooming and settling, the cats draw about 20 times a second and both backgrounds about ten. Moving the light wakes them at full speed.
 
 In desktop Chrome, hover over the lower-left amber point on Home, move the light, then rest on **Outside work**. The caption stays clickable while the cats fall asleep. Move back into the picture to wake them. Resize with the pointer clear of the new point and check that the background returns to normal. Block the first `hero-personal.js` request to see the house. Unblock it, leave for a second and hover again to see the cats without reloading. Touch and reduced motion keep the house.

@@ -182,8 +182,27 @@ function reach(kind, i, [A, far], [x, y, size], stand, t, taps, from) {
   return assign(limb(blend([[up[0], up[1], 9], ...stand], [go(S, a, -6, m), mid(S, E, 0.5), mid(E, mid(S, W, 0.5), 0.3), mid(E, W, 0.6), W, tip].map((p, i) => [...p, [mocha ? i ? 28 : 38 : 26, mocha && i ? 30 : 38, 33, 25, 22, 31][i] * size]), u), u && m * u), { up: u, S, W, now, tip, hit: hits, end, fan: 1 + 0.3 * roll, Q, shove: [S[0] - Q[0], S[1] - Q[1]].map(v => v * u), cut: i ? [6 + 5 * u, 6 + 4 * u] : [6 + 4 * u, 6 + 5 * u], high: roll * smooth(1, 2.1, A), lean: from ? 0 : t < 0.3 ? -1 : t < h ? -0.4 : 0, pat: +(kind > 4) * roll, dy: from ? 0 : roll * cos(A) });
 }
 // The story lasts PASS, told in a second less: the wait at the right is hurried.
-function pose(s) {
+function pose(s, transfer) {
   const r = s.run % (PASS - 1), T = r + smooth(1.1, 3.1, r), doze = span(T, 5.72, 6.3, 12.55, 13.1), flat = span(T, 6.32, 6.9, 12.05, 12.4), lean = span(T, 6.1, 7.05, 12.2, 12.8), sleep = span(T, 8.3, 9.1, 12, 12.5), breath = sin(T / PASS * TAU * 5), up = span(T, 3.72, 3.98, 4.1, 4.6), dip = span(T, 3.5, 3.72, 3.76, 3.95) + 0.8 * span(T, 5, 5.5, 5.6, 6);
+  // When a mouse takes over the keyboard preview, begin at the same light
+  // and sleeping depth. The ordinary springs can then wake the cats in order.
+  if (transfer) {
+    const L = s.L = initial();
+    L.rest = s.d;
+    L.dark = s.dark;
+    L.nt = s.dark;
+    L.br = L.bl = T / PASS * TAU * 5;
+    L.ms = [s.m.h.open, 0];
+    L.ks = [s.l.h.open, 0];
+    L.flat = [flat, 0];
+    L.sleep = [sleep, 0];
+    L.tuck = [sleep, 0];
+    for (const [key, value] of [['doze', doze], ['lean', lean], ['nod', sleep], ['nk', sleep]]) {
+      L[key] = [value, 0];
+      L[key + 2] = [value, 0];
+    }
+    return;
+  }
   // Two slow licks: the tongue drags up the fur, Latte's head rising with it, then goes in as the head comes down.
   const [l, rise] = lick(clamp((T - 7) / 1.3) * 2 % 1);
   const m = watch({ x: 138 + 4 * dip + 8 * up, y: 200 - 4 * up + 5 * dip, s: 1.15 }, T, 0.16), k = watch({ x: 270, y: 146, s: 1.07, latte: 1 }, T, 0.34);
@@ -250,8 +269,9 @@ function lids(L, k, busy) {
   if (busy && t < -0.1) B.at += L.dt; if (t > c) assign(B, { at: L.t + any(1.8, 6), slow: random() < 0.35 });
   return 1 - smooth(0, a, t) * (1 - smooth(b, c, t));
 }
+const initial = () => ({ t: 0, z: 0, n: 0, licks: 2, hit: 0, ph: 0, br: 0, bl: 2, up: 9, nt: 0, rest: [60, 84], see: [0, 0], join: [-1, 0], m: { on: -1, cool: 0, luck: [0, 9] }, l: { on: -1, cool: 0, luck: [9, 0] }, next: [2, 3.7, 1], dark: 0 });
 function play(s, dt) {
-  const L = s.L = s.L || { t: 0, z: 0, n: 0, licks: 2, hit: 0, ph: 0, br: 0, bl: 2, up: 9, nt: 0, rest: [60, 84], see: [0, 0], join: [-1, 0], m: { on: -1, cool: 0, luck: [0, 9] }, l: { on: -1, cool: 0, luck: [9, 0] }, next: [2, 3.7, 1], dark: 0 }, held = s.hold === 1, M = s.mouse ? [(s.mouse[0] - s.x) / s.q + 200, (s.mouse[1] - s.y) / s.q + 208] : L.rest;
+  const L = s.L = s.L || initial(), held = s.hold === 1, M = s.mouse ? [(s.mouse[0] - s.x) / s.q + 200, (s.mouse[1] - s.y) / s.q + 208] : L.rest;
   L.dt = dt || 1e-4; L.t += dt;
   // Just opened, they have a moment in the light with whoever found them, however still the mouse: the engine's idle clock waits.
   L.met = s.k === 1 ? (L.met || 0) + dt : 0; if (L.met < 1.9 && s.idle > 1.15) s.idle = 1.15; L.z = s.idle || 0;
@@ -314,6 +334,7 @@ function parts(s) {
 SCENES.personal = {
   // Keep the actual 1.02 spacing of the original picture and the plain house.
   room: 1.02, square: true, live: true, restMs: 48,
+  take(s) { pose(s, true); },
   make(s) {
     s.big = s.r > 100; s.q = s.r / 192; s.run = still ? END : LOOP ? 0 : START; s.rate = s.was = 0; pose(s);
     return parts(s).map(() => ({ p: new Float32Array(HERO.K * 2), depth: new Float32Array(HERO.K).fill(1), w: 1.15 }));

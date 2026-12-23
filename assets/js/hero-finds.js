@@ -15,11 +15,11 @@
   const intro = document.getElementById('intro');
   const drawing = intro && intro.querySelector('.hero-contour');
   if (!drawing) return;
-  const net = window.heroNet;
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
   // The pictures for a mouse keep playing for as long as they are open.
-  const LOOP = fine && !still, files = document.querySelector('script[data-finds]');
+  const files = document.querySelector('script[data-finds]');
+  let net, still, LOOP;
 
   // Every line under a title is a fact from the page it opens.
   const ITEMS = {
@@ -30,7 +30,7 @@
   };
   // Where a picture's own edge is, in radii, so every caption keeps the same gap.
   const EDGE = { work: [1, 1], travel: [1, 1], personal: [0.8, 0.87], projects: [1.04, 0.87] };
-  if (LOOP) Object.assign(EDGE, { work: [1, 0.92], personal: [1.04, 1] });
+  const liveEdge = { ...EDGE, work: [1, 0.92], personal: [1.04, 1] };
 
   // World Squash singles dimensions, in metres. The glass back is z = 0.
   const COURT = { width: 6.4, length: 9.75, front: 4.57, rear: 2.13, tin: 0.48, service: 1.78, short: 4.26, box: 1.6 };
@@ -133,8 +133,17 @@
   function build() {
     if (full) return sizeCourt();
     if (focus?.loading) return;
+    // A keyboard request can still be waiting for its script, before show()
+    // sets focus. Preserve that link too when the motion preference changes.
+    const changed = still !== motion.matches;
+    const keyed = changed && finds.find(s => s.keyed);
+    const active = changed && (keyed || focus);
     // A phone's address bar changes the height by less than this.
-    if (innerWidth === builtW && Math.abs(innerHeight - builtH) < (fine ? 1 : 160)) return;
+    if (!changed && innerWidth === builtW && Math.abs(innerHeight - builtH) < (fine ? 1 : 160)) return;
+    still = motion.matches;
+    LOOP = fine && !still;
+    net = still ? null : window.heroNet;
+    SCENES = LOOP ? live : plain;
     builtW = innerWidth;
     builtH = innerHeight;
     clearTimeout(wait);
@@ -145,10 +154,15 @@
     finds.forEach(s => { s.link.remove(); s.tag.remove(); });
     const box = measure();
     finds = spots(box).map(s => Object.assign(s, { k: 0, v: 0, found: found.includes(s.id), hush: 0 }));
-    SCENES.work = wall && wideEnough(finds[0]) ? wall : dial;
+    SCENES.work = LOOP && wall && wideEnough(finds[0]) ? wall : dial;
     finds.forEach(s => addLink(s, box));
     if (net) { net.quiet(false); net.plant(finds); }
     layout(box);
+    if (active) {
+      const next = finds.find(s => s.id === active.id);
+      if (next && keyed) next.link.focus({ preventScroll: true });
+      else if (next && still) show(next);
+    }
     wake();
   }
 
@@ -185,7 +199,6 @@
           // button must not come back still saying Loading.
           if (focus !== s) { s.play.textContent = 'Play game'; return build(); }
           if (!matchScene) {
-            delete loads[s.id];
             s.play.textContent = 'Retry game';
             build();
             return;
@@ -212,9 +225,10 @@
       tag.style.width = '138px';
       tag.lastChild.style.whiteSpace = 'normal';
     }
-    const w = tag.offsetWidth, h = tag.offsetHeight, gap = s.r * EDGE[s.id][0] + 13;
+    const edge = (LOOP ? liveEdge : EDGE)[s.id];
+    const w = tag.offsetWidth, h = tag.offsetHeight, gap = s.r * edge[0] + 13;
     const x = s.place === 'under' ? s.x - w / 2 : s.place === 'right' ? s.x + gap : s.x - gap - w;
-    let y = above ? Math.max(8, s.y - s.r - 14 - h) : s.place === 'under' ? s.y + s.r * EDGE[s.id][1] + 14 : (s.cy || s.y) - h / 2;
+    let y = above ? Math.max(8, s.y - s.r - 14 - h) : s.place === 'under' ? s.y + s.r * edge[1] + 14 : (s.cy || s.y) - h / 2;
     // Beside the small dial the second line can reach the top of the name.
     if (s.id === 'work' && s.place === 'right' && box.w > 480 && x + w > box.l) y = Math.max(8, Math.min(y, box.t - h - 6));
     tag.style.textAlign = s.place === 'under' ? 'center' : s.place === 'left' ? 'right' : 'left';
@@ -231,7 +245,13 @@
       clearTimeout(wait);
       if (focus === s) {
         clearTimeout(closing);
-        if (s.led) { s.held = true; return; }
+        // Crossing back from the caption is intentional, even if the last
+        // point inside the picture was only a few pixels from this one.
+        if (s.led) {
+          if (s.id === 'personal') s.idle = 0;
+          s.held = true;
+          return;
+        }
       }
       ready(s, () => {
         if (s.over !== came || full) return;
@@ -242,6 +262,14 @@
     });
     function track(e) {
       if (still || e.pointerType !== 'mouse') return;
+      // Keyboard previews play on their own until the first mouse movement.
+      const scene = SCENES[s.id];
+      if (s.keyed && focus === s && !s.led && scene.take) {
+        scene.take(s);
+        s.led = s.held = true;
+        s.idle = 0;
+        expand(s);
+      }
       const o = intro.getBoundingClientRect(), at = [e.clientX - o.left, e.clientY - o.top];
       // A hand that rests still trembles, so only a real move or a lively wiggle counts.
       if (s.mouse) s.stir = (s.stir || 0) + Math.hypot(at[0] - s.mouse[0], at[1] - s.mouse[1]);
@@ -519,28 +547,13 @@
 
   // A hover can request an illustration. Only an explicit activation can
   // upgrade the court, and a failed download leaves a working preview.
-  const parts = window.heroPictures = {}, loads = {};
+  const parts = window.heroPictures;
   // A smaller screen cannot fit the projected verdict. Keep the dial there.
   const wideEnough = s => s.r >= 96;
   function ready(s, run, launch = false) {
     const id = s.id, src = LOOP && files && files.dataset[id];
-    if (!src || s.retryAt > performance.now() || (s.play && (!launch || matchScene)) || (id === 'work' && (!wideEnough(s) || wall))) return run();
-    loads[id] = loads[id] || new Promise(done => {
-      const script = el('script');
-      script.onload = done;
-      script.onerror = () => {
-        if (!launch) {
-          delete loads[id];
-          script.remove();
-          s.retryAt = performance.now() + 1000;
-        }
-        done();
-      };
-      script.src = src;
-      document.body.append(script);
-    });
-    const request = launch ? loads[id] : Promise.race([loads[id], new Promise(done => setTimeout(done, id === 'travel' ? 400 : 900))]);
-    request.then(() => {
+    if (!src || (s.play && (!launch || matchScene)) || (id === 'work' && (!wideEnough(s) || wall))) return run();
+    parts.load(id, src, launch).then(() => {
       if (!finds.includes(s)) return;
       if (parts[id] && (launch || !s.k)) {
         parts[id](HERO);
@@ -557,6 +570,12 @@
     });
   }
 
+  function expand(s) {
+    // Keep the back corners and the path down to Play inside one hit area.
+    resize(s, Math.max(reach(s), s.r * (s.play ? 2.16 : s.led ? 2.24 : 2)));
+    s.link.style.borderRadius = s.play ? '5%' : s.led ? '22%' : '';
+  }
+
   function show(s) {
     if (full || s === focus || (s && focus?.loading)) return;
     clearTimeout(closing);
@@ -569,9 +588,7 @@
         o.wide = false;
         o.found = true;
         o.t0 = now;
-        // Keep the back corners and the path down to Play inside one hit area.
-        resize(o, Math.max(reach(o), o.r * (o.play ? 2.16 : o.led ? 2.24 : 2)));
-        o.link.style.borderRadius = o.play ? '5%' : o.led ? '22%' : '';
+        expand(o);
       } else {
         o.tag.classList.remove('is-on');
         if (o.game) { o.held = false; o.away = false; }
@@ -611,7 +628,7 @@
       s.stir = (s.stir || 0) * Math.exp(-dt / 300);
       const dusk = s.led ? +(s.k === 1 && (s.held || s.onTag) && s.idle > 1.3) : s.k ? s.dusk || 0 : 0;
       s.dark = !s.k ? 0 : s.led ? clamp((s.dark || 0) + (dusk ? dt / 1500 : -dt / 260)) : dusk;
-      s.link.style.cursor = s.held && s.hold > 0.5 ? 'none' : '';
+      s.link.style.cursor = s === focus && s.held && s.hold > 0.5 ? 'none' : '';
       if (s.wide && s.k < 0.3) shrink(s);
       const on = s === focus, was = s.k;
       if (still) s.k = +on;
@@ -765,7 +782,7 @@
   // Each scene has: make, its lines ({ p: points, a: strength, w: width });
   // tick, to move them; after, what is drawn on top; amber, where the waiting
   // point travels to ([x, y, radius, 1 if it then fades into the drawing]).
-  const SCENES = {
+  let SCENES = {
     // The dial from the Work page's threat hunt: segmented rings closing on one amber mark.
     work: {
       make(s) {
@@ -941,7 +958,8 @@
     }
   };
 
-  const preview = SCENES.projects, dial = SCENES.work;
+  const live = SCENES, plain = { ...live };
+  const preview = live.projects, dial = live.work;
 
   // A sitting cat in profile, feet at 0,0, about 70 tall.
   const CAT = new Path2D('M-15 0C-20 -14 -17 -30 -8 -41C-10 -47 -10 -53 -8 -60L-7 -70L0 -63C3 -64 7 -64 10 -63L17 -69L17 -58C20 -53 19 -46 14 -42C15 -32 17 -22 17 -12L18 0ZM-13 0C-24 1 -31 -5 -30 -14C-30 -18 -26 -19 -25 -15C-25 -8 -21 -5 -14 -6Z');
@@ -1042,7 +1060,7 @@
   }
 
   // What a picture's own file may use.
-  const HERO = { AMBER, COURT, DARK, HOME, INK, PALE, PLACES, RAD, SCENES, TAU, LOOP, angle, arc, clamp, court, cx, dot, ease, land, light, match, mix, onGlobe, onSphere, polygon, projectGlobe, rgba, ring, smooth, still, trace, turned, get K() { return K; } };
+  const HERO = { AMBER, COURT, DARK, HOME, INK, PALE, PLACES, RAD, SCENES: live, TAU, get LOOP() { return LOOP; }, angle, arc, clamp, court, cx, dot, ease, land, light, match, mix, onGlobe, onSphere, polygon, projectGlobe, rgba, ring, smooth, get still() { return still; }, trace, turned, get K() { return K; } };
 
   /* ---------- drawing ---------- */
 
@@ -1405,7 +1423,7 @@
     clearTimeout(wait);
     clearTimeout(closing);
     finds.forEach(s => {
-      s.over = s.keyed = s.held = false;
+      s.over = s.keyed = s.held = s.onTag = false;
       s.link.style.cursor = '';
     });
     show(null);
@@ -1422,6 +1440,7 @@
   window.addEventListener('pageshow', e => { if (e.persisted) { exitCourt(); dismiss(); wake(); } });
 
   function begin() {
+    motion.addEventListener('change', build);
     build();
     drawing.after(canvas);
     // A shared link reveals the control without downloading or starting a game.

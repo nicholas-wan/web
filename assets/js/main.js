@@ -456,11 +456,33 @@ const isPlainClick = event => event.button === 0 && !event.ctrlKey && !event.met
   // then, and if they never arrive, these paths are the field.
   var finds = document.currentScript && document.currentScript.getAttribute('data-finds');
   if (finds) {
-    window.addEventListener('load', function () {
-      var script = document.createElement('script');
-      script.src = finds;
-      document.body.appendChild(script);
-    });
+    // Share the same loader for the field and its optional pictures. A slow
+    // script can finish for the next hover. A failed one can be retried.
+    function request(src) {
+      return new Promise(function (done) {
+        var script = document.createElement('script');
+        script.onload = function () { done(true); };
+        script.onerror = function () { script.remove(); done(false); };
+        script.src = src;
+        document.body.appendChild(script);
+      });
+    }
+    var loads = {}, retry = {};
+    window.heroPictures = {
+      load: function (id, src, launch) {
+        if (launch) { return request(src); }
+        if (retry[id] > performance.now()) { return Promise.resolve(); }
+        if (!loads[id]) {
+          loads[id] = request(src).then(function (ok) {
+            if (!ok) { delete loads[id]; retry[id] = performance.now() + 1000; }
+          });
+        }
+        return Promise.race([loads[id], new Promise(function (done) {
+          setTimeout(done, id === 'travel' ? 400 : 900);
+        })]);
+      }
+    };
+    window.addEventListener('load', function () { request(finds); });
   }
 })();
 
@@ -473,12 +495,16 @@ const isPlainClick = event => event.button === 0 && !event.ctrlKey && !event.met
    signal walks two links to it, and one faint wave crosses the hero. Nothing
    is drawn over the hero text or an open picture. Paused off screen; under
    reduced motion the canvas only holds the page's background. */
-(function () {
+(function network() {
   'use strict';
 
   var canvas = document.getElementById('nokey');
   if (!canvas) { return; }
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { return; }
+  var motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  if (motion.matches) {
+    motion.addEventListener('change', network, { once: true });
+    return;
+  }
 
   var ctx = canvas.getContext('2d');
   var compactCanvas = window.matchMedia('(max-width: 736px)').matches;
@@ -920,7 +946,7 @@ const isPlainClick = event => event.button === 0 && !event.ctrlKey && !event.met
     rafId = window.requestAnimationFrame(frame);
   }
   function start() {
-    if (!covered && !document.hidden && canvasOnScreen && !canvasRunning) { canvasRunning = true; last = 0; rafId = window.requestAnimationFrame(frame); }
+    if (!motion.matches && !covered && !document.hidden && canvasOnScreen && !canvasRunning) { canvasRunning = true; last = 0; rafId = window.requestAnimationFrame(frame); }
   }
   function stop() {
     canvasRunning = false;
@@ -946,6 +972,17 @@ const isPlainClick = event => event.button === 0 && !event.ctrlKey && !event.met
     }
   };
 
+  // The still field supplies its own points. Clear any last network frame
+  // and discard waves before handing the picture over to it.
+  motion.addEventListener('change', function () {
+    if (!motion.matches) { start(); return; }
+    stop();
+    pings = [];
+    window.heroNet.resting = 0;
+    quiet = false;
+    dim = 1;
+    ctx.clearRect(0, 0, W, H);
+  });
   initCanvas();
   for (var n = 0; n < (compactCanvas ? 11 : 20); n++) { var b0 = spawn(); b0.x = rand(0, W); b0.y = rand(0, H); balls.push(b0); }
   nextAt = 2600; // after the entrance and the headline scramble
