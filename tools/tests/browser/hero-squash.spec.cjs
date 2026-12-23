@@ -190,20 +190,37 @@ test('a failed download keeps the preview and can be retried', async ({ page }) 
   await expect(field).toBeFocused();
 });
 
+// The game caps a frame at 80 ms. Sample every 320 ms, well within both
+// the return window and the 2.45 s break between points.
+async function advanceToCall(page, tag, call) {
+  for (let i = 0; i < 32; i++) {
+    for (let frame = 0; frame < 4; frame++) await page.clock.fastForward(80);
+    const current = await tag.getAttribute('data-call');
+    if (typeof call === 'string' ? current === call : call.test(current)) return;
+  }
+  expect(await tag.getAttribute('data-call')).toEqual(typeof call === 'string' ? call : expect.stringMatching(call));
+}
+
 test('only keys start play and the last selected shot wins', async ({ page }) => {
+  await page.clock.install();
   const { tag, dialog } = await match(page);
   await expect(tag).toHaveAttribute('data-call', /Press J/);
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
   await page.mouse.dblclick(720, 410);
   await page.mouse.move(4, 4);
   await page.keyboard.press('x');
-  await page.waitForTimeout(500);
+  await page.clock.runFor(500);
   await expect(tag).toHaveAttribute('data-call', /Press J/);
-  await botHits(page, tag);
   await page.keyboard.press('j');
+  await advanceToCall(page, tag, /^Bot · /);
+  // Keep the ball in flight while Playwright reads each armed key.
+  await page.keyboard.press('j');
+  await page.clock.runFor(32);
   await expect(dialog.locator('kbd.armed')).toHaveText('J');
   await page.keyboard.press('k');
+  await page.clock.runFor(32);
   await expect(dialog.locator('kbd.armed')).toHaveText('K');
-  await expect(tag).toHaveAttribute('data-call', 'You · Drop');
+  await advanceToCall(page, tag, 'You · Drop');
   await expect(dialog.locator('kbd.armed')).toHaveCount(0);
   await expect(page).toHaveURL(/\/index#squash$/);
 });
@@ -231,25 +248,16 @@ test('a missed return awards one point, the bot serves, and a second miss pauses
   const { tag, dialog } = await match(page);
   await expect(tag).toHaveAttribute('data-call', /Press J/);
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
-  // The game caps a frame at 80 ms. Advance in those steps and inspect the
-  // scoreboard every 320 ms, well within the 2.45 s break between points.
-  const until = async call => {
-    for (let i = 0; i < 32; i++) {
-      for (let frame = 0; frame < 4; frame++) await page.clock.fastForward(80);
-      if (await tag.getAttribute('data-call') === call) return;
-    }
-    expect(await tag.getAttribute('data-call')).toBe(call);
-  };
   await page.keyboard.press('j');
   await page.clock.runFor(48);
   await expect(tag).toHaveAttribute('data-call', 'Your serve');
-  await until('Two bounces · Bot +1');
+  await advanceToCall(page, tag, 'Two bounces · Bot +1');
   await expect(dialog.getByRole('status')).toHaveText(/You 0, Bot 1/);
-  await until('Bot serves');
+  await advanceToCall(page, tag, 'Bot serves');
   await expect(dialog.locator('.court-score')).toHaveText('You 0');
   await expect(dialog.locator('.court-bot')).toHaveText('Bot 1');
   const paused = 'Paused, you were away · Any play key resumes · Esc exits';
-  await until(paused);
+  await advanceToCall(page, tag, paused);
   await expect(dialog.locator('.court-bot')).toHaveText('Bot 2');
   // Outlast a full restart and another missed return (1.5 s did neither).
   await page.clock.runFor(7000);
