@@ -467,16 +467,7 @@ SCENES.work = {
   square: true,
   room: 1.06,
   live: true,
-  layer(s, scale) {
-    const c = document.createElement('canvas'), r = ceil(1.75 * s.r), x = floor(s.x) - r, y = floor(s.y) - r;
-    c.width = c.height = ceil(2 * r * scale);
-    c.setAttribute('aria-hidden', 'true');
-    Object.assign(c.style, { position: 'absolute', pointerEvents: 'none', zIndex: '-1', left: x + 'px', top: y + 'px', width: 2 * r + 'px', height: 2 * r + 'px' });
-    const layer = c.getContext('2d');
-    layer.setTransform(scale, 0, 0, scale, -x * scale, -y * scale);
-    layer.lineJoin = 'round';
-    return layer;
-  },
+  restMs: 95,
   make(s) {
     s.drops = s.r >= 100 ? MANY : FEW;
     s.odd = s.drops.indexOf(0);

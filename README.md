@@ -287,6 +287,14 @@ Each page's contracts live in its own file under `docs/contracts/` (moved word f
 - [`personal.md`](docs/contracts/personal.md): The Personal timeline and its House and Pre-wedding pages.
 - [`travel.md`](docs/contracts/travel.md): The Travel page: the journals archive, the atlas, photo search and Discovery.
 
+### Homepage Mocha and Latte
+
+**23 Dec 2026.** The cats used to redraw the full contour field on every frame, even in deep sleep. Once their opening finishes, they now share the small canvas mechanism used by the Work picture. The drawing, movement clock and spacing are unchanged. The field slows between waves. After grooming and settling, the cats draw about 20 times a second and both backgrounds about ten. Moving the light wakes them at full speed.
+
+In desktop Chrome, hover over the lower-left amber point on Home, move the light, then rest on **Outside work**. The caption stays clickable while the cats fall asleep. Move back into the picture to wake them. Resize with the pointer clear of the new point and check that the background returns to normal. Block the first `hero-personal.js` request to see the house. Unblock it, leave for a second and hover again to see the cats without reloading. Touch and reduced motion keep the house.
+
+Edit [the cat source](tools/scenes/cats/personal.src.js) and run `node tools/scenes/cats/pack.cjs` from the repository root. Add `--check` to verify the shipped file without rewriting it. From `tools/tests/browser`, run `npx playwright test hero-finds.spec.cjs --project=chromium -g "Mocha"` for retry, caption, redraw, wake and resize coverage.
+
 ### Homepage Threat Hunt
 
 **Escape and short windows, 23 Dec 2026.** Escape now cancels a pending hover or keyboard reveal while keeping the downloaded scene available. It releases the lamp and restores the pointer even if the mouse stays on the point. To verify, hover the upper-left point in Chrome, press Escape during a slow first load and wait. The wall should stay closed. Leave and re-enter, let the monitors appear, then press Escape without moving. The pointer should return immediately and the contours should settle to about ten redraws per second between waves. At 640 × 501, check that the caption clears the top of the name.
