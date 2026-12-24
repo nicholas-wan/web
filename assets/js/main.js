@@ -474,8 +474,7 @@ const isPlainClick = event => event.button === 0 && !event.ctrlKey && !event.met
     }
     var loads = {}, retry = {};
     window.heroPictures = {
-      load: function (id, src, launch) {
-        if (launch) { return request(src); }
+      load: function (id, src) {
         if (retry[id] > performance.now()) { return Promise.resolve(); }
         if (!loads[id]) {
           loads[id] = request(src).then(function (ok) {
@@ -941,7 +940,7 @@ const isPlainClick = event => event.button === 0 && !event.ctrlKey && !event.met
     });
   }
 
-  var canvasRunning = false, rafId = null, canvasOnScreen = true, covered = false, fieldVisibility;
+  var canvasRunning = false, rafId = null, canvasOnScreen = true, fieldVisibility;
   function frame(t) {
     if (!canvasRunning) { return; }
     if (t - last < window.heroNet.resting) {
@@ -960,7 +959,7 @@ const isPlainClick = event => event.button === 0 && !event.ctrlKey && !event.met
     rafId = window.requestAnimationFrame(frame);
   }
   function start() {
-    if (!motion.matches && !covered && !document.hidden && canvasOnScreen && !canvasRunning) { canvasRunning = true; last = 0; rafId = window.requestAnimationFrame(frame); }
+    if (!motion.matches && !document.hidden && canvasOnScreen && !canvasRunning) { canvasRunning = true; last = 0; rafId = window.requestAnimationFrame(frame); }
   }
   function stop() {
     canvasRunning = false;
@@ -975,8 +974,7 @@ const isPlainClick = event => event.button === 0 && !event.ctrlKey && !event.met
     at: pointFor,
     waves: function (t) { return pings.map(function (p) { return [p.x, p.y, radius(p, t), p.far]; }); },
     quiet: function (on) { quiet = on; },
-    // The opaque match dialog covers this canvas without changing its intersection.
-    cover: function (on) { covered = on; if (on) { stop(); } else { start(); } },
+
     find: function (id, x, y) {
       var d = pointFor(id);
       if (!d) { return; }
@@ -1031,7 +1029,7 @@ const isPlainClick = event => event.button === 0 && !event.ctrlKey && !event.met
   function local(e) { var r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top, r]; }
   if (hover) {
     document.addEventListener('pointermove', function (e) {
-      if (covered || (e.pointerType !== 'mouse' && e.pointerType !== 'pen')) { return; }
+      if (e.pointerType !== 'mouse' && e.pointerType !== 'pen') { return; }
       var p = local(e);
       ptr.x = p[0]; ptr.y = p[1];
       ptr.on = p[0] >= 0 && p[1] >= 0 && p[0] <= p[2].width && p[1] <= p[2].height;

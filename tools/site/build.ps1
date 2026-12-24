@@ -501,7 +501,7 @@ $journalBySlug = @{}
 $tripLabels = @{}
 # Per-page share/preview image; pages not listed fall back to the hero.
 $defaultOgImage = "images/travel/2025_japan/day8_amanohashidate/kyoto4-800.jpg"
-$ogImages = @{ "travel" = "images/travel/2026_guangzhou/day5/canton-tower-couple.webp"; "projects" = "images/projects/share.jpg" }
+$ogImages = @{ "travel" = "images/travel/2026_guangzhou/day5/canton-tower-couple.webp"; "projects" = "images/projects/share.jpg"; "squash" = "images/squash/share.jpg" }
 foreach ($journal in $journalManifest) {
     if ($journalBySlug.ContainsKey($journal.slug)) { throw "Duplicate travel journal slug: $($journal.slug)" }
     $journalBySlug[$journal.slug] = $journal
@@ -1019,7 +1019,7 @@ foreach ($bundle in $routeCssParts.Keys) {
     $routeCssBundles[$bundle] = Remove-CssComments ($routeCssParts[$bundle] -join "`n`n")
 }
 $runtimeCssText = @{}
-foreach ($file in @('icons.css', 'main.css', 'noscript.css', 'internship-peek.css', 'work-hunt.css', 'projects.css', 'projects-packing.css', 'journal-map.css')) {
+foreach ($file in @('icons.css', 'main.css', 'noscript.css', 'internship-peek.css', 'work-hunt.css', 'projects.css', 'projects-packing.css', 'journal-map.css', 'squash.css')) {
     $runtimeCssText[$file] = Remove-CssComments (Read-SourceText (Join-Path $root "assets\css\$file"))
 }
 
@@ -1048,8 +1048,10 @@ $runtimeJs += 'nav-shortcuts.js'
 $runtimeJs += 'journal-map.js'
 # The homepage's hidden pictures (22 Dec 2026), fetched after load by canvas-background.js.
 $runtimeJs += 'hero-finds.js'
-# With a mouse, hero-finds.js fetches each picture's own file at its first hover.
-$runtimeJs += 'hero-work.js', 'hero-travel.js', 'hero-personal.js', 'hero-projects.js'
+# With a mouse, hero-finds.js fetches three pictures' own files at their first hover.
+$runtimeJs += 'hero-work.js', 'hero-travel.js', 'hero-personal.js'
+# The squash page (25 Dec 2026): squash.js fetches the match, hero-projects.js, which no other page loads.
+$runtimeJs += 'squash.js', 'hero-projects.js'
 # Pre-wedding leans in to its book instead of opening the photo viewer (22 Dec 2026).
 $runtimeJs += 'prewed-lean.js'
 $runtimeJsText = @{}
@@ -1457,6 +1459,7 @@ foreach ($page in $pages) {
         # The companion devices (Finance's laptop, the bots' lock screens) load the same way.
         $main = Replace-Marker $main 'data-script="assets/js/projects-companions.js"' ("data-script=`"$(Get-AssetRef 'assets/js/projects-companions.js')`"") $slug
     }
+    if ($slug -eq 'squash') { $main = Replace-Marker $main 'data-game="assets/js/hero-projects.js"' ("data-game=`"$(Get-AssetRef 'assets/js/hero-projects.js')`"") $slug }
     if ($slug -eq 'travel') {
         $main = Replace-Marker $main '<!-- TRAVEL_SHORTCUTS -->' ((Read-SourceText (Join-Path $root 'partials/travel-shortcuts.html')).Trim()) $slug
         $main = Replace-Marker $main '<!-- TRAVEL_CHRONOLOGY -->' (Replace-Marker $travelChronologyHtml 'data-scenes="assets/data/travel-scenes.svg"' ("data-scenes=`"$(Get-AssetRef 'assets/data/travel-scenes.svg')`"") 'partials/travel-chronology.html') $slug
@@ -1548,7 +1551,7 @@ foreach ($page in $pages) {
     $main = Convert-MainLandmark $main
 
     $navigation = $navigationTemplate
-    $activePage = if ($eventPages -contains $slug) { 'personal' } elseif ($tripOrder -contains $slug) { 'travel' } else { $slug }
+    $activePage = if ($eventPages -contains $slug) { 'personal' } elseif ($tripOrder -contains $slug) { 'travel' } elseif ($slug -eq 'squash') { 'projects' } else { $slug }
     $activeMarker = 'data-page="' + $activePage + '"'
     if ($navigation.Contains($activeMarker)) {
         # The empty mark after the active link carries the tab highlight, so a
@@ -1600,10 +1603,11 @@ foreach ($page in $pages) {
     $gameScript = if ($slug -eq 'index') { "<script src=`"$(Get-AssetRef 'assets/js/game.js')`"></script>" } else { "" }
     $listingEffectsScript = if ($slug -eq 'travel') { "<script src=`"$(Get-AssetRef 'assets/js/listing-effects.js')`"></script>" } else { "" }
     $journalProgressScript = if ($tripOrder -contains $slug) { "<script src=`"$(Get-AssetRef 'assets/js/journal-progress.js')`"></script>" } else { "" }
-    $canvasScript = if ($slug -eq 'index') { "<script src=`"$(Get-AssetRef 'assets/js/canvas-background.js')`" data-finds=`"$(Get-AssetRef 'assets/js/hero-finds.js')`" data-work=`"$(Get-AssetRef 'assets/js/hero-work.js')`" data-travel=`"$(Get-AssetRef 'assets/js/hero-travel.js')`" data-personal=`"$(Get-AssetRef 'assets/js/hero-personal.js')`" data-projects=`"$(Get-AssetRef 'assets/js/hero-projects.js')`"></script>" } else { "" }
+    $canvasScript = if ($slug -eq 'index') { "<script src=`"$(Get-AssetRef 'assets/js/canvas-background.js')`" data-finds=`"$(Get-AssetRef 'assets/js/hero-finds.js')`" data-work=`"$(Get-AssetRef 'assets/js/hero-work.js')`" data-travel=`"$(Get-AssetRef 'assets/js/hero-travel.js')`" data-personal=`"$(Get-AssetRef 'assets/js/hero-personal.js')`"></script>" } else { "" }
     $travelNavigationScripts = if ($slug -eq 'travel') { "<script src=`"$(Get-AssetRef 'assets/js/travel-shortcuts.js')`"></script>`n    <script src=`"$(Get-AssetRef 'assets/js/travel-rail.js')`"></script>`n    <script data-effects=`"$(Get-AssetRef 'assets/js/travel-effects.js')`" src=`"$(Get-AssetRef 'assets/js/travel-chronology.js')`"></script>" } else { "" }
-    $optionalScripts = (@($gameScript, $listingEffectsScript, $journalProgressScript, $canvasScript, $galleryScript, $travelNavScript, $travelDiscoveryScript, $travelNavigationScripts, $personalTimelineScript, $scrambleRevealScript, $anomalyPeekScript, $projectsScript) | Where-Object { $_ }) -join "`n    "
-    $bodyClass = if ($slug -eq 'prewed') { 'page-personal page-event album-prewed' } elseif ($albumPage) { 'page-personal page-event album-residence' } elseif ($slug -eq 'index') { 'is-preload page-home' } elseif ($eventPages -contains $slug) { 'is-preload page-personal page-event' } elseif ($tripOrder -contains $slug) { 'page-travel-journal' } elseif ($slug -eq 'projects') { 'is-preload page-experience page-projects' } elseif ($slug -eq 'work') { 'is-preload page-experience' } elseif ($activePage -eq 'personal') { 'is-preload page-personal' } else { 'is-preload' }
+    $squashScript = if ($slug -eq 'squash') { "<script src=`"$(Get-AssetRef 'assets/js/squash.js')`"></script>" } else { "" }
+    $optionalScripts = (@($gameScript, $listingEffectsScript, $journalProgressScript, $canvasScript, $galleryScript, $travelNavScript, $travelDiscoveryScript, $travelNavigationScripts, $personalTimelineScript, $scrambleRevealScript, $anomalyPeekScript, $projectsScript, $squashScript) | Where-Object { $_ }) -join "`n    "
+    $bodyClass = if ($slug -eq 'prewed') { 'page-personal page-event album-prewed' } elseif ($albumPage) { 'page-personal page-event album-residence' } elseif ($slug -eq 'index') { 'is-preload page-home' } elseif ($eventPages -contains $slug) { 'is-preload page-personal page-event' } elseif ($tripOrder -contains $slug) { 'page-travel-journal' } elseif ($slug -eq 'squash') { 'page-squash' } elseif ($slug -eq 'projects') { 'is-preload page-experience page-projects' } elseif ($slug -eq 'work') { 'is-preload page-experience' } elseif ($activePage -eq 'personal') { 'is-preload page-personal' } else { 'is-preload' }
     $routeStylesheets = @()
     if ($slug -eq 'index') { $routeStylesheets += "    <link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/home.css')`" />" }
     if ($slug -eq 'travel') { $routeStylesheets += "    <link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/travel-map-page.css')`" />" }
@@ -1617,6 +1621,7 @@ foreach ($page in $pages) {
     if ($slug -eq 'work') { $routeStylesheets += "    <link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/experience-page.css')`" /><link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/internship-peek.css')`" /><link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/work-hunt.css')`" />" }
     # Projects speaks the Work page's case-study cards, so it takes Work's bundle and adds its own.
     if ($slug -eq 'projects') { $routeStylesheets += "    <link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/projects.css')`" />" }
+    if ($slug -eq 'squash') { $routeStylesheets += "    <link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/squash.css')`" />" }
     if ($slug -eq 'personal') { $routeStylesheets += "    <link rel=`"stylesheet`" href=`"$(Get-AssetRef 'assets/css/personal-page.css')`" />" }
     if ($albumPage) { $routeStylesheets += "    <link rel=`"stylesheet`" href=`"$(Get-AssetRef $(if ($slug -eq 'prewed') { 'assets/css/prewed.css' } else { 'assets/css/residence.css' }))`" />" }
     $routeStylesheetMarkup = $routeStylesheets -join "`n"
@@ -1671,6 +1676,8 @@ foreach ($page in $pages) {
     $earlyScript = $lateScript = ''
     if ($tripOrder -contains $slug) { $lateScript = "    <script>$pageTransitionsJs</script>" }
     else { $earlyScript = "    <script>$pageTransitionsJs</script>" }
+    # The game lived on the homepage until 25 Dec 2026. Shared links to it (/#squash, /index#squash) go to its page.
+    if ($slug -eq 'index') { $earlyScript = "    <script>if(location.hash==='#squash'){document.documentElement.style.visibility='hidden';location.replace('squash')}</script>`n" + $earlyScript }
     # Work carries the dark band's state from the top study (15 Dec 2026) on <html>, read by work-hunt.css.
     # data-r4 and data-head="title" (15 Dec 2026, round 12): the job title as the headline, the result under it.
     # data-r5 (15 Dec 2026, research round): the project label, findings under each step, the second card's result under its name.
@@ -1807,6 +1814,8 @@ if ($journalMapData.Count) {
 }
 Sync-Directory (Join-Path $root "assets\fonts") (Join-Path $out "assets\fonts")
 Sync-Directory (Join-Path $root "assets\icons") (Join-Path $out "assets\icons")
+# The squash marker's clips (25 Dec 2026), fetched one by one by hero-projects.js in a match with the sound on.
+Sync-Directory (Join-Path $root "assets\audio") (Join-Path $out "assets\audio")
 # Copied before the image scan so the manifest's icon references get published.
 Write-Utf8 (Join-Path $out "site.webmanifest") (Read-SourceText (Join-Path $root "site.webmanifest"))
 Copy-ReferencedImages $out (Join-Path $root "images") $(if (Test-Path -LiteralPath $webpSource) { $webpSource } else { $null }) $sourceImageIndex

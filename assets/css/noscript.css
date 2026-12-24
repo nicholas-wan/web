@@ -78,3 +78,9 @@
    album's own footer carries the links. */
 body.album-residence #main .residence .opening .mast{position:absolute}
 body.album-residence #main .residence .opening .mast .toggle{display:none!important}
+
+/* Squash: Play cannot start without its script. */
+
+	.squash-stage .court-play {
+		display: none !important;
+	}

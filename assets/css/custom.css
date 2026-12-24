@@ -11430,8 +11430,9 @@ body.page-home #intro h1 em { font: normal .86em Book,serif; letter-spacing: -.0
   color: #051923 !important;
 }
 #intro .court-play:hover { background: #ffdda8; }
+#intro .hero-find__caption a.court-play, #intro .hero-find__caption a.court-play:hover { color: #051923 !important; }
 #intro .hero-find__caption :focus-visible, #intro .court-play:focus-visible { outline: 2px solid #9df4de; outline-offset: 2px; }
-/* The match view's own rules ship inside hero-projects.js and load with Play game. */
+/* Play game opens the match on its own page: squash.css, and the rules inside hero-projects.js. */
 #intro .portfolio-hero__scramble-support { margin-top: 14px; color: #83d9c7 }
 /* Route bundle: home-masthead:end */
 
