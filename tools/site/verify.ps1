@@ -975,10 +975,10 @@ Assert-FileSizeBudget 'assets\js\hero-finds.js' 65
 # projects 129 -> 167 (25 Dec 2026): 125.9 KB built before, 164.2 KB now (about 56 KB gzipped). Space dives, the sound
 # is built from measured recordings, spectators sit in stands, the review ends on a decision card, and the panels are
 # redrawn. Still one file that only Play game fetches.
-# projects 167 -> 224 (25 Dec 2026, night): 164.2 KB built before, 221.1 KB now (about 74 KB gzipped). The marker's voice
+# projects 167 -> 228 (25 Dec 2026, night): 164.2 KB built before, 225.6 KB now (about 76 KB gzipped). The marker's voice
 # (its clips are separate files), the level popup, the back wall boast, tight balls, a bot that dives and asks for
 # reviews, doubtful pick-ups, and new poses. Limits are the built size plus 2 KB, set by the lab's ship.py.
-$pictureBudget = @{ work = 37; travel = 30; personal = 30; projects = 224 }
+$pictureBudget = @{ work = 37; travel = 30; personal = 30; projects = 228 }
 foreach ($picture in @('work', 'travel', 'personal', 'projects')) {
     Assert-FileSizeBudget "assets\js\hero-$picture.js" $pictureBudget[$picture]
     if ($picture -ne 'projects' -and -not $homeHtml.Contains("data-$picture=`"" + (Get-DistAssetRef "assets/js/hero-$picture.js") + '"')) { throw "Home must name hero-$picture.js for hero-finds.js to fetch at the first hover." }

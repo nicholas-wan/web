@@ -248,6 +248,9 @@ window.heroPictures.projects = function (HERO) {
     const pace = 180 * hypot(...place(f, t - .02).map((n, i) => n - q[i])), hard = smooth(35, 38.5, pace) * mix(.3, 1, smooth(.95, .6, t - f.wall.t));
     return min(.45, .36 * max(0, hard - .15) / .85 * (1 + .6 * edge + .4 * max(smooth(1.6, 2, p[1]), smooth(.7, .5, p[1]))));
   }
+  // A ball worth taking in the air: off the side wall, between the thigh and the shoulder, not hard, and not
+  // so deep that letting it go costs nothing. Anything else is better after its bounce or off the back wall.
+  const comfy = (f, t, p) => C - abs(p[0] - C) > .8 && p[1] > .6 && p[1] < 1.9 && p[2] > short - 1.2 && f.kmh < 100 && gamble(f, t, p) < .02;
   // Off the frame it has no pace: half dive at the tin, half float loose into the middle.
   const framed = (g, f, edge) => {
     const p = f.path[0].p, r = !f.fault && g.time < g.shot.floor?.t ? gamble(g.shot, g.time, p, edge) : 0;
@@ -701,7 +704,9 @@ window.heroPictures.projects = function (HERO) {
       // floor the same soft ball at a lower speed, on wood: less top.
       strike('glass', plaster.map(([hz, ...r]) => [hz * .85, ...r]), .8);
       strike('floor', plaster.map(([hz, ...r]) => [hz * .8, ...r]), .4);
-      clip('frame', 220, x => { burst(x, .3, 1.6, .2); ring(x, 0, 168, .5, 11); ring(x, 0, 455, .6, 6); ring(x, 1, 910, .35, 4); });
+      // The same hit off the edge of the head: lower, shorter, next to nothing of the strings, and a faint rattle.
+      for (let n = 0; n < 3; n++) clip('frame', 60, x => [0, 12, 21].forEach((at, i) => strings.forEach(([hz, ms, hiss, level]) =>
+        part(x, [hz * .78, ms * .6, hiss, level * (hz > 1e3 ? .2 : 1) * [1, .2, .1][i]], 1 + .04 * n, at))), 0, 0, 53 + n);
       clip('nick', 480, x => { burst(x, .35, 4, .25); ring(x, 0, 98, .9, 24); ring(x, 0, 196, .35, 11); air(x, 260, 1.2, t => .5 * exp(-t / 130)); });
       // Under a full swing: a chest-high thump that falls in pitch, with enough above it
       // for a small speaker, and over it the crack of the ball on tight strings.
@@ -885,7 +890,8 @@ window.heroPictures.projects = function (HERO) {
       // A body on a wooden floor, under the level of a tap.
       fall() { play('thump', .16, .72); },
       // The ball on the edge of the racket.
-      frame() { wind(0); play('frame', .42, .94 + .12 * Math.random()); },
+      miss() { wind(0); play('wind', .07, 1.7, 0, .12); },
+      frame() { wind(0); play('frame', .2, .95 + .1 * Math.random()); },
       // A bounce, from the ball's speed into the surface in m/s.
       hit(type, speed) {
         const [loud, top] = surface[type] || surface.wall, h = clamp(speed / top);
@@ -917,15 +923,15 @@ window.heroPictures.projects = function (HERO) {
             t += call === 'stroke' ? .42 : .24;
           }
           if (reason === 'Let') return;
-          const some = .95 + .1 * Math.random(), rally = g.rally;
+          const some = .95 + .1 * Math.random(), rally = g.shot?.dead && g.rally < 12 && g.rally > 1 ? 12 : g.rally;
           play(g.over ? won ? 'match' : 'beaten' : won ? 'won' : 'lost', g.over ? won ? .045 : .036 : won ? .034 : .02, some, t);
           // Applause sits behind it and has to be earned: a few hands from the eighth shot,
           // a round from the twelfth, the hall from the twentieth or when the game is won.
-          const size = !won ? -1 : g.over || rally > 19 ? 2 : rally > 11 ? 1 : rally > 7 ? 0 : -1;
-          if (size >= 0) play('crowd' + size, g.over ? .07 : [.022, .042, .05][size], some, t + .1);
+          const tier = s.level || 0, size = !won ? -1 : g.over || rally > 19 ? min(2, tier + 1) : rally > 11 ? 1 : rally > 7 ? 0 : -1;
+          if (size >= 0) play('crowd' + size, [.6, .8, 1][tier] * (g.over ? .07 : [.022, .042, .05][size]), some, t + .1);
         });
       },
-      // The +1 landing on the score, and the low drum at game ball (logic_reward.py calls these).
+      // The +1 landing on the score, and the low drum at game ball.
       land(won, thrill) { play('call', .05, won ? 1.3 : .8); },
       brink() { [0, .3].forEach((wait, i) => play('thump', i ? .03 : .05, .62, wait)); },
       // Whatever is sounding dies away in a few hundredths of a second and stays
@@ -1144,20 +1150,29 @@ window.heroPictures.projects = function (HERO) {
 
   // A reachable early interception beats the bounce. If stretched, chase
   // through the first bounce, including returns off the glass.
-  function plan(g) {
+  function choose(g) {
     const f = g.shot, start = g.foe.p, read = g.rails >= 2;
-    let best = Infinity, target, wait;
+    let best = Infinity, target, keen, shy, spare;
     for (const b of f.path) {
       if (b.t < f.wall.t + .13 || b.p[1] > 2.2 || b.t >= (f.dead || f.end - .02) || b.p[2] > L - .45 || f.name === BACK && b.t > f.floor.t && b.t < f.floor.t + .3 && b.p[1] < .6) continue;
       const air = b.t < f.floor.t, cost = distance(start, stance(b.p, fore(b.p))) / g.speed + (read ? .21 : .32) - b.t;
       // A tight rail leaves little room to volley. Hunt the loose ball.
       if (air && (abs(b.p[0] - C) > C - (read ? .33 : .55) || cost > -.1 || b.p[1] < .45)) continue;
-      if (air && gamble(f, b.t, b.p) > .12 && (wait ??= g.random() < [1, .6, .3][g.ease])) continue;
+      // Decided once for the balls worth a volley and once for the rest. Club is too eager with those.
+      if (air && !(comfy(f, b.t, b.p) ? keen ??= g.random() < (read ? .9 : [.75, .7, .7][g.ease] * (f.name === 'Serve' ? .6 : 1)) : shy ??= g.random() < (read ? .05 : [.03, .1, .25][g.ease]))) { spare ||= b; continue; }
       if (cost < best) { best = cost; target = b; }
       if (cost < -.04 && b.p[1] > .14) break;
     }
-    const soon = target || f.floor, late = (wait || glued(soon.p) > .15) && wayback(f, soon.p, wait ? .1 : undefined);
-    return late && distance(start, stance(late.p, fore(late.p))) / g.speed + .21 < late.t && (wait || g.random() < [.95, .85, .7][g.ease]) ? late : soon;
+    // Let go, it is met off the back wall if it comes back playable, else after the bounce; in the air after all if neither can be reached.
+    const soon = target || f.floor, wait = spare && soon.t >= f.floor.t, late = (wait || glued(soon.p) > .15) && wayback(f, soon.p, wait ? .1 : undefined);
+    if (late && distance(start, stance(late.p, fore(late.p))) / g.speed + .21 < late.t && (wait && best > -.04 || g.random() < (wait ? [.6, .5, .4] : [.95, .85, .7])[g.ease])) return late;
+    return wait && best > -.02 ? spare : soon;
+  }
+  // Below Pro it now and then swings at a ball glued to the wall, misses, and goes after it again.
+  function plan(g) {
+    const f = g.shot, to = choose(g), b = f.path.find(b => snug(f, b.t, b.p, stance(b.p, fore(b.p))) && distance(g.foe.p, stance(b.p, fore(b.p))) / g.speed + .32 < b.t);
+    g.duff = b && to.t > f.floor.t && g.random() < [0, .12, .35][g.ease] ? to : 0;
+    return g.duff ? b : to;
   }
   function reply(g, p, edge = 0) {
     const q = .22 + .65 * g.random(), roll = g.random();
@@ -1282,7 +1297,7 @@ window.heroPictures.projects = function (HERO) {
       panel.innerHTML = '<div role="dialog" aria-modal="true" aria-labelledby="court-pick"><strong id="court-pick">Choose a level</strong><div class="court-three">'
         + levels.map((name, i) => '<button type="button" data-level="' + i + '"><b>' + name + '</b><kbd>' + (i + 1) + '</kbd><span>' + ABOUT[i] + '</span><small>'
           + [paused && i === s.level && 'Playing', old[i] && (margin(old[i]) > 0 ? 'Best ' : 'Closest ') + old[i].join('–')].filter(Boolean).join(' · ') + '</small></button>').join('')
-        + '</div>' + (paused ? '<p class="court-cost" role="status"></p>' : '') + '<p class="court-hint"><kbd>←</kbd><kbd>→</kbd> Choose <kbd>Enter</kbd> ' + (paused ? 'Select <kbd>Esc</kbd> Back' : 'Play') + '</p></div>';
+        + '</div>' + (paused ? '<p class="court-cost" role="status"></p>' : '') + '<p class="court-hint"><kbd>←</kbd><kbd>→</kbd> Choose <kbd>Enter</kbd> ' + (paused ? 'Select <kbd>Esc</kbd> Back' : 'Play <kbd>Esc</kbd> Leave') + '</p></div>';
       s.menu = { panel, paused };
       d.append(panel);
       light(s.level || 0);
@@ -1297,6 +1312,7 @@ window.heroPictures.projects = function (HERO) {
       picks()[i].onclick();
     };
     const choose = i => {
+      if (!s.game) return;
       const m = s.menu, lost = stake(s.game);
       if (!m.paused) return begin(i);
       if (i === s.level) {
@@ -1438,6 +1454,14 @@ window.heroPictures.projects = function (HERO) {
         s.audio.mute(s.silent);
       }
       s.waiting = s.away = s.idle = false;
+      // So is one pressed while the bot gets ready to serve.
+      if (/[ijklu]/.test(key) && !back && soon(g)) {
+        s.next = pick;
+        s.held = key;
+        s.press = g.w;
+        s.release = null;
+        highlight(s);
+      }
       // A key pressed while the bot is still swinging is kept for the reply.
       if (key === ' ' && !serving) s.dive = !back && !g.pause && !g.yours;
       else if (pick === BACK && !back && !g.pause && !g.glass?.on) {
@@ -1455,6 +1479,8 @@ window.heroPictures.projects = function (HERO) {
     };
   }
 
+  // The bot is about to serve: the last call has been read.
+  const soon = g => g.pause && !g.server && !g.over && (!g.shot || g.w - g.pause > .55);
   // How the levels differ: the bot's first step, speed and accuracy, and the coach.
   const ABOUT = ['A slower bot, and a coach to help you', 'A quicker, steadier bot and no coach', 'The fastest bot, with the fewest mistakes'];
   const choosing = s => s.away && !s.waiting && !s.reel && s.game?.away && !s.game.over;
@@ -1482,15 +1508,16 @@ window.heroPictures.projects = function (HERO) {
       if (k.nextSibling.data !== name) k.nextSibling.data = name;
       k.parentNode.classList.toggle('off', s.reel && !s.reel.best || (serving ? !serves[shot] : g.pause > 0 && !s.waiting && !s.away && !g.over || shot === BACK && !g.glass?.on && !s.away && choice !== BACK));
     });
+    if (s.next && soon(g)) s.help.querySelectorAll('[data-shot="' + s.next + '"]').forEach(k => { k.classList.add('armed'); k.parentNode.classList.remove('off'); });
     s.help.classList?.toggle('quiet', g.points + g.bot > 0 && !s.away);
     const rest = s.help.querySelector('.court-rest'), paused = s.away && !s.waiting && !g.over;
     if (rest && paused === !rest.firstChild) rest.innerHTML = paused ? '<b>Paused</b><kbd>J</kbd><span>Resume</span>' + (choosing(s) ? '<button type="button" data-menu><kbd>C</kbd><span>Change level</span></button>' : '') + '<kbd>Esc</kbd><span>Exit game</span>' : '';
     if (paused) {
       // Low on the court, on the front wall or between: the first place that covers neither the ball nor its landing ring.
       // A small court may have none: then above it, or if that has no room, clear of the ball alone.
-      const P = court(s), k = min(max(innerWidth * .54, innerWidth - 426) / 2.1, (innerHeight - 154) / 1.8, 414), marks = [g.ball, g.shot?.floor?.p].filter(Boolean).map(p => P(p[0], p[1], p[2])).map(([x, y]) => [(x - s.x) / s.r, (y - s.y) / s.r]);
+      const P = court(s), k = min(max(innerWidth * .54, innerWidth - 426) / 2.1, (innerHeight - 154) / 1.8, 414), seen = list => list.filter(Boolean).map(p => P(...p)).map(([x, y]) => [(x - s.x) / s.r, (y - s.y) / s.r]), marks = seen([g.ball, g.shot?.floor?.p]), both = seen([g.you.p, g.foe.p].map(p => [p[0], .9, p[2]]));
       const spot = list => [.64, -.5, .1].find(y => list.every(m => abs(m[0]) > 280 / k || abs(m[1] - y) > 85 / k));
-      rest?.style.setProperty('--y', spot(marks) ?? (innerHeight / 2 - .87 * k > 285 ? -.87 - 60 / k : spot(marks.slice(0, 1)) ?? .64));
+      rest?.style.setProperty('--y', spot([...marks, ...both]) ?? spot(marks) ?? (innerHeight / 2 - .87 * k > 285 ? -.87 - 60 / k : spot(marks.slice(0, 1)) ?? .64));
     }
     // Before the first serve, say whether this level has the coach.
     const text = (g.glass?.only && !g.pause ? '' : tip?.[1]) || (s.waiting && s.level && !g.over ? 'No coach at this level' : '');
@@ -1510,6 +1537,7 @@ window.heroPictures.projects = function (HERO) {
   function cue(s, serving) {
     const g = s.game;
     if (s.away && !s.waiting || g.over || s.reel) return '';
+    if (s.next && soon(g)) return s.next + ' queued';
     if (s.next && (g.yours || serving)) return (serving ? serves[s.next] : s.next) + ' queued';
     if (serving) return s.waiting ? 'A or D to choose your box' : g.crossing
       ? (g.choose ? 'A/D picks the box · ' : '') + 'J to queue a serve' : g.choose ? 'Your serve · A or D picks the box' : g.tip ? '' : 'Your serve';
@@ -1521,8 +1549,10 @@ window.heroPictures.projects = function (HERO) {
       : g.charge >= 2 / 3 ? 'Hard off the glass · Sooner, less control' : opening ? 'A or D to aim · Change until contact' : '';
     if (g.yours) return opening ? 'Pick your next shot early to queue it' : '';
     if (g.late) return 'Too tight · Let it come off the back wall';
-    if (g.held === g.shot) return 'Too tight to volley · After the bounce';
-    if (g.hard && g.time < g.shot.floor.t) return g.hard > 1 ? 'Hard ball · Let it come off the back wall' : 'Hard ball · Safer after the bounce';
+    if ((g.whiff?.f === g.shot)) return !g.whiff.steady ? 'Too tight · Missed · Off balance' : g.pick ? '' : 'Too tight · Missed · Press again';
+    if (g.snug && g.time < g.shot.floor.t) return 'Too tight to volley · After the bounce';
+    if (g.late) return 'Too tight · Off the back wall';
+    if (g.hard && g.time < g.shot.floor.t && !(g.pick && g.wait && (g.at || 0) <= g.shot.wall.t)) return g.hard > 1 ? 'Hard ball · Let it come off the back wall' : 'Hard ball · Safer after the bounce';
     if (!g.pick) return opening ? 'Your return · Tap a shot once to run and swing' : '';
     if (!g.preview?.contact) return '';
     if (g.preview.risk) return 'Risky · This could go out';
@@ -1532,6 +1562,8 @@ window.heroPictures.projects = function (HERO) {
     return opening ? 'A or D to aim · Change until contact' : '';
   }
 
+  const snug = (f, t, p, feet, near = 1.12) => t > f.wall?.t && t < f.floor?.t && C - abs(p[0] - C) <= CLOSE && p[1] > .48 && p[1] < 2.2 && distance(feet, p) < near;
+  const beside = p => [p[0] + .28 * (p[0] < C ? 1 : -1), p[1], p[2]];
   const volleyAt = (f, t, p, feet) => C - abs(p[0] - C) > CLOSE && t > f.wall?.t && t < f.floor.t
     && p[1] > .48 && p[1] < 2.2 && distance(feet, p) < 1.12;
   const reachAt = (f, t) => f.end - t < .14 ? REACH : 1.37;
@@ -1596,9 +1628,8 @@ window.heroPictures.projects = function (HERO) {
     const air = leaping(a), p = g.ball, at = target.t + (deep ? -.03 : auto ? 0 : .055);
     // A shot key commits the feet to the interception, never the ball.
     // No cursor test: a ball within the racket span is playable.
-    const volley = !auto && !deep && g.pick && !f.fault && volleyAt(f, g.time, p, a.p);
+    const volley = !auto && !deep && g.pick && !f.fault && !(g.wait && (g.at || 0) <= f.wall?.t) && volleyAt(f, g.time, p, a.p);
     const aim = g.time > at || volley ? p : target.p;
-    if (!auto && g.pick && !volley && f.wall && g.time > f.wall.t && g.time < f.floor?.t && C - abs(p[0] - C) <= CLOSE && p[1] > .48 && p[1] < 2.2 && distance(a.p, p) < 1.12) g.held = f;
     const ready = auto || g.pick;
     // Your feet need a moment to read the bot's shot, as the bot's do
     // yours. A key pressed early, or before the bot swings, gains nothing
@@ -1642,6 +1673,10 @@ window.heroPictures.projects = function (HERO) {
     const span = distance(a.p, p);
     // An armed ball waits for the dive, and nobody plays a shot off the floor.
     if ((auto ? g.sprung : g.armed) || a.dive && (air ? g.time < g.leap.t - .006 : spring(a) < .6)) return;
+    // The arm is still coming back from a swing that missed.
+    const missed = g.whiff?.f === f;
+    if (missed && g.time < g.whiff.back) return;
+    if (!missed && !f.fault && !air && (auto ? g.duff && g.time >= at && span < 1.31 : g.pick && snug(f, g.time, p, a.p))) return 'air';
     // Plant for a controlled shot when possible, but allow a full
     // stretch to rescue the ball before the second bounce.
     if (deep && (p[2] > 1 || p[1] > 1.5)) return;
@@ -1665,13 +1700,16 @@ window.heroPictures.projects = function (HERO) {
       sim.time += step;
       if (sim.time >= f.end) break;
       const p = sim.ball = place(f, sim.time);
-      if (pursue(sim, a, b, step)) return { p, t: sim.time, edge: stretch(a, p) };
+      const hit = pursue(sim, a, b, step);
+      // Only the drawing asks to see a miss coming (`see`). To everyone else that ball is met later.
+      if (hit === 'air' && g.see) return { p: beside(p), t: sim.time, edge: 0, air: 1 };
+      if (hit && hit !== 'air') return { p, t: sim.time, edge: stretch(a, p) };
     }
   }
   function forecast(g, aim, key) {
     // An aim or power change alters the launch, not the approach.
     const old = g.preview, pick = g.pick;
-    const contact = old?.pick === pick && g.time < old.retry ? old.contact : intercept(g);
+    const contact = old?.pick === pick && g.time < old.retry ? old.contact : intercept({ ...g, see: 1 });
     const at = contact?.t ?? g.shot.end;
     const retry = at - g.time > .18 ? at - .16 : min(at, g.time + .05);
     const shot = contact && playerShot(pick, contact.p, aim, contact.edge, power(g));
@@ -1679,7 +1717,7 @@ window.heroPictures.projects = function (HERO) {
     // choice is a risk, and paint() glows the line it would break.
     const q = power(g), p = contact?.p;
     const risk = p && [.83, .9].map(n => playerShot(pick, p, aim, contact.edge, q, slip({ ...g, random: () => n }, pick, p, contact.edge, q, g.you.legs, diving(g) ? SAFE : 1, q - .4)[0])).find(w => w.fault === 'Out');
-    return { key, pick, aim, contact, retry, risk, name: shot?.name || pick, landing: !shot?.fault && shot?.floor?.p };
+    return { key, pick, aim, contact, retry, risk, name: shot?.name || pick, landing: !contact?.air && !shot?.fault && shot?.floor?.p };
   }
 
   // The coach reads the ball and the bot, and names the percentage shot.
@@ -1688,6 +1726,7 @@ window.heroPictures.projects = function (HERO) {
     const f = g.shot, b = f.floor?.p;
     if (!b || f.fault) return null;
     if (g.late) return ['JL', 'Tight. Let it come off the back wall'];
+    if (g.snug) return ['U', 'Tight. Boast it after the bounce'];
     if (g.hug) return ['U', 'Tight to the wall. Boast it'];
     if (f.name === 'Serve') return ['L', 'Lob the return over the server'];
     if (g.foe.dive) return [b[2] > 3.4 ? 'IJ' : 'KJ', 'Bot is down. Hit away from it'];
@@ -1748,8 +1787,8 @@ window.heroPictures.projects = function (HERO) {
     const mine = won ? g.points : g.bot, theirs = won ? g.bot : g.points, over = mine > 9 && mine > theirs;
     const cell = reason !== 'Let' && !over && !calm() && s.tag.querySelector('small').children?.[won ? 0 : 2];
     g.prize = {
-      word: (!clean ? reason : short < .4 ? 'So close' : n < 2 ? 'Ace' : passed ? 'Passed' : won ? name + ' winner' : 'Bot’s ' + name).toUpperCase(),
-      tag: [skill, long].filter(Boolean).join(' · '), thrill, short, at, flat: last?.axis === 1, fair,
+      word: (!clean ? reason : short < .4 ? 'So close' : n < 2 ? 'Ace' : skill === 'Nick' ? won ? skill : 'Bot’s nick' : passed ? 'Passed' : won ? name + ' winner' : 'Bot’s ' + name).toUpperCase(),
+      tag: [skill === 'Nick' ? '' : skill, long].filter(Boolean).join(' · '), thrill: skill === 'Nick' ? max(thrill, .7) : thrill, short, at, flat: last?.axis === 1, fair,
       box: cell && cell.getBoundingClientRect?.()
     };
     g.freeze = reason === 'Let' || calm() ? 0 : .08 + (won ? .14 : .06) * thrill;
@@ -1776,7 +1815,7 @@ window.heroPictures.projects = function (HERO) {
 
   // The figures on the card run up to their values in half a second.
   function countUp(card) {
-    const cells = [...card.querySelectorAll('td, .court-marks b')].map(e => [e.firstChild, +e.firstChild.data]).filter(([, n]) => n > 1);
+    const cells = [...card.querySelectorAll('.court-marks b')].map(e => [e.firstChild, +e.firstChild.data]).filter(([, n]) => n > 1);
     const start = performance.now();
     card.style.minWidth = card.offsetWidth + 'px';
     (function step() {
@@ -1817,18 +1856,17 @@ window.heroPictures.projects = function (HERO) {
     // the score, and nobody is about to serve.
     const won = g.points > g.bot;
     g.why = g.called?.[2] || '';
+    g.clean = g.called?.[0] === 'Two bounces';
     g.called = false;
     g.server = null;
     g.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     // The hold on the last point (g.freeze) comes out of the wait for the card.
-    g.stay = (won ? 2.4 : 1.9) - .86 * (g.freeze || 0);
+    g.stay = (won ? 2.8 : 2.3) - .86 * (g.freeze || 0);
     // A game lost on a call you can still have reviewed: the card gives you time to ask.
     if (!won && s.case && g.reviews[0]) g.stay += s.case.wait = .5;
-    // Named poses, when the figure has them. A win for the bot is a small one.
-    if (typeof act === 'function') {
-      act(g.you, won ? 'cheer' : 'knees', g);
-      act(g.foe, won ? 'knees' : 'pump', g);
-    }
+    // A win for the bot is a small one.
+    act(g.you, won ? 'cheer' : 'knees', g);
+    act(g.foe, won ? 'knees' : 'pump', g);
   }
 
   // After the last point the winner walks to the T and the loser stays where
@@ -1843,13 +1881,6 @@ window.heroPictures.projects = function (HERO) {
     run(b, b.p, a.p, 2, dt);
     // Someone else on the T: stop a step to the side of them, on the side you are on.
     if (t > .15) run(a, distance(b.p, T) > 1.1 ? T : [b.p[0] + (a.p[0] < b.p[0] ? -1.25 : 1.25), 0, short], b.p, 2.8, dt);
-    // Until the figure has a pose of its own for this, you hold the racket up:
-    // the finish of an overhead shot, played backwards and kept at its highest.
-    if (won && typeof act !== 'function' && t > .4) {
-      const age = .64 * (1 - smooth(.4, .8, t));
-      a.struck = a.hit = g.w - age;
-      a.contact = [a.p[0] + .22, 2.2 - .2 * abs(sin(3.6 * max(0, t - .85))) * (1 - smooth(1.5, 1.75, t)), a.p[2] + .1];
-    }
     s.wake();
   }
 
@@ -1904,7 +1935,7 @@ window.heroPictures.projects = function (HERO) {
     const pair = (a, b) => max(a, b) + '–' + min(a, b), score = pair(g.points, g.bot), k = (won ? 1 : .84) * min(1, (foot - top) / (.43 * wide));
     const big = .27 * wide * k, small = .115 * wide * k, y = top + small * 1.35;
     if (won) glow([x, y + big * .4], wide * .62, big * 1.5, AMBER, .2 * v * out * smooth(.2, .6, t));
-    say(done ? 'MATCH' : 'GAME', y, small, .12);
+    say((done ? 'MATCH' : 'GAME') + (won ? ' TO YOU' : ' TO BOT'), y, small, .12);
     say(done ? pair(...g.games) : score, y + big * .93, big, won ? .42 : .3);
     // Too small to read in a narrow window, where the line below the court has it.
     const plain = max(12.5 / zoom, .046 * wide);
@@ -1923,11 +1954,13 @@ window.heroPictures.projects = function (HERO) {
     const [good, [hits, wins]] = by(1), [bad, [tries, , lost]] = by(2), [, , errors, gifts] = g.stat;
     const shot = wins > 1 ? 'Your ' + good.toLowerCase() + ' won ' + (wins > hits / 4 ? wins + ' of ' + hits : wins + ' points') + '.' : '';
     const miss = lost > 1 ? 'Your ' + bad.toLowerCase() + ' missed ' + lost + ' of ' + tries + '.' : '';
-    const lead = max(...g.games) > 1 ? (won ? 'You take' : 'The bot takes') + ' the match ' + max(...g.games) + '–' + min(...g.games) + '.' : won
+    const f = g.shot, last = won && g.clean && 'Your ' + f.name.toLowerCase() + (f.dead ? ' into the nick' : g.rally < 12 && /Drive|Cross|Kill/.test(f.name) ? ' at ' + f.kmh + ' km/h' : '')
+      + ' finished ' + (g.rally > 11 ? 'a ' + g.rally + '-shot rally.' : 'it.');
+    const lead = max(...g.games) > 1 ? 'Last game ' + max(g.points, g.bot) + '–' + min(g.points, g.bot) + '.' : won
       ? g.down > 3 ? 'You were ' + g.down + ' down and won it.' : g.bot > 9 ? 'Ten all, and you held on.' : g.bot < 4 ? g.bot ? 'The bot took only ' + count(g.bot, 'point').toLowerCase() + '.' : 'The bot never scored.'
         : g.past.rally && g.best > g.past.rally ? 'Your longest rally yet: ' + g.best + ' shots.' : ''
       : gap < 5 ? count(gap, 'point') + ' short.' : g.up > 3 ? 'You led by ' + g.up + '.' : g.stat[1] > 5 ? 'The bot hit ' + g.stat[1] + ' winners.' : '';
-    const rest = won ? shot || (gifts > 3 ? 'The bot missed ' + gifts + '. You made it play.' : '') : lost > 3 || lost > wins ? miss || shot : shot || miss;
+    const rest = won ? last || shot || (gifts > 3 ? 'The bot missed ' + gifts + '. You made it play.' : '') : lost > 3 || lost > wins ? miss || shot : shot || miss;
     const held = Math.round(100 * g.centre / (g.played || 1));
     // A line too long for the card breaks between the sentences.
     return '<span>' + [lead, rest || 'You held the T for ' + held + '% of the play.'].filter(Boolean).join('</span> <span>') + '</span>';
@@ -1946,7 +1979,7 @@ window.heroPictures.projects = function (HERO) {
     const up = won && mine > 1 && level < 2 ? level + 1 : 0;
     // What is next: a first win at this level, then at the one above. The button to step up says it by itself.
     const aim = levels.findIndex((_, i) => i >= level && !(now.score[i]?.[0] > now.score[i]?.[1])), goal = !up && aim >= 0;
-    return '<div class="court-top"><strong' + (won ? '>You win ' : ' class="lost">Bot wins ') + score(g.points, g.bot) + '</strong>'
+    return '<div class="court-top"><strong' + (won ? '>You win ' : ' class="lost">Bot wins ') + (max(mine, its) > 1 ? 'the match ' + score(mine, its) : score(g.points, g.bot)) + '</strong>'
       + '<span class="court-match">Best of three' + dots(mine, '') + dots(its, 'bot') + '<span class="sr-only">' + mine + ' to ' + its + '</span></span></div>'
       + '<p class="court-story">' + story(g) + '</p>'
       + '<div class="court-marks">' + mark('Longest rally', g.best, '', was.rally) + mark('Fastest shot', g.top, ' km/h', was.speed) + result + '</div>'
@@ -2110,7 +2143,7 @@ window.heroPictures.projects = function (HERO) {
     let n = start(shot);
     if (shot.fault && n && shot.name !== 'Serve') n = start(all[n - 1].g.shot);
     const a = max(all[0].g.w, min(all[n].g.w - lead, b - 1.2));
-    return { cam: 1, a, b, rate: limit((b - a) / 3.5, .33, .8), tail: .4, near: [[C, 1, 0], .9] };
+    return { cam: 1, a, b, rate: limit((b - a) / 3.5, .33, .8), tail: shot.dead ? .7 : .4, near: shot.dead && globalThis.innerWidth > 660 ? [between([shot.floor.p[0], 0, shot.floor.p[2]], [C, 1, 4], .36), 1.6] : [[C, 1, 0], .9] };
   }
   // What was judged, slowly: from .7 s before one player held the other up to .3 s after, or the last
   // second before the swing. The low camera shows two players, close, unless they stand in line with
@@ -2134,7 +2167,8 @@ window.heroPictures.projects = function (HERO) {
   // How doubtful this contact is: nothing, or what happened and what the marker made of it (g.doubt).
   function doubt(g, a, hit) {
     const f = g.shot, auto = g.yours, over = g.time >= f.end, air = !auto && leaping(a);
-    if (f.fault || f.dead || g.rally < 2 || g.blocked > .15 || !over && !(hit === 'bounce' && f.end - g.time < PICKED)) return;
+    // Nor can one whose arm is still coming back from a miss.
+    if (f.fault || f.dead || g.rally < 2 || g.whiff?.f === f && g.time < g.whiff.back || g.blocked > .15 || !over && !(hit === 'bounce' && f.end - g.time < PICKED)) return;
     let spare = f.end - g.time;
     if (over) {
       // A step short as it bounced again, and still coming: the racket gets there just after.
@@ -2181,8 +2215,8 @@ window.heroPictures.projects = function (HERO) {
     return reason === 'Stroke' && !won && swing && near > .66 && near < .72 && [false, 'Let'];
   }
   // A point worth seeing again: a rally of LONG shots, a full nick, a point won off a dive
-  // (g.got, logic_dive2.py). Not the point that ends a game: the card comes at once. After one is
-  // shown, at least APART points pass before the next. The clip is the replay's own (logic_reel.py),
+  // (g.got). Not the point that ends a game: the card comes at once. After one is
+  // shown, at least APART points pass before the next. The clip is the replay's own,
   // or from just before the dive.
   const LONG = 14, APART = 8;
   const standout = (g, won, reason) => reason !== 'Let' && reason !== 'Stroke' && g.rally > 1
@@ -2192,14 +2226,14 @@ window.heroPictures.projects = function (HERO) {
     s.star = false;
     if (!pick) return;
     s.seen = 0;
-    ask(s, false, g.shot.name + ' · ' + g.shot.kmh + ' km/h');
+    ask(s, false, (g.shot.dead ? 'Nick' : g.shot.name) + ' · ' + g.shot.kmh + ' km/h');
   }
   // A very good shot of yours is named where it happened. Then none is for HUSH rallies.
   const HUSH = 5, praise = (s, g, text) => { if (!(s.hush > 0)) { s.hush = HUSH; g.named = { text, at: g.ball, w: g.w }; } };
   // R shows the last point again, V has the call looked at.
   function ask(s, review, best, bot) {
     const g = s.game, k = bot ? s.claim : s.case, end = s.film[s.film.length - 1]?.g.w, [left] = bot ? g.appeals : g.reviews;
-    if (review) s.claim = null;
+    if (review && (bot || (k && left))) s.claim = null;
     if (review && !(k && left)) return say(s, k ? 'No review left this game' : 'Nothing to review · ' + (g.called?.[0] === 'Stroke' ? 'The call is yours' : 'Line calls stand'), true);
     if (s.film.length < 9) return;
     hush();
@@ -2314,7 +2348,7 @@ window.heroPictures.projects = function (HERO) {
     g.dt = dt;
     g.t = t;
     if (g.over) {
-      // The last point is held for a moment like any other (g.freeze: logic_reward.py).
+      // The last point is held for a moment like any other (g.freeze).
       const lost = .86 * limit(g.freeze || 0, 0, dt);
       g.freeze -= dt;
       g.lag = (g.lag || 0) + lost;
@@ -2394,7 +2428,7 @@ window.heroPictures.projects = function (HERO) {
         g.rails = name === 'Drive' ? g.habit : 0;
         // Drops and boasts both drag the bot forward, so it counts them together.
         g.soft = name === 'Drop' || name === 'Boast' ? (g.soft || 0) + 1 : name === 'Serve' ? g.soft || 0 : 0;
-        g.speed = [3.86, 3.7, 3.3][g.ease] + .2 * read;
+        g.speed = [4.5, 4.25, 3.25][g.ease] + .2 * read;
         g.delay = (name === 'Drop' ? .18 : name === 'Drive' ? [.23, .26, .34][g.ease] : [.22, .24, .27][g.ease]) - .06 * read;
         if (g.ease && name !== 'Serve') g.delay += .07 * g.ease * g.random();
         // Play it short while the bot already stands up the court and it is
@@ -2412,10 +2446,17 @@ window.heroPictures.projects = function (HERO) {
       }
       g.lean = g.soft >= 2 ? min(1.3, .45 * g.soft) : g.habit < 2 ? 0 : g.last === 'Lob' ? -1.1 : g.last === 'Drive' ? -.5 : g.last === 'Crosscourt' ? 0 : .45;
       g.target = shot.fault ? null : yours ? plan(g) : shot.floor;
-      const met = () => !yours && !shot.fault && intercept({ ...g, pick: 'Drive', clear: T });
-      g.late = g.hug = 0;
-      const first = met(), tight = first?.p;
+      const met = wait => !yours && !shot.fault && intercept({ ...g, pick: 'Drive', clear: T, wait });
+      g.late = g.hug = g.wait = 0;
+      // A shot picked early waits for the bounce if that ball is the better one and can be reached. Picked once
+      // the ball is off the front wall, it is played as soon as it is within reach, in the air if it is.
+      g.snug = !yours && !shot.fault && intercept({ ...g, pick: 'Drive', clear: T, wait: 0, see: 1 })?.air;
+      let first = met(0);
+      const next = first && first.t < shot.floor.t && !comfy(shot, first.t, first.p) && met(1);
+      if (next && next.edge < .5) g.wait = 1;
+      let tight = first?.p;
       g.hard = first && first.t < shot.floor.t && gamble(shot, first.t, tight) > .12 && (wayback(shot, tight, .1) ? 2 : 1);
+      if (g.wait) tight = next.p;
       if (tight && glued(tight) > .15 && (g.late = wayback(shot, tight))) g.target = { p: g.late.p, t: g.late.t - .055 };
       else if (tight && glued(tight) > .25) g.hug = tight;
       const meeting = g.target && (yours ? g.target.p : place(shot, g.target.t + .07));
@@ -2458,6 +2499,7 @@ window.heroPictures.projects = function (HERO) {
         ? near === false ? mine ? 'The bot blocked|your way to the ball' : 'You blocked the bot’s|way to the ball'
           : near < (soft ? .95 : .72) ? (mine ? 'The bot was ' : 'You were ') + (soft ? 'too close|to ' : 'in the way|of ') + (mine ? 'your swing' : 'the bot’s swing')
           : (mine ? 'Your shot ' : 'The bot’s shot ') + (soft ? 'might' : 'would') + '|have hit ' + (mine ? 'the bot' : 'you')
+        : reason === 'Two bounces' && f.dead ? (won ? 'Your ' : 'The bot’s ') + what + ' died|where wall meets floor'
         : reason === 'Two bounces' ? won ? 'The bot did not reach|your ' + what : 'You did not ' + (g.pick ? 'reach' : 'play') + '|the bot’s ' + what
         : (won ? 'The bot’s ' : 'Your ') + what + (f.frame ? ' came|off the frame' : reason === 'Tin' ? ' hit|the front wall too low' : reason === 'Out' ? ' went above|the out line'
           : reason === 'Down' ? ' hit the floor|before the front wall'
@@ -2638,7 +2680,7 @@ window.heroPictures.projects = function (HERO) {
       }
       if (g.nope && (g.glass?.on || g.w - g.nope > 1.6)) { g.nope = 0; highlight(s); }
       if (s.next === BACK && !auto) {
-        if (!g.glass.on) { s.next = null; g.nope = g.w; highlight(s); }
+        if (!g.glass.on || leaping(you)) { s.next = null; g.nope = g.w; highlight(s); }
         else { g.armed = false; g.leap = null; }
       }
       if (s.next && !auto) {
@@ -2703,6 +2745,21 @@ window.heroPictures.projects = function (HERO) {
         }
         g.ball = place(f, g.time);
         const p = g.ball, hit = pursue(g, a, b, step, manual && steer);
+        if (hit === 'air') {
+          // Three times in ten he keeps his balance and may have a second go; else the ball has died by then.
+          const steady = g.random() < .3;
+          g.whiff = { f, t: g.time, steady, back: g.time + (steady ? .75 : 1.8) };
+          if (auto) [g.target, g.duff] = [g.duff, 0];
+          else {
+            g.pick = g.preview = null;
+            g.charge = 0;
+          }
+          Object.assign(a, { hit: g.w, contact: beside(p), vx: a.vx / 4, vz: a.vz / 4 });
+          s.audio?.miss();
+          score((auto ? 'Bot' : 'You') + ' · Missed');
+          highlight(s);
+          continue;
+        }
         const ready = auto || g.pick;
         const close = ready && (hit || g.time >= f.end) && doubt(g, a, hit);
         // Called or not, he did swing at it.
@@ -2711,7 +2768,7 @@ window.heroPictures.projects = function (HERO) {
           if (!f.fault && !f.dead && g.rally > 1 && g.blocked > .3 && distance(a.p, p) < max(2, REACH + 5.5 * g.blocked)) {
             // Held up for long enough to have cost the ball: a let. Held up for over half a
             // second, the other player never got clear: a stroke to the one who was chasing.
-            // Amber is only held to that when you were steering it yourself (g.own, logic_move.py):
+            // Amber is only held to that when you were steering it yourself (g.own):
             // a hold-up while the guide had amber is the guide's doing, and stays a let.
             const wrong = misread(g), stroke = g.blocked > .5 && (!auto || g.own);
             if (wrong > 1 || wrong && stroke) g.note = footed(!auto, wrong);
@@ -2807,6 +2864,9 @@ window.heroPictures.projects = function (HERO) {
   // lit. After a point the light comes up and those who clap are drawn again.
   const ROWS = 4, AISLE = 7.1, DIM = .12, seat = n => [.95 + .85 * n, .1 + .48 * n], arena = {}, luck = n => (n = sin(n) * 43758.5) - Math.floor(n);
   const shade = a => 'rgb(' + [4, 14, 27].map((n, i) => n + (PALE[i] - n) * a | 0) + ')';
+  // The level from which each seat is taken: people come in twos and threes, first near the court.
+  // By side and row, from the front row up, the far end first. Then the row behind the front wall.
+  const TAKEN = ['100-112', '211-002', '222-112', '112-222', '211-000', '200-112', '112-222', '222-211', '2110021122'];
   const seats = () => {
     const all = [];
     const add = (x, y, z, way, row, light) => {
@@ -2814,11 +2874,12 @@ window.heroPictures.projects = function (HERO) {
       // Along the row they face the court, turned a little to the front wall, where the ball goes.
       all.push({ x, y, z: z + .05 * (a - .5), way, row, a, b, d, tall: .95 + .1 * e, turn: way ? .85 + .3 * (e - .5) : 0, tone: light * (.62 + .6 * d) });
     };
-    for (let x = .35; x < W; x += .63) add(x, -.42, L + 1.2, 0, 9, .1);
+    const from = (i, n) => { all[all.length - 1].from = +TAKEN[i][n]; };
+    for (let x = .35, n = 0; x < W; x += .63) { add(x, -.42, L + 1.2, 0, 9, .1); from(8, n++); }
     // The back row first and the far end first, so whoever is nearer covers who is behind.
     for (let row = ROWS; row--;) for (const way of [1, -1]) for (let n = 0; n < 7; n++) {
       const [out, up] = seat(row), z = L - .15 - n * .8;
-      if (abs(z - AISLE) > .45) add(way > 0 ? -out : W + out, up, z, way, row, .2);
+      if (abs(z - AISLE) > .45) { add(way > 0 ? -out : W + out, up, z, way, row, .2); from(way > 0 ? row : row + 4, n); }
     }
     return all;
   };
@@ -2858,11 +2919,11 @@ window.heroPictures.projects = function (HERO) {
   function stands(s, g, v) {
     const { width, height } = c.canvas || {}, m = c.getTransform(), beat = g.pause > 0 ? g.w - g.pause + (g.lag || 0) : -1, still = calm();
     if (!width || s.k < .9) return;
-    const cam = rolling(s) ? s.reel.parts[s.reel.i].cam : 0, P = court(Object.assign(Object.create(s), { k: 1 })), key = [cam, +rolling(s), width, height, s.r, s.x, s.y, m.a, m.e, m.f].map(n => n.toFixed(1)).join();
-    const put = (...p) => { const [x, y] = P(...p); return [x * m.a + m.e, y * m.d + m.f]; }, dpr = min(2, devicePixelRatio || 1), people = arena.fans ||= seats();
+    const cam = rolling(s) ? s.reel.parts[s.reel.i].cam : 0, P = court(Object.assign(Object.create(s), { k: 1 })), key = [cam, +rolling(s), s.level || 0, width, height, s.r, s.x, s.y, m.a, m.e, m.f].map(n => n.toFixed(1)).join();
+    const put = (...p) => { const [x, y] = P(...p); return [x * m.a + m.e, y * m.d + m.f]; }, dpr = min(2, devicePixelRatio || 1), tier = s.level || 0, people = (arena.fans ||= [0, 1, 2].map(n => seats().filter(o => o.from <= n)))[tier];
     const [front1, front2] = [put(0, front, L), put(W, 0, L)].map(p => p.map(Math.round));
     // How many clap, by the length of the rally. In play, in a replay and with motion reduced nobody moves.
-    const say = min(.6, .06 + .035 * g.rally) * (g.called?.[1] ? 1 : .6), yours = g.points > g.bot;
+    const say = min(.6, .06 + .035 * max(g.rally, g.shot?.dead ? 12 : 0)) * (g.called?.[1] ? 1 : .6), yours = g.points > g.bot;
     const live = !still && !rolling(s) && beat >= 0 && (g.over || g.prize && g.called && g.called[0] !== 'Let');
     const pose = o => {
       if (!live || !o.way) return [0, 0, 0];
@@ -3936,7 +3997,7 @@ window.heroPictures.projects = function (HERO) {
     }
     // From the eighth shot the rally counts itself on the front wall, larger
     // and clearer with each one, in the colour of whoever just played.
-    if (g.rally > 7 && !g.pause && !s.reel) {
+    if (g.rally > 7 && !g.pause && !s.reel && !(g.time >= f?.dead)) {
       const n = g.rally, [mx, my] = P(C, (service + front) / 2, L), wide = P(W, 0, L)[0] - P(0, 0, L)[0];
       const size = wide * .23 * min(1.6, 1.055 ** (n - 8)) * (still ? 1 : 1 + .2 * (1 - smooth(0, .2, g.time)));
       const [bx, by] = P(...g.ball), near = max(abs(bx - mx) / (size * .33 * (n + '').length), abs(by - my) / (size * .5));
@@ -3998,10 +4059,12 @@ window.heroPictures.projects = function (HERO) {
       // After the bounce the outer ring closes on the moving ball until
       // the second bounce. The last fraction of the chase is still playable.
       if (g.time >= f.dead) {
-        const lit = 1 - smooth(.25, .9, g.time - f.dead + (g.pause ? g.w - g.pause : 0)), [x, , z] = f.floor.p;
+        const age = g.time - f.dead + (g.pause ? g.w - g.pause : 0), lit = 1 - smooth(.5, 1.6, age), [x, , z] = f.floor.p, own = g.yours ? AMBER : mint;
+        const flash = still ? 0 : smooth(0, .06, age) * (1 - smooth(.08, .55, age));
         const back = z < .3, at = n => back ? P(x + n, 0, 0) : P(x < C ? 0 : W, 0, z + n);
-        line([at(-.45), at(.45)], ink(AMBER, .35 * lit), 9);
-        line([at(-.45), at(.45)], ink('255,244,224', lit), 3);
+        if (flash) glow(at(0), P.scale(z) * 1.5, P.scale(z) * 1.1, own, .6 * flash);
+        for (const [n, a, wide] of [[.95, .16, 13], [.7, .4, 8], [.45, .3, 8]]) line([at(-n), at(n)], ink(own, a * lit), wide);
+        line([at(-.6 - .3 * flash), at(.6 + .3 * flash)], ink('255,244,224', lit), 3);
       } else if (f.floor && !g.yours && !g.pause && !f.fault) {
         const u = g.time / f.floor.t, [a, , b] = u < 1 ? f.floor.p : g.ball;
         const mark = P(a, 0, b), r = max(6, P.scale(b) * .33);
@@ -4331,10 +4394,13 @@ window.heroPictures.projects = function (HERO) {
       }
     }
     const crit = brink(g), leave = crit ? 1.3 : 1.9, t2 = beat - 1.55;
+    // A nick is said as the ball dies. The reason follows when the point ends, .4 s later.
+    const nick = !s.reel && !g.over && g.rally > 1 && f?.dead, said = nick ? f.end - nick : 0;
+    if (nick && !g.pause && g.time >= nick) board(g.yours ? 'NICK' : 'BOT’S NICK', '', '', '', g.yours ? 1 : -1, 1, g.time - nick, g.yours ? 1.28 : 1.1);
     if (prize && (g.over || beat < leave + .3)) {
       const [word, , why] = g.called, nobody = word === 'Let';
       board(prize.word, why, nobody ? '' : g.over ? won ? 'You win' : 'Bot wins' : prize.box ? !crit && g.tip?.[1] || '' : (won ? 'You' : 'Bot') + ' +1', crit ? '' : prize.tag,
-        nobody ? 2 : won ? 1 : -1, g.over ? 1 : 1 - smooth(leave, leave + .15, beat), g.over ? 9 : beat, 1 + (won ? .4 : .15) * prize.thrill);
+        nobody ? 2 : won ? 1 : -1, g.over ? 1 : 1 - smooth(leave, leave + .15, beat), g.over ? 9 : beat + said, 1 + (won ? .4 : .15) * prize.thrill);
     }
     // One point from the game: said on the wall until the serve is struck.
     if (crit && (g.pause ? t2 > 0 : g.rally === 1 && g.time < .4)) {
@@ -4409,7 +4475,7 @@ window.heroPictures.projects = function (HERO) {
       c.fillStyle = ink(navy);
       c.fillText(name, from + size * .6, y);
       write(label, from - size * .6, y, size, ink(HOT), 'right');
-      if (reel.best) write('Any key skips', s.x, P(C, 0, 0)[1] + px(32), px(17), ink(mint, .6));
+      if (reel.best) write('Any key skips', s.x, part.near[1] > 1 ? s.y + .72 * s.r - px(14) : P(C, 0, 0)[1] + px(32), px(17), ink(mint, .6));
     }
     // The point itself: a "+1" leaves the wall, dips under the words and flies
     // to the score, which changes as it lands. The score sits in the page, so its place is turned
@@ -4538,7 +4604,7 @@ window.heroPictures.projects = function (HERO) {
     '#intro .court-legend span:last-child:before{width:10px;height:10px;margin:0 1px 0 2px;border-color:#ff4e53;border-radius:0;transform:rotate(45deg)}#intro .court-legend span:first-child:before{height:3px;border:0;border-radius:2px;background:#ffca83;width:17px}',
     '#intro .court-tip{font-style:normal;color:#ffe1b4}@media(max-width:760px){#intro .is-playing::after,#intro .court-line{font-size:15px}}',
     '#intro .court-help>span:nth-of-type(3){white-space:nowrap;justify-self:center;font-size:14px;translate:4px}#intro .court-help>span:nth-of-type(3) kbd{width:36px;margin-inline:auto;translate:-4px}',
-    '@media(max-width:640px){#intro .court-help>span:nth-of-type(3){font-size:13px;translate:-5px}#intro .court-help>span:nth-of-type(3) kbd{translate:5px}}',
+    '@media(max-width:640px){#intro .court-help>span:nth-of-type(3){font-size:12px;letter-spacing:-.01em;translate:none}#intro .court-help>span:nth-of-type(3) kbd{translate:none}}',
     '@media(max-width:640px){#intro .court-again{left:50%;transform:translate(-50%);bottom:calc(4% + 30px)}#intro .court-again span{gap:8px}#intro .court-legend{inset:226px 0 auto;grid-auto-flow:column;justify-content:center;gap:14px}#intro .court-legend span{gap:8px}}@media(max-width:440px) and (min-height:811px){#intro .court-again{left:3%;transform:none;bottom:calc(4% + 204px);display:flex;gap:20px}}',
     '@media(max-width:640px) and (max-height:810px){#intro .court-move span{display:none}}@media(max-width:440px) and (max-height:700px),(min-width:441px) and (max-width:640px) and (max-height:810px){#intro .court-legend{display:none}}',
     '#intro .court-help kbd{display:block;box-sizing:border-box;min-width:36px;margin:0 0 2px;padding:0;border:1px solid #9df4de80;border-radius:6px;background:none;color:#9df4de;font:600 15px/34px Display,Arial,sans-serif;text-align:center}',
@@ -4590,8 +4656,8 @@ window.heroPictures.projects = function (HERO) {
       const table = (head, body) => '<table><thead><tr><th>' + head.join('</th><th>') + '</th></tr></thead><tbody>' + body + '</tbody></table>';
       return hook(g)
         + '<section>' + table(['This game', 'You', 'Bot'], row('Winners', g.stat[0], g.stat[1]) + row('Errors', g.stat[2], g.stat[3])
-          + row('Strokes awarded', g.points - g.stat[0] - g.stat[3], g.bot - g.stat[1] - g.stat[2]))
-        + (shots.length ? table(['Your shots', 'Hits', 'Winners', 'Errors'], shots.sort((a,b) => b[1][0] - a[1][0]).map(([key, counts]) => row(key, ...counts)).join('')) : '')
+          + (g.points + g.bot > g.stat.reduce((a, b) => a + b) ? row('Strokes awarded', g.points - g.stat[0] - g.stat[3], g.bot - g.stat[1] - g.stat[2]) : ''))
+        + (shots.length ? table(['Your shots', 'Hits', 'Winners', 'Errors'], shots.sort((a, b) => b[1][1] - a[1][1] || b[1][0] - a[1][0]).map(([key, counts]) => row(key, ...counts)).join('')) : '')
         + '</section><div>' + (g.reviews[1] ? 'Reviews\u00a0won\u00a0' + g.reviews[2] + '\u00a0of\u00a0' + g.reviews[1] + ' · ' : '') + 'Lets\u00a0replayed\u00a0' + g.lets + ' · Volleys\u00a0' + g.volleys + ' · Dives\u00a0' + (g.dives || 0) + ' · Time\u00a0on\u00a0the\u00a0T\u00a0'
         + Math.round(100 * g.centre / (g.played || 1)) + '%</div>';
     },

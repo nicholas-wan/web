@@ -1687,6 +1687,8 @@ foreach ($page in $pages) {
     if ($albumPage) { $themeColor = '#1b140e' }
     # Pre-wedding (21 Dec 2026, the turning book): the table's warm grey.
     if ($slug -eq 'prewed') { $themeColor = '#e7e3dc' }
+    # Squash (25 Dec 2026): the near-black of its page.
+    if ($slug -eq 'squash') { $themeColor = '#020912' }
     if ($page.IsJournalFragment) {
         $theme = $page.Journal.theme
         if ($theme.scene -cnotmatch '^[a-z][a-z0-9-]+$' -or $theme.tone -cnotin @('light','dark') -or $theme.lettering -cnotin @('serif','book','italic','sans')) {

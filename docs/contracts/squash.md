@@ -9,5 +9,7 @@ The squash match on its own page, `/squash`: `squash.html`, `squash.css`, `squas
   - **Playing.** Play game opens the match over the whole window with the level popup. Exit game, or Escape when paused, comes back to the first screen with Play game focused. The site's bar is the way home.
   - **Touch screens** get the court and "The match is played on a keyboard. Open this page on a laptop." They never fetch the match. Without JavaScript the page says so.
   - **Reduced motion** shows the serve landed and still. The match can be played from here: pressing Play is a choice. On the homepage it was not offered.
+  - **The voice credit** is a small link at the foot of the first screen, to `assets/audio/marker/LICENSE.txt`. The voice's licence asks for it: keep it reachable from this page.
+  - The browser bar on a phone takes the page's near-black, `#020912`, not the site teal.
   - `hero-projects.js` still finds the names it was written for: `#intro`, `window.heroPictures.projects(HERO)`, `s` and `full`. The lab's trials patch that file by exact text, so change `squash.js` round it, not the file.
   - The share picture, `images/squash/share.jpg`, is the first screen at 1200 by 630.

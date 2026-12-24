@@ -41,6 +41,10 @@ html:has(> body.page-squash), .page-squash #wrapper { background: #020912; }
 #intro .court-play:disabled { cursor: progress; background: #ffca8333; color: #ffca83 !important; }
 #intro .hero-find__caption :focus-visible, #intro .court-play:focus-visible { outline: 2px solid #9df4de; outline-offset: 2px; }
 .page-squash #intro .squash-note { margin: 12px 0 0; font: 500 16px/1.45 Display, Arial, sans-serif; text-align: center; color: #ffca83; }
+/* The credit the voice's licence asks for, out of the flow in the corner. */
+.page-squash #intro .squash-credit { position: absolute; right: 20px; bottom: 10px; z-index: 2; margin: 0; font: 500 13px/20px Display, Arial, sans-serif; }
+.page-squash #intro .squash-credit a { border: 0; color: #8da8ad !important; }
+.page-squash #intro .squash-credit a:is(:hover, :focus-visible) { color: #9df4de !important; text-decoration: underline; }
 @media screen and (min-width: 981px) { .page-squash #intro { height: calc(100svh - 56px); } }
 /* On a phone held upright the court is as wide as the screen, with its words close under it. */
 @media (max-width: 736px) and (orientation: portrait) {
