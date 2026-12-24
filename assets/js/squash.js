@@ -1,0 +1,372 @@
+/* The squash page (/squash, 25 Dec 2026): the first screen, and the frame round the match.
+   The match itself is hero-projects.js, which this page alone loads. The frame
+   came from hero-finds.js when the game left the homepage, so the match finds
+   the same names: s is the court it draws on, full is the open dialog. The
+   first screen draws the serve that the homepage's hidden court plays.
+   Contract: docs/contracts/squash.md. */
+(function () {
+  'use strict';
+
+  const el = tag => document.createElement(tag);
+  const intro = document.getElementById('intro');
+  const court = intro.querySelector('.squash-court'), poster = court.querySelector('svg');
+  const canvas = intro.querySelector('canvas'), cx = canvas.getContext('2d');
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  // The match is played on a keyboard. A finger gets the court and a line that says so (squash.css).
+  const fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
+
+  // World Squash singles dimensions, in metres. The glass back is z = 0.
+  const COURT = { width: 6.4, length: 9.75, front: 4.57, rear: 2.13, tin: 0.48, service: 1.78, short: 4.26, box: 1.6 };
+  const TAU = Math.PI * 2;
+  const PALE = [157, 244, 222], AMBER = '255,184,84';
+  const rgba = (colour, alpha = 1) => 'rgba(' + colour + ',' + alpha + ')';
+  const clamp = v => v < 0 ? 0 : v > 1 ? 1 : v;
+  const smooth = (a, b, x) => { const u = clamp((x - a) / (b - a)); return u * u * (3 - 2 * u); };
+  const ease = p => p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+  const mix = (a, b, t) => a + (b - a) * t;
+
+  const trace = pts => { cx.beginPath(); pts.forEach((p, i) => { cx[i ? 'lineTo' : 'moveTo'](p[0], p[1]); }); };
+  function dot(x, y, r, a) {
+    if (a <= 0) return;
+    cx.fillStyle = rgba(AMBER, a);
+    cx.beginPath();
+    cx.arc(x, y, r, 0, TAU);
+    cx.fill();
+  }
+  function light(x, y, r, a) {
+    const g = cx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, rgba(AMBER, a));
+    g.addColorStop(1, rgba(AMBER, 0));
+    cx.fillStyle = g;
+    cx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+
+  // The court in metres: 6.4 wide, 9.75 long. P gives a point on screen, seen from behind the back wall.
+  function lens(s) {
+    const scale = z => s.r * 1.97 / (z + 6.15), horizon = s.y - s.r * 1.08;
+    const P = (x, y, z) => [s.x + (x - COURT.width / 2) * scale(z), horizon + (6.05 - y) * scale(z)];
+    P.scale = scale;
+    P.depth = (y, height) => s.r * 1.97 * (6.05 - height) / Math.max(1, y - horizon) - 6.15;
+    return P;
+  }
+  /* ---------- the first screen ---------- */
+
+  // x, y: the middle of the court on the stage. r: its radius. k: how far it has opened, always 1 here.
+  const tag = intro.querySelector('.hero-find__caption');
+  const s = { id: 'projects', k: 1, tag, play: tag.querySelector('button') };
+  let W = 0, H = 0, DPR = 1, onScreen = true, began = performance.now();
+
+  // The court takes its size from the drawing already on the page, so nothing moves as it starts.
+  function fit() {
+    if (full) return sizeCourt();
+    const o = intro.getBoundingClientRect(), b = poster.getBoundingClientRect();
+    s.r = Math.min(b.width / 2.1, b.height / 1.8);
+    s.x = b.left - o.left + b.width / 2;
+    s.y = b.top - o.top + b.height / 2 + .02 * s.r;
+    W = Math.round(o.width);
+    H = Math.round(o.height);
+    DPR = Math.min(devicePixelRatio || 1, 2);
+    canvas.width = W * DPR;
+    canvas.height = H * DPR;
+    wake();
+  }
+
+  // One serve every 3.1 seconds, from each box in turn, between the actual contacts of
+  // strike('Serve', [1.1, 1.15, 3.35], 5.3). Reduced motion shows it once, landed.
+  const LEGS = [.4, .97, .82], TOTAL = 2.19;
+  const STOPS = [[1.1, 1.15, 3.35], [2.8, 3.02, 9.73], [5.13, .02, 3.61], [6.26, .02, 1.12]];
+  function drawServe(t) {
+    const P = lens(s), still = motion.matches, w = Math.max(0, (t - began) / 1000 - .5);
+    const flip = !still && Math.floor(w / 3.1) % 2, u = still ? TOTAL : TOTAL * clamp(w % 3.1 / TOTAL / 1.15);
+    const at = v => {
+      let i = 0;
+      while (i < 2 && v > LEGS[i]) v -= LEGS[i++];
+      const a = STOPS[i], b = STOPS[i + 1], d = LEGS[i], k = clamp(v / d), x = mix(a[0], b[0], k);
+      return P(flip ? COURT.width - x : x, mix(a[1], b[1], k) + 9.81 * d * d / 2 * k * (1 - k), mix(a[2], b[2], k));
+    };
+    cx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    cx.clearRect(0, 0, W, H);
+    // The box it was served into lights as it lands.
+    const landed = still ? 1 : smooth(1.37, 1.54, u) * (1 - smooth(2.85, 3.1, w % 3.1));
+    if (landed) {
+      const side = flip ? 0 : COURT.width, mid = COURT.width / 2;
+      trace([P(mid, 0, 0), P(side, 0, 0), P(side, 0, COURT.short), P(mid, 0, COURT.short)]);
+      cx.closePath();
+      cx.fillStyle = rgba(AMBER, .07 * landed);
+      cx.fill();
+      cx.strokeStyle = rgba(AMBER, .6 * landed);
+      cx.lineWidth = 1.2;
+      cx.stroke();
+    }
+    const n = Math.max(1, Math.ceil(u / .025)), p = at(u);
+    cx.strokeStyle = rgba(AMBER, .55);
+    cx.lineWidth = 1.2;
+    trace(Array.from({ length: n + 1 }, (_, i) => at(u * i / n)));
+    cx.stroke();
+    light(...p, 24, .2);
+    dot(...p, 5, .95);
+  }
+
+  /* ---------- running ---------- */
+
+  let raf = 0, rest = 0;
+  function tick(t) {
+    raf = 0;
+    if (document.hidden) return;
+    if (!full) {
+      if (!onScreen) return;
+      drawServe(t);
+      if (!motion.matches) raf = requestAnimationFrame(tick);
+      return;
+    }
+    drawCourt(t);
+    // Keep the zoom and rallies at display speed. The pre-serve breathing
+    // needs only occasional frames. Paused and finished games can sleep.
+    const serving = !s.away && s.game?.serving;
+    if (t - full.start < 340 || (!s.away && !s.game?.over && !serving)) raf = requestAnimationFrame(tick);
+    else if (s.waiting || serving) rest = setTimeout(wake, 80);
+  }
+  function wake() {
+    if (rest) { clearTimeout(rest); rest = 0; }
+    if (!raf) raf = requestAnimationFrame(tick);
+  }
+
+  /* ---------- the match ---------- */
+
+  // What hero-projects.js may use. It adds itself to SCENES.
+  const SCENES = { projects: {} };
+  const HERO = { AMBER, COURT, PALE, SCENES, TAU, clamp, court: lens, cx, ease, mix, rgba, smooth, trace };
+  window.heroPictures = {};
+  let fetching, wanted = false;
+  function load() {
+    return fetching ||= new Promise(done => {
+      const script = el('script');
+      script.onload = () => { window.heroPictures.projects(HERO); done(true); };
+      script.onerror = () => { script.remove(); fetching = null; done(false); };
+      script.src = intro.dataset.game;
+      document.body.append(script);
+    });
+  }
+  s.play.onclick = () => {
+    if (full) return exitCourt();
+    if (wanted) return;
+    wanted = true;
+    // Said only when there is a wait: once the match is here, Play opens it at once.
+    const slow = setTimeout(() => { s.play.textContent = 'Loading…'; }, 60);
+    load().then(ok => {
+      clearTimeout(slow);
+      wanted = false;
+      s.play.textContent = ok ? 'Play game' : 'Retry game';
+      if (ok) play();
+    });
+  };
+
+  let full, muted = false, level = 0;
+  function play() {
+    if (full) return;
+    s.caption = s.tag.querySelector('small').textContent;
+    const d = el('dialog'), scene = SCENES.projects;
+    d.className = 'court-focus';
+    d.setAttribute('aria-label', 'Squash game');
+    const help = s.help = el('div');
+    help.className = 'court-help';
+    help.id = 'court-help';
+    d.innerHTML = '<div class="court-key"></div><span class="sr-only" role="status"></span><style></style>';
+    s.note = d.firstChild;
+    s.status = d.children[1];
+    // The match brings its own styles, and they leave with the dialog.
+    d.lastChild.textContent = scene.css;
+    const again = s.again = el('button');
+    again.className = 'court-play';
+    again.type = 'button';
+    again.textContent = 'Play again';
+    s.play.textContent = 'Exit game';
+    const mute = s.mute = el('button');
+    mute.type = 'button';
+    mute.className = 'court-play';
+    function volume() {
+      s.silent = muted;
+      mute.title = muted ? 'Unmute sound' : 'Mute sound';
+      mute.setAttribute('aria-label', mute.title);
+      const waves = muted ? 'M15 9l6 6m0-6-6 6' : 'M15 8q4 4 0 8m3-11q7 7 0 14';
+      mute.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" style="width:20px;height:20px;margin:0;vertical-align:middle"><path d="M3 9h4l5-4v14l-5-4H3z ' + waves + '" stroke="currentColor" stroke-linejoin="round"/></svg>';
+      s.audio?.mute(muted || s.away);
+    }
+    volume();
+    mute.onmousedown = e => e.preventDefault();
+    mute.onclick = () => {
+      muted = !muted;
+      volume();
+      if (!s.game?.over) canvas.focus({ preventScroll: true });
+    };
+    s.play.before(mute);
+    canvas.removeAttribute('aria-hidden');
+    canvas.tabIndex = 0;
+    canvas.setAttribute('aria-label', 'Squash court. Choose a shot to play. Escape pauses, then exits.');
+    canvas.setAttribute('aria-describedby', help.id);
+    intro.append(d);
+    // Restore the shot clock from the input event, excluding time spent paused.
+    const stage = intro.getBoundingClientRect();
+    full = { s, d, keys: new Set(), start: performance.now() - (motion.matches ? 340 : 0), from: [s.x + stage.left, s.y + stage.top], wake, resume() {
+      if (s.game) s.game.t = performance.now();
+      wake();
+    } };
+    d.append(canvas, s.tag, help);
+    d.showModal();
+    // The game reads its difficulty once, before the first serve.
+    // All three levels are open from the first visit.
+    const levels = el('div');
+    levels.className = 'court-level';
+    levels.setAttribute('role', 'group');
+    levels.setAttribute('aria-label', 'Difficulty');
+    const choices = scene.levels.map((name, i) => {
+      const choice = el('button');
+      choice.type = 'button';
+      choice.className = 'court-play';
+      choice.textContent = name;
+      choice.onclick = () => {
+        if (!s.waiting && !s.game?.over) return;
+        level = i;
+        if (s.waiting) startGame();
+        else {
+          selectLevel();
+          again.focus({ preventScroll: true });
+        }
+      };
+      return choice;
+    });
+    levels.append(...choices);
+    d.append(levels);
+    function selectLevel() {
+      choices.forEach((choice, i) => choice.setAttribute('aria-pressed', i === level));
+      levels.hidden = false;
+    }
+    s.report = () => {
+      const g = s.game;
+      if (!s.waiting && !levels.hidden) levels.hidden = true;
+      if (!g.over) return;
+      selectLevel();
+      const summary = el('div');
+      summary.className = 'court-sum';
+      summary.innerHTML = scene.summary(g);
+      help.replaceChildren(summary, again);
+      again.focus({ preventScroll: true });
+    };
+    function startGame() {
+      selectLevel();
+      s.level = level;
+      // The winner of a game serves first in the next.
+      s.botFirst = s.game?.over ? s.game.bot > s.game.points : s.waiting && s.botFirst;
+      s.game = null;
+      s.held = '';
+      s.aim = s.heldAim = s.swap = 0;
+      s.next = s.dir = null;
+      s.seed = 1 + Math.floor(Math.random() * 2147483646);
+      s.away = s.waiting = true;
+      full.keys.clear();
+      s.status.textContent = '';
+      help.innerHTML = scene.help;
+      canvas.focus({ preventScroll: true });
+      wake();
+    }
+    again.onclick = startGame;
+    startGame();
+    sizeCourt();
+    d.oncancel = e => { e.preventDefault(); escapeCourt(); };
+    scene.keyboard(full, canvas);
+    canvas.onblur = pauseCourt;
+    s.rest = () => { pauseCourt(); wake(); };
+  }
+  function sizeCourt() {
+    const { s, d } = full, w = d.clientWidth, h = d.clientHeight;
+    full.x = w / 2;
+    // Leave room above the front wall for difficulty and below the glass for calls.
+    full.y = (h - 14) / 2;
+    full.scale = Math.max(35, Math.min(Math.max(w * .54, w - 426) / 2.1, (h - 154) / 1.8, 570)) / s.r;
+    canvas.width = w * DPR;
+    canvas.height = h * DPR;
+    wake();
+  }
+
+  function pauseCourt() {
+    if (!full) return;
+    const { s, keys } = full;
+    s.away = true;
+    s.audio?.mute(true);
+    s.heldAim = s.swap = 0;
+    if (s.held) s.release = s.game?.w;
+    s.held = '';
+    s.help.querySelectorAll('.down').forEach(k => k.classList.remove('down'));
+    keys.clear();
+    s.dir = null;
+  }
+  // Escape in a live rally pauses it, so a slip of the hand does not
+  // throw the match away. Escape again, or at any other time, leaves.
+  // A dialog's own cancel event can follow the key press that caused it.
+  let escaped = 0;
+  function escapeCourt(key) {
+    const now = performance.now(), { s } = full;
+    if (key) escaped = now;
+    else if (now - escaped < 80) return;
+    if (s.away || s.game?.over) return exitCourt();
+    pauseCourt();
+    wake();
+  }
+  function exitCourt() {
+    if (!full) return;
+    const { d } = full;
+    full = null;
+    s.audio?.close();
+    s.audio = null;
+    s.mute.remove();
+    s.mute = null;
+    s.game = null;
+    s.tag.querySelector('small').textContent = s.caption;
+    s.tag.classList.remove('is-playing');
+    delete s.tag.dataset.call;
+    delete s.tag.dataset.decision;
+    s.waiting = s.away = s.held = false;
+    s.play.textContent = 'Play game';
+    s.note = s.again = s.help = s.status = s.report = s.rest = null;
+    canvas.onblur = null;
+    canvas.style.cursor = '';
+    canvas.setAttribute('aria-hidden', 'true');
+    for (const a of ['tabindex', 'aria-label', 'aria-describedby']) canvas.removeAttribute(a);
+    d.close();
+    court.after(canvas, s.tag);
+    d.remove();
+    fit();
+    s.play.focus({ preventScroll: true });
+  }
+  // The court grows from its place on the page to the whole window, and then holds still.
+  function drawCourt(t) {
+    const { scale, x, y, start, from } = full;
+    const u = smooth(0, 1, (t - start) / 340), k = mix(1, scale, u);
+    cx.resetTransform();
+    cx.clearRect(0, 0, canvas.width, canvas.height);
+    cx.setTransform(DPR * k, 0, 0, DPR * k, (mix(from[0], x, u) - k * s.x) * DPR, (mix(from[1], y, u) - k * s.y) * DPR);
+    cx.lineJoin = 'round';
+    const scene = SCENES.projects;
+    scene.before(s, t);
+    scene.after(s, t);
+    const [X, Y, size, hush = 0] = scene.amber(s, t);
+    light(X, Y, 17, .144 * (1 - hush));
+    dot(X, Y, size, .95 * (1 - hush));
+  }
+
+  window.addEventListener('blur', pauseCourt);
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && full) { e.preventDefault(); if (!e.repeat) escapeCourt(true); }
+  });
+  document.addEventListener('visibilitychange', wake);
+  motion.addEventListener('change', wake);
+  // Coming back through the browser's history finds the first screen.
+  window.addEventListener('pageshow', e => { if (e.persisted) { exitCourt(); wake(); } });
+  new ResizeObserver(fit).observe(intro);
+  window.addEventListener('resize', fit);
+  new IntersectionObserver(entries => { onScreen = entries[entries.length - 1].isIntersecting; wake(); }).observe(intro);
+  s.play.disabled = false;
+  s.play.textContent = 'Play game';
+  // The visitor came for the match, so it is fetched straight away. A failure waits for the next press.
+  if (fine) load();
+})();

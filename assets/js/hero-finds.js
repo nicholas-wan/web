@@ -6,9 +6,10 @@
    spread out and bend round the picture, and all of them go home when it
    closes. main.js loads this file after the page and owns the network behind
    it (window.heroNet, absent under reduced motion).
-   The desktop court uses the plain preview until Play game. Other mouse
-   pictures fetch their own scene on first hover, and a finger's first tap
-   fetches the cats or the wall. */
+   The desktop court plays a plain serve, and its Play game link opens the
+   match on its own page (/squash, squash.js). Other mouse pictures fetch
+   their own scene on first hover, and a finger's first tap fetches the cats
+   or the wall. */
 (function () {
   'use strict';
 
@@ -21,7 +22,7 @@
   // The pictures for a mouse keep playing for as long as they are open.
   const files = document.querySelector('script[data-finds]');
   let net, still, LOOP;
-  // Which pictures fetch their own scene. A finger has the cats and the wall, a mouse has them all.
+  // Which pictures can fetch their own scene. A finger has the cats and the wall, a mouse all but the court (it has none here).
   const rich = id => !still && (fine || id === 'personal' || id === 'work');
 
   // Every line under a title is a fact from the page it opens.
@@ -140,8 +141,6 @@
   let closing = 0, wall;
 
   function build() {
-    if (full) return sizeCourt();
-    if (focus?.loading) return;
     // A keyboard request can still be waiting for its script, before show()
     // sets focus. Preserve that link too when the motion preference changes.
     const changed = still !== motion.matches;
@@ -190,34 +189,14 @@
       const b = tag.firstChild, project = el('a');
       project.href = item.href;
       project.append(...b.childNodes);
-      s.play = el('button');
-      s.play.type = 'button';
+      s.play = el('a');
+      s.play.href = 'squash';
       s.link.setAttribute('aria-label', 'Squash preview. Tab to Play game.');
       s.play.className = 'court-play';
       s.play.textContent = 'Play game';
-      s.play.onclick = () => {
-        if (full) return exitCourt();
-        if (s.loading) return;
-        clearTimeout(wait);
-        s.loading = true;
-        s.play.textContent = 'Loading…';
-        ready(s, () => {
-          s.loading = false;
-          // If the preview closed while the match was on its way, the
-          // button must not come back still saying Loading.
-          if (focus !== s) { s.play.textContent = 'Play game'; return build(); }
-          if (!matchScene) {
-            s.play.textContent = 'Retry game';
-            build();
-            return;
-          }
-          s.play.textContent = 'Play game';
-          play(s);
-        }, true);
-      };
       b.append(s.play, project);
       tag.addEventListener('focusout', e => {
-        if (!full && focus === s && !tag.contains(e.relatedTarget) && e.relatedTarget !== link) show(null);
+        if (focus === s && !tag.contains(e.relatedTarget) && e.relatedTarget !== link) show(null);
       });
       link.addEventListener('dragstart', e => e.preventDefault());
     }
@@ -246,7 +225,6 @@
 
     const mouse = (el, type, run) => el.addEventListener(type, e => { if (e.pointerType === 'mouse') run(e); });
     mouse(link, 'pointerenter', e => {
-      if (full || s.returning) return;
       // A page that scrolls under a still hand sends no move, so the picture learns here where the hand is.
       s.mouse = spot(e);
       const came = performance.now();
@@ -264,7 +242,7 @@
         }
       }
       ready(s, () => {
-        if (s.over !== came || full) return;
+        if (s.over !== came) return;
         s.held = rich(s.id) && !!SCENES[s.id].live && (s.led || s.k < 0.06);
         if (s.held) s.led = true;
         wait = setTimeout(() => show(s), Math.max(0, 90 - performance.now() + came));
@@ -334,10 +312,9 @@
     }
     link.addEventListener('pointermove', track);
     function leave(ms) {
-      if (full) return;
       s.onTag = s.over = s.held = false;
       clearTimeout(wait);
-      if (focus !== s || s.loading || tag.contains(document.activeElement)) return;
+      if (focus !== s || tag.contains(document.activeElement)) return;
       clearTimeout(closing);
       closing = setTimeout(() => show(null), ms);
     }
@@ -353,8 +330,8 @@
       s.onTag = s.id === 'personal' || s.id === 'travel';
     });
     mouse(tag, 'pointerleave', () => leave(220));
-    link.addEventListener('focus', () => { if (!s.returning && link.matches(':focus-visible')) { s.keyed = true; ready(s, () => { if (s.keyed) show(s); }); } });
-    link.addEventListener('blur', e => { if (!full && focus === s && s.keyed && !tag.contains(e.relatedTarget)) show(null); s.keyed = false; });
+    link.addEventListener('focus', () => { if (link.matches(':focus-visible')) { s.keyed = true; ready(s, () => { if (s.keyed) show(s); }); } });
+    link.addEventListener('blur', e => { if (focus === s && s.keyed && !tag.contains(e.relatedTarget)) show(null); s.keyed = false; });
     // With a finger the first tap shows the picture, and each later one plays
     // what happens next. The caption is the way to the page.
     // The cats and the wall follow the finger: the light goes where it taps.
@@ -388,245 +365,20 @@
     });
   }
 
-  // Only Play game fetches the match. Both scenes share the same nine lines.
-  let full, matchScene, muted = false, level = 0;
-  function play(s) {
-    if (full || !matchScene) return;
-    SCENES.projects = matchScene;
-    clearTimeout(wait);
-    clearTimeout(closing);
-    dropLayer();
-    s.held = s.led = true;
-    s.keyed = s.over = false;
-    show(s);
-    s.caption = s.tag.querySelector('small').textContent;
-    s.k = 1;
-    s.v = 0;
-    s.idle = s.dark = 0;
-    borrow();
-    s.lines.forEach((f, i) => carry(s, f, i, base[s.taken[i]]));
-    const d = el('dialog'), scene = SCENES[s.id];
-    d.className = 'court-focus';
-    d.setAttribute('aria-label', 'Squash game');
-    const help = s.help = el('div');
-    help.className = 'court-help';
-    help.id = 'court-help';
-    d.innerHTML = '<div class="court-key"></div><span class="sr-only" role="status"></span><style></style>';
-    s.note = d.firstChild;
-    s.status = d.children[1];
-    // The match brings its own styles, and they leave with the dialog.
-    d.lastChild.textContent = scene.css;
-    const again = s.again = el('button');
-    again.className = 'court-play';
-    again.type = 'button';
-    again.textContent = 'Play again';
-    s.play.textContent = 'Exit game';
-    const mute = s.mute = el('button');
-    mute.type = 'button';
-    mute.className = 'court-play';
-    function volume() {
-      s.silent = muted;
-      mute.title = muted ? 'Unmute sound' : 'Mute sound';
-      mute.setAttribute('aria-label', mute.title);
-      const waves = muted ? 'M15 9l6 6m0-6-6 6' : 'M15 8q4 4 0 8m3-11q7 7 0 14';
-      mute.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" style="width:20px;height:20px;margin:0;vertical-align:middle"><path d="M3 9h4l5-4v14l-5-4H3z ' + waves + '" stroke="currentColor" stroke-linejoin="round"/></svg>';
-      s.audio?.mute(muted || s.away);
-    }
-    volume();
-    mute.onmousedown = e => e.preventDefault();
-    mute.onclick = () => {
-      muted = !muted;
-      volume();
-      if (!s.game?.over) canvas.focus({ preventScroll: true });
-    };
-    s.play.before(mute);
-    s.tag.classList.add('is-on');
-    canvas.removeAttribute('aria-hidden');
-    canvas.tabIndex = 0;
-    canvas.setAttribute('aria-label', 'Squash court. Choose a shot to play. Escape pauses, then exits.');
-    canvas.setAttribute('aria-describedby', help.id);
-    intro.append(d);
-    // Restore the shot clock from the input event, excluding time spent paused.
-    full = { s, d, keys: new Set(), start: performance.now(), wake, resume() {
-      if (s.game) s.game.t = performance.now();
-      wake();
-    } };
-    d.append(canvas, s.tag, help);
-    d.showModal();
-    net?.cover(true);
-    // The game reads its difficulty once, before the first serve.
-    // All three levels are open from the first visit.
-    const levels = el('div');
-    levels.className = 'court-level';
-    levels.setAttribute('role', 'group');
-    levels.setAttribute('aria-label', 'Difficulty');
-    const choices = scene.levels.map((name, i) => {
-      const choice = el('button');
-      choice.type = 'button';
-      choice.className = 'court-play';
-      choice.textContent = name;
-      choice.onclick = () => {
-        if (!s.waiting && !s.game?.over) return;
-        level = i;
-        if (s.waiting) startGame();
-        else {
-          selectLevel();
-          again.focus({ preventScroll: true });
-        }
-      };
-      return choice;
-    });
-    levels.append(...choices);
-    d.append(levels);
-    function selectLevel() {
-      choices.forEach((choice, i) => choice.setAttribute('aria-pressed', i === level));
-      levels.hidden = false;
-    }
-    s.report = () => {
-      const g = s.game;
-      if (!s.waiting && !levels.hidden) levels.hidden = true;
-      if (!g.over) return;
-      selectLevel();
-      const summary = el('div');
-      summary.className = 'court-sum';
-      summary.innerHTML = scene.summary(g);
-      help.replaceChildren(summary, again);
-      again.focus({ preventScroll: true });
-    };
-    function startGame() {
-      selectLevel();
-      s.level = level;
-      // The winner of a game serves first in the next.
-      s.botFirst = s.game?.over ? s.game.bot > s.game.points : s.waiting && s.botFirst;
-      s.game = null;
-      s.held = '';
-      s.aim = s.heldAim = s.swap = 0;
-      s.next = s.dir = null;
-      s.seed = 1 + Math.floor(Math.random() * 2147483646);
-      s.away = s.waiting = true;
-      full.keys.clear();
-      s.status.textContent = '';
-      help.innerHTML = scene.help;
-      canvas.focus({ preventScroll: true });
-      wake();
-    }
-    again.onclick = startGame;
-    startGame();
-    sizeCourt();
-    d.oncancel = e => { e.preventDefault(); escapeCourt(); };
-    scene.keyboard(full, canvas);
-    canvas.onblur = pauseCourt;
-    s.rest = () => { pauseCourt(); wake(); };
-  }
-  function sizeCourt() {
-    const { s, d } = full, w = d.clientWidth, h = d.clientHeight;
-    full.x = w / 2;
-    // Leave room above the front wall for difficulty and below the glass for calls.
-    full.y = (h - 14) / 2;
-    full.scale = Math.max(35, Math.min(Math.max(w * .54, w - 426) / 2.1, (h - 154) / 1.8, 570)) / s.r;
-    canvas.width = w * DPR;
-    canvas.height = h * DPR;
-    wake();
-  }
-
-  function pauseCourt() {
-    if (!full) return;
-    const { s, keys } = full;
-    s.away = true;
-    s.audio?.mute(true);
-    s.heldAim = s.swap = 0;
-    if (s.held) s.release = s.game?.w;
-    s.held = '';
-    s.help.querySelectorAll('.down').forEach(k => k.classList.remove('down'));
-    keys.clear();
-    s.dir = null;
-  }
-  // Escape in a live rally pauses it, so a slip of the hand does not
-  // throw the match away. Escape again, or at any other time, leaves.
-  // A dialog's own cancel event can follow the key press that caused it.
-  let escaped = 0;
-  function escapeCourt(key) {
-    const now = performance.now(), { s } = full;
-    if (key) escaped = now;
-    else if (now - escaped < 80) return;
-    if (s.away || s.game?.over) return exitCourt();
-    pauseCourt();
-    wake();
-  }
-  function exitCourt() {
-    if (!full) return;
-    const { d, s } = full;
-    // Closing a native dialog restores its opener synchronously. Keep that
-    // focus event from immediately reopening the picture.
-    s.returning = true;
-    full = null;
-    s.audio?.close();
-    s.audio = null;
-    s.mute.remove();
-    s.mute = null;
-    SCENES.projects = preview;
-    s.game = null;
-    s.tag.querySelector('small').textContent = s.caption;
-    s.tag.classList.remove('is-playing');
-    delete s.tag.dataset.call;
-    delete s.tag.dataset.decision;
-    s.waiting = s.away = s.held = s.led = false;
-    s.play.textContent = 'Play game';
-    s.note = s.again = s.help = s.status = s.report = s.rest = null;
-    canvas.onblur = null;
-    canvas.setAttribute('aria-hidden', 'true');
-    for (const a of ['tabindex', 'aria-label', 'aria-describedby']) canvas.removeAttribute(a);
-    d.close();
-    drawing.after(canvas);
-    s.link.after(s.tag);
-    d.remove();
-    net?.cover(false);
-    canvas.width = W * DPR;
-    canvas.height = H * DPR;
-    s.link.style.cursor = '';
-    clearTimeout(wait);
-    show(null);
-    build();
-    const point = finds.find(o => o.id === s.id);
-    if (point && !pressed) {
-      point.returning = true;
-      point.link.focus({ preventScroll: true });
-    }
-    requestAnimationFrame(() => { if (point) point.returning = false; });
-  }
-  function drawCourt(t) {
-    const { s, scale, x, y, start } = full;
-    const u = smooth(0, 1, (t - start) / 340), k = mix(1, scale, u);
-    cx.resetTransform();
-    cx.clearRect(0, 0, canvas.width, canvas.height);
-    cx.setTransform(DPR * k, 0, 0, DPR * k, (mix(s.x, x, u) - k * s.x) * DPR, (mix(s.y, y, u) - k * s.y) * DPR);
-    cx.lineJoin = 'round';
-    canvas.style.cursor = '';
-    foreground(t, [s], 0, () => 0, () => 1);
-  }
-
-  window.addEventListener('blur', pauseCourt);
-
-  // A hover can request an illustration. Only an explicit activation can
-  // upgrade the court, and a failed download leaves a working preview.
+  // A hover can request an illustration. A failed download leaves the plain one.
   const parts = window.heroPictures;
   // A smaller screen cannot fit the projected verdict. Keep the dial there.
   const wideEnough = s => s.r >= (fine ? 96 : 48);
-  function ready(s, run, launch = false) {
+  function ready(s, run) {
     const id = s.id, src = rich(id) && files && files.dataset[id];
-    if (!src || (s.play && (!launch || matchScene)) || (id === 'work' && (!wideEnough(s) || wall))) return run();
-    parts.load(id, src, launch).then(() => {
+    if (!src || (id === 'work' && (!wideEnough(s) || wall))) return run();
+    parts.load(id, src).then(() => {
       if (!finds.includes(s)) return;
-      if (parts[id] && (launch || !s.k || s.gathered)) {
+      if (parts[id] && (!s.k || s.gathered)) {
         parts[id](HERO);
         delete parts[id];
-        if (launch) {
-          matchScene = SCENES.projects;
-          SCENES.projects = preview;
-        } else {
-          if (id === 'work') SCENES.work = wall = live.work;
-          fit(s);
-        }
+        if (id === 'work') SCENES.work = wall = live.work;
+        fit(s);
       }
       run();
     });
@@ -654,7 +406,7 @@
   }
 
   function show(s) {
-    if (full || s === focus || (s && focus?.loading)) return;
+    if (s === focus) return;
     gather = null;
     clearTimeout(closing);
     if (s && !s.lines) fit(s);
@@ -677,7 +429,6 @@
         o.tag.classList.remove('is-on');
         o.tap = null;
         if (o.goal) o.held = false;
-        if (o.game) { o.held = false; o.away = false; }
         // A mouse that slips off a picture can catch it again until it has mostly gone.
         o.wide = !s && o.led && o.k > 0.3;
         if (!o.wide) shrink(o);
@@ -767,7 +518,7 @@
   function hint(now) {
     // A resize plants the lights again, so a gathering under way is over.
     if (gather && !finds.includes(gather.s)) gather = null;
-    if (!net || still || full || focus || gather || gathers > 3 || now - touched < 3000 || now - gatherAt < 7000 || finds.some(s => s.found)) return;
+    if (!net || still || focus || gather || gathers > 3 || now - touched < 3000 || now - gatherAt < 7000 || finds.some(s => s.found)) return;
     const s = finds[[1, 2, 0, 3][gathers] % finds.length];
     if (!s) return;
     gathers++;
@@ -1204,7 +955,7 @@
 
   // A finger has the plain pictures, except the cats and the wall once they have loaded.
   const live = SCENES, plain = { ...live }, touch = { ...live, get personal() { return live.personal; } };
-  const preview = live.projects, dial = live.work;
+  const dial = live.work;
 
   // A sitting cat in profile, feet at 0,0, about 70 tall.
   const CAT = new Path2D('M-15 0C-20 -14 -17 -30 -8 -41C-10 -47 -10 -53 -8 -60L-7 -70L0 -63C3 -64 7 -64 10 -63L17 -69L17 -58C20 -53 19 -46 14 -42C15 -32 17 -22 17 -12L18 0ZM-13 0C-24 1 -31 -5 -30 -14C-30 -18 -26 -19 -25 -15C-25 -8 -21 -5 -14 -6Z');
@@ -1583,7 +1334,7 @@
       cx.globalCompositeOperation = 'source-over';
     }
     // The amber point is never replaced: it travels to its place in the picture and back.
-    (full ? open : finds).forEach(s => {
+    finds.forEach(s => {
       // A point under an open caption stays hidden here too.
       if (!s.k && (net || s.hush === Infinity)) return;
       const scene = SCENES[s.id], glow = small ? 20 : 34, size = small ? 3.2 : 4.2;
@@ -1597,7 +1348,7 @@
     });
     // A finger is answered at once, even when the picture has to finish first. A press that
     // missed is answered by a light with a wider, slower ring: q[3] is how long that one lasts.
-    if (!full) finds.forEach(({ touch: q }) => {
+    finds.forEach(({ touch: q }) => {
       const e = q ? clamp((t - q[2]) / (q[3] || 520)) : 1;
       if (e < 1) ring(q[0], q[1], 7 + (q[3] ? 40 : 15) * e * (2 - e), (q[3] ? 0.75 : 0.6) * (1 - e), 1.4);
     });
@@ -1639,19 +1390,9 @@
   let raf = 0, rest = 0, last = 0, drawnAt = 0, onScreen = true, stale = true;
   function tick(t) {
     raf = 0;
-    if ((!full && !onScreen) || document.hidden) { last = 0; return; }
+    if (!onScreen || document.hidden) { last = 0; return; }
     const dt = last ? Math.min(60, t - last) : 0;
     last = t;
-    if (full) {
-      drawCourt(t);
-      // Keep the zoom and rallies at display speed. The pre-serve breathing
-      // needs only occasional frames. Paused and finished games can sleep.
-      const { s, start } = full;
-      const serving = !s.away && s.game?.serving;
-      if (t - start < 340 || (!s.away && !s.game?.over && !serving)) raf = requestAnimationFrame(tick);
-      else if (s.waiting || serving) rest = setTimeout(wake, 80);
-      return;
-    }
     step(dt, t);
     hint(t);
     // At night only the globe's slow drift and the lamps need frames.
@@ -1682,7 +1423,7 @@
   intro.addEventListener('pointerleave', () => { hand = null; });
   // A press in the hero that misses every light is answered by the nearest one still waiting.
   intro.addEventListener('click', e => {
-    if (!net || focus || full || e.target.closest('a, button')) return;
+    if (!net || focus || e.target.closest('a, button')) return;
     const at = spot(e), far = o => Math.hypot(o.x - at[0], o.y - at[1]);
     const s = finds.filter(o => !o.found).sort((a, b) => far(a) - far(b))[0], p = s && net.at(s.id);
     if (!s) return;
@@ -1708,21 +1449,16 @@
   }
   document.addEventListener('keydown', e => {
     pressed = '';
-    if (e.key === 'Escape') {
-      if (full) { e.preventDefault(); if (!e.repeat) escapeCourt(true); }
-      else dismiss();
-    }
+    if (e.key === 'Escape') dismiss();
   });
   document.addEventListener('visibilitychange', wake);
   // Coming back from a picture's page finds the hero at rest again.
-  window.addEventListener('pageshow', e => { if (e.persisted) { exitCourt(); dismiss(); wake(); } });
+  window.addEventListener('pageshow', e => { if (e.persisted) { dismiss(); wake(); } });
 
   function begin() {
     motion.addEventListener('change', build);
     build();
     drawing.after(canvas);
-    // A shared link reveals the control without downloading or starting a game.
-    if (location.hash === '#squash') finds.find(s => s.play)?.link.click();
     // Two frames in, so the field is drawn before it takes over from the paths.
     requestAnimationFrame(() => requestAnimationFrame(() => intro.classList.add('has-finds')));
     let timer = 0;

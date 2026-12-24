@@ -1,0 +1,8 @@
+The marker's voice in the homepage squash game, one MP3 for each phrase.
+
+Marker's voice generated with Piper from the Alba speech corpus (Valentini-Botinhao, Yamagishi; University of Edinburgh), CC BY 4.0. Base voice: Hi-Fi TTS dataset (NVIDIA), CC BY 4.0.
+
+Licence: https://creativecommons.org/licenses/by/4.0/
+Voice model: https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_GB/alba/medium/MODEL_CARD
+
+Changes: new phrases were synthesised from the voice model, trimmed, set to one level and encoded as MP3 at 24 kbit/s.

@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<!-- The squash match on its own page (25 Dec 2026). Contract: docs/contracts/squash.md. Head, navigation and footer come from partials/ at build time. -->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Nicholas Wan - Squash</title>
+<meta name="description" content="A squash match in the browser: serve, move, aim and dive against a bot with three levels, on a court drawn to World Squash dimensions." />
+</head>
+<body>
+<div id="main">
+	<!-- hero-projects.js styles the match under #intro, so the stage keeps that id here. -->
+	<section id="intro" class="squash-stage" data-game="assets/js/hero-projects.js">
+		<h1>Squash</h1>
+		<div class="squash-court">
+			<!-- The court in units of its radius, seen as squash.js sees it: it is there before any script. -->
+			<svg viewBox="-1.05 -.92 2.1 1.8" fill="none" stroke="#9df4de" aria-hidden="true">
+				<path opacity=".85" d="M-.396 -.387L.396 -.387"/>
+				<path opacity=".65" d="M-.396 -.554L.396 -.554"/>
+				<path opacity=".5" d="M-.718 .277L-.353 .277L-.297 .062L-.604 .062ZM.353 .277L.718 .277L.604 .062L.297 .062Z"/>
+				<path opacity=".85" d="M.000 .858L.000 .062M-.604 .062L.604 .062"/>
+				<path opacity=".8" d="M-.396 -.330L.396 -.330L.396 -.900L-.396 -.900Z"/>
+				<path opacity=".9" d="M-1.025 .858L-1.025 .168L-.396 -.900L.396 -.900L1.025 .168L1.025 .858ZM-1.025 .858L-.396 -.330M1.025 .858L.396 -.330"/>
+			</svg>
+		</div>
+		<canvas class="hero-field" aria-hidden="true"></canvas>
+		<div class="hero-find__caption is-on"><b><button type="button" class="court-play" disabled>Loading…</button><a href="projects#squashbot">SquashBot<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6h8M6.5 2.5 10 6 6.5 9.5"/></svg></a></b><small>First to 11 against the bot</small></div>
+		<p class="squash-note squash-touch">The match is played on a keyboard. Open this page on a laptop.</p>
+		<noscript><p class="squash-note">The match needs JavaScript. Turn it on and reload to play.</p></noscript>
+	</section>
+</div>
+<footer id="footer"></footer>
+</body>
+</html>

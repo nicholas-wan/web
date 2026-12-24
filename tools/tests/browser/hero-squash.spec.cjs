@@ -1,34 +1,35 @@
-// Desktop squash is loaded on demand. Touch and reduced motion use the plain serve.
+// The squash match on its own page, /squash, and the homepage's plain preview of it.
 const { test, expect } = require('./fixtures.cjs');
 
 test.use({ reducedMotion: 'no-preference', viewport: { width: 1440, height: 900 } });
 
-async function court(page, viaLink = false) {
-  await page.goto(viaLink ? '/index#squash' : '/index');
-  await expect(page.locator('#intro')).toHaveClass(/has-finds/);
-  const point = page.locator('.hero-find[href$="#squashbot"]');
-  const tag = page.locator('.hero-find__caption:has(a[href$="#squashbot"])');
+async function court(page) {
+  // The page asks for the match while it loads, and some tests hold that back.
+  await page.goto('/squash', { waitUntil: 'domcontentloaded' });
+  const tag = page.locator('.hero-find__caption');
   const play = tag.getByRole('button', { name: 'Play game' });
   const dialog = page.getByRole('dialog', { name: 'Squash game' });
   const field = dialog.locator('canvas');
-  if (viaLink) await expect(play).toBeFocused();
-  else {
-    await point.hover();
-    await expect(play).toHaveCSS('visibility', 'visible');
-    await expect(tag).toHaveCSS('opacity', '1');
-  }
-  return { point, tag, play, dialog, field };
+  await expect(play).toBeEnabled();
+  return { tag, play, dialog, field };
 }
 
-// Use the site's direct invitation for game checks. The preview and download
-// checks still cross the field by mouse and wait for the full reveal.
+// Play game asks for the level first. Enter takes the one that is lit: Club, on a first visit.
+async function begin(page) {
+  const levels = page.getByRole('dialog', { name: 'Choose a level' });
+  await expect(levels).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(levels).toHaveCount(0);
+}
+
 async function match(page) {
-  const controls = await court(page, true);
+  const controls = await court(page);
   // The bot deliberately mishits some returns. Use the unit suite's seed
   // (1731) while the match starts, then restore normal randomness for play.
   const random = await page.evaluateHandle(() => Math.random);
   await page.evaluate(() => { Math.random = () => 1730.5 / 2147483646; });
   await controls.play.click();
+  await begin(page);
   await expect(controls.field).toBeFocused();
   await page.evaluate(original => { Math.random = original; }, random);
   await random.dispose();
@@ -45,55 +46,115 @@ async function botHits(page, tag) {
   }, { timeout: 30000, intervals: [40] }).toMatch(/^Bot (· |serves)/);
 }
 
-test('a preview costs no game download and only Play game loads it, once', async ({ page }) => {
-  const downloads = [];
-  page.on('request', r => { if (/hero-projects\.js/.test(r.url())) downloads.push(r.url()); });
-  const { point, tag, play, dialog, field } = await court(page);
+// Everything a page asks for that belongs to the match: its script, its frame and the marker's clips.
+function matchLoads(page) {
+  const loads = [];
+  page.on('request', r => { if (/hero-projects\.js|\/squash\.js|\/assets\/audio\//.test(r.url())) loads.push(new URL(r.url()).pathname); });
+  return loads;
+}
+
+// The hidden court on the homepage, open under the mouse.
+async function homeCourt(page) {
+  await page.goto('/index');
+  await expect(page.locator('#intro')).toHaveClass(/has-finds/);
+  const point = page.locator('.hero-find[href$="#squashbot"]'), play = page.getByRole('link', { name: 'Play game', exact: true });
+  await point.hover();
+  await expect(play).toHaveCSS('visibility', 'visible');
+  await expect(page.locator('.hero-find__caption.is-on')).toHaveCSS('opacity', '1');
+  return { point, play };
+}
+
+test('the homepage never fetches the match or its voice, and Play game is a link to its page', async ({ page }) => {
+  const loads = matchLoads(page);
+  const { point, play } = await homeCourt(page);
+  // The serve plays, and a click on the court offers the link to the keyboard too.
+  await page.waitForTimeout(1500);
   await point.click();
   await expect(play).toBeFocused();
-  await expect(dialog).toHaveCount(0);
-  expect(downloads).toHaveLength(0);
+  await expect(page).toHaveURL(/\/index$/);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(loads).toEqual([]);
   await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/squash$/);
+  await expect(page.getByRole('button', { name: 'Play game' })).toBeEnabled();
+});
+
+test('old links to the game on the homepage land on its page', async ({ page }) => {
+  for (const link of ['/#squash', '/index#squash']) {
+    await page.goto('about:blank');
+    await page.goto(link);
+    await expect(page).toHaveURL(/\/squash$/);
+    await expect(page.getByRole('heading', { name: 'Squash', level: 1 })).toBeVisible();
+  }
+});
+
+test('the squash page reaches a serve, fetches the match once and Exit returns to its first screen', async ({ page }) => {
+  const loads = matchLoads(page), errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  const { tag, play, dialog, field } = await court(page);
+  await expect(tag.locator('small')).toHaveText('First to 11 against the bot');
+  await play.focus();
+  await page.keyboard.press('Enter');
+  await begin(page);
   await expect(field).toBeFocused();
+  await expect(tag).toHaveAttribute('data-call', /Press J/);
+  await page.keyboard.press('j');
+  await expect(tag).toHaveAttribute('data-call', 'Your serve');
+  await dialog.getByRole('button', { name: 'Exit game' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(play).toBeFocused();
+  await expect(tag.locator('small')).toHaveText('First to 11 against the bot');
+  await play.click();
+  await begin(page);
   await expect(tag).toHaveAttribute('data-call', /Press J/);
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
-  await expect(point).toBeFocused();
-  await page.mouse.move(720, 60);
-  await point.hover();
-  await play.click();
-  await expect(field).toBeFocused();
-  await dialog.getByRole('button', { name: 'Exit game' }).click();
-  await expect(dialog).toHaveCount(0);
-  await expect(tag.locator('small')).toHaveText('Court bookings in Telegram');
-  await expect(page).toHaveURL(/\/index$/);
-  expect(downloads).toHaveLength(1);
+  await expect(page).toHaveURL(/\/squash$/);
+  expect(loads.filter(file => /hero-projects/.test(file))).toHaveLength(1);
+  expect(errors).toEqual([]);
+  await page.getByRole('link', { name: 'Nicholas Wan' }).first().click();
+  await expect(page).toHaveURL(/127\.0\.0\.1:\d+\/$/);
 });
 
-test('the squash link reveals Play without fetching the match', async ({ page }) => {
-  const downloads = [];
-  page.on('request', r => { if (/hero-projects\.js/.test(r.url())) downloads.push(r.url()); });
-  await page.goto('/index#squash');
-  const play = page.getByRole('button', { name: 'Play game' });
-  await expect(play).toBeFocused();
-  expect(downloads).toHaveLength(0);
-  await play.click();
-  await expect(page.getByRole('dialog').locator('canvas')).toBeFocused();
-  expect(downloads).toHaveLength(1);
+test('the court is on the page before any script, and without one it says so', async ({ browser }) => {
+  const slow = await browser.newPage();
+  await slow.route('**/squash.js*', () => {});
+  await slow.goto('/squash', { waitUntil: 'commit' });
+  await expect(slow.getByRole('button', { name: 'Loading…' })).toBeDisabled();
+  const drawn = await slow.locator('.squash-court svg').boundingBox();
+  expect(drawn.height).toBeGreaterThan(200);
+  await slow.close();
+  const context = await browser.newContext({ javaScriptEnabled: false }), plain = await context.newPage();
+  await plain.goto('/squash');
+  await expect(plain.locator('noscript .squash-note')).toBeVisible();
+  await expect(plain.locator('noscript .squash-note')).toHaveText('The match needs JavaScript. Turn it on and reload to play.');
+  await expect(plain.locator('.court-play')).toBeHidden();
+  await context.close();
 });
 
-test('the hidden homepage and paused match stop drawing and resume on demand', async ({ page }) => {
+test('a touch screen gets the court and a line about the keyboard, and fetches no match', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const page = await context.newPage(), loads = matchLoads(page);
+  await page.goto('/squash', { waitUntil: 'networkidle' });
+  await expect(page.getByText('The match is played on a keyboard. Open this page on a laptop.')).toBeVisible();
+  await expect(page.locator('.court-play')).toBeHidden();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  expect(loads).toEqual(['/assets/js/squash.js']);
+  await context.close();
+});
+
+test('a paused match stops drawing and resumes on demand', async ({ page }) => {
   await page.addInitScript(() => {
     const clear = CanvasRenderingContext2D.prototype.clearRect;
-    window.paints = { background: 0, court: 0 };
+    window.paints = { court: 0 };
     CanvasRenderingContext2D.prototype.clearRect = function (...args) {
-      if (this.canvas.id === 'nokey') window.paints.background++;
       if (this.canvas.closest('dialog.court-focus')) window.paints.court++;
       return clear.apply(this, args);
     };
   });
-  await page.goto('/index#squash');
+  await page.goto('/squash');
   await page.getByRole('button', { name: 'Play game' }).click();
+  await begin(page);
   const dialog = page.getByRole('dialog'), tag = dialog.locator('.is-playing');
   await expect(tag).toHaveAttribute('data-call', /Press J/);
   const count = () => page.evaluate(() => window.paints);
@@ -105,7 +166,6 @@ test('the hidden homepage and paused match stop drawing and resume on demand', a
   // The court keeps drawing for a moment after a wake, to finish its zoom.
   await page.waitForTimeout(400);
   const paused = await count();
-  expect(paused.background).toBe(before.background);
   expect(paused.court).toBeGreaterThan(before.court);
   await page.waitForTimeout(250);
   expect(await count()).toEqual(paused);
@@ -115,14 +175,12 @@ test('the hidden homepage and paused match stop drawing and resume on demand', a
   // The first Escape in a live rally pauses. The second leaves the court.
   await page.keyboard.press('Escape');
   await expect(tag).toHaveAttribute('data-call', /Paused/);
-  expect((await count()).background).toBe(paused.background);
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
-  await expect.poll(async () => (await count()).background).toBeGreaterThan(paused.background);
 });
 
 test('the path over the back corner to Play game stays clickable', async ({ page }) => {
-  const { point, play, field } = await court(page);
+  const { point, play } = await homeCourt(page);
   const { x, y, width, height } = await point.boundingBox();
   const target = await play.boundingBox();
   await page.mouse.move(x + .08 * width, y + .87 * height, { steps: 8 });
@@ -131,44 +189,97 @@ test('the path over the back corner to Play game stays clickable', async ({ page
   const u = target.x + target.width / 2, v = target.y + target.height / 2;
   await page.mouse.move(u, v, { steps: 6 });
   await page.mouse.click(u, v);
-  await expect(field).toBeFocused();
+  await expect(page).toHaveURL(/\/squash$/);
 });
 
-test('a click survives leaving the court and resizing during download', async ({ page }) => {
+test('a click on Play says Loading and survives a resize during the download', async ({ page }) => {
   let release;
   const block = new Promise(resolve => { release = resolve; });
   await page.route('**/hero-projects.js*', async route => { await block; await route.continue(); });
   const { play, field } = await court(page);
   await play.click();
+  await expect(page.getByRole('button', { name: 'Loading…' })).toBeVisible();
   await page.mouse.move(10, 10);
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.waitForTimeout(550);
   release();
+  await begin(page);
   await expect(field).toBeFocused();
-  await expect(page).toHaveURL(/\/index$/);
 });
 
-test('Club starts selected and every level is open before the first serve', async ({ page }) => {
-  const { field, dialog } = await match(page);
-  const levels = dialog.getByRole('group', { name: 'Difficulty' });
-  await expect(levels.getByRole('button', { name: 'Club' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(levels.getByRole('button', { name: 'Pro', exact: true })).toBeEnabled();
-  const choice = levels.getByRole('button', { name: 'Competitive' });
-  await choice.click();
-  await expect(choice).toHaveAttribute('aria-pressed', 'true');
+test('Play game opens on a choice of level: Club is lit, every level is open and Escape leaves', async ({ page }) => {
+  const { field, dialog, play, tag } = await court(page);
+  await play.click();
+  const levels = page.getByRole('dialog', { name: 'Choose a level' }), level = name => levels.getByRole('button', { name });
+  await expect(level('Club')).toHaveAttribute('aria-pressed', 'true');
+  await expect(level('Club')).toBeFocused();
+  await expect(level('Pro')).toBeEnabled();
+  await page.keyboard.press('ArrowRight');
+  await expect(level('Competitive')).toHaveAttribute('aria-pressed', 'true');
+  await expect(level('Club')).toHaveAttribute('aria-pressed', 'false');
+  // Nothing of the popup hangs out of a small window.
+  for (const [width, height] of [[1440, 900], [1024, 600], [390, 667]]) {
+    await page.setViewportSize({ width, height });
+    const box = await levels.boundingBox();
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(width);
+    expect(box.y + box.height).toBeLessThanOrEqual(height);
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await play.click();
+  await level('Competitive').click();
+  await expect(levels).toHaveCount(0);
   await expect(field).toBeFocused();
+  await expect(tag).toHaveAttribute('data-call', /Press J/);
+  await expect(dialog.locator('.court-level')).toBeHidden();
   await page.keyboard.press('j');
-  await expect(levels).toBeHidden();
   await expect(dialog.locator('.court-score')).toHaveText('You 0');
 });
 
-test('the whole difficulty bar clears the drawn front wall after the zoom', async ({ page }) => {
-  const { dialog, field } = await match(page);
-  const level = dialog.locator('.court-level');
+test('C in the pause changes the level, and asks first when a game would be lost', async ({ page }) => {
+  await page.clock.install();
+  const { tag, dialog, field } = await match(page);
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  await page.keyboard.press('j');
+  await page.clock.runFor(48);
+  await advanceToCall(page, tag, 'Two bounces · Bot +1');
+  await advanceToCall(page, tag, 'Bot serves');
+  await page.clock.runFor(700);
+  await page.keyboard.press('Escape');
+  await page.clock.runFor(160);
+  await expect(tag).toHaveAttribute('data-call', /^Paused · .* · C changes level · Esc exits$/);
+  await page.keyboard.press('c');
+  const levels = page.getByRole('dialog', { name: 'Choose a level' });
+  await expect(levels.getByRole('button', { name: 'Club' })).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('3');
+  const sure = page.getByRole('dialog', { name: 'Switch to Pro?' });
+  await expect(sure).toContainText('This game ends · 0–1 is lost');
+  // Keep playing: the game is as it was.
+  await page.keyboard.press('Escape');
+  await expect(sure).toHaveCount(0);
+  await expect(dialog.locator('.court-bot')).toHaveText('Bot 1');
+  await page.keyboard.press('c');
+  await page.keyboard.press('3');
+  await expect(sure).toBeVisible();
+  // The second half of a double press is not an answer, so wait a moment.
+  await page.clock.runFor(500);
+  await page.keyboard.press('Enter');
+  await expect(sure).toHaveCount(0);
+  await expect(field).toBeFocused();
+  await page.clock.runFor(160);
+  await expect(tag).toHaveAttribute('data-call', /Press J/);
+  await expect(dialog.locator('.court-bot')).toHaveText('Bot 0');
+  expect(await page.evaluate(() => localStorage.getItem('squash.best'))).toBeNull();
+});
+
+test('the drawn front wall clears the top of the window after the zoom', async ({ page }) => {
+  const { field } = await match(page);
   for (const [width, height] of [[1905, 848], [1280, 720], [1024, 640]]) {
     await page.setViewportSize({ width, height });
     await page.waitForTimeout(550);
-    const bar = await level.boundingBox();
     const line = await field.evaluate(canvas => {
       const box = canvas.getBoundingClientRect(), ctx = canvas.getContext('2d');
       const col = ctx.getImageData(Math.floor(canvas.width / 2), 0, 1, canvas.height).data;
@@ -177,16 +288,18 @@ test('the whole difficulty bar clears the drawn front wall after the zoom', asyn
       }
       return -1;
     });
-    expect(line).toBeGreaterThan(bar.y + bar.height + 8);
+    expect(line).toBeGreaterThan(48);
     expect(line).toBeLessThan(height * .25);
   }
 });
 
-test('a failed download keeps the preview and can be retried', async ({ page }) => {
-  await page.route('**/hero-projects.js*', r => r.abort(), { times: 1 });
+test('a failed download keeps the first screen and can be retried', async ({ page }) => {
+  // The page asks once by itself, and Play asks again.
+  await page.route('**/hero-projects.js*', r => r.abort(), { times: 2 });
   const { play, tag, field } = await court(page);
   await play.click();
   await tag.getByRole('button', { name: 'Retry game' }).click();
+  await begin(page);
   await expect(field).toBeFocused();
 });
 
@@ -222,7 +335,7 @@ test('only keys start play and the last selected shot wins', async ({ page }) =>
   await expect(dialog.locator('kbd.armed')).toHaveText('K');
   await advanceToCall(page, tag, 'You · Drop');
   await expect(dialog.locator('kbd.armed')).toHaveCount(0);
-  await expect(page).toHaveURL(/\/index#squash$/);
+  await expect(page).toHaveURL(/\/squash$/);
 });
 
 test('Tab pauses play, a shot key resumes and project navigation is separate', async ({ page }) => {
@@ -257,7 +370,7 @@ test('a missed return awards one point, the bot serves, and a second miss pauses
   await advanceToCall(page, tag, 'Bot serves');
   await expect(dialog.locator('.court-score')).toHaveText('You 0');
   await expect(dialog.locator('.court-bot')).toHaveText('Bot 1');
-  const paused = 'Paused, you were away · Any play key resumes · Esc exits';
+  const paused = 'Paused, you were away · Any play key resumes · C changes level · Esc exits';
   await advanceToCall(page, tag, paused);
   await expect(dialog.locator('.court-bot')).toHaveText('Bot 2');
   // Outlast a full restart and another missed return (1.5 s did neither).
@@ -285,7 +398,7 @@ test('R shows the lost point again and V has it reviewed, once a game', async ({
   await page.keyboard.press('j');
   await page.clock.runFor(160);
   await expect(tag).toHaveAttribute('data-call', 'Two bounces · Bot +1');
-  await expect(dialog.locator('.court-left')).toHaveText('V');
+  await expect(dialog.locator('.court-left')).toHaveText('V Reviews You 1 Bot 1');
   // Nobody was in the way of this ball: the call stands and the review is spent.
   await page.keyboard.press('v');
   await page.clock.runFor(160);
@@ -295,7 +408,7 @@ test('R shows the lost point again and V has it reviewed, once a game', async ({
   await expect(tag).toHaveAttribute('data-call', /^Decision stands · No let/);
   await advanceToCall(page, tag, 'Two bounces · Bot +1');
   await expect(offer.locator('kbd')).toHaveText(['R']);
-  await expect(dialog.locator('.court-left')).toHaveText('');
+  await expect(dialog.locator('.court-left')).toHaveText('V Reviews You 0 Bot 1');
   await advanceToCall(page, tag, 'Bot serves');
   await expect(dialog.locator('.court-bot')).toHaveText('Bot 1');
 });
@@ -434,7 +547,7 @@ test('a serve picked on the way to the other box and a buffered return both play
   await expect(cue).toHaveText(/choose your box/);
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
   await page.keyboard.press('k');
-  await expect(dialog.locator('.court-level')).toBeVisible();
+  await expect(cue).toHaveText(/choose your box/);
   await page.keyboard.press('a');
   await page.clock.runFor(160);
   await expect(tag).toHaveAttribute('data-call', /Left box/);
@@ -456,12 +569,25 @@ test('a point winner can queue the next serve without hiding the call or bypassi
   await page.clock.install();
   const { tag, dialog } = await match(page);
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
-  await page.keyboard.press('j');
-  await page.clock.runFor(1520);
-  await page.keyboard.press('i');
-  await page.clock.runFor(2480);
+  // Play until you win a rally you served: each ball is answered a third of a second after the bot's hit.
   const cue = dialog.locator('.court-cue');
+  let was = '', call = '', wait = 0, served = false, n = 0;
+  for (let i = 0; i < 4000 && !(served && /^Two bounces · You \+1$/.test(call)); i++) {
+    if (/^Your serve ·|Press J|^Paused/.test(call)) await page.keyboard.press('j');
+    if (call !== was) {
+      if (/ serve/.test(call)) served = /^Your/.test(call);
+      if (/^Bot (·|serves)/.test(call)) wait = 5;
+      was = call;
+    }
+    if (wait && !--wait) await page.keyboard.press('ji'[n++ % 2]);
+    await page.clock.fastForward(80);
+    call = await tag.getAttribute('data-call');
+  }
   await expect(tag).toHaveAttribute('data-call', 'Two bounces · You +1');
+  // The point is added when the flying +1 lands.
+  const won = 'You ' + (+(await dialog.locator('.court-score').textContent()).slice(4) + 1);
+  // A shot worth seeing again may be replayed first. The prompt comes after it.
+  for (let i = 0; i < 90 && await cue.textContent() !== 'J to queue a serve'; i++) await page.clock.fastForward(80);
   await expect(cue).toHaveText('J to queue a serve');
   await page.keyboard.press('d');
   await page.keyboard.press('l');
@@ -472,10 +598,9 @@ test('a point winner can queue the next serve without hiding the call or bypassi
   await expect(cue).toHaveText('Serve queued');
   await page.clock.runFor(900);
   await expect(tag).toHaveAttribute('data-call', 'Two bounces · You +1');
-  await page.clock.runFor(1100);
-  await expect(tag).toHaveAttribute('data-call', 'Your serve');
+  await advanceToCall(page, tag, 'Your serve');
   await expect(dialog.locator('kbd.armed')).toHaveCount(0);
-  await expect(dialog.locator('.court-score')).toHaveText('You 1');
+  await expect(dialog.locator('.court-score')).toHaveText(won);
 });
 
 test('desktop keys aim a drive across the court and change sides before contact', async ({ page }) => {
@@ -495,34 +620,32 @@ test('desktop keys aim a drive across the court and change sides before contact'
   await expect(dialog.locator('.armed')).toHaveCount(0);
 });
 
-test('you serve first with a choice of serve, and the board shows pace and legs', async ({ page }) => {
+test('you serve first with a choice of serve, and the board shows legs and no shot speed', async ({ page }) => {
   const { tag, dialog } = await match(page);
   await expect(tag).toHaveAttribute('data-call', 'You are amber, on the right · Press J to serve');
   await expect(dialog.locator('.court-key')).toHaveText('Game to 11 · You serve');
   await expect(dialog.locator('kbd.tip')).toHaveText(['J']);
-  await expect(dialog.locator('.court-pace')).toHaveText('Shot –');
+  await expect(dialog.locator('.court-pace')).toHaveText('');
   await page.keyboard.press('l');
   await expect(tag).toHaveAttribute('data-call', 'Your serve');
-  await expect(dialog.locator('.court-pace')).toHaveText(/^Shot [4-7]\d\skm\/h$/);
+  await expect(dialog.locator('.court-pace')).toHaveText('');
   await expect(dialog.locator('.court-legs i')).toHaveCount(2);
   await expect(dialog.locator('kbd.tip')).toHaveCount(0);
 });
 
 test('the Club coach lights a key without moving the keys, and Competitive has no coach', async ({ page }) => {
-  const { point, play, tag, dialog } = await match(page);
+  const { play, tag, dialog } = await match(page);
   await expect(tag).toHaveAttribute('data-call', /Press J/);
   await expect(dialog.locator('.court-tip')).toHaveText('Coach: J is the safe serve. L and I can miss');
   const keyU = dialog.locator('kbd', { hasText: 'U' });
   const before = await keyU.boundingBox();
   await botHits(page, tag);
   await expect(dialog.locator('.court-tip')).toHaveText(/\w+\. \w+/);
-  expect(await dialog.locator('kbd.tip').count()).toBeGreaterThan(0);
+  await expect(dialog.locator('kbd.tip')).not.toHaveCount(0);
   expect(await keyU.boundingBox()).toEqual(before);
   await dialog.getByRole('button', { name: 'Exit game' }).click();
-  await page.mouse.move(720, 60);
-  await point.hover();
   await play.click();
-  await dialog.getByRole('button', { name: 'Competitive' }).click();
+  await page.getByRole('dialog', { name: 'Choose a level' }).getByRole('button', { name: 'Competitive' }).click();
   await expect(dialog.locator('kbd.tip')).toHaveCount(0);
   await expect(dialog.locator('.court-tip')).toHaveText('No coach at this level');
   await botHits(page, tag);
@@ -541,7 +664,7 @@ test('Space dives, the arrows move, and Escape pauses before it exits', async ({
   await page.keyboard.press('Space');
   await expect(dialog.locator('kbd.armed[data-shot]')).toHaveText('L');
   await page.keyboard.press('Escape');
-  await expect(tag).toHaveAttribute('data-call', 'Paused · Any play key resumes · Esc exits');
+  await expect(tag).toHaveAttribute('data-call', 'Paused · Any play key resumes · C changes level · Esc exits');
   await expect(field).toBeFocused();
   await page.keyboard.press('j');
   await expect(tag).not.toHaveAttribute('data-call', /Paused/);
@@ -555,7 +678,7 @@ test('the laptop layout keeps the score and every key visible', async ({ page })
   const { tag, dialog } = await match(page);
   await expect(tag).toHaveAttribute('data-call', /Press J/);
   await page.setViewportSize({ width: 1024, height: 640 });
-  await expect(dialog.locator('kbd')).toHaveCount(9);
+  await expect(dialog.locator('.court-help kbd')).toHaveCount(11);
   await expect.poll(() => dialog.evaluate(d => {
     const map = Object.fromEntries([...d.querySelectorAll('kbd')].map(k => [k.textContent, k.getBoundingClientRect()]));
     return map.W.y < map.S.y && map.A.x < map.S.x && map.S.x < map.D.x &&
@@ -567,9 +690,34 @@ test('the laptop layout keeps the score and every key visible', async ({ page })
   await expect(dialog.locator('canvas')).toBeFocused();
   await expect.poll(() => dialog.evaluate(d => {
     const box = selector => d.querySelector(selector).getBoundingClientRect();
-    const keys = [...d.querySelectorAll('.court-help span, kbd')].map(k => k.getBoundingClientRect());
+    const keys = [...d.querySelectorAll('.court-help span, .court-help kbd')].map(k => k.getBoundingClientRect());
     return box('.court-key').right < box('b').left && box('small').right < innerWidth / 3 &&
       box('.court-help').left > innerWidth * .65 && keys.every(r =>
       r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && r.top > box('small').bottom);
   })).toBe(true);
+});
+
+test('the marker speaks from the site’s own clips, and Voice turns it off for good', async ({ page }) => {
+  const clips = [], bad = [];
+  page.on('response', r => { if (/\/assets\/audio\//.test(r.url())) (r.ok() ? clips : bad).push(new URL(r.url()).pathname); });
+  page.on('pageerror', e => bad.push(e.message));
+  const { tag, dialog } = await match(page);
+  await expect(tag).toHaveAttribute('data-call', /Press J/);
+  const voice = dialog.getByRole('button', { name: 'Voice' });
+  await expect(voice).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => clips.length).toBeGreaterThan(10);
+  expect(clips.every(file => /^\/assets\/audio\/marker\/[\w-]+\.mp3$/.test(file))).toBe(true);
+  expect(bad).toEqual([]);
+  await voice.click();
+  await expect(voice).toHaveAttribute('aria-pressed', 'false');
+  expect(await page.evaluate(() => localStorage.getItem('squash.voice'))).toBe('0');
+  // A new visit keeps the choice and fetches no clip.
+  await page.reload();
+  clips.length = 0;
+  await match(page);
+  await expect(voice).toHaveAttribute('aria-pressed', 'false');
+  await page.keyboard.press('j');
+  await expect(tag).toHaveAttribute('data-call', 'Your serve');
+  await page.waitForTimeout(1500);
+  expect(clips).toEqual([]);
 });

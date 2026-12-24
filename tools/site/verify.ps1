@@ -231,7 +231,7 @@ if ($workRedirect -notmatch 'location\.replace\(' -or $workRedirect -notmatch '<
 $skillsRedirect = Get-Content -LiteralPath (Join-Path $dist 'skills.html') -Raw -Encoding UTF8
 if ($skillsRedirect -notmatch '<meta http-equiv="refresh" content="0; url=projects">' -or $skillsRedirect -notmatch '<a href="projects">' -or $skillsRedirect -match 'education-grid|toolkit-card|skills-page.css') { throw 'The archived Skills URL must point to Projects, with a normal fallback link.' }
 if ((Get-Content -LiteralPath (Join-Path $dist 'sitemap.xml') -Raw -Encoding UTF8) -match '/skills(?:\.html)?</loc>') { throw 'The archived Skills URL is still in the sitemap.' }
-if ($pages.Count -ne 18) { throw "Expected 18 generated pages, found $($pages.Count)." }
+if ($pages.Count -ne 19) { throw "Expected 19 generated pages, found $($pages.Count)." }
 $retiredPaths = @(
     'assets\css\skills-page.css',
     'league.html',
@@ -267,6 +267,7 @@ $routeCssOwners = @{
     'journal-paper.css' = @($journalManifest | Where-Object { $_.theme.surface -or $_.theme.seal } | ForEach-Object { "$($_.slug).html" })
     'experience-page.css' = @('work.html')
     'projects.css' = @('projects.html')
+    'squash.css' = @('squash.html')
     'personal-page.css' = @('personal.html')
     'residence.css' = @('house.html')
     'prewed.css' = @('prewed.html')
@@ -586,7 +587,7 @@ $prewed = Read-PageMarkup 'prewed.html'
 # Byte-copied runtime assets must match their sources, or dist predates the
 # working tree and every self-consistent hash check below would tell us nothing.
 foreach ($copiedAsset in @('assets/css/icons.css', 'assets/css/main.css', 'assets/css/noscript.css',
-        'assets/js/game.js', 'assets/js/hero-finds.js', 'assets/js/hero-work.js', 'assets/js/hero-travel.js', 'assets/js/hero-personal.js', 'assets/js/hero-projects.js', 'assets/js/listing-effects.js', 'assets/js/journal-progress.js',
+        'assets/js/game.js', 'assets/js/hero-finds.js', 'assets/js/hero-work.js', 'assets/js/hero-travel.js', 'assets/js/hero-personal.js', 'assets/js/hero-projects.js', 'assets/js/squash.js', 'assets/css/squash.css', 'assets/js/listing-effects.js', 'assets/js/journal-progress.js',
         'assets/js/gallery.js', 'assets/js/gallery-viewer.js', 'assets/js/prewed-lean.js', 'assets/js/travel-nav.js', 'assets/js/travel-map.js',
         'assets/js/personal-timeline.js', 'assets/icons/phosphor.svg', 'assets/js/scramble-reveal.js',
         'assets/js/travel-discovery.js', 'assets/js/photo-search.js',
@@ -955,7 +956,9 @@ Assert-FileSizeBudget 'assets\js\canvas-background.js' 25
 # 68 -> 70 (23 Dec 2026): the globe turns under a hand. The hero's two page buttons and their styles left the page.
 # 70 -> 71 (23 Dec 2026): left alone, the lines gather round a waiting light as a clue, lean in to the mouse, and a
 # press that misses is answered by a ring. The faint wave it replaces left.
-Assert-FileSizeBudget 'assets\js\hero-finds.js' 71
+# 71 -> 65 (25 Dec 2026, night): the frame round the squash match moved to squash.js, on the page of its own that the
+# owner asked for ("make a separate url for squash game so it doesnt clog main page and loading"). 69.9 KB built before, 62.8 KB now.
+Assert-FileSizeBudget 'assets\js\hero-finds.js' 65
 # work 30 -> 34 (23 Dec 2026): after the find the hunt goes on (linked entries, threads from other screens, the chain,
 # the verdict), and two look-alikes can be ruled out. Fetched at the first hover, about 10 KB gzipped.
 # work 34 -> 36 (23 Dec 2026): each hunt asks a question, marks what to check, can come back clean, and hands over.
@@ -972,12 +975,22 @@ Assert-FileSizeBudget 'assets\js\hero-finds.js' 71
 # projects 129 -> 167 (25 Dec 2026): 125.9 KB built before, 164.2 KB now (about 56 KB gzipped). Space dives, the sound
 # is built from measured recordings, spectators sit in stands, the review ends on a decision card, and the panels are
 # redrawn. Still one file that only Play game fetches.
-$pictureBudget = @{ work = 37; travel = 30; personal = 30; projects = 167 }
+# projects 167 -> 224 (25 Dec 2026, night): 164.2 KB built before, 221.1 KB now (about 74 KB gzipped). The marker's voice
+# (its clips are separate files), the level popup, the back wall boast, tight balls, a bot that dives and asks for
+# reviews, doubtful pick-ups, and new poses. Limits are the built size plus 2 KB, set by the lab's ship.py.
+$pictureBudget = @{ work = 37; travel = 30; personal = 30; projects = 224 }
 foreach ($picture in @('work', 'travel', 'personal', 'projects')) {
     Assert-FileSizeBudget "assets\js\hero-$picture.js" $pictureBudget[$picture]
-    if (-not $homeHtml.Contains("data-$picture=`"" + (Get-DistAssetRef "assets/js/hero-$picture.js") + '"')) { throw "Home must name hero-$picture.js for hero-finds.js to fetch at the first hover." }
+    if ($picture -ne 'projects' -and -not $homeHtml.Contains("data-$picture=`"" + (Get-DistAssetRef "assets/js/hero-$picture.js") + '"')) { throw "Home must name hero-$picture.js for hero-finds.js to fetch at the first hover." }
 }
 $heroFindsJs = Get-Content -LiteralPath (Join-Path $dist 'assets\js\hero-finds.js') -Raw -Encoding UTF8
+# The squash match has its own page (25 Dec 2026). Only that page may name the match, and old links to it are sent on.
+$squashHtml = Read-PageMarkup 'squash.html'
+if (-not $squashHtml.Contains('data-game="' + (Get-DistAssetRef 'assets/js/hero-projects.js') + '"') -or -not $squashHtml.Contains('<script src="' + (Get-DistAssetRef 'assets/js/squash.js') + '">')) { throw 'Squash must load squash.js and name hero-projects.js for it.' }
+foreach ($page in $pages) { if ($page.Name -ne 'squash.html' -and (Read-PageMarkup $page.Name) -match 'hero-projects\.js|squash\.js|audio/marker') { throw "$($page.Name) must not name the squash match or its voice." } }
+if ($homeHtml -notmatch "location\.hash==='#squash'" -or $homeHtml -notmatch "location\.replace\('squash'\)" -or $heroFindsJs -notmatch "s\.play\.href = 'squash'") { throw 'Home must link to /squash and send its old #squash links there.' }
+Assert-FileSizeBudget 'assets\js\squash.js' 13
+Assert-FileSizeBudget 'assets\css\squash.css' 6
 if (-not $homeHtml.Contains('data-finds="' + (Get-DistAssetRef 'assets/js/hero-finds.js') + '"') -or $canvasJs -notmatch "getAttribute\('data-finds'\)") { throw 'Home must fetch hero-finds.js after load from the canvas script''s data-finds.' }
 foreach ($find in [regex]::Matches($heroFindsJs, "sub: '[^']+', href: '([a-z]+)(?:#([a-z-]+))?'")) {
     $findPage = Join-Path $dist ($find.Groups[1].Value + '.html')
@@ -1809,6 +1822,12 @@ if (-not $travel.Contains('href="play/"') -or -not $travel.Contains('href="play/
 if (-not $playIndex.Contains('/play/detective.js?v=' + (Get-ContentVersion $gameJs))) { throw 'Photo Detective script version is stale.' }
 if ($gameJs -match 'gameReview|localhost|/coverage|/review\?' -or $playIndex -match '\{\{[A-Z_]+\}\}') { throw 'Game contains a local preview reference or unfilled placeholder.' }
 Assert-FileSizeBudget 'play\detective.js' 80
+# The squash marker's clips, one MP3 a phrase, and the credit their licence asks for.
+$markerClips = @(Get-ChildItem -LiteralPath (Join-Path $root 'assets\audio\marker') -Filter '*.mp3')
+if ($markerClips.Count -lt 1 -or -not [IO.File]::Exists((Join-Path $dist 'assets\audio\marker\LICENSE.txt'))) { throw 'The squash marker needs its clips and their LICENSE.txt.' }
+foreach ($clip in $markerClips) {
+    if (-not [IO.File]::Exists((Join-Path $dist "assets\audio\marker\$($clip.Name)"))) { throw "Missing marker clip $($clip.Name)" }
+}
 foreach ($media in 'earth.svg','contours.svg','airport-lounge.mp3') {
     if (-not [IO.File]::Exists((Join-Path $dist "play\$media"))) { throw "Missing game asset $media" }
 }
