@@ -300,7 +300,7 @@ test('aim and re-aim all five shots with a tap before or after selecting', () =>
       if (key === 'u') assert.equal(g.shot.hits[0].axis, 0);
       const [x,,z] = g.shot.floor.p;
       assert.equal(Math.sign(x - 3.2), side);
-      assert.ok(Math.hypot(x - landing[0], z - landing[2]) < .3, name);
+      assert.ok(Math.hypot(x - landing[0], z - landing[2]) < (hold && key === 'l' ? .45 : .3), name);
       assert.equal(s.aim, 0);
       assert.equal(g.preview, null);
     }
@@ -421,7 +421,7 @@ test('both players are right-handed: a ball on the left is a backhand from a bod
     // A second later the player waits square on, racket on the right and the free hand on the left.
     for (let i = 0; i < 60; i++) { g.w += g.dt; api.figure(P, g, o, 1); }
     const rest = api.figure(P, g, o, 1);
-    assert.ok(Math.abs(rest.side) < .01 && rest.centre[0] > rest.shoulder[0] && rest.shoulder[0] > o.feet[0] && rest.palm[0] < o.feet[0], 'ready after ' + x);
+    assert.ok(Math.abs(rest.side) < .01 && rest.shoulder[0] > o.feet[0] && rest.elbow[0] > rest.shoulder[0] && rest.palm[0] < o.feet[0], 'ready after ' + x);
   }
   // A late backhand reaches as far as a late forehand.
   for (const x of [2.05, 4.35]) {
@@ -1060,8 +1060,8 @@ test('crowding the bot gives the bot the stroke', () => {
   checkScore(s, 0, 1);
 });
 
-test('a ball that dies while the bot blocks your way to it is a let, and an open miss is not', () => {
-  for (const [blocked, result] of [[.5, 'Let · No point, replay'], [0, 'Two bounces · Bot +1']]) {
+test('a ball that dies while the bot blocks your way to it is a let, over half a second lost is a stroke, and an open miss is neither', () => {
+  for (const [blocked, result, score, once] of [[.5, 'Let · No point, replay', [0, 0]], [.4, 'Let · No point, replay', [0, 0], true], [.6, 'Stroke · You +1', [1, 0]], [0, 'Two bounces · Bot +1', [0, 1]]]) {
     const s = scene(), g = game(s, 0);
     for (let i = 0; g.yours && i < 200; i++) game(s, g.t + 16);
     assert.ok(!g.yours && !g.pause);
@@ -1072,11 +1072,12 @@ test('a ball that dies while the bot blocks your way to it is a let, and an open
       // Held just out of reach of the ball until it has bounced twice.
       g.you.p = [x + (x < 3.2 ? 1.8 : -1.8), 0, z];
       g.you.vx = g.you.vz = 0;
-      g.blocked = blocked;
+      // The time lost is kept once the way opens again: it is given only at the start here.
+      if (!once || !i) g.blocked = blocked;
       game(s, g.t + 8);
     }
     assert.equal(s.tag.dataset.call, result);
-    assert.deepEqual([g.points, g.bot], blocked ? [0, 0] : [0, 1]);
+    assert.deepEqual([g.points, g.bot], score);
   }
 });
 
@@ -1228,4 +1229,173 @@ test('a mis-hit never posts a silly speed, and the end card counts only shots th
   // The bot's figure follows the same rule.
   const bot = game(scene(), 0);
   assert.equal(bot.fast, bot.shot.fault ? 0 : bot.shot.kmh);
+});
+
+test('a run on W with the bot in the way counts as time lost, and a clear run does not', () => {
+  for (const near of [true, false]) {
+    const s = scene(), g = game(s, 0), press = keys(s);
+    for (let i = 0; g.yours && i < 200; i++) game(s, g.t + 16);
+    assert.ok(!g.yours && !g.pause && !g.pick);
+    press('w');
+    for (let i = 0; i < 40 && !g.pause; i++) {
+      g.you.p = [3.2, 0, 2];
+      g.foe.p = near ? [3.2, 0, 2.5] : [.6, 0, 8.5];
+      game(s, g.t + 8);
+    }
+    assert.equal(g.blocked > .2, near, 'lost ' + g.blocked);
+    assert.equal(g.pick, null);
+  }
+});
+
+test('both players stand still while a serve is waited for', () => {
+  const s = scene();
+  s.botFirst = false;
+  const g = game(s, 0);
+  let walked = 0, was;
+  for (let i = 1; i < 60 * 6; i++) {
+    game(s, i * 1000 / 60);
+    const now = [...g.you.p, ...g.foe.p];
+    if (i > 60 * 3 && was) walked += Math.hypot(...now.map((n, k) => n - was[k]));
+    was = now;
+  }
+  assert.ok(g.serving);
+  assert.ok(walked < 1e-9, 'walked ' + walked);
+  assert.deepEqual([g.you.vx, g.you.vz, g.foe.vx, g.foe.vz], [0, 0, 0, 0]);
+});
+
+// Replays and reviews. The scene needs the six cells of the board and a dialog that can be searched.
+function reviewScene(seed) {
+  const cells = Array.from({ length: 6 }, () => ({ textContent: '', animate() {} }));
+  const small = { textContent: '', firstElementChild: true, children: cells };
+  const tag = { style: {}, dataset: {}, querySelector: () => small, classList: { add() {}, remove() {}, toggle() {} }, toggleAttribute() {} };
+  return { x: 0, y: 0, r: 150, box: { w: 180 }, mouse: [0, 0], tag, link: { style: {} }, k: 1, t0: 0, botFirst: seed % 2 > 0, seed, level: 0 };
+}
+// Everything a point leaves behind, without the page's clock and what only the pictures use.
+const state = (g, no = []) => JSON.stringify(g, (k, v) => ['path', 'hits', 'pose', 't', 'dt', 'spot', ...no].includes(k) ? undefined : v);
+const tally = g => [g.points, g.bot, g.server, g.side, g.lets, ...g.stat].join();
+function match(seed) {
+  const s = reviewScene(seed), d = { querySelectorAll: () => [] }, target = {};
+  api.keyboard({ s, d, keys: new Set() }, target);
+  const press = (key, type = 'keydown') => d['on' + type]({ key, target, type, preventDefault() {}, stopPropagation() {} });
+  const tap = key => { press(key); press(key, 'keyup'); };
+  let i = 0, g = game(s, 0);
+  const o = { s, press, tap,
+    step(n = 1) { while (n--) g = game(s, ++i * 1000 / 60); return g; },
+    // Until a rally is this long and the ball is yours or the bot's.
+    rally(shots, yours) {
+      for (let k = 0; k < 40000; k++) {
+        if (s.game.serving || !g.pause && !g.yours && g.time > .4 && !g.pick) tap('j');
+        o.step();
+        if (!s.game.pause && s.game.rally >= shots && !!s.game.yours === yours && s.game.time > .3 && !s.game.shot.fault) return s.game;
+      }
+      assert.fail('no such rally');
+    },
+    // Seconds until the replay or review has run out.
+    reel() { let n = 0; while (s.reel && n++ < 9000) o.step(); return n / 60; } };
+  return o;
+}
+// A rally staged to end on two bounces: the chaser was held up for so long and ends this far from the ball.
+function twoBounces(seed, yours, held, far, prep) {
+  const o = match(seed);
+  o.rally(3, yours);
+  const g = o.s.game, f = g.shot, e = f.path[f.path.length - 1], a = yours ? g.foe : g.you, b = yours ? g.you : g.foe;
+  prep?.(g);
+  Object.assign(g, { pick: null, own: 0, time: f.end - .001, blocked: held, target: null });
+  o.s.next = null;
+  f.dead = undefined;
+  a.p = [e.p[0] + (e.p[0] < 3.2 ? far : -far), 0, e.p[2]];
+  b.p = [a.p[0], 0, a.p[2] < 5 ? 9 : 1];
+  a.vx = a.vz = 0;
+  o.before = tally(g);
+  o.step();
+  return o;
+}
+
+test('R shows the point again and leaves the match exactly as it was', () => {
+  const o = twoBounces(901, false, 0, 3), s = o.s;
+  o.step(20);
+  assert.ok(s.game.pause > 0);
+  for (const end of ['', 'j', 'escape']) {
+    const was = state(s.game), line = s.tag.dataset.call;
+    o.tap('r');
+    assert.ok(s.reel, 'the replay runs');
+    if (end) { o.step(90); o.tap(end); }
+    const secs = o.reel();
+    assert.ok(end ? secs < .1 : secs > 3 && secs < 17.2, 'ran ' + secs + ' s');
+    assert.equal(state(s.game), was);
+    assert.equal(s.tag.dataset.call, line);
+    assert.equal(s.next, null);
+  }
+  const w = s.game.w;
+  o.step(500);
+  assert.ok(s.game.w > w + 1, 'play goes on');
+});
+
+test('V has a call looked at: the video referee overturns or lets it stand, once a point', () => {
+  const rulings = [
+    // [what happened, yours, held, far, the call on court, the call after the review]
+    ['two bounces, never held up', false, 0, 3, 'Two bounces'],
+    ['two bounces, held up .2 s within reach', false, .2, 2, 'Two bounces', 'Let'],
+    ['two bounces, held up .2 s, too far', false, .2, 3.2, 'Two bounces'],
+    ['a let to you after .35 s', false, .35, 1.7, 'Let'],
+    ['a let to you after .45 s', false, .45, 1.7, 'Let', 'Stroke'],
+    ['a let to the bot after .33 s', true, .33, 1.7, 'Let', 'Two bounces'],
+    ['a let to the bot after .4 s', true, .4, 1.7, 'Let']
+  ];
+  rulings.forEach(([name, yours, held, far, called, after], n) => {
+    const o = twoBounces(901 + n, yours, held, far), s = o.s, g = s.game;
+    assert.equal(g.called[0], called, name);
+    const score = tally(g), left = g.reviews[0];
+    o.step(60);
+    const was = state(g, ['reviews']);
+    o.tap('v');
+    assert.ok(s.reel, name + ': the review runs');
+    o.reel();
+    if (after) {
+      assert.deepEqual([...g.reviews], [left, 1, 1, 0], name + ': the review is kept');
+      assert.equal(g.called[0], after, name);
+      assert.notEqual(tally(g), score, name + ': the score follows');
+      if (after === 'Let') assert.equal(g.points + ',' + g.bot, o.before.split(',').slice(0, 2).join(), name + ': the point is undone');
+    } else {
+      assert.deepEqual([...g.reviews], [left - 1, 1, 0, 0], name + ': the review is spent');
+      assert.equal(state(g, ['reviews']), was, name + ': nothing else changed');
+    }
+    o.tap('v');
+    assert.ok(!s.reel, name + ': a point is reviewed once');
+    o.step(400);
+    assert.ok(g.serving || !g.pause || g.over, name + ': play goes on');
+  });
+});
+
+test('a line call cannot be reviewed, a spent review is gone until ten all, and an overturn takes game ball back', () => {
+  let o = match(77);
+  o.rally(3, false);
+  o.s.game.shot.fault = 'Tin';
+  o.s.game.time = o.s.game.shot.end;
+  o.step();
+  const was = state(o.s.game);
+  o.tap('v');
+  assert.ok(!o.s.reel && /Nothing to review/.test(o.s.tag.dataset.call));
+  assert.equal(state(o.s.game), was);
+  o = twoBounces(902, false, .2, 2, g => g.reviews = [0, 1, 0, 0]);
+  o.tap('v');
+  assert.ok(!o.s.reel && /No review left/.test(o.s.tag.dataset.call));
+  o = twoBounces(902, false, 0, 3, g => Object.assign(g, { points: 10, bot: 9, reviews: [0, 1, 0, 0] }));
+  assert.equal(o.s.game.reviews.join(), '1,1,0,1');
+  assert.ok(!o.s.game.over);
+  // Lost 5-11 on a ball you were held up for: the review gives the let and the game goes on at 5-10.
+  o = twoBounces(902, false, .2, 2, g => Object.assign(g, { points: 5, bot: 10 }));
+  assert.ok(o.s.game.over);
+  o.tap('v');
+  o.reel();
+  assert.ok(!o.s.game.over && !o.s.match);
+  assert.deepEqual([o.s.game.points, o.s.game.bot, o.s.game.lets], [5, 10, 1]);
+  o.step(400);
+  assert.ok(!o.s.game.over && (o.s.game.serving || !o.s.game.pause));
+  // The same game ball with no hold-up stands, and the review is spent.
+  o = twoBounces(901, false, 0, 3, g => Object.assign(g, { points: 5, bot: 10 }));
+  o.tap('v');
+  o.reel();
+  assert.ok(o.s.game.over);
+  assert.deepEqual([o.s.game.bot, o.s.game.reviews.join()], [11, '0,1,0,0']);
 });

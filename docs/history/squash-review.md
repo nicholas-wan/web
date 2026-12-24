@@ -299,6 +299,53 @@ Kept as game simplifications: no let on the return of serve, no judgement of a "
 
 Over 96 scripted games (1,519 points, four styles, three levels) points ended: two bounces 996, tin 470, down 21, out 15, let 10, stroke 7 before the change; two bounces 995, tin 471, down 21, out 15, let 9, stroke 8 after. Rerun with `node lab/squash-realism/calls-count.cjs`. `tools/site.ps1 quick` passed with 101 unit tests.
 
+## The match he played, 24 December 2026
+
+The owner played a lab build through the day, asked for changes as he went, and then asked for it to ship. What changed and why is in the [Home contract](../contracts/home.md). This section keeps the measurements.
+
+### Blind scores against Pro Squash Series
+
+Fresh reviewers saw both games as "Game A" and "Game B": contact sheets and a sheet of measured facts for each, with names and logos hidden. They saw stills only and heard nothing. Scores are out of 10 and strict (7 is good).
+
+| Round | Build | Ours | Pro Squash Series |
+|---|---|---|---|
+| 1, two reviewers, night of 23 Dec | calls, power and sound only | 5.5 and 5.5 | 6.5 and 7 |
+| 2, one reviewer, 24 Dec | this release (most sheets from midday, facts current) | 6.5 | 7.0 |
+
+Round 2 by criterion, ours then theirs: hit feel 7 / 6, readability 8 / 5.5, player animation 5.5 / 7.5, ball flight 6.5 / 7, pace and tension 7.5 / 6.5, point-end payoff 7.5 / 5.5, between points 6 / 5.5, controls 7 / 7.5, feedback 6.5 / 7, game end 6 / 7, visual identity 6 / 8, authenticity 6.5 / 8. Its verdict: ours is the better game of hitting and reading a ball, theirs the better squash match.
+
+What it ranked as missing in ours, in order: a loser's racket drawn on the ball it did not reach; a dead second and a half before each serve; ordinary drives with no weight at contact; bodies that snap from a lunge to upright and a serve with no wind-up; nobody reacting to a point; an empty room; a cramped front court; coaching text that is small and sometimes wrong for the moment. None of these is in this release.
+
+### Against the professional game
+
+Published figures, with ours and the reference game measured the same way from recordings of scripted play. Sources and confidence for each published figure are in the lab's `reviews/research-benchmarks.md`.
+
+| Measure | Professional play | Ours | Pro Squash Series |
+|---|---|---|---|
+| Time between shots | 1.35 s men, 1.39 s women | 1.21 s Club, 1.13 s Competitive | 1.48 s |
+| Shots in a rally | 15 men, 11 women | 7.5 | 6.3 to 7.7 |
+| Drive speed to the front wall | 83 to 112 km/h, mean 101 (three players, 36 shots, not match play) | 73 to 88 tapped, 92 to 101 half, 114 full | not measured; it displays 44 to 184 |
+| Lob speed | mean 79 km/h | 71 to 75 | not measured |
+| Drop speed | mean 54 km/h | 35 to 41 | not measured |
+| Rest between rallies | about 9 s | 2.5 s | 2.2 s, 4.1 s before the opponent's serve |
+| Rallies ending in a referee's decision | 24% men, 20% women | about 4% | 9% (3 of 32 points) |
+| Points won by an outright winner | 47% (one men's final) | about 65% | not measured |
+| Player reviews | one a match in a best of three, one more in a deciding game, kept if overturned | one a game, one more at 10-10, kept if overturned | appeals exist; not captured |
+
+Read with care: the scripted player is not a person, and short rallies are partly its doing in both games. The clear differences from the sport are that our rallies are about half as long, our drops are slow, decisions are rare by the sport's standard (the owner asked for few lets on 23 Dec), and points start four times sooner than on tour, which suits a game.
+
+### Measurements behind the changes
+
+- **Lets and strokes.** Before: 3 lets and no strokes in 563 scripted points, while in 53 of them the chaser was held against the other player for over 0.1 s and then lost the ball. After, over about 850 points: a let about every 28 points and a stroke about every 280.
+- **Steering**, 24 scripted games with three kinds of player, before to after: a held key answered by moving the other way 20.5 s to 0; ignored 21.1 s to 0; carried back after letting go 1.61 m to 0. A player who never touches W/A/S/D gets identical games.
+- **Standing still.** Waiting for a serve, each player's velocity turned round 210 times in 3.5 s and it walked 0.47 m on the spot. Now 0 and 0.
+- **Balance**, 480 scripted games with no W/A/S/D, share of points at Club / Competitive / Pro: 68.5 / 41.3 / 25.8% before the let change, 70.0 / 44.3 / 26.3% after. Points the player used to lose behind the bot are now replayed.
+- **Nick.** A player who tries gets a full nick in about one game in two; about one good try in three lands. A player who never tries sees a stray one in at most one game in five.
+- **Out.** One ball out in about 1.8 games, and the warning names the right wall 96% of the time.
+- **Sound.** A tapped drive plays at about -22 LUFS and a full one at about -15.5. In a long rally the background stays at least 16 dB under a tapped drive.
+- **Replay and review.** 258 scripted checks in the lab: a replay leaves the match byte for byte as it was, each ruling of the video referee, and an overturn that takes a game ball back.
+- **Size.** 125.8 KB built and 44 KB gzipped, against 55 KB and 20 KB. Press Play to the first frame on a slow profile went from about 0.72 s to about 0.83 s on the build before the replay was added.
+
 ## Verification and handoff
 
 1. Run `powershell.exe -NoProfile -File tools/site.ps1 check` on Windows. The clean verification covered 18 generated pages. Keep the existing budgets. The game is near its 30 KiB limit and the common hero script is near 60 KiB.

@@ -148,11 +148,11 @@ test('a click survives leaving the court and resizing during download', async ({
   await expect(page).toHaveURL(/\/index$/);
 });
 
-test('Club starts selected and Competitive is available before the first serve', async ({ page }) => {
+test('Club starts selected and every level is open before the first serve', async ({ page }) => {
   const { field, dialog } = await match(page);
   const levels = dialog.getByRole('group', { name: 'Difficulty' });
   await expect(levels.getByRole('button', { name: 'Club' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(levels.getByRole('button', { name: 'Pro', exact: true })).toBeDisabled();
+  await expect(levels.getByRole('button', { name: 'Pro', exact: true })).toBeEnabled();
   const choice = levels.getByRole('button', { name: 'Competitive' });
   await choice.click();
   await expect(choice).toHaveAttribute('aria-pressed', 'true');
@@ -264,6 +264,38 @@ test('a missed return awards one point, the bot serves, and a second miss pauses
   await page.clock.runFor(7000);
   await expect(tag).toHaveAttribute('data-call', paused);
   await expect(dialog.locator('.court-bot')).toHaveText('Bot 2');
+});
+
+test('R shows the lost point again and V has it reviewed, once a game', async ({ page }) => {
+  await page.clock.install();
+  const { tag, dialog } = await match(page);
+  await expect(tag).toHaveAttribute('data-call', /Press J/);
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  await page.keyboard.press('j');
+  await page.clock.runFor(48);
+  await advanceToCall(page, tag, 'Two bounces · Bot +1');
+  const offer = dialog.locator('.court-again');
+  await page.clock.runFor(320);
+  await expect(offer.locator('kbd')).toHaveText(['R', 'V']);
+  await expect(dialog.locator('.court-score')).toHaveText('You 0');
+  // A replay changes nothing, and the key that ends it does nothing else.
+  await page.keyboard.press('r');
+  await page.clock.runFor(160);
+  await expect(tag).toHaveAttribute('data-call', /^Replay · /);
+  await page.keyboard.press('j');
+  await page.clock.runFor(160);
+  await expect(tag).toHaveAttribute('data-call', 'Two bounces · Bot +1');
+  // Nobody was in the way of this ball: the call stands and the review is spent.
+  await page.keyboard.press('v');
+  await page.clock.runFor(160);
+  await expect(tag).toHaveAttribute('data-call', /^Player review · /);
+  await page.keyboard.press('Escape');
+  await page.clock.runFor(160);
+  await expect(tag).toHaveAttribute('data-call', /^Decision stands · No let/);
+  await advanceToCall(page, tag, 'Two bounces · Bot +1');
+  await expect(offer.locator('kbd')).toHaveText(['R']);
+  await advanceToCall(page, tag, 'Bot serves');
+  await expect(dialog.locator('.court-bot')).toHaveText('Bot 1');
 });
 
 test('a serve picked on the way to the other box and a buffered return both play once', async ({ page }) => {

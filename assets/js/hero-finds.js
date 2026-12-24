@@ -389,7 +389,7 @@
   }
 
   // Only Play game fetches the match. Both scenes share the same nine lines.
-  let full, matchScene, muted = false, level = 0, pro = false;
+  let full, matchScene, muted = false, level = 0;
   function play(s) {
     if (full || !matchScene) return;
     SCENES.projects = matchScene;
@@ -455,11 +455,11 @@
     d.showModal();
     net?.cover(true);
     // The game reads its difficulty once, before the first serve.
-    const levels = el('div'), hint = el('div');
+    // All three levels are open from the first visit.
+    const levels = el('div');
     levels.className = 'court-level';
     levels.setAttribute('role', 'group');
     levels.setAttribute('aria-label', 'Difficulty');
-    try { pro ||= localStorage.getItem('squash.pro') === '1'; } catch {}
     const choices = scene.levels.map((name, i) => {
       const choice = el('button');
       choice.type = 'button';
@@ -476,28 +476,20 @@
       };
       return choice;
     });
-    levels.append(...choices, hint);
+    levels.append(...choices);
     d.append(levels);
-    function selectLevel(unlocked = false) {
+    function selectLevel() {
       choices.forEach((choice, i) => choice.setAttribute('aria-pressed', i === level));
-      choices[2].disabled = !pro;
-      hint.textContent = unlocked ? 'Pro unlocked' : !pro ? 'Beat Competitive to unlock Pro' : '';
       levels.hidden = false;
     }
     s.report = () => {
       const g = s.game;
       if (!s.waiting && !levels.hidden) levels.hidden = true;
       if (!g.over) return;
-      const unlocked = !pro && s.level === 1 && g.points > g.bot;
-      if (unlocked) {
-        pro = true;
-        try { localStorage.setItem('squash.pro', '1'); } catch {}
-        s.status.textContent += '. Pro unlocked';
-      }
-      selectLevel(unlocked);
+      selectLevel();
       const summary = el('div');
       summary.className = 'court-sum';
-      summary.innerHTML = scene.summary(g, unlocked);
+      summary.innerHTML = scene.summary(g);
       help.replaceChildren(summary, again);
       again.focus({ preventScroll: true });
     };

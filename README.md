@@ -311,6 +311,12 @@ To check in Chrome, hover the upper-left amber point on Home. Keep still until t
 
 ### Homepage squash
 
+**The match he played, 24 Dec 2026.** The owner played a lab build through the day and asked for it to ship. The [Home contract](docs/contracts/home.md) lists the twelve changes and his words for each; the [review](docs/history/squash-review.md#the-match-he-played-24-december-2026) has the numbers, the blind scores against Pro Squash Series and the comparison with the professional game.
+
+To check in desktop Chrome, open [the game](https://nicholaswan.me/index#squash) and click **Play game**. All three levels are open. Serve with J and lose a point on purpose: the wall says why, and R and V appear at the lower left. R replays the point from two cameras and any play key ends it. V runs the review from three cameras and ends on DECISION STANDS or OVERTURNED; the count under the score falls only when the call stands. Hold I across the court from in front of the short line for a nick. Hold L to full power on a ball you are stretching for: when the shot could go out, the out line turns red. Drag the slider beside the speaker. Press nothing before a serve: both players stand still. Win or lose a game to see the wall, the card and "Next game · J".
+
+The lab keeps each change as a patch (`lab/squash-realism/logic_*.py`) applied by `ship.py` to the source as it was before this commit, so those patches no longer apply: edit `assets/js/hero-projects.js` directly from here on. `ship.py` without `--lab` would overwrite the figure with a later, unshipped one; do not run it.
+
 **Realism pass, 23 Dec 2026, night.** [Compare before and after on localhost](http://localhost:4830/) (`node lab/squash-realism/serve.mjs`) or [play the working page](http://localhost:4830/after/index#squash). The pass applies the day's research on the real sport, one fix at a time. Each drawing on the comparison page runs the old and new flight code from the same swing on one clock.
 
 - **Cut is backspin.** A kill, drop or lob now comes down off the front wall. It used to kick up and carry. To check, press **Play game**, serve with J and tap I on the bot's return: the ball should dip after the wall and first bounce about two metres out. The [measurements](docs/history/squash-review.md#realism-pass-23-december-2026) cover landings, rally length and winners by shot.
@@ -332,7 +338,7 @@ Tap K for a soft drop or hold it for a faster, deeper one. Tap L for height or h
 
 The [Play button replay](http://localhost:4682/launch) shows the former dead area. Cross the back-left corner slowly, pause, then click the taller button. Moving away or resizing during a slow download should still open the game. Use [the control comparison](http://localhost:4682/compare#controls) to check the space above the front wall and compare the two sets of keys with a keyboard.
 
-Start on **Club** or **Competitive**. Club reacts later, chases more slowly and takes fewer loose balls early. Beat Competitive to unlock **Pro**, which keeps the original opponent’s pace. Choose again after the match. Reload to verify the unlock in the same browser. The only saved game state is the `squash.pro` flag. If storage is unavailable, the unlock lasts until reload.
+Start on **Club**, **Competitive** or **Pro** (Pro was locked behind a Competitive win until 24 Dec 2026). Club reacts later, chases more slowly and takes fewer loose balls early. Pro keeps the original opponent’s pace. Choose again after the match. The browser saves only personal bests (`squash.best`) and the sound level (`squash.vol`).
 
 Check [the serve and arm](http://localhost:4682/compare#serve) as the first ball is struck. The server plants a wider stance and the racket grip sits outside the shoulder. The elbow bends as the body lunges. [Neutral drives, drops, kills and lobs](http://localhost:4682/compare#straight) go to the side of contact. Try K without aiming, then A or D and K. The first bounce should move to the requested side. Serves still go diagonally.
 
