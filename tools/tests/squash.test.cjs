@@ -8,7 +8,7 @@ const path = require('node:path');
 const hero = name => fs.readFileSync(path.join(__dirname, '../../assets/js/hero-' + name + '.js'), 'utf8');
 const common = hero('finds');
 const source = hero('projects').replace('  SCENES.projects =', `
-  return { game, flight, strike, playerShot, COURT, R, blocks, call, restitution, place, rebound, run, player, court, keyboard, reply, recover, clearSpot, fold, T, REACH, slip, advise, pace, tire, plantFeet, figure };
+  return { game, flight, strike, playerShot, COURT, R, blocks, call, restitution, place, rebound, run, player, court, keyboard, reply, recover, clearSpot, fold, T, REACH, slip, advise, pace, tire, plantFeet, figure, intercept, stretch };
   SCENES.projects =`);
 const setup = [
   common.match(/const COURT = .*;/)[0],
@@ -364,9 +364,10 @@ test('WASD movement follows the court axes and releases with a modifier held', (
     press(key, 'keyup', { ctrlKey:true });
     assert.deepEqual([...s.dir], [0,0]);
   }
-  // Space is a second drive key, and the arrows move like WASD.
+  // Space dives, so it picks no shot by itself, and the arrows move like WASD.
   press(' ');
-  assert.equal(s.next, 'Drive');
+  assert.equal(s.next, undefined);
+  assert.equal(s.dive, true);
   press('ArrowLeft');
   assert.deepEqual([...s.dir], [-1,0]);
   press('ArrowLeft', 'keyup');
@@ -1398,4 +1399,232 @@ test('a line call cannot be reviewed, a spent review is gone until ten all, and 
   o.reel();
   assert.ok(o.s.game.over);
   assert.deepEqual([o.s.game.bot, o.s.game.reviews.join()], [11, '0,1,0,0']);
+});
+
+// A ball of the bot's that amber misses on foot by about this many metres, with the legs given.
+function outOfReach(seed, miss, legs = 1) {
+  const o = match(seed);
+  o.rally(3, false);
+  const g = o.s.game, away = p => g.foe.p[2] < 5 ? [p[0], 0, p[2] + .05] : [p[0], 0, p[2] - .05];
+  g.you.legs = legs;
+  g.you.vx = g.you.vz = 0;
+  g.you.p = [...g.shot.floor.p];
+  while (api.intercept({ ...g, pick: 'Lob', at: g.time })) {
+    g.you.p = away(g.you.p);
+    assert.ok(g.you.p[2] > .2 && g.you.p[2] < 9.5, 'no room behind amber with seed ' + seed);
+  }
+  for (let i = 0; i < miss / .05; i++) g.you.p = away(g.you.p);
+  return o;
+}
+// Rallies whose third shot leaves room for that.
+const WIDE = [911, 918, 920, 921, 924, 926];
+
+// Step until amber has played this ball or the point is over, and say whether it came back.
+function chase(o, dive) {
+  const g = o.s.game, f = g.shot;
+  o.tap('j');
+  if (dive) o.tap(' ');
+  o.step();
+  const line = o.s.tag.dataset.call;
+  while (g.shot === f && !g.pause) o.step();
+  return { back: g.shot !== f && !!g.yours, line, g };
+}
+
+test('Space dives only for a ball of the bot\'s in play: it still serves, and does nothing on your own shot or between points', () => {
+  const s = scene();
+  s.botFirst = false;
+  const g = game(s, 0), press = keys(s);
+  press(' ');
+  game(s, 16);
+  assert.ok(g.shot?.name === 'Serve' && g.yours && !g.armed);
+  press(' ');
+  game(s, 32);
+  assert.ok(!g.armed && !g.you.dive, 'your own ball');
+  const o = twoBounces(901, false, 0, 3), over = o.s.game;
+  o.tap(' ');
+  o.step();
+  assert.ok(over.pause > 0 && !over.armed && !over.you.dive, 'between points');
+  // In a rally the game picks the moment to take off, .3 s before the hit.
+  const live = outOfReach(911, .1), rally = live.s.game;
+  live.tap('j');
+  live.tap(' ');
+  live.step();
+  assert.ok(rally.armed && !rally.you.dive && rally.leap.at > rally.time);
+  while (rally.armed) live.step();
+  assert.ok(rally.you.dive > 0 && rally.dives === 1 && Math.abs(rally.leap.t - rally.time - .3) < .05);
+});
+
+test('a ball just out of reach on foot is lost without a dive and comes back with one', () => {
+  for (const [i, seed] of WIDE.entries()) {
+    const miss = i % 2 ? .4 : .1;
+    const run = chase(outOfReach(seed, miss), false), dive = chase(outOfReach(seed, miss), true);
+    assert.ok(!run.back && run.g.pause > 0, 'on foot ' + seed);
+    assert.match(run.line, /^Chasing · /);
+    assert.ok(dive.back && !dive.g.shot.fault, 'dive ' + seed);
+  }
+});
+
+test('a shot key chooses the shot of a dive, Space alone lobs and a kill becomes a drive', () => {
+  for (const [first, key, name] of [['', '', 'Lob'], ['l', '', 'Lob'], ['', 'j', 'Drive'], ['i', '', 'Drive']]) {
+    const o = outOfReach(911, .1), g = o.s.game;
+    if (first) o.tap(first);
+    o.tap(' ');
+    if (key) o.tap(key);
+    o.step();
+    assert.equal(g.pick, name, first + ' Space ' + key);
+    assert.equal(o.s.tag.dataset.call, 'Diving · ' + name);
+    assert.equal(g.charge, 0);
+  }
+});
+
+test('a dive for a ball you could have run to is still a dive, and a saved ball is named a great get once in five rallies', () => {
+  const near = match(903), { game: g } = (near.rally(3, false), near.s);
+  assert.ok(api.intercept({ ...g, pick: 'Drive', at: g.time }), 'within reach on foot');
+  assert.equal(chase(near, true).line, 'Diving · Drive');
+  assert.equal(g.dives, 1);
+  for (const hush of [0, 3]) {
+    const o = outOfReach(911, .1);
+    o.s.hush = hush;
+    assert.ok(chase(o, true).back);
+    assert.equal(o.s.game.named?.text, hush ? undefined : 'Great get');
+  }
+});
+
+test('a dive costs half the legs, and on empty legs it reaches less and gets up slower', () => {
+  const saved = legs => {
+    let back = 0, spent = 0, up = 0;
+    for (const seed of WIDE) {
+      const { back: got, line, g } = chase(outOfReach(seed, .4, legs), true);
+      assert.match(line, legs < .5 ? /^Tired dive · / : /^Diving · /);
+      back += got;
+      spent += legs - g.you.legs;
+      up += g.you.way[5];
+    }
+    return { share: back / WIDE.length, spent: spent / WIDE.length, pace: up / WIDE.length };
+  };
+  const fresh = saved(1), tired = saved(.1);
+  assert.ok(fresh.spent > .5 && fresh.spent < .65, 'spent ' + fresh.spent);
+  assert.ok(tired.share < fresh.share - .3, tired.share + ' against ' + fresh.share);
+  assert.ok(tired.pace < .9 && fresh.pace === 1);
+});
+
+test('a chase that fails is drawn with the racket short of the ball, for you and for the bot, and one that succeeds is not', () => {
+  const gap = g => Math.hypot(...(g.yours ? g.foe : g.you).aim.map((n, i) => n - g.ball[i]));
+  let bot = 0, met = 0;
+  for (const seed of WIDE) {
+    // On foot, for a ball a step too far.
+    const { g } = chase(outOfReach(seed, .1), false);
+    assert.ok(g.pause > 0 && gap(g) > .45, 'you ' + gap(g));
+    // The bot, slowed down until it cannot get there.
+    const p = match(seed), h = (p.rally(3, true), p.s.game), f = h.shot;
+    h.speed = .6;
+    while (h.shot === f && !h.pause) p.step();
+    if (h.pause && h.called[0] === 'Two bounces') {
+      assert.ok(gap(h) > .45, 'bot ' + gap(h));
+      bot++;
+    }
+    // A ball you do reach is met by the racket.
+    const q = match(seed), k = (q.rally(3, false), q.s.game), b = k.shot;
+    q.tap('j');
+    let last;
+    while (k.shot === b && !k.pause) { last = gap(k); q.step(); }
+    if (k.yours && !k.pause) { assert.ok(last < .3, 'met ' + last); met++; }
+  }
+  assert.ok(bot > 2 && met > 2, [bot, met].join());
+});
+
+test('R plays the shot that decided the point, once', () => {
+  for (const seed of [901, 903, 905]) {
+    const o = twoBounces(seed, false, 0, 3), s = o.s, { film } = s, end = film[film.length - 1].g;
+    o.step(20);
+    o.tap('r');
+    assert.equal(s.reel.parts.length, 1);
+    const [part] = s.reel.parts, hit = film.find(q => q.g.shot === end.shot).g.w;
+    assert.ok(part.a <= hit && part.b === film[film.length - 1].g.w, 'from before the hit to the end');
+    const secs = o.reel();
+    assert.ok(secs > 1.5 && secs < 5, 'ran ' + secs + ' s');
+  }
+});
+
+test('a review plays once and ends on a decision that says what the call became', () => {
+  for (const [yours, held, far, ruling, whose, turned] of [[false, 0, 3, 'No let', false, false], [false, .2, 2, 'Yes let', false, true],
+    [false, .35, 1.7, 'Yes let', false, false], [false, .45, 1.7, 'Stroke to you', true, true], [true, .33, 1.7, 'No let', true, true]]) {
+    const o = twoBounces(911, yours, held, far), s = o.s;
+    o.step(60);
+    o.tap('v');
+    const { parts } = s.reel;
+    assert.equal(parts.length, 2);
+    assert.ok(!parts[0].board && parts[0].cam > 0, 'one pass, from a camera of its own');
+    assert.equal(parts[1].board[0], ruling);
+    assert.equal(!!parts[1].board[1], whose, ruling);
+    assert.equal(parts[1].board[2], turned ? 'Call overturned · review kept' : 'Call stands · review used');
+    let first = 0, card = 0, line;
+    while (s.reel) {
+      if (s.reel.i) { card++; line = s.tag.dataset.call; } else first++;
+      o.step();
+    }
+    // No let says whose point it is, so that it cannot be read as the end of a let.
+    assert.equal(line, (turned ? 'Overturned' : 'Decision stands') + ' · ' + ruling + (ruling === 'No let' ? ' · Point to ' + (whose ? 'you' : 'the bot') : ''));
+    assert.ok(first / 60 < 6.5 && card / 60 > 1.6 && card / 60 < 2, first / 60 + ' s, then ' + card / 60);
+    // The court agrees with the card.
+    const [call, won] = s.game.called;
+    assert.equal(call === 'Let' ? 'Yes let' : call === 'Stroke' ? 'Stroke to ' + (won ? 'you' : 'the bot') : 'No let', ruling);
+  }
+});
+
+test('any key takes a review to its decision and the next one back to the game, and a call that went your way is not reviewed', () => {
+  for (const key of ['j', ' ', 'escape', 'v']) {
+    const o = twoBounces(901, false, 0, 3), s = o.s;
+    o.step(60);
+    o.tap('v');
+    o.step(30);
+    assert.equal(s.reel.i, 0);
+    o.tap(key);
+    o.step(2);
+    assert.ok(s.reel?.i === 1 && /^Decision stands/.test(s.tag.dataset.call), key);
+    o.tap(key);
+    o.step(2);
+    assert.ok(!s.reel && !s.next, key);
+  }
+  const o = match(1), { s } = o;
+  interference(s, .58);
+  assert.equal(s.tag.dataset.call, 'Stroke · You +1');
+  o.tap('v');
+  assert.ok(!s.reel && /Nothing to review · The call is yours/.test(s.tag.dataset.call));
+  assert.equal(s.game.reviews[0], 1);
+});
+
+test('a great rally replays by itself, at most once in eight points, and the game is the same without it', () => {
+  // A robot at the keys, to eleven. Holding `seen` down keeps the automatic replay away.
+  const whole = (seed, replays) => {
+    const o = match(seed), s = o.s, log = [], gaps = [];
+    s.level = seed % 3;
+    let n = 0, reel, last = 0, paused;
+    for (let i = 0; i < 60 * 900 && !s.game.over; i++) {
+      const g = s.game;
+      if (!replays) s.seen = -99;
+      if (g.serving) o.tap('j');
+      else if (!s.reel && !g.pause && !g.yours && g.time > .35 && !g.pick) o.tap('jjlkiu'[n++ % 6]);
+      o.step();
+      if (s.reel && s.reel !== reel) {
+        reel = s.reel;
+        assert.ok(reel.best && reel.parts.length === 1);
+        gaps.push(log.length - last);
+        last = log.length;
+      }
+      if (s.game.pause > 0 && !paused) log.push([s.game.called?.[0], s.game.rally, s.game.points, s.game.bot].join(' '));
+      paused = s.game.pause > 0;
+    }
+    assert.ok(s.game.over);
+    return { log, gaps };
+  };
+  let shown = 0;
+  for (const seed of [4, 8]) {
+    const a = whole(seed, true), b = whole(seed, false);
+    assert.deepEqual(a.log, b.log);
+    assert.equal(b.gaps.length, 0);
+    assert.ok(a.gaps.every(n => n >= 8), a.gaps.join());
+    shown += a.gaps.length;
+  }
+  assert.ok(shown > 1);
 });

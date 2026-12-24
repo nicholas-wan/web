@@ -285,6 +285,7 @@ test('R shows the lost point again and V has it reviewed, once a game', async ({
   await page.keyboard.press('j');
   await page.clock.runFor(160);
   await expect(tag).toHaveAttribute('data-call', 'Two bounces · Bot +1');
+  await expect(dialog.locator('.court-left')).toHaveText('V');
   // Nobody was in the way of this ball: the call stands and the review is spent.
   await page.keyboard.press('v');
   await page.clock.runFor(160);
@@ -294,8 +295,136 @@ test('R shows the lost point again and V has it reviewed, once a game', async ({
   await expect(tag).toHaveAttribute('data-call', /^Decision stands · No let/);
   await advanceToCall(page, tag, 'Two bounces · Bot +1');
   await expect(offer.locator('kbd')).toHaveText(['R']);
+  await expect(dialog.locator('.court-left')).toHaveText('');
   await advanceToCall(page, tag, 'Bot serves');
   await expect(dialog.locator('.court-bot')).toHaveText('Bot 1');
+});
+
+test('a review runs once and ends on the decision card, with the panels out of the way', async ({ page }) => {
+  await page.clock.install();
+  const { tag, dialog, field } = await match(page);
+  await expect(tag).toHaveAttribute('data-call', /Press J/);
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  await page.keyboard.press('j');
+  await page.clock.runFor(48);
+  await advanceToCall(page, tag, 'Two bounces · Bot +1');
+  await page.clock.runFor(1000);
+  await page.keyboard.press('v');
+  await page.clock.runFor(160);
+  await expect(tag).toHaveAttribute('data-call', 'Player review · Any key skips');
+  // Untouched, one pass of about five seconds, then the card.
+  const card = /^(Decision stands|Overturned) · (Yes let|No let · Point to (you|the bot)|Stroke to (you|the bot))$/;
+  let ms = 160;
+  while (!card.test(await tag.getAttribute('data-call')) && ms < 8000) {
+    await page.clock.runFor(160);
+    ms += 160;
+  }
+  expect(ms).toBeGreaterThan(2000);
+  expect(ms).toBeLessThan(6500);
+  await expect(tag).toHaveAttribute('data-call', card);
+  // What the card says: nobody was in the way, so no let, and whose point that makes it.
+  await page.evaluate(() => {
+    const write = CanvasRenderingContext2D.prototype.fillText;
+    window.written = new Set();
+    CanvasRenderingContext2D.prototype.fillText = function (text, ...at) { window.written.add(text); return write.call(this, text, ...at); };
+  });
+  await page.clock.runFor(400);
+  expect(await page.evaluate(() => [...window.written])).toEqual(expect.arrayContaining(['OFFICIAL DECISION', 'NO', 'LET', 'Point to the bot', 'Call stands · review used']));
+  // The court is covered and only the ruling is lit. Sound and Exit stay.
+  const lit = await field.evaluate(canvas => {
+    const { width, height } = canvas, { data } = canvas.getContext('2d').getImageData(0, 0, width, height);
+    let bright = 0, all = 0, edge = 0;
+    for (let y = 0; y < height; y += 4) for (let x = 0; x < width; x += 4) {
+      const i = 4 * (y * width + x), on = data[i] > 200 && data[i + 1] > 180 && data[i + 3] > 200;
+      all++;
+      if (!on) continue;
+      bright++;
+      if (y < height * .2 || y > height * .8) edge++;
+    }
+    return { share: bright / all, edge };
+  });
+  expect(lit.share).toBeGreaterThan(.003);
+  expect(lit.share).toBeLessThan(.15);
+  expect(lit.edge).toBe(0);
+  for (const hidden of ['.court-help', '.court-key', 'small']) await expect(dialog.locator(hidden).first()).toHaveCSS('opacity', '0');
+  await expect(dialog.getByRole('button', { name: 'Exit game' })).toBeVisible();
+  // The card leaves by itself and the point goes on.
+  await advanceToCall(page, tag, 'Bot serves');
+  await expect(dialog.locator('.court-help')).toHaveCSS('opacity', '1');
+  await expect(dialog.locator('.court-bot')).toHaveText('Bot 1');
+});
+
+test('Space sends amber into a dive and the dive returns the ball', async ({ page }) => {
+  await page.clock.install();
+  const { tag } = await match(page);
+  await expect(tag).toHaveAttribute('data-call', /Press J/);
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  await page.keyboard.press('j');
+  await advanceToCall(page, tag, /^Bot · /);
+  await page.keyboard.press('Space');
+  await page.clock.runFor(64);
+  await expect(tag).toHaveAttribute('data-call', 'Diving · Lob');
+  await page.keyboard.press('k');
+  await page.clock.runFor(64);
+  await expect(tag).toHaveAttribute('data-call', 'Diving · Drop');
+  let call = '';
+  for (let i = 0; i < 200 && !/^You · |\+1$/.test(call); i++) {
+    await page.clock.runFor(16);
+    call = await tag.getAttribute('data-call');
+  }
+  // A drop that cannot be played clean from the floor is scooped up as a lob.
+  expect(call).toMatch(/^You · Diving (drop|lob)$/);
+});
+
+test('a whole game against the bot ends on the card without an error', async ({ page }) => {
+  // About 25 s alone, all of it drawing: some 2,000 pictures without a graphics card.
+  test.setTimeout(240000);
+  const errors = [];
+  page.on('console', m => { if (/error|warning/.test(m.type())) errors.push(m.text()); });
+  page.on('pageerror', e => errors.push(e.message));
+  await page.setViewportSize({ width: 1024, height: 640 });
+  await page.clock.install();
+  const { tag, dialog } = await match(page);
+  await expect(tag).toHaveAttribute('data-call', /Press J/);
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  // A robot at the keys. It reads the same line as the player and answers each ball a third of a
+  // second after the bot's hit, with a dive now and then, and asks for a replay or a review. It leaves its third
+  // ball, to keep the points short.
+  await page.evaluate(() => {
+    let seed = 7;
+    Math.random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    const field = document.querySelector('dialog canvas'), line = document.querySelector('dialog .is-playing');
+    const tap = key => { for (const type of ['keydown', 'keyup']) field.dispatchEvent(new KeyboardEvent(type, { key, bubbles: true, cancelable: true })); };
+    let was = '', wait = 0, n = 0, hits = 0, points = 0;
+    window.asked = 0;
+    setInterval(() => {
+      const call = line.dataset.call;
+      if (document.querySelector('dialog .court-sum')) return;
+      if (/^Your serve ·|Press J|^Paused/.test(call)) tap('j');
+      if (call !== was) {
+        was = call;
+        wait = /^Bot (·|serves)/.test(call) && hits++ < 2 ? 4 : 0;
+        if (/ serve/.test(call) || /\+1$/.test(call)) hits = 0;
+        if (/\+1$/.test(call) && ++points % 4 === 0) { tap(points % 8 ? 'r' : 'v'); window.asked++; }
+      }
+      if (wait && !--wait) {
+        tap('jjlkiu'[n % 6]);
+        if (++n % 9 === 0) tap(' ');
+      }
+    }, 80);
+  });
+  for (let i = 0; i < 400 && !await dialog.locator('.court-sum').count(); i++) {
+    // The longest step the game takes in one frame.
+    for (let k = 0; k < 20; k++) await page.clock.fastForward(80);
+  }
+  const text = await dialog.locator('.court-sum .court-top').textContent(), [, a, b] = text.match(/(\d+)\D+(\d+)/).map(Number);
+  expect(Math.max(a, b)).toBeGreaterThanOrEqual(11);
+  expect(Math.abs(a - b)).toBeGreaterThanOrEqual(2);
+  expect(await page.evaluate(() => window.asked)).toBeGreaterThan(1);
+  // The goal is a first win at this level, then at the one above.
+  await expect(dialog.locator('.court-goal')).toHaveText('Next: win at ' + (/You win/.test(text) ? 'Competitive' : 'Club'));
+  await expect(dialog.locator('.court-sum')).toContainText(/Dives\s\d+/);
+  expect(errors).toEqual([]);
 });
 
 test('a serve picked on the way to the other box and a buffered return both play once', async ({ page }) => {
@@ -401,15 +530,16 @@ test('the Club coach lights a key without moving the keys, and Competitive has n
   await expect(dialog.locator('kbd.tip')).toHaveCount(0);
 });
 
-test('Space drives, the arrows move, and Escape pauses before it exits', async ({ page }) => {
+test('Space dives, the arrows move, and Escape pauses before it exits', async ({ page }) => {
   const { tag, dialog, field } = await match(page);
   await expect(tag).toHaveAttribute('data-call', /Press J/);
   await botHits(page, tag);
   await page.keyboard.down('ArrowLeft');
   await expect(dialog.locator('kbd.down')).toHaveText('A');
   await page.keyboard.up('ArrowLeft');
+  // Space alone dives and lobs. A shot key would choose another shot for the dive.
   await page.keyboard.press('Space');
-  await expect(dialog.locator('kbd.armed[data-shot]')).toHaveText('J');
+  await expect(dialog.locator('kbd.armed[data-shot]')).toHaveText('L');
   await page.keyboard.press('Escape');
   await expect(tag).toHaveAttribute('data-call', 'Paused · Any play key resumes · Esc exits');
   await expect(field).toBeFocused();
