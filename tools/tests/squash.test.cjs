@@ -8,7 +8,7 @@ const path = require('node:path');
 const hero = name => fs.readFileSync(path.join(__dirname, '../../assets/js/hero-' + name + '.js'), 'utf8');
 const common = hero('finds');
 const source = hero('projects').replace('  SCENES.projects =', `
-  return { game, flight, strike, playerShot, COURT, R, blocks, call, restitution, place, rebound, run, player, court, keyboard, reply, recover, clearSpot, fold, T, REACH, slip, advise, pace, tire, plantFeet, figure, intercept, stretch, sound, volleyAt, stands, arena, hook, paint, cue };
+  return { game, flight, strike, playerShot, COURT, R, blocks, call, restitution, place, rebound, run, player, court, keyboard, reply, recover, clearSpot, fold, T, REACH, slip, advise, pace, tire, plantFeet, figure, intercept, stretch, sound, volleyAt, stands, arena, hook, paint, cue, dying };
   SCENES.projects =`);
 const setup = [
   common.match(/const COURT = .*;/)[0],
@@ -1564,7 +1564,7 @@ test('R plays the shot that decided the point, once', () => {
 test('a review plays once and ends on a decision that says what the call became', () => {
   for (const [yours, held, far, ruling, whose, turned] of [[false, 0, 3, 'No let', false, false], [false, .2, 2, 'Yes let', false, true],
     [false, .35, 1.7, 'Yes let', false, false], [false, .45, 1.7, 'Stroke to you', true, true], [true, .33, 1.7, 'No let', true, true]]) {
-    const o = twoBounces(911, yours, held, far), s = o.s;
+    const o = twoBounces(912, yours, held, far), s = o.s;
     o.step(60);
     o.tap('v');
     const { parts } = s.reel;
@@ -1635,7 +1635,7 @@ test('a great rally replays by itself, at most once in eight points, and the gam
   };
   let shown = 0;
   // Great rallies are rare and move with every change to the game: play until two have been shown.
-  for (let seed = 1; shown < 2 && seed < 25; seed++) {
+  for (let seed = 1; seed < 21 || shown < 2 && seed < 30; seed++) {
     const a = whole(seed, true), b = whole(seed, false);
     assert.deepEqual(a.log, b.log);
     assert.equal(b.gaps.length, 0);
@@ -2099,4 +2099,142 @@ test('the crowd grows with the level: a handful, half a house, every seat', () =
   assert.deepEqual(watching.map(all => all.length), [11, 32, 58]);
   // Whoever comes to a level is in the same seat at the next.
   assert.ok(watching[0].every(seat => watching[1].includes(seat)) && watching[1].every(seat => watching[2].includes(seat)));
+});
+
+test('a second dive, shown again, goes its own way from its first frame, not that of the dive before', () => {
+  let shown = 0;
+  for (let seed = 1; shown < 3; seed++) {
+    assert.ok(seed < 40, 'no seed with two dives in a point');
+    const o = match(seed), { s } = o, g = s.game;
+    // Serve, then dive for every ball of the bot's until a point with a later dive in it is over.
+    let ball, start = -1;
+    for (let k = 0; k < 20000 && start < 0 && !g.over; k++) {
+      if (g.serving) o.tap('j');
+      else if (!g.pause && !g.yours && g.shot !== ball && g.time > .1) { ball = g.shot; o.tap('j'); o.tap(' '); }
+      o.step();
+      if (g.pause > 0 && g.w - g.pause > .3 && !s.reel) start = s.film.findIndex((q, i) => i && q.you.dive > 0 && s.film[i - 1].you.dive === 0 && s.film[i - 1].you.way + '' !== q.you.way + '');
+    }
+    if (start < 0) continue;
+    const { way } = s.film[start].you, w = s.film[start - 1].g.w;
+    o.tap('r');
+    if (!s.reel) continue;
+    // Slowly, from just before that dive.
+    Object.assign(s.reel.parts[0], { a: w - .05, b: w + .1, rate: .2 });
+    let air = 0;
+    while (s.reel) {
+      const { you } = o.step();
+      if (s.reel && you.dive > 0 && ++air < 5) assert.equal(you.way + '', way + '', 'frame ' + air + ' of the dive, seed ' + seed);
+    }
+    assert.ok(air > 4, 'the dive was shown, seed ' + seed);
+    shown++;
+  }
+});
+
+test('the bot runs a little slower against a player who steers, and never slower than that', () => {
+  const run = (level, steer) => {
+    const speeds = [];
+    for (let seed = 901; speeds.length < 40; seed++) {
+      assert.ok(seed < 960);
+      const o = match(seed), { s } = o;
+      s.level = level;
+      s.game = null;
+      let was;
+      for (let i = 0; i < 60 * 60 && !(s.game?.over); i++) {
+        const g = s.game;
+        if (g?.serving) o.tap('j');
+        else if (g && !s.reel && !g.pause && !g.yours) {
+          if (steer) o.press('w', g.time < .3 ? 'keydown' : 'keyup');
+          if (g.time > .35 && !g.pick) o.tap('jl'[i % 2]);
+        }
+        o.step();
+        // A bot just up from a dive is slower for a reason of its own.
+        if (s.game.yours && !s.game.floored && s.game.shot !== was && s.game.shot?.name !== 'Serve') speeds.push(s.game.speed);
+        was = s.game.shot;
+      }
+    }
+    return speeds;
+  };
+  // Pro, Competitive, Club: what the bot runs at, and the most it gives away.
+  [[2.98, .3], [3.73, .6], [3.86, .6]].forEach(([dial, gift], level) => {
+    const led = run(level, false), own = run(level, true);
+    assert.ok(Math.min(...led) >= dial - .001, level + ' guided: ' + Math.min(...led));
+    assert.ok(Math.min(...own) >= dial - gift - .001 && Math.min(...own) < dial - .1, level + ' steering: ' + Math.min(...own));
+  });
+});
+
+test('a length that dies at the back wall is scooped by degree, whatever is hit but a boast', () => {
+  // How dead a ball is goes by where its second bounce falls, and only once it has bounced, deep in the court.
+  const deep = [], all = [];
+  for (let q = 0; q <= 1; q += .02) for (const z of [3, 5, 7]) {
+    const f = api.playerShot('Drive', [.5, .5, z], -1, 0, q), last = f.path[f.path.length - 1], k = api.dying(f, last.p, f.end - .01);
+    all.push([last.p[2], k]);
+    if (last.p[2] > .7) assert.equal(k, 0, 'second bounce ' + last.p[2] + ' m out');
+    if (last.p[2] < .14) deep.push(k);
+    assert.equal(api.dying(f, last.p, f.floor.t - .05), 0, 'before the bounce');
+  }
+  assert.ok(deep.length && Math.min(...deep) > .95, all.length + ' drives, ' + deep.length + ' dead');
+  // Clear of the side wall, so only the deadness counts.
+  for (const x of [.6, 5.8]) {
+    const side = x < 3.2 ? -1 : 1, hit = (name, dead) => api.playerShot(name, Object.assign([x, .3, .8], { dead }), name === 'Boast' ? 0 : side);
+    const drives = [0, .3, .6, 1].map(dead => hit('Drive', dead));
+    assert.ok(!drives[0].scoop);
+    for (let i = 1; i < 4; i++) {
+      const [a, b] = [drives[i - 1], drives[i]];
+      assert.ok((b.scoop || 0) > (a.scoop || 0) && b.kmh < a.kmh && !b.fault, i + ': ' + [a.kmh, b.kmh]);
+    }
+    assert.ok(Math.abs(drives[3].floor.p[0] - 3.2) < Math.abs(drives[0].floor.p[0] - 3.2) - .3, 'and looser');
+    assert.equal(hit('Lob', 1).scoop, .5);
+    assert.ok(!hit('Boast', 1).scoop && hit('Boast', 1).kmh === hit('Boast', 0).kmh);
+  }
+});
+
+test('time in hand makes a drive land nearer the wall and closer together, on average and never every time', () => {
+  let seed = 7;
+  const g = { rally: 5, random: () => (seed = seed * 16807 % 2147483647) / 2147483647 };
+  const drives = hand => Array.from({ length: 400 }, () => {
+    const p = Object.assign([.6, .6, 2.5], { hand }), f = api.playerShot('Drive', p, -1, 0, .3, ...api.slip(g, 'Drive', p, 0, .3, 1));
+    return f.floor.p[0];
+  });
+  const mean = list => list.reduce((a, b) => a + b, 0) / list.length, spread = list => Math.sqrt(mean(list.map(x => (x - mean(list)) ** 2)));
+  const [rushed, usual, early] = [0, .5, 1].map(drives);
+  assert.ok(mean(rushed) > mean(usual) + .03 && mean(usual) > mean(early) + .03, [rushed, usual, early].map(mean).join());
+  assert.ok(spread(rushed) > spread(usual) && spread(usual) > spread(early) && spread(early) > .02, [rushed, usual, early].map(spread).join());
+  assert.ok(Math.max(...early) > Math.min(...rushed), 'chance has gone out of it');
+});
+
+test('the racket meets the side wall only for a ball that clings to it, after the bounce', () => {
+  let knocks = 0, spoiled = 0;
+  for (let seed = 901; seed < 925 && knocks < 8; seed++) {
+    const o = match(seed), { s } = o;
+    s.level = seed % 3;
+    let last, n = 0, f, time = 0;
+    for (let i = 0; i < 60 * 600 && !s.game.over; i++) {
+      const g = s.game;
+      if (g.serving) o.tap('j');
+      else if (!s.reel && !g.pause && !g.yours && g.time > .35 && !g.pick) o.tap('jjl'[n++ % 3]);
+      [f, time] = [g.shot, g.time];
+      o.step();
+      if (s.game.knock && s.game.knock !== last) {
+        last = s.game.knock;
+        knocks++;
+        assert.ok(last.p[0] === 0 || last.p[0] === 6.4);
+        const x = s.game.shot === f ? s.game.ball[0] : s.game.shot.path[0].p[0];
+        assert.ok(Math.abs(last.p[0] - x) < .26, 'the ball was ' + Math.abs(last.p[0] - x) + ' m from the wall');
+        assert.ok(time + .03 > f.floor.t, 'before the bounce');
+        spoiled += s.game.whiff?.f === f || s.game.shot.limp || s.game.shot.kmh < 80;
+      }
+    }
+  }
+  assert.ok(knocks > 3 && spoiled > knocks / 2, knocks + ' knocks, ' + spoiled + ' spoiled');
+});
+
+test('a good lob from the front passes over a player on the T and dies in the corner, and a held one is flatter', () => {
+  for (const x of [.6, 3.2, 5.8]) for (const side of [-1, 1]) for (const z of [7, 7.8]) {
+    const lob = q => api.playerShot('Lob', [x, .4, z], side, 0, q), f = lob(.1), over = f => f.path.find(e => e.t > f.wall.t && e.p[2] <= api.COURT.short).p[1];
+    assert.ok(!f.fault);
+    // Nobody reaches above 2.2 m.
+    assert.ok(over(f) > 3, over(f) + ' m over the T');
+    assert.ok(f.path[f.path.length - 1].p[2] < .5, 'second bounce ' + f.path[f.path.length - 1].p[2] + ' m out');
+    assert.ok(over(lob(1)) < over(f) - .3);
+  }
 });

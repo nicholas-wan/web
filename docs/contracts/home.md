@@ -18,18 +18,31 @@
   - **Shots.**
     - **Back wall boast, O.** For a ball that will end up deep. The key lights when it is on. O pressed once a dive has taken off does nothing.
     - **Tight balls.** Nobody volleys a ball within 30 cm of a side wall. A press swings at it and misses, and the ball flies on (owner: "if it cannot be volleyed, then should just swing and miss. with a small chance to swing again"). Three times in ten amber keeps his balance and a second press can still play it after the bounce; otherwise the arm is back too late, and he cannot be given a doubtful pick-up. The bot tries it now and then, never at Pro. A straight shot off a ball on the wall is scooped, slower and looser, and a boast loses nothing. A fast ball volleyed with no time may come off the frame, with a dull clack of its own (owner: "off the frame sound sounds weird"; he chose this one).
+    - **A dying length cannot be driven properly** (owner: "if a shot is a dying length, the drive return should not be that proper, and may be more if a scoop or looser. pros may even need to do a boast or back wall boast"). How dead a ball is goes by where its second bounce falls: the nearer the back wall, the more a drive, crosscourt, drop or kill off it comes out "Scooped". A lob suffers half as much, a boast not at all. The bot boasts such a ball or plays it off the back wall, more often at the higher levels. The hint and the coach say the same to you.
+    - **Time in hand** (owner: "if a character gets to a shot earlier, the resulting shot should be tighter (still some chance involved). if the shot is too tight, there is higher chance to miss, or racket can hit the wall"). It counts how long the striker has been set beside the ball. Early lands nearer the wall and closer together, rushed lands wider and looser, and neither is ever certain. After the bounce, a ball within 25 cm of the side wall can be missed, or the racket can clip the wall: "Hit the wall", a spark and a dry knock. No source gives the odds of that, so they are judgement.
+    - **A good lob from the front** (owner: "a good lob from the front cannot be volleyed sometimes. and doesnt bounce out from back, usually needing backwall boast") passes over a player on the T out of reach and dies in the corner. Held, it is the flatter one it was.
     - **The bot lets more balls bounce** (owner: "bot still seems to volley every shot"). It volleys comfortable balls and about one in four over all, where it was six in ten.
     - **Your return of serve.** A shot key pressed while the bot gets ready to serve is kept and played, once the last call has been read (owner: "i few times when the bot serve, i couldnt register any input"). It used to be dropped.
     - **A nick is called.** NICK, or BOT’S NICK, is on the wall as the ball dies, with one soft flash in the join, a round of applause for yours and a close replay. With reduced motion there is no flash.
     - **Serves.** J to a length, L a lob off the side wall, I hard at the body. No two are quite alike, and the bot mixes its own.
     - **The bot dives**, by your rules and at your price, about once a game.
     - No speed after every shot (owner: "i dont want to show the speeds for every shot. maybe just the reviews"). It stays in replays, and "Fastest" stays on the result card.
+  - **Balance.** Your share of points in per cent, with scripted players at the keys, 600 games a cell, about 0.7 either way. "Standard" is a mix of styles, "wise" picks sensible shots, "steerer" moves with W A S D.
+
+    | | Club, before | after | Competitive, before | after | Pro, before | after |
+    |---|---|---|---|---|---|---|
+    | Standard | 70.5 | 69.3 | 43.8 | 41.7 | 27.8 | 26.0 |
+    | Wise | 77.8 | 79.7 | 52.2 | 54.8 | 33.8 | 34.6 |
+    | Steerer | 68.4 | 68.2 | 45.8 | 45.4 | 32.0 | 29.4 |
+
+    The bot runs at 3.86, 3.73 and 2.98 m/s (Pro, Competitive, Club). Against a player who steers it runs up to 0.6 m/s slower (0.3 at Club): without that, steering cost about 12 points a hundred at Competitive. It is a hidden handicap.
+  - **A replay changes nothing after it.** The frame time is rounded and no choice is drawn from the running clock, which a replay moves. The tests play twenty games with and without replays.
   - **The end of a game.** The wall says GAME TO YOU or GAME TO BOT (MATCH for the match), and the card names the shot that won it.
   - **The crowd goes by level** (owner: "different difficulty i want different number of people watching"): 11 people at Club, 32 at Competitive, 58 at Pro, which is every seat. Whoever sits at one level has the same seat at the next. The applause is softer below Pro, and Club has no ovation.
   - **Keys.** Space has its own cap, "Dive" (owner: "space also should have its legend").
   - **Poses.** New drawings for waiting, receiving, the backhand and the dive. After a call or the last point the players react (owner: "for bad decisions ... dejected pose. for good decisions ... happy pose", "same for the final point", "have a few poses so it doesnt look boring"). An ordinary point and a plain let get none.
   - **Not proven:** Safari, a real phone, and nobody but the owner has listened to the voice.
-  - **Size.** `hero-projects.js` is 225.6 KB built, about 76 KB gzipped (it was 164.2 and 56); the limit is 228. Its tests look for the rallies they need instead of naming seeds, since every change to the game moves them.
+  - **Size.** `hero-projects.js` is 229.3 KB built, about 77 KB gzipped (it was 164.2 and 56); the limit is 232. Its tests look for the rallies they need instead of naming seeds, since every change to the game moves them.
 
 - 25 Dec 2026. **Squash: Space dives, one replay with a decision card, stands, rebuilt sound and panels.** Trials built one at a time in `lab/squash-realism`, each with its notes and measurements in `reviews/` there. Where an older entry below disagrees, this one holds.
   - **Space dives** (owner: "the lunge didnt have noticeable effect, so i wanted to try a dive"). This replaces Space as a second Drive key, and the lunge tried after it. Space during the bot's shot arms a dive and the game picks the take-off. It saves most balls a run would miss by up to about a metre. A shot key chooses the shot, Space alone lobs, a kill becomes a drive, and there is no power in it. At the serve Space still serves.

@@ -191,7 +191,7 @@ window.heroPictures.projects = function (HERO) {
       : name === 'Boast' ? .05 : .02 + .1 * max(0, q - .6);
     // Power costs control. A full swing strays off the wall and off its
     // length, where it can be cut off. A measured one stays tight.
-    return [base * hard * z(), (name === 'Drive' ? .14 * (1 + 2.2 * max(0, q - .6)) : name === 'Boast' || name === 'Kill' ? .18 : .18 * (1 + push)) * hard * z()];
+    return [base * hard * z(), mix(1.35, .65, poise(p)) * (name === 'Drive' ? .14 * (1 + 2.2 * max(0, q - .6)) : name === 'Boast' || name === 'Kill' ? .18 : .18 * (1 + push)) * hard * z()];
   }
   // No ball leaves the strings faster than a strong club player's hardest
   // drive, however wild the mis-hit: 160 km/h, held here in m/s.
@@ -204,13 +204,23 @@ window.heroPictures.projects = function (HERO) {
   // .2 m wide and needs as much again to swing through. It is let go and played after the bounce.
   const NEAR = .08, FREE = .25, CLOSE = .3;
   const glued = p => smooth(FREE, NEAR, C - abs(p[0] - C));
-  function scrape(f) {
-    const p = f.path[0].p, k = f.fault || /Boast|Serve/.test(f.name) ? 0 : glued(p);
+  // Time in hand, 0 to 1, .5 where nobody has measured it: how long the striker has been set beside the ball.
+  const poise = p => p.hand == null ? .5 : smooth(0, 1, p.hand);
+  // How dead a ball in the back court is, 0 to 1. Its second bounce is at the foot of the back wall,
+  // whether it reached that wall or not, and it is already far back when it is struck.
+  function dying(f, p, t) {
+    if (f.fault || f.dead || !f.floor || t < f.floor.t) return 0;
+    return smooth(f.name === 'Lob' ? .9 : .6, f.name === 'Lob' ? .3 : .15, place(f, f.end)[2]) * smooth(2.7, 1.1, p[2]);
+  }
+  // Set for as long as is usual for you, or for the bot at its level, a shot is what it was before.
+  const gauge = (g, p, t, a) => Object.assign(p, { dead: .75 * dying(g.shot, p, t), hand: (a.hand || 0) * (g.yours ? [1, 1.15, 1.6][g.ease] : 2) });
+  function scrape(f, dead = 0) {
+    const p = f.path[0].p, k = f.fault || /Boast|Serve/.test(f.name) ? 0 : max(glued(p), f.name === 'Lob' ? dead / 2 : dead);
     if (k < .02) return f;
     const d = L - R - p[2], vz = min(f.launch[2], 7.5 + .7 * d), u = d / vz;
     const loose = [(C + .5 * (p[0] - C) - p[0]) * vz / (d + 5), (.9 + .22 * d - p[1]) / u + G * u * .56, vz];
     const poor = [k, 1].map(n => flight(p, f.launch.map((v, i) => mix(v, loose[i], n)))).find(w => !w.fault);
-    return poor ? Object.assign(poor, { name: f.name, scoop: k }) : f;
+    return poor ? Object.assign(poor, { name: f.name, scoop: k, limp: k > glued(p) }) : f;
   }
   // The first good place off the back wall: clear of the side wall, or nearly, with time to swing.
   // None if it dies in the corner.
@@ -240,7 +250,7 @@ window.heroPictures.projects = function (HERO) {
     const p = f.path[0].p, k = glued(p), odds = (.008 + .1 * k) * (.4 + .35 * smooth(4, 8, L - p[2]) + .25 * firm);
     return f.name === 'Boast' && !f.fault && !f.nick && g.random() < odds ? corner(f) : f;
   };
-  const strike = (...how) => scrape(swing(...how));
+  const strike = (...how) => scrape(swing(...how), how[1].dead);
   // The chance that a volley comes off the frame, 0 to about a third: how fast the ball is at the racket (km/h, the
   // front wall has taken most of it) times how little time there was since that wall, more at full stretch,
   // above the shoulder or at the feet. A lob, a serve to length or a medium ball with time costs nothing.
@@ -250,7 +260,7 @@ window.heroPictures.projects = function (HERO) {
   }
   // A ball worth taking in the air: off the side wall, between the thigh and the shoulder, not hard, and not
   // so deep that letting it go costs nothing. Anything else is better after its bounce or off the back wall.
-  const comfy = (f, t, p) => C - abs(p[0] - C) > .8 && p[1] > .6 && p[1] < 1.9 && p[2] > short - 1.2 && f.kmh < 100 && gamble(f, t, p) < .02;
+  const comfy = (f, t, p) => C - abs(p[0] - C) > .8 && p[1] > .6 && p[1] < (f.name === 'Lob' ? 2.2 : 1.9) && p[2] > short - (f.name === 'Lob' ? 1.8 : 1.2) && f.kmh < 100 && gamble(f, t, p) < .02;
   // Off the frame it has no pace: half dive at the tin, half float loose into the middle.
   const framed = (g, f, edge) => {
     const p = f.path[0].p, r = !f.fault && g.time < g.shot.floor?.t ? gamble(g.shot, g.time, p, edge) : 0;
@@ -268,13 +278,13 @@ window.heroPictures.projects = function (HERO) {
       const side = name === 'Drive' ? fore(p) : -fore(p);
       // Your power buys pace, never length: a held drive reaches the same
       // spot behind the service box sooner. The bot varies its length.
-      const length = L - R - (dir ? 2.45 : 3 - 1.1 * q) - edge + 8 * err;
+      const length = L - R - (dir ? 2.45 : 3 - 1.1 * q) - edge + 8 * err - .35 * (1 - 2 * poise(p));
       const vz = min(18 + 13 * q, 6.5 * d / max(.14, .6 - p[1]));
       const dragIn = exp(-drag * d), e = restitution(vz * dragIn);
       const a = d / vz, b = length / (e * vz * dragIn);
       const loss = n => 1 + .67 * drag * n;
       // Grip removes up to 3/8 of the tangential speed at the front wall.
-      const rail = (tight && name === 'Drive' ? .09 + q * .12 : dir ? .3 + q * .1 + edge * .65 : .24 + q * .24 + edge * .65) + abs(drift);
+      const rail = (tight && name === 'Drive' ? .09 + q * .12 : dir ? .3 + q * .1 + edge * .65 : .24 + q * .24 + edge * .65) + abs(drift) + .06 * (1 - 2 * poise(p));
       const x = C + side * (C - rail);
       const vx = (x - p[0]) * vz / (d + .625 * length / e);
       const vy = (R - p[1] + .5 * G * (a * a * loss(d) + b * b * loss(length)) + .625 * b * G * a) / (a + .625 * b * dragIn);
@@ -305,6 +315,10 @@ window.heroPictures.projects = function (HERO) {
       vz = min(vz, 5.5 * d / max(.1, .75 - p[1]));
       if (finish) vz = min(vz, (soft ? 16 * (1 + .6 * push) : 38) * d / max(1, abs(x - p[0])));
     }
+    // A lob taken in front, and not at full stretch, goes higher and further: over the T out of reach, down
+    // steeply beside the wall, and dead on its second bounce in the corner.
+    const high = lob ? smooth(5.2, 6.6, p[2]) * (1 - .7 * edge) * (1 - push / .6) : 0;
+    vz += 2.2 * high;
     const width = soft ? 2.4 : name === 'Kill' ? 4 : lob ? 8.4 : 6;
     // An over-hit lob flies too high and too wide, and goes over the side line.
     const over = lob ? limit(err - .28 + .07 * push, 0, .25) : 0, dug = d < 2.6;
@@ -337,7 +351,7 @@ window.heroPictures.projects = function (HERO) {
     // From deeper positions, approach the out line with a flatter swing.
     // A lob nearly always leaves at this ceiling whatever height it aims
     // for, so a held lob lowers the ceiling itself to fly flatter.
-    const ceiling = lob ? (12.3 - p[1] - .17 * d + max(0, 1.2 - .42 * d)) * (1 - .2 * push)
+    const ceiling = lob ? (12.3 - p[1] - .17 * d + max(0, 1.2 - .42 * d) + .4 * high) * (1 - .2 * push)
       : (name === 'Kill' ? 3.5 : serving ? 8 : 5.2) + G * u;
     const shoot = () => flight(p, cap([vx, sky ? (4.8 - p[1]) / u + G * u / 2 : limit(vy, -15, ceiling + 10 * over), vz]), cut, serving);
     let f;
@@ -707,6 +721,8 @@ window.heroPictures.projects = function (HERO) {
       // The same hit off the edge of the head: lower, shorter, next to nothing of the strings, and a faint rattle.
       for (let n = 0; n < 3; n++) clip('frame', 60, x => [0, 12, 21].forEach((at, i) => strings.forEach(([hz, ms, hiss, level]) =>
         part(x, [hz * .78, ms * .6, hiss, level * (hz > 1e3 ? .2 : 1) * [1, .2, .1][i]], 1 + .04 * n, at))), 0, 0, 53 + n);
+      // The racket on the side wall: a dry knock on plaster, and the bare frame's short ring.
+      for (let n = 0; n < 3; n++) clip('knock', 90, x => [[210, 5, 0, .8], [640, 3, 0, .7], [1500, .4, 1.5, .8], [1130, 14, 0, .5], [2350, 9, 0, .3]].forEach(o => part(x, o, 1 + .04 * n)), 0, 0, 56 + n);
       clip('nick', 480, x => { burst(x, .35, 4, .25); ring(x, 0, 98, .9, 24); ring(x, 0, 196, .35, 11); air(x, 260, 1.2, t => .5 * exp(-t / 130)); });
       // Under a full swing: a chest-high thump that falls in pitch, with enough above it
       // for a small speaker, and over it the crack of the ball on tight strings.
@@ -891,6 +907,7 @@ window.heroPictures.projects = function (HERO) {
       fall() { play('thump', .16, .72); },
       // The ball on the edge of the racket.
       miss() { wind(0); play('wind', .07, 1.7, 0, .12); },
+      knock() { play('knock', .22, .95 + .1 * Math.random()); },
       frame() { wind(0); play('frame', .2, .95 + .1 * Math.random()); },
       // A bounce, from the ball's speed into the surface in m/s.
       hit(type, speed) {
@@ -1159,7 +1176,7 @@ window.heroPictures.projects = function (HERO) {
       // A tight rail leaves little room to volley. Hunt the loose ball.
       if (air && (abs(b.p[0] - C) > C - (read ? .33 : .55) || cost > -.1 || b.p[1] < .45)) continue;
       // Decided once for the balls worth a volley and once for the rest. Club is too eager with those.
-      if (air && !(comfy(f, b.t, b.p) ? keen ??= g.random() < (read ? .9 : [.75, .7, .7][g.ease] * (f.name === 'Serve' ? .6 : 1)) : shy ??= g.random() < (read ? .05 : [.03, .1, .25][g.ease]))) { spare ||= b; continue; }
+      if (air && !(comfy(f, b.t, b.p) ? keen ??= g.random() < (read ? .9 : [.75, .7, .55][g.ease] * (f.name === 'Serve' ? .6 : 1)) : shy ??= g.random() < (read ? .05 : [.03, .1, .12][g.ease]))) { spare ||= b; continue; }
       if (cost < best) { best = cost; target = b; }
       if (cost < -.04 && b.p[1] > .14) break;
     }
@@ -1216,6 +1233,13 @@ window.heroPictures.projects = function (HERO) {
     if (nook) name = 'Kill';
     const pinned = glued(p);
     if (pinned > .25 && g.random() < [.6, .3, .2][g.ease] * pinned) name = 'Boast';
+    if (p.dead > .25 && g.random() < p.dead * (g.shot.name === 'Lob' ? [1.4, 1.2, .5] : [.8, .6, .3])[g.ease]) {
+      name = 'Boast';
+      if (p[2] < 1.7 && g.random() < (g.shot.name === 'Lob' ? [.85, .75, .3] : [.35, .25, 0])[g.ease]) {
+        const f = offBack(p, C + fore(p) * (roll < .7 ? 2.42 : -1.75), .4, ...slip(g, BACK, p, edge, .4, g.foe.legs, .85));
+        if (!f.fault) return f;
+      }
+    }
     const x = nook && name === 'Kill' ? C - fore(p) * C : C - fore(g.you.p) * (!g.got && q < .22 + .155 * g.ease ? 1.5 : 2.68);
     if (strike(name, p, x, q, 0, !stretched).fault) name = 'Drive';
     // Pressure, tired legs and a lower grade bring loose balls and errors.
@@ -1550,9 +1574,10 @@ window.heroPictures.projects = function (HERO) {
     if (g.yours) return opening ? 'Pick your next shot early to queue it' : '';
     if (g.late) return 'Too tight · Let it come off the back wall';
     if ((g.whiff?.f === g.shot)) return !g.whiff.steady ? 'Too tight · Missed · Off balance' : g.pick ? '' : 'Too tight · Missed · Press again';
-    if (g.snug && g.time < g.shot.floor.t) return 'Too tight to volley · After the bounce';
+    if (g.snug && !g.dying && g.time < g.shot.floor.t) return 'Too tight to volley · After the bounce';
     if (g.late) return 'Too tight · Off the back wall';
     if (g.hard && g.time < g.shot.floor.t && !(g.pick && g.wait && (g.at || 0) <= g.shot.wall.t)) return g.hard > 1 ? 'Hard ball · Let it come off the back wall' : 'Hard ball · Safer after the bounce';
+    if (g.dying && !/oast|Lob/.test(g.pick || 'Drive')) return g.shot.name === 'Lob' ? 'Dying lob · O off the back wall' : 'Dying length · Boast it';
     if (!g.pick) return opening ? 'Your return · Tap a shot once to run and swing' : '';
     if (!g.preview?.contact) return '';
     if (g.preview.risk) return 'Risky · This could go out';
@@ -1564,6 +1589,8 @@ window.heroPictures.projects = function (HERO) {
 
   const snug = (f, t, p, feet, near = 1.12) => t > f.wall?.t && t < f.floor?.t && C - abs(p[0] - C) <= CLOSE && p[1] > .48 && p[1] < 2.2 && distance(feet, p) < near;
   const beside = p => [p[0] + .28 * (p[0] < C ? 1 : -1), p[1], p[2]];
+  const SPEED = [3.86, 3.73, 2.98], GIFT = [.6, .6, .3], TOES = .6;
+  const HASTY = .2, holds = (g, f) => g.wait > 1 || g.wait && (g.at || 0) <= f.wall?.t;
   const volleyAt = (f, t, p, feet) => C - abs(p[0] - C) > CLOSE && t > f.wall?.t && t < f.floor.t
     && p[1] > .48 && p[1] < 2.2 && distance(feet, p) < 1.12;
   const reachAt = (f, t) => f.end - t < .14 ? REACH : 1.37;
@@ -1628,7 +1655,7 @@ window.heroPictures.projects = function (HERO) {
     const air = leaping(a), p = g.ball, at = target.t + (deep ? -.03 : auto ? 0 : .055);
     // A shot key commits the feet to the interception, never the ball.
     // No cursor test: a ball within the racket span is playable.
-    const volley = !auto && !deep && g.pick && !f.fault && !(g.wait && (g.at || 0) <= f.wall?.t) && volleyAt(f, g.time, p, a.p);
+    const volley = !auto && !deep && g.pick && !f.fault && !holds(g, f) && volleyAt(f, g.time, p, a.p);
     const aim = g.time > at || volley ? p : target.p;
     const ready = auto || g.pick;
     // Your feet need a moment to read the bot's shot, as the bot's do
@@ -1659,6 +1686,8 @@ window.heroPictures.projects = function (HERO) {
     if (!auto || g.time > g.delay) {
       const from = distance(a.p, target.p), quick = (auto ? g.speed : chase ? dash(g) * (deep ? HASTE : 1) : 5.7) * pace(a) * spring(a);
       const free = a.dive && a.dive < AIR ? glide(a, b.p, a.way[2], step) : run(a, goal, b.p, quick, step);
+      // Set: within a step of where he will hit it from.
+      if (g.time < at) a.hand = distance(a.p, stance(aim, fore(aim), deep)) < .9 ? (a.hand || 0) + step : 0;
       // The time the other player has cost the chaser on this shot. It is kept until the
       // next hit: a way that opens again does not give the lost time back.
       if ((ready || steer) && !free && distance(a.p, goal) > .35) {
@@ -1676,7 +1705,7 @@ window.heroPictures.projects = function (HERO) {
     // The arm is still coming back from a swing that missed.
     const missed = g.whiff?.f === f;
     if (missed && g.time < g.whiff.back) return;
-    if (!missed && !f.fault && !air && (auto ? g.duff && g.time >= at && span < 1.31 : g.pick && snug(f, g.time, p, a.p))) return 'air';
+    if (!missed && !f.fault && !air && (auto ? g.duff && g.time >= at && span < 1.31 : g.pick && !holds(g, f) && snug(f, g.time, p, a.p))) return 'air';
     // Plant for a controlled shot when possible, but allow a full
     // stretch to rescue the ball before the second bounce.
     if (deep && (p[2] > 1 || p[1] > 1.5)) return;
@@ -1703,7 +1732,7 @@ window.heroPictures.projects = function (HERO) {
       const hit = pursue(sim, a, b, step);
       // Only the drawing asks to see a miss coming (`see`). To everyone else that ball is met later.
       if (hit === 'air' && g.see) return { p: beside(p), t: sim.time, edge: 0, air: 1 };
-      if (hit && hit !== 'air') return { p, t: sim.time, edge: stretch(a, p) };
+      if (hit && hit !== 'air') return { p: gauge(g, p, sim.time, a), t: sim.time, edge: stretch(a, p) };
     }
   }
   function forecast(g, aim, key) {
@@ -1726,8 +1755,9 @@ window.heroPictures.projects = function (HERO) {
     const f = g.shot, b = f.floor?.p;
     if (!b || f.fault) return null;
     if (g.late) return ['JL', 'Tight. Let it come off the back wall'];
-    if (g.snug) return ['U', 'Tight. Boast it after the bounce'];
+    if (g.snug && !g.dying) return ['U', 'Tight. Boast it after the bounce'];
     if (g.hug) return ['U', 'Tight to the wall. Boast it'];
+    if (g.dying) return f.name === 'Lob' ? ['O', 'Dying in the corner. Use the back wall'] : ['U', 'Dying in the corner. Boast it'];
     if (f.name === 'Serve') return ['L', 'Lob the return over the server'];
     if (g.foe.dive) return [b[2] > 3.4 ? 'IJ' : 'KJ', 'Bot is down. Hit away from it'];
     const bot = g.foe.p[2], rush = distance(g.you.p, b) / max(.3, f.floor.t);
@@ -2163,7 +2193,7 @@ window.heroPictures.projects = function (HERO) {
   // A pick-up is doubtful within PICKED s before the second bounce, or SLACK s after it (then the ball was not
   // up, and the game knows). The marker is wrong about WRONG of them at the bounce itself, none at the edges.
   const PICKED = .009, SLACK = .005, WRONG = .5;
-  const chance = (g, n) => (g.w + g.ball[0] + g.ball[2]) * n % 1;
+  const chance = (g, n) => (g.time + g.ball[0] + g.ball[2]) * n % 1;
   // How doubtful this contact is: nothing, or what happened and what the marker made of it (g.doubt).
   function doubt(g, a, hit) {
     const f = g.shot, auto = g.yours, over = g.time >= f.end, air = !auto && leaping(a);
@@ -2202,7 +2232,7 @@ window.heroPictures.projects = function (HERO) {
   function contests(g, k) {
     if (k?.get && k.won && g.appeals[0]) return chance(g, 1187) < SEES[g.ease][+!k.get.wrong];
     if (!k || k.get || k.note || !g.appeals[0] || !(k.won || k.reason === 'Let') || !k.swing && k.held < .05) return;
-    const luck = n => (g.w + k.far) * n % 1, e = SLIP[g.ease] * (1.3 * luck(977) - .3), { reason, mine, swing, held, near, far } = k;
+    const luck = n => (g.time + k.far) * n % 1, e = SLIP[g.ease] * (1.3 * luck(977) - .3), { reason, mine, swing, held, near, far } = k;
     // A stroke for a long hold-up always stands. A hopeful bot asks all the same when it was a close one.
     return luck(1511) < NERVE[g.ease] && (reason === 'Stroke' && !swing ? held - e < .44
       : !!appeal({ ...k, held: held + (reason === 'Let' && mine ? -e : e), near: near + e / 2, far: far - e / 2 }));
@@ -2290,7 +2320,7 @@ window.heroPictures.projects = function (HERO) {
     const time = same ? mix(A.g.time, B.g.time, u) : min(f.end, A.g.time + w - A.g.w);
     const [you, foe] = ['you', 'foe'].map(k => {
       const o = first ? { ...A[k] } : r.g[k], { p, vx, vz, step, hit, contact, aim, next, legs, dive, way, glass } = A[k], n = B[k];
-      return Object.assign(o, { vx, vz, hit, contact, aim, legs, way, glass, dive: n.dive > dive ? mix(dive, n.dive, u) : dive, p: between(p, n.p, u), step: mix(step, n.step, u), next: abs(n.next - next) < .1 ? mix(next, n.next, u) : next });
+      return Object.assign(o, { vx, vz, hit, contact, aim, legs, way: n.dive > dive ? n.way : way, glass, dive: n.dive > dive ? mix(dive, n.dive, u) : dive, p: between(p, n.p, u), step: mix(step, n.step, u), next: abs(n.next - next) < .1 ? mix(next, n.next, u) : next });
     });
     r.g = Object.assign(r.g || {}, A.g, { you, foe, w, time, dt: first ? 0 : dt * p.rate, ball: place(f, time), charge: same ? mix(A.g.charge, B.g.charge, u) : A.g.charge });
     // Where one player was held against the other on the last shot.
@@ -2315,7 +2345,7 @@ window.heroPictures.projects = function (HERO) {
   function game(s, t) {
     dial(s);
     if (!s.game) s.game = fresh(s, t);
-    const g = s.game, dt = limit((t - g.t) / 1000, 0, .08), { you, foe } = g;
+    const g = s.game, dt = Math.round(limit((t - g.t) / 1000, 0, .08) * 1e6) / 1e6, { you, foe } = g;
     if (!g.spot && s.report) say(s, g.server ? 'Your serve' : 'Bot serves');
     hail(s, g);
     if (s.reel?.beg > 0 && (!s.away || g.over)) {
@@ -2401,13 +2431,15 @@ window.heroPictures.projects = function (HERO) {
       g.rally = name === 'Serve' ? 1 : g.rally + 1;
       g.time = 0;
       g.yours = yours;
-      g.blocked = g.off = g.astray = 0;
+      g.blocked = g.off = g.astray = you.hand = foe.hand = 0;
       g.note = '';
       g.armed = g.scrape = false;
       g.sprung = 0;
       if (name === 'Serve') g.plunged = g.scraped = 0;
       g.glass = null;
       // Your hit, or a serve, hands amber back to the guide.
+      if (yours && name !== 'Serve') g.hand = mix(g.hand || 0, g.own ? 1 : 0, .2);
+      g.hand ||= 0;
       if (yours || name === 'Serve') g.own = 0;
       if (name === 'Serve') { g.named = null; s.hush--; }
       else if (yours && !shot.fault && g.edge > .6) praise(s, g, 'Great get');
@@ -2428,13 +2460,17 @@ window.heroPictures.projects = function (HERO) {
         g.rails = name === 'Drive' ? g.habit : 0;
         // Drops and boasts both drag the bot forward, so it counts them together.
         g.soft = name === 'Drop' || name === 'Boast' ? (g.soft || 0) + 1 : name === 'Serve' ? g.soft || 0 : 0;
-        g.speed = [4.5, 4.25, 3.25][g.ease] + .2 * read;
+        g.speed = SPEED[g.ease] - GIFT[g.ease] * g.hand + .2 * read;
         g.delay = (name === 'Drop' ? .18 : name === 'Drive' ? [.23, .26, .34][g.ease] : [.22, .24, .27][g.ease]) - .06 * read;
         if (g.ease && name !== 'Serve') g.delay += .07 * g.ease * g.random();
         // Play it short while the bot already stands up the court and it is
         // on the ball early, with the whole court behind you to hit into.
         g.fed = (name === 'Drop' || name === 'Boast') && foe.p[2] > short + .5;
         g.got = you.dive === AIR;
+        if (name === 'Drop' || name === 'Boast') {
+          g.speed += TOES;
+          g.delay -= .1 * TOES;
+        }
         if (g.got) g.speed += HUNT;
         if (g.fed || g.got) g.delay *= .5;
         if (g.floored) g.speed = min(g.speed, HEAVY);
@@ -2453,10 +2489,12 @@ window.heroPictures.projects = function (HERO) {
       g.snug = !yours && !shot.fault && intercept({ ...g, pick: 'Drive', clear: T, wait: 0, see: 1 })?.air;
       let first = met(0);
       const next = first && first.t < shot.floor.t && !comfy(shot, first.t, first.p) && met(1);
-      if (next && next.edge < .5) g.wait = 1;
+      if (next && next.edge < .5 || first && g.snug) g.wait = 1;
       let tight = first?.p;
       g.hard = first && first.t < shot.floor.t && gamble(shot, first.t, tight) > .12 && (wayback(shot, tight, .1) ? 2 : 1);
-      if (g.wait) tight = next.p;
+      if (next?.p?.dead > .4 && shot.name !== 'Serve' && !g.snug) g.wait = 0;
+      if (g.wait) tight = next?.p || tight;
+      g.dying = tight?.dead > .4;
       if (tight && glued(tight) > .15 && (g.late = wayback(shot, tight))) g.target = { p: g.late.p, t: g.late.t - .055 };
       else if (tight && glued(tight) > .25) g.hug = tight;
       const meeting = g.target && (yours ? g.target.p : place(shot, g.target.t + .07));
@@ -2667,7 +2705,7 @@ window.heroPictures.projects = function (HERO) {
         g.leap = g.preview = null;
       }
       s.dive = false;
-      if (!auto && !(g.glass?.f === f && g.glass.pick === g.pick && g.time < g.glass.t)) {
+      if (!auto && !(g.glass?.f === f && g.glass.pick === g.pick && g.time < g.glass.t - 1e-6)) {
         // Is the back wall boast on, and is it the only shot left? Asked ten times a second.
         // It is on from the moment a ball comes off the front wall that will end up deep behind
         // you. Waiting until it is past you would leave a quarter of a second to press. With no shot chosen, the
@@ -2686,6 +2724,10 @@ window.heroPictures.projects = function (HERO) {
       if (s.next && !auto) {
         if (!g.pick) {
           g.at = g.time;
+          if (g.at > f.wall?.t) {
+            const swing = { ...g, pick: s.next, wait: 0, see: 1 }, now = intercept(swing);
+            g.wait = now?.air && now.t - g.at > HASTY && intercept({ ...swing, wait: 9 }) ? 9 : 0;
+          }
           // The keys held on the way to the ball are spent by the shot key.
           g.stale = '' + (s.dir || [0, 0]);
         }
@@ -2694,7 +2736,7 @@ window.heroPictures.projects = function (HERO) {
       }
       if (diving(g) && (g.pick === 'Kill' || g.pick === BACK)) g.pick = 'Drive';
       if (g.armed && !(g.leap?.again > g.time)) g.leap = timing(g);
-      if (auto && !(g.lost?.f === f && g.time < g.lost.t)) {
+      if (auto && !(g.lost?.f === f && g.time < g.lost.t - 1e-6)) {
         const miss = !intercept(g);
         // Its choice is read off the shot, not drawn, so a rally without the boast is the rally it was.
         // Beaten: it may turn and dig the ball off the back wall. It seldom does.
@@ -2745,7 +2787,14 @@ window.heroPictures.projects = function (HERO) {
         }
         g.ball = place(f, g.time);
         const p = g.ball, hit = pursue(g, a, b, step, manual && steer);
-        if (hit === 'air') {
+        if (hit) gauge(g, p, g.time, a);
+        // A ball that clings to the side wall: he misses it clean, or the head clips the wall and the ball is
+        // missed or only scraped. More often the tighter it is and the less time he had; a boast is safer.
+        const cling = hit === 'bounce' && !leaping(a) ? glued(p) : 0;
+        const luck = cling > .1 ? g.random() / (cling * mix(1.4, .6, poise(p)) * (auto ? [.6, .9, 1.3][g.ease] : [1, 1, .5][g.ease] * (g.pick === 'Boast' ? .5 : 1))) : 9;
+        const knock = luck > .08 && luck < .34;
+        if (knock) { g.knock = { p: [p[0] < C ? 0 : W, p[1], p[2]], w: g.w, own: !auto }; s.audio?.knock(); }
+        if (hit === 'air' || luck < .16) {
           // Three times in ten he keeps his balance and may have a second go; else the ball has died by then.
           const steady = g.random() < .3;
           g.whiff = { f, t: g.time, steady, back: g.time + (steady ? .75 : 1.8) };
@@ -2756,7 +2805,7 @@ window.heroPictures.projects = function (HERO) {
           }
           Object.assign(a, { hit: g.w, contact: beside(p), vx: a.vx / 4, vz: a.vz / 4 });
           s.audio?.miss();
-          score((auto ? 'Bot' : 'You') + ' · Missed');
+          score((auto ? 'Bot' : 'You') + (knock ? ' · Hit the wall' : ' · Missed'));
           highlight(s);
           continue;
         }
@@ -2790,6 +2839,7 @@ window.heroPictures.projects = function (HERO) {
           // One that would go out or down is played clean, or scooped up as a lob if it cannot be.
           if (shot.fault) shot = [get, 'Lob'].map(n => playerShot(n, p, auto ? -fore(p) : dir, edge, q)).find(w => !w.fault) || shot;
         }
+        if (knock) shot = Object.assign(scrape({ ...shot, name: 'Drive' }, 1), { name: shot.name, scoop: 0 });
         // The server has had time to clear: no let on the return of serve.
         let stop = call(b.p, p, shot);
         // Held up on the way as well, a wrong-footed striker who still got there has a let, not a stroke.
@@ -4283,10 +4333,19 @@ window.heroPictures.projects = function (HERO) {
     glow(g.spot, halo, halo, AMBER, .68 * (f && !g.pause ? smooth(.02, .14, g.now) : 1));
     c.restore();
     if (g.ready > 0) oval(g.spot, px(10 + 60 * g.ready), px(10 + 60 * g.ready), ink(AMBER, .9), px(2));
-    if ((f?.scoop > .25 || f?.frame) && g.time < .9 && !g.pause) {
+    const rap = g.knock && g.w - g.knock.w;
+    if (rap >= 0 && rap < .9) {
+      const [x, y, z] = g.knock.p, own = ink(g.knock.own ? AMBER : mint), way = x ? -1 : 1, out = smooth(0, .12, rap), [a, b] = P(x, y, z), edge = max(px(66), P(0, 0, 0)[0] - px(34));
+      c.globalAlpha = v * smooth(.9, .5, rap);
+      // Off the plaster and into the court, short and thin.
+      for (let i = -2; i < 3; i++) { const u = way * cos(.6 * i), w = sin(.6 * i), near = px(5 + 7 * out), far = px(9 + 17 * out); line([[a + u * near, b + w * near], [a + u * far, b + w * far]], own, 2); }
+      write('Hit the wall', limit(a - way * px(72), edge, 2 * P(C, 0, 0)[0] - edge), b + px(6), px(20), own);
+      c.globalAlpha = v;
+    }
+    else if ((f?.scoop > .25 || f?.frame) && g.time < .9 && !g.pause) {
       const [x, y, z] = f.path[0].p, w = x < C ? 0 : W, [a, b] = P(x, y, z), own = ink(g.yours ? AMBER : mint);
       c.globalAlpha = v * smooth(.9, .6, g.time);
-      if (!f.frame) line([P(w, y - .06, max(0, z - .3)), P(w, y + .1, z + .3)], own, 2.6);
+      if (!f.frame && !f.limp) line([P(w, y - .06, max(0, z - .3)), P(w, y + .1, z + .3)], own, 2.6);
       write(f.frame ? 'Off the frame' : 'Scooped', limit(a, P(0, 0, z)[0] + px(62), P(W, 0, z)[0] - px(62)), f.frame ? b + px(28) : P(x, 0, z)[1] + px(32), px(20), own);
       c.globalAlpha = v;
     }
