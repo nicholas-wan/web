@@ -987,7 +987,7 @@ test('the squash page shows no site bar, has a way home, and F or a button takes
 // replays. i feel its still too overwhelming". A step is one moment of real play that loops by itself and is taken
 // over by its key. A replay that no longer ends as recorded is left out, so the counts below also say that every
 // recorded moment still plays on this build of the match: when they fail after a change to the play, record again.
-test('How to play loops a moment, hands it over at its key, and keeps a tick for each basic done', async ({ page }) => {
+test('How to play opens on a grid, loops a step, hands it over at its key, and keeps a tick for each step done', async ({ page }) => {
   test.setTimeout(180000);
   const lessons = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, '../../../assets/data/squash-lessons.json'), 'utf8'));
   const asked = [], errors = [];
@@ -1002,13 +1002,33 @@ test('How to play loops a moment, hands it over at its key, and keeps a tick for
   await expect(card.locator('li.seen')).toHaveCount(0);
   // Nothing of it comes with the page.
   expect(asked.filter(url => /squash-(tutorial|lessons)/.test(url))).toEqual([]);
+  const before = asked.length;
   await page.keyboard.press('h');
   const box = page.locator('dialog.how[open]'), state = () => page.evaluate(() => window.heroPictures.how.state());
-  await expect(box.locator('.how-count')).toHaveText('1 of 3');
+  // The grid. A replay that no longer ends as recorded has its tile hidden, so these counts also say that every
+  // recorded moment still plays on this build of the match: when they fail after a change to the play, record again.
+  await page.waitForFunction(() => window.heroPictures.how.state().ready, null, { timeout: 30000 });
+  await expect(box).toHaveAttribute('data-view', 'home');
+  await expect(box.locator('.how-basics .how-tile:visible')).toHaveCount(3);
+  await expect(box.locator('.how-shots .how-tile:visible')).toHaveCount(7);
+  expect(lessons.more.length).toBe(7);
+  // The first step not yet done is pointed at, and it is the only tile that plays.
+  await expect(box.locator('.how-tile[data-id=move]')).toBeFocused();
+  await page.waitForFunction(() => window.heroPictures.how.state().on === 'move');
+  // No more than seven words in a step's name or in what it says to press, and three on a tile.
+  for (const step of [...lessons.basics, ...lessons.more]) {
+    for (const text of [step.name, step.say, step.note || '']) expect(text.split(' ').length, text).toBeLessThanOrEqual(7);
+    expect((step.tile || step.name.split(':')[0]).split(' ').length, step.id).toBeLessThanOrEqual(3);
+  }
+  // Enter opens the step: one court, the name of the technique over it, the keys and what to do under it.
+  await page.keyboard.press('Enter');
+  await expect(box).toHaveAttribute('data-view', 'step');
+  await expect(box.locator('.how-name')).toHaveText(lessons.basics[0].name);
   await expect(box.locator('.how-say')).toHaveText(lessons.basics[0].say);
-  // One court, one line, and no more than seven words of it.
+  // Move alone has a note: a shot key runs to the ball by itself.
+  await expect(box.locator('.how-note')).toHaveText(lessons.basics[0].note);
+  expect(lessons.basics[0].note).toBeTruthy();
   expect(await box.locator('canvas:visible').count()).toBe(1);
-  for (const step of [...lessons.basics, ...lessons.more]) expect(step.say.split(' ').length, step.say).toBeLessThanOrEqual(7);
   // Left alone it plays: a key lights, and the moment comes round again.
   await expect(box.locator('.how-keys kbd.down').first()).toBeVisible({ timeout: 15000 });
   const n = (await state()).n;
@@ -1016,20 +1036,29 @@ test('How to play loops a moment, hands it over at its key, and keeps a tick for
   expect((await state()).mode).toBe('demo');
   // Each basic is taken over by its key; doing it once ticks it and brightens Next.
   for (const step of lessons.basics) {
+    await expect(box.locator('.how-name')).toHaveText(step.name);
     if (step.need === 'move') { await page.keyboard.down('d'); await page.waitForTimeout(900); await page.keyboard.up('d'); }
     else await page.keyboard.press(step.keys);
     await expect(box.locator('.how-keys.ok'), step.id).toBeVisible({ timeout: 20000 });
     await expect(box.locator('.how-next.go')).toBeVisible();
     await page.keyboard.press('Enter');
   }
-  await expect(box.locator('.how-card h3')).toHaveText('That’s the basics.');
-  // The other shots, one a step, every recorded one of them.
-  await box.locator('.how-other').click();
-  await expect(box.locator('.how-count')).toHaveText('1 of ' + lessons.more.length);
-  expect(lessons.more.length).toBe(7);
+  // After the third basic: the grid again, three ticks, and the first shot pointed at.
+  await expect(box).toHaveAttribute('data-view', 'home');
+  await expect(box.locator('.how-tile.seen')).toHaveCount(3);
+  await expect(box.locator('.how-tile[data-id=' + lessons.more[0].id + ']')).toBeFocused();
+  // A shot opens from its tile. Esc is the grid, and Esc again closes.
+  await page.keyboard.press('Enter');
+  await expect(box.locator('.how-name')).toHaveText(lessons.more[0].name);
+  await page.keyboard.press('Escape');
+  await expect(box).toHaveAttribute('data-view', 'home');
+  // The Esc that left the step does not also close the grid: a second one within .3 s is the same press.
+  await page.waitForTimeout(400);
   await page.keyboard.press('Escape');
   await expect(page.locator('dialog.how[open]')).toHaveCount(0);
   await expect(card.locator('li.seen')).toHaveCount(3);
+  // No recording of the marker or the gallery was fetched for it.
+  expect(asked.slice(before).filter(url => /assets\/audio\//.test(url))).toEqual([]);
   await page.reload();
   await expect(card.locator('li.seen')).toHaveCount(3);
   // A match still plays afterwards.

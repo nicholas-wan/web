@@ -1,7 +1,7 @@
 /* The hidden squash game. The field supplies its lines, its amber ball and the clock.
    Court coordinates: x across, y up, z from the glass towards the front wall.
    See docs/contracts/home.md for sources, approximations and controls. */
-window.heroPictures.version = '2.4';
+window.heroPictures.version = '2.5';
 window.heroPictures.projects = function (HERO) {
   'use strict';
   const { AMBER, COURT, PALE, SCENES, TAU, clamp, court: lens, ease, mix, rgba: ink, smooth } = HERO;
@@ -1725,14 +1725,58 @@ window.heroPictures.projects = function (HERO) {
   const recovers = (g, a, reach, speed) => Array.from({ length: 13 }, (_, i) => mix(g.time, g.shot.end, i / 12)).some(t => distance(a.p, place(g.shot, t)) < reach + speed * (t - g.time));
   const misread = g => !(g.astray > ASTRAY[+g.yours]) ? 0 : g.able ? 1 : 2;
   const footed = (mine, wrong) => (mine ? 'W' : 'Bot w') + 'rong-footed ·|' + (wrong > 1 ? 'no let' : 'let only');
-  // Advance both players one step. The landing guide uses this same chase,
-  // including clearance, tiring legs, volleys and the last step for a drop.
   // A stroke for a blocked way is deserved by effort as well as by time lost: when the ball died the chaser had
   // got to within WITHIN m of reaching it. That is what the half second he lost covers at a run (3 m/s), so the
   // ball was his but for the other player. Held up as long but farther off, pinned where he started or still on
   // his way, he has a let (`afar` is its line on the wall). `far` is the chaser's distance from the ball.
   const WITHIN = 1.5, deserved = far => far < REACH + WITHIN;
   const afar = mine => (mine ? 'F' : 'Bot f') + 'ar from the ball ·|let only';
+  // Where a player is sent to go round another: 2 m along the tangent, on `side`, to a circle of r m about him.
+  // Not to a point on it: `run` slows a player into the place he is sent to. Their bodies meet at .78 m.
+  const skirt = (p, o, side, r) => {
+    const x = o[0] - p[0], z = o[2] - p[2], c = hypot(x, z) || 1, turn = side * (c > r ? Math.asin(r / c) : TAU / 4);
+    return [limit(p[0] + 2 * (x * cos(turn) - z * sin(turn)) / c, .3, W - .3), 0, limit(p[2] + 2 * (x * sin(turn) + z * cos(turn)) / c, .3, L - .3)];
+  };
+  // Held up for ROUND s, a chaser stops pushing and steps round the other player, WIDE m from him, and runs
+  // straight on once his own line to his spot passes BESIDE m from him. The side is picked once a ball (g.round):
+  // the shorter way, less LEAD s of the other player's own movement (the side he is leaving is the open one), and
+  // never a side with no room between him and a wall. Nothing to go round when the other player is not on the
+  // line, is behind, or stands on the spot itself: then the chaser runs straight, and is held up as before.
+  const ROUND = .08, WIDE = .9, BESIDE = .85, LEAD = .4;
+  function around(g, a, b, goal) {
+    const p = a.p, o = b.p, x = goal[0] - p[0], z = goal[2] - p[2], d = hypot(x, z);
+    if (!(g.blocked >= ROUND) || d < WIDE || (o[0] - p[0]) * x + (o[2] - p[2]) * z <= 0 || gap(o, p, goal) >= BESIDE || distance(o, goal) < WIDE) return goal;
+    // Beside the other player, on either side of the chaser's line.
+    const spot = side => [o[0] - side * WIDE * z / d, 0, o[2] + side * WIDE * x / d], shut = q => q[0] < .3 || q[0] > W - .3 || q[2] < .3 || q[2] > L - .3;
+    if (!g.round) {
+      const cost = side => { const q = spot(side); return shut(q) ? 99 : distance(p, q) + distance(q, goal) + LEAD * side * ((b.vx || 0) * -z + (b.vz || 0) * x) / d; };
+      const left = cost(-1), right = cost(1);
+      // No room on either side: he is cornered, and stays held up.
+      if (min(left, right) > 98) return goal;
+      g.round = left < right ? -1 : 1;
+    }
+    // The side he took has closed against a wall since: held up again.
+    return shut(spot(g.round)) ? goal : skirt(p, o, g.round, WIDE);
+  }
+  // The player who has just hit gives the striker his way. If his own run to `spot` crosses the striker's line to
+  // the ball and he would not be over it AHEAD m before the striker is there, he goes round behind the striker,
+  // ASIDE m from him, instead of across his front. The side is the one that turns away from where the striker
+  // is going, kept for that ball (g.aside). Standing on that line already, he steps off it the short way.
+  const AHEAD = 1.2, ASIDE = 1.1;
+  function giveway(g, b, a, spot, to) {
+    const p = b.p, o = a.p, rx = spot[0] - p[0], rz = spot[2] - p[2], sx = to[0] - o[0], sz = to[2] - o[2], den = rx * sz - rz * sx, far = hypot(sx, sz);
+    if (far < .5 || hypot(rx, rz) < .5 || abs(den) < 1e-6 || gap(p, o, to) < BESIDE) return spot;
+    // Where the two lines cross: u of the way along his own, v along the striker's.
+    const u = ((o[0] - p[0]) * sz - (o[2] - p[2]) * sx) / den, v = ((o[0] - p[0]) * rz - (o[2] - p[2]) * rx) / den;
+    if (!(u > 0 && u < 1 && v > 0 && v < 1) || !g.aside && u * hypot(rx, rz) + AHEAD < v * far) return spot;
+    if (!g.aside) {
+      const turned = side => { const q = skirt(p, o, side, ASIDE); return (q[0] - p[0]) * sx + (q[2] - p[2]) * sz; };
+      g.aside = turned(-1) < turned(1) ? -1 : 1;
+    }
+    return skirt(p, o, g.aside, ASIDE);
+  }
+  // Advance both players one step. The landing guide uses this same chase,
+  // including clearance, tiring legs, volleys and the last step for a drop.
   function pursue(g, a, b, step, steer) {
     const f = g.shot, auto = g.yours, walked = [a.step, b.step];
     const deep = (auto ? g.scrape : g.pick === BACK) && rescue(f);
@@ -1779,11 +1823,13 @@ window.heroPictures.projects = function (HERO) {
         const clear = q => q && gap(q, a.p, meeting) > 1 && !blocks(q, meeting, .5), p = b.p;
         recovery = [steer, steer && [steer[0], 0, p[2]], steer && [p[0], 0, steer[2]], p].find(clear) || recovery;
       }
+      else if (!b.dive) recovery = giveway(g, b, a, recovery, g.time > f.dead ? a.p : stance(aim, fore(aim), deep));
       run(b, recovery, a.p, (auto ? 5.7 : 4.9) * spring(b) * (f.name === BACK ? mix(.3, 1, smooth(.5, 1.4, g.time)) : 1), step);
     }
     if (!auto || g.time > g.delay) {
       const from = distance(a.p, target.p), quick = (auto ? g.speed : chase ? dash(g) * (deep ? HASTE : 1) : 5.7) * pace(a) * spring(a);
-      const free = a.dive && a.dive < AIR ? glide(a, b.p, a.way[2], step) : run(a, goal, b.p, quick, step);
+      const via = chase && !a.dive ? around(g, a, b, goal) : goal;
+      const free = a.dive && a.dive < AIR ? glide(a, b.p, a.way[2], step) : run(a, via, b.p, quick, step);
       // Set: within a step of where he will hit it from.
       if (g.time < at) a.hand = distance(a.p, stance(aim, fore(aim), deep)) < .9 ? (a.hand || 0) + step : 0;
       // The time the other player has cost the chaser on this shot. It is kept until the
@@ -1792,6 +1838,7 @@ window.heroPictures.projects = function (HERO) {
         if (!g.blocked) g.able = recovers(g, a, a.glass ? 2.1 : auto ? 1.31 : REACH, quick);
         g.blocked += step;
       }
+      else if (via !== goal) g.blocked += step * (1 - max(0, ((via[0] - a.p[0]) * (goal[0] - a.p[0]) + (via[2] - a.p[2]) * (goal[2] - a.p[2])) / (distance(a.p, via) * distance(a.p, goal) || 1)));
       // Only the start of the chase: not once he is half a metre nearer, beside the ball, or held up.
       if (!g.blocked && g.off > -.5 && from > REACH) g.astray = max(g.astray, g.off += distance(a.p, target.p) - from);
     }
@@ -2516,7 +2563,7 @@ window.heroPictures.projects = function (HERO) {
       g.rally = name === 'Serve' ? 1 : g.rally + 1;
       g.time = 0;
       g.yours = yours;
-      g.blocked = g.off = g.astray = you.hand = foe.hand = 0;
+      g.blocked = g.off = g.astray = g.round = g.aside = you.hand = foe.hand = 0;
       g.note = '';
       g.armed = g.scrape = false;
       g.sprung = 0;
@@ -3280,7 +3327,8 @@ window.heroPictures.projects = function (HERO) {
     }
     // The camera on the tower follows the ball, slowly.
     if (tier > 1) {
-      const eye = [-1.5, 2.9, L + .7], aim = arena.aim = still ? [C, 1, 5] : (arena.aim || g.ball).map((n, i) => n + .04 * (g.ball[i] - n));
+      const eye = [-1.5, 2.9, L + .7], pull = 1 - exp(-2.45 * min(.1, abs(g.w - (arena.at ?? g.w)))), aim = arena.aim = still ? [C, 1, 5] : (arena.aim || g.ball).map((n, i) => n + pull * (g.ball[i] - n));
+      arena.at = g.w;
       const far = hypot(...aim.map((n, i) => n - eye[i])), at = u => put(...eye.map((n, i) => n + (aim[i] - n) * u / far));
       c.lineCap = 'butt';
       for (const [u, w, wide] of [[-.22, .2, .2], [.2, .36, .11]]) {

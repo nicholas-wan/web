@@ -1001,8 +1001,10 @@ if ($homeHtml -notmatch "location\.hash==='#squash'" -or $homeHtml -notmatch "lo
 # 16 -> 17 (25 Dec 2026, afternoon): full screen, by F or a button on the first screen and in the match.
 # 17 -> 18 (25 Dec 2026, evening): How to play, its card's button, its ticks and the H key.
 Assert-FileSizeBudget 'assets\js\squash.js' 18
-# How to play: fetched only when opened, with its lessons. About 16 KB built.
-Assert-FileSizeBudget 'assets\js\squash-tutorial.js' 18
+# How to play: fetched only when opened, with its lessons.
+# 18 -> 25 (25 Dec 2026, night): it opens on a grid of small replays to pick from, a step names its technique apart
+# from its keys, and a step has the court's own sounds. About 24 KB built.
+Assert-FileSizeBudget 'assets\js\squash-tutorial.js' 25
 if (-not $squashHtml.Contains('data-how="' + (Get-DistAssetRef 'assets/js/squash-tutorial.js') + '"') -or -not $squashHtml.Contains('data-lessons="' + (Get-DistAssetRef 'assets/data/squash-lessons.json') + '"') -or $squashHtml -match '<(?:script|link)[^>]*squash-(?:tutorial|lessons)') { throw 'Squash must name squash-tutorial.js and its lessons for squash.js, and never load them by itself.' }
 # The match for two (25 Dec 2026): the released game with a second player in place of the bot, the lobby and the
 # connection. Nobody fetches it before hosting, joining or opening a match link. 303 KB built, about 95 KB gzipped.
