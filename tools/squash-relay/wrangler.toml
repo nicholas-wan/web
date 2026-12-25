@@ -1,0 +1,31 @@
+name = "squash-relay"
+main = "worker.js"
+compatibility_date = "2026-08-01"
+
+[vars]
+# Pages that may use the relay, separated by commas.
+ORIGINS = "https://nicholaswan.me,https://www.nicholaswan.me"
+
+[[durable_objects.bindings]]
+name = "ROOM"
+class_name = "Room"
+
+[[durable_objects.bindings]]
+name = "DOOR"
+class_name = "Door"
+
+# The Free plan only has the SQLite kind.
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room", "Door"]
+
+# Per address and minute: matches opened, and connections of any kind.
+[[ratelimits]]
+name = "OPENS"
+namespace_id = "4871"
+simple = { limit = 6, period = 60 }
+
+[[ratelimits]]
+name = "KNOCKS"
+namespace_id = "4872"
+simple = { limit = 30, period = 60 }
