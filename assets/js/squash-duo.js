@@ -2,7 +2,7 @@
 /* The hidden squash game. The field supplies its lines, its amber ball and the clock.
    Court coordinates: x across, y up, z from the glass towards the front wall.
    See docs/contracts/home.md for sources, approximations and controls. */
-window.heroPictures.version = '2.11';
+window.heroPictures.version = '2.12';
 window.heroPictures.duo = function (HERO) {
   'use strict';
   const { AMBER, COURT, PALE, SCENES, TAU, clamp, court: lens, ease, mix, rgba: ink, smooth } = HERO;
@@ -1109,16 +1109,19 @@ window.heroPictures.duo = function (HERO) {
   // are slower to the ball and looser on it.
   const pace = o => .7 + .3 * o.legs;
   // Space: a dive. AIR seconds in the air, at up to LEAP m/s over the running speed, with
-  // the racket out to SPAN metres. Then FLOOR seconds down, and up again by RISE. `dive` is
-  // the player's clock from take-off, 0 when upright; `way` is where the dive goes: the
-  // direction, its speed, the ball it is for and how far the hips lead the feet.
-  // A dive costs TOLL of the legs. The bot runs HUNT m/s faster to its shot, and you run
-  // to the bot's answer at no more than HEAVY m/s. The bot never dives.
-  const AIR = .3, LEAP = 2.6, SPAN = 2.05, FLOOR = .6, RISE = 1.35, SLIDE = .5, TOLL = .5, HUNT = 2.5, HEAVY = 2.6, SAFE = .5;
-  // Legs that cannot pay the TOLL leap at down to WEAK of the speed and get up at down to SLOW of the pace.
+  // the racket out to SPAN metres. Then down, and up again when the clock reads AIR + RISE. `dive`
+  // is the player's clock from take-off, 0 when upright; `way` is where the dive goes: the
+  // direction, its speed, the ball it is for, how far the hips lead the feet, whether the legs
+  // were tired, and how fast the clock runs once he has landed.
+  // A dive costs TOLL of the legs, and the bot runs HUNT m/s faster to the shot it gives.
+  const AIR = .3, LEAP = 2.6, SPAN = 2.05, RISE = 1.35, SLIDE = .5, TOLL = .5, HUNT = 2.5, SAFE = .5;
+  // Getting up: after the landing the clock runs BRISK times as fast off a short dive and STIFF times off one at
+  // full stretch, so he is up in .9 to 1.05 s. From PUSH on that clock, on hands and knees, his feet answer again.
+  const BRISK = 1.5, STIFF = 1.3, PUSH = .8;
+  // Legs that cannot pay the TOLL leap at down to WEAK of the speed. SLOW only marks the dive as a tired one (way[5]).
   const WEAK = .5, SLOW = .8, spent = o => min(1, o.legs / TOLL), leap = o => LEAP * mix(WEAK, 1, spent(o));
   const leaping = o => o.dive > 0 && o.dive <= AIR + .06;
-  const spring = o => o.dive ? smooth(AIR + FLOOR + .4, AIR + RISE, o.dive) : 1;
+  const spring = o => o.dive ? smooth(AIR + PUSH, AIR + RISE, o.dive) : 1;
   const glide = (o, other, speed, dt) => {
     const [x, z] = o.way, n = o.step;
     o.vx = x * speed;
@@ -1129,8 +1132,8 @@ window.heroPictures.duo = function (HERO) {
   };
   const getUp = (o, other, dt) => {
     if (!o.dive) return;
-    const u = ((o.dive += dt * (o.dive > AIR ? o.way[5] : 1)) - AIR) / .4;
-    if (u > 0 && u < 1) glide(o, other, 2 * SLIDE * (1 - u) / .4, dt);
+    const up = o.dive > AIR ? o.way[6] || 1 : 1, u = ((o.dive += dt * up) - AIR) / .4;
+    if (u > 0 && u < 1) glide(o, other, 2 * SLIDE * (1 - u) / .4 * up, dt);
     if (o.dive >= AIR + RISE) o.dive = 0;
   };
   const tire = (o, from, dt) => { o.legs = limit(o.legs - .019 * (o.step - from) / 3.1 + .012 * dt, 0, 1); };
@@ -1722,7 +1725,7 @@ window.heroPictures.duo = function (HERO) {
   // shot in the table, at the price of a full one.
   const power = g => diving(g) ? .2 : .4 + .6 * (g.charge || 0) + (g.pick === 'Drive' || g.pick === 'Kill' ? .48 * max(0, (g.charge || 0) - .5) : 0);
   // A late choice is helped by a harder sprint, so slow hands still reach the ball.
-  const REACT = .3, dash = (g, a) => min((g.duo ? a.dug : g.got) ? HEAVY : 7.3, 3.3 / max(.4, 1.1 - max(REACT, g.at || 0)));
+  const REACT = .3, dash = g => min(7.3, 3.3 / max(.4, 1.1 - max(REACT, g.at || 0)));
 
   // The bot dives (g.sprung: armed) for a ball it cannot run to and is on the way to, when the rally is
   // worth it: a long one, late in a game, or your game ball. DARE is how often, Pro first. It will go for
@@ -1843,6 +1846,7 @@ window.heroPictures.duo = function (HERO) {
       a.fell = a.fumble = a.met = 0;
       a.way = [(to[0] - a.p[0]) / d, (to[2] - a.p[2]) / d, speed, to, rest > SPAN || g.leap.t > f.dead ? max(-.7, min(.5, rest - 2.15)) : limit(rest - 1.6, -.7, .5), mix(SLOW, 1, spent(a))];
       a.legs = max(0, a.legs - TOLL);
+      a.way[6] = mix(BRISK, STIFF, strain(g, a));
       if (auto) { g.sprung = 0; g.plunged = (g.plunged || 0) + 1; }
       else { g.armed = false; if (g.duo && g.yours) g.dives2++; else g.dives = (g.dives || 0) + 1; }
     }
@@ -1880,7 +1884,7 @@ window.heroPictures.duo = function (HERO) {
       run(b, recovery, a.p, (you ? 5.7 : 4.9) * spring(b) * (f.name === BACK ? mix(.3, 1, smooth(.5, 1.4, g.time)) : f.name === 'Serve' && recovery === calm ? TREK / 5.3 : 1), step);
     }
     if (!auto || g.time > g.delay) {
-      const from = distance(a.p, target.p), leg = (auto ? g.speed : chase ? dash(g, a) * (deep ? HASTE : 1) : 5.7) * pace(a), quick = leg * spring(a);
+      const from = distance(a.p, target.p), leg = (auto ? g.speed : chase ? dash(g) * (deep ? HASTE : 1) : 5.7) * pace(a), quick = leg * spring(a);
       const via = chase && !a.dive ? around(g, a, b, goal) : goal, start = { ...a };
       const free = a.dive && a.dive < AIR ? glide(a, b.p, a.way[2], step) : run(a, via, b.p, quick, step);
       // Set: within a step of where he will hit it from.
@@ -3182,11 +3186,9 @@ window.heroPictures.duo = function (HERO) {
         g.got = you.dive === AIR;
         if (g.got) g.speed += HUNT;
         if (g.fed || g.got) g.delay *= .5;
-        if (g.floored) g.speed = min(g.speed, HEAVY);
       } else {
         if (s.heldAim) s.aim = s.heldAim;
         g.since = g.w;
-        g.floored = foe.dive === AIR;
         if (!shot.fault) g.fast = max(g.fast, shot.kmh);
       }
       g.lean = D ? 0 : g.soft >= 2 ? min(1.3, .45 * g.soft) : g.habit < 2 ? 0 : g.last === 'Lob' ? -1.1 : g.last === 'Drive' ? -.5 : g.last === 'Crosscourt' ? 0 : .45;
@@ -4563,6 +4565,7 @@ window.heroPictures.duo = function (HERO) {
     o.bound = mix(o.bound || 0, strolls ? -1.1 * o.vx / (rate || 1) * smooth(.9, 2.2, rate) * (1 - mine.v) : 0, tend(.1));
     const yaw = o.bound * (1 - turned) + (mine.v ? mine.v * mine.spin * mine.side : 0) + 3 * toRef(o) * begs(o) + -(1.45 + .35 * deep + .24 * about + (bh ? SHUT * (g.pause ? 1 : smooth(.3, .02, age)) : 0)) * face;
     const frame = a => [[cos(a), 0, sin(a)], [-sin(a), 0, cos(a)]];
+    const HAT = { turn: 12, tip: .7, low: .45, up: .26, out: .09, long: .16, wide: .08, thin: .045, thick: .03 };
     const add = (a, b, n = 1) => a.map((m, i) => m + n * b[i]), unit = a => a.map(n => n / (hypot(...a) || 1));
     const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
     const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -4912,27 +4915,47 @@ window.heroPictures.duo = function (HERO) {
       const gaze = o.gaze = mine.v ? mix(o.gaze ?? 0, yaw + mine.side * (mine.look || 0), 1 - exp(-g.dt / .08)) : begs(o) ? mix(o.gaze ?? 0, 3 * toRef(o), begs(o)) : mix(o.gaze ?? seen, seen * (1 - ahead), 1 - exp(-g.dt / .08));
       const drop = ball ? limit(Math.atan2(ball[1] - head[1], hypot(ball[0] - head[0], ball[2] - head[2])), -.45, .2) : 0;
       const nod = o.nod = mine.v ? mix(o.nod ?? 0, mine.move === 'nod' ? -.5 * abs(sin(5 * mine.t)) : mine.nod, 1 - exp(-g.dt / .08)) : mix(o.nod ?? drop, mix(mix(drop * (1 - ahead), -1, bow), -.8, .7 * watch), 1 - exp(-g.dt / .08));
-      const [, look] = frame(gaze), size = 1.1;
-      const rx = .105 * size * k, ry = .125 * size * k, brim = at[1] + ry * (.08 + .5 * max(0, look[2]));
-      // The peak grows out of the cap's band, on the side the player looks to.
-      // A level peak is drawn level.
-      const root = [at[0] + .8 * look[0] * rx, brim - .022 * k];
+      // The cap turns no faster than a neck does, so it never jumps round between two pictures.
+      const swing = o.cap = (o.cap ?? gaze) + limit(gaze - (o.cap ?? gaze), -HAT.turn * g.dt, HAT.turn * g.dt);
+      const [, look] = frame(swing), size = 1.1, [lx, , lz] = look;
+      const rx = .105 * size * k, ry = .125 * size * k;
+      // The head tips with the eyes, less far than they drop, and the cap tips with the head: its
+      // band and its peak stay in one line. A body that lies on the floor has its head along it.
+      const pitch = limit(HAT.tip * nod, -HAT.low, .2), cs = cos(pitch), sn = sin(pitch), roll = Math.atan2(-lx * sn, cs - HAT.up * lz * sn);
+      const neck = unit([at[0] - top[0], at[1] - top[1]]), lain = lie ? Math.atan2(lie * neck[0], 1 - lie - lie * neck[1]) : 0;
+      // More of the crown shows from behind, and on a head tipped toward the camera.
+      const brim = ry * (.08 + .5 * max(0, lz) + .4 * lz * sn);
+      // The peak is a flat plate that grows out of the band on the side the player looks to. From
+      // the side it is a thin line. Turned to the camera it is a visor across the brow, not a
+      // stick down the face. A step up the court is a little way up the picture.
+      // It starts on the band, which tips with the head. On a head that lies on its side it
+      // points on past the crown, the way the body dives.
+      const shown = (p, n, q = [0, 0]) => [q[0] + k * n * p[0], q[1] - k * n * (p[1] + HAT.up * p[2])];
+      const [bx, by] = shown(look, HAT.out, [0, brim - .02 * k]), band = [bx * cos(roll) - by * sin(roll), bx * sin(roll) + by * cos(roll)];
+      const fwd = [lx * cs, sn, lz * cs], wing = [lz, 0, -lx], end = shown(fwd, HAT.long, band);
+      const plate = [[-HAT.wide, band], [-HAT.thin, end], [HAT.thin, end], [HAT.wide, band]].map(([n, q], i) => between(shown(wing, n, q), [(lz < 0 ? -k : k) * n * .75, -k * (i % 3 ? .2 : .1)], abs(sin(lain))));
       const peak = () => {
-        const tip = [root[0] + .19 * k * cos(nod) * look[0], root[1] - k * (.19 * sin(nod) + .05 * look[2])];
-        taperline([[root, tip], .03, 0], tone(1), .06 * size * k);
+        fill([...plate, plate[0], plate[1]], tone(1));
+        line(null, tone(1), HAT.thick * k);
       };
-      if (look[2] > 0) peak();
-      oval(at, rx, ry, skin);
+      c.save();
+      c.translate(...at);
+      c.rotate(lain);
+      if (lz > 0) peak();
+      c.rotate(roll);
+      oval([0, 0], rx, ry, skin);
       c.save();
       c.beginPath();
-      c.ellipse(...at, rx, ry, 0, 0, TAU);
+      c.ellipse(0, 0, rx, ry, 0, 0, TAU);
       c.clip();
       c.fillStyle = tone(.8);
-      c.fillRect(at[0] - rx, at[1] - ry, 2 * rx, brim - at[1] + ry);
-      line([[at[0] - rx, brim], [at[0] + rx, brim]], edge, fine * 1.5);
+      c.fillRect(-rx, -ry, 2 * rx, brim + ry);
+      line([[-rx, brim], [rx, brim]], edge, fine * 1.5);
       c.restore();
-      oval(at, rx, ry, edge, fine);
-      if (look[2] <= 0) peak();
+      oval([0, 0], rx, ry, edge, fine);
+      c.rotate(-roll);
+      if (lz <= 0) peak();
+      c.restore();
       if (bow > .3 && F[2] > .5) {
         line(shape, edge, .2 * k + fine * 1.7);
         line(shape, shirt, .2 * k);

@@ -1594,7 +1594,7 @@ test('a dive for a ball you could have run to is still a dive, and a saved ball 
   }
 });
 
-test('a dive costs half the legs, and on empty legs it reaches less and gets up slower', () => {
+test('a dive costs half the legs, and on empty legs it reaches less and is marked a tired dive', () => {
   const saved = legs => {
     let back = 0, spent = 0, up = 0;
     for (const seed of WIDE) {
@@ -1610,6 +1610,23 @@ test('a dive costs half the legs, and on empty legs it reaches less and gets up 
   assert.ok(fresh.spent > .5 && fresh.spent < .65, 'spent ' + fresh.spent);
   assert.ok(tired.share < fresh.share - .3, tired.share + ' against ' + fresh.share);
   assert.ok(tired.pace < .9 && fresh.pace === 1);
+});
+
+test('a diver is on his feet about a second after he lands, and tired legs do not slow the getting up a second time', () => {
+  // Seconds of the game from the diving hit (the landing) until he is upright again.
+  const up = legs => WIDE.map(seed => {
+    const o = outOfReach(seed, .4, legs), { back, g } = chase(o, true);
+    if (!back) return null;
+    let t = 0;
+    for (let n = 0; g.you.dive && n < 600; n++) { o.step(); t += g.dt || 0; }
+    assert.ok(!g.you.dive, 'still down, seed ' + seed);
+    // The pace of the dive's clock once he has landed: brisk off a short dive, stiffer off one at full stretch.
+    assert.ok(g.you.way[6] >= 1.3 && g.you.way[6] <= 1.5, 'pace ' + g.you.way[6]);
+    return t;
+  }).filter(t => t !== null);
+  const fresh = up(1), tired = up(.1);
+  assert.ok(fresh.length > 2, 'dives that came back: ' + fresh.length);
+  for (const t of [...fresh, ...tired]) assert.ok(t > .8 && t < 1.15, 'up after ' + t);
 });
 
 test('a chase that fails is drawn with the racket short of the ball, for you and for the bot, and one that succeeds is not', () => {

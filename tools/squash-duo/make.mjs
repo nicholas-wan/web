@@ -138,8 +138,6 @@ const PATCHES = [
   ["  function hook(g) {", "  function hook1(g) {"],
   ["    g.why = g.called?.[2] || '';\n", "    g.why = rival(s, g.called?.[2] || '');\n"],
   // ---------- a dive, a hold-up and a doubtful pick-up are the same for either player ----------
-  ["dash = g => min(g.got ? HEAVY", "dash = (g, a) => min((g.duo ? a.dug : g.got) ? HEAVY"],
-  ["chase ? dash(g) *", "chase ? dash(g, a) *"],
   ["diving = g => g.armed || leaping(g.you);", "diving = g => g.armed || leaping(g.duo && g.yours ? g.foe : g.you);"],
   ["const from = g.yours ? f.floor?.t ?? 9", "const from = g.yours && !g.duo ? f.floor?.t ?? 9"],
   ["ASTRAY[+g.yours]", "ASTRAY[+(g.yours && !g.duo)]"],
