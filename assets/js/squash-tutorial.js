@@ -187,7 +187,7 @@ window.heroPictures.how = function (HERO) {
     '.how .how-try{padding:6px 12px 6px 20px;font-size:16px;line-height:26px}',
     '.how .how-next{grid-column:3;justify-self:end;outline:1px solid #9df4de4d;color:#8da8ad!important;transition:background .3s,color .3s}.how .how-next.go,.how .how-try{outline:0;background:#ffca83;color:#051923!important;box-shadow:0 0 0 5px #ffca831f}.how .how-next.go:hover,.how .how-try:hover{background:#ffdda8}',
     // The first view: the steps as a list in three groups, and one court that plays the row pointed at.
-    '.how-home{display:grid;grid-template-columns:minmax(290px,370px) minmax(0,1fr);align-content:safe center;align-items:start;gap:clamp(20px,4vw,56px);min-height:0;margin-left:-11px;padding-left:11px;overflow:auto}',
+    '.how-home{display:grid;grid-template-columns:minmax(290px,370px) minmax(0,1fr);align-content:safe center;align-items:start;gap:clamp(20px,4vw,56px);min-height:0;margin:0 -6px 0 -11px;padding:0 6px 0 11px;overflow:auto}',
     '.how-list{display:grid;gap:2px;margin-left:-11px;padding:4px 0 4px}',
     '.how-group{display:flex;align-items:center;gap:10px;margin:0;padding:0 11px 5px;font:600 12.5px/20px Display,Arial,sans-serif;letter-spacing:.09em;text-transform:uppercase;color:#9cc9bf}.how-group~.how-group{margin-top:clamp(8px,2.4vh,24px)}',
     '.how-group small{font:500 13px/20px Display,Arial,sans-serif;letter-spacing:0;text-transform:none;color:#6f8e94}',
@@ -203,7 +203,7 @@ window.heroPictures.how = function (HERO) {
     '.how-hint{margin:0;padding:0;font:500 17px/22px Display,Arial,sans-serif;color:#9cc9bf}',
     '.how-caps{display:flex;gap:6px}.how-caps kbd{min-width:46px;padding:0 10px;border:2px solid #9df4de80;border-radius:10px;background:#0b2c3a99;font:700 19px/40px Display,Arial,sans-serif;color:#eefbf7;transition:background .35s .2s,color .35s .2s,border-color .35s .2s}',
     '.how-caps .how-wasd{gap:3px}.how-caps .how-wasd kbd{min-width:30px;padding:0;border-width:1.5px;border-radius:7px;font-size:13px;line-height:22px}',
-    '@media(max-width:860px){.how-home{grid-template-columns:minmax(0,420px);justify-content:center}.how-view{display:none}}@media(max-width:560px){.how-done{display:none}}',
+    '@media(max-width:860px){.how-home{grid-template-columns:minmax(0,420px);justify-content:center}.how-view{display:none}}@media(max-width:560px){.how-done{display:none}.how .how-tile{grid-template-columns:57px 80px minmax(0,1fr) 8px;gap:8px}}',
     // A step: the name of the shot, the court, the keys with what to do under them (and for Move a quieter note), and Next.
     '.how-step{display:grid;grid-template-rows:auto minmax(0,1fr) auto;justify-items:center;min-height:0}',
     // Where a step is: its group and its place in it, in the top row between Back and the sound.

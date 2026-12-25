@@ -190,7 +190,7 @@ const PATCHES = [
   ["(s.reel ? '' : ' · C changes level · R restarts')", "(s.reel || s.duo ? '' : ' · C changes level · R restarts')"],
   ]],
   // The pause box: when somebody is missing it says so, and does not offer to resume.
-  ["    if (rest && paused === !rest.firstChild) rest.innerHTML = paused ? '<b>Paused</b><kbd>J</kbd><span>Resume</span>' +", "    const why = s.duo && !s.duo.on ? s.duo.why : '';\n    if (rest && rest.dataset.why !== why) { rest.dataset.why = why; rest.replaceChildren(); }\n    if (rest && paused === !rest.firstChild) rest.innerHTML = paused ? '<b>Paused</b>' + (why ? '<span>' + why + '</span>' : '<kbd>J</kbd><span>Resume</span>') +"],
+  ["    if (rest && paused === !rest.firstChild) rest.innerHTML = paused ? '<b>Paused</b><button type=\"button\" data-menu=\"j\"><kbd>J</kbd><span>Resume</span></button>' +", "    const why = s.duo && !s.duo.on ? s.duo.why : '';\n    if (rest && rest.dataset.why !== why) { rest.dataset.why = why; rest.replaceChildren(); }\n    if (rest && paused === !rest.firstChild) rest.innerHTML = paused ? '<b>Paused</b>' + (why ? '<span>' + why + '</span>' : '<button type=\"button\" data-menu=\"j\"><kbd>J</kbd><span>Resume</span></button>') +"],
   // ---------- the drawn bodies ----------
   ['let BODY = {', [
   ["    const f = g.shot, was = g.fate;\n", "    // The guest is told how a chase ends. The host looks it up with the choice it does not show.\n    if (g.sent) return g.fate;\n    if (g.hid) { const real = { ...g, ...g.hid, hid: 0 }, fate = foresee(real); g.fate = real.fate; return fate; }\n    const f = g.shot, was = g.fate;\n"],

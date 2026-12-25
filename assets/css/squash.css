@@ -79,18 +79,19 @@ body:has(.court-focus) .how .how-play { display: none; }
 #intro .squash-patch b { margin-right: 6px; font-weight: 600; color: #b9d5d9; }
 .squash-news form { position: absolute; top: 22px; right: 22px; margin: 0; }
 /* Developer notes: every change of a release, shown in place of the player's lines when the button is pressed. */
-.squash-news .squash-dev { position: absolute; top: 22px; right: 96px; }
-.squash-news .squash-dev[aria-pressed=true] { border-color: #ffca83; background: #ffca8322; color: #ffca83 !important; }
+#intro .squash-news .squash-dev { position: absolute; top: 22px; right: 96px; }
+#intro .squash-news .squash-dev[aria-pressed=true] { border-color: #ffca83; background: #ffca8322; color: #ffca83 !important; }
 #intro .squash-all, #intro .squash-news[data-dev] ul:has(+ .squash-all) { display: none; }
 #intro .squash-news[data-dev] .squash-all { display: block; }
 #intro .squash-log .squash-all li { display: block; padding: 0 0 3px; }
 #intro .squash-log .squash-all li::before { content: none; }
-.squash-news button { all: unset; padding: 3px 12px; border: 1px solid #9df4de60; border-radius: 6px; font: 600 13px/22px Display, Arial, sans-serif; color: #9df4de !important; cursor: pointer; }
-.squash-news button:hover { border-color: #9df4de; background: #9df4de22; }
-.squash-news button:focus-visible { outline: 2px solid #ffca83; outline-offset: 2px; }
+#intro .squash-news button { all: unset; padding: 3px 12px; border: 1px solid #9df4de60; border-radius: 6px; font: 600 13px/22px Display, Arial, sans-serif; color: #9df4de !important; cursor: pointer; }
+#intro .squash-news button:hover { border-color: #9df4de; background: #9df4de22; }
+#intro .squash-news button:focus-visible { outline: 2px solid #ffca83; outline-offset: 2px; }
+@media (max-width: 520px) { #intro .squash-news .squash-dev { position: static; display: inline-block; margin-bottom: 14px; } }
 /* The match has the whole window: the site's bar is not shown on this page, and one small link leads back
    (owner, 25 Dec 2026: "remove the header on my squash game. give an option to make it full screen also"). */
-.page-squash #header, .page-squash #nav, .page-squash #navPanel, .page-squash #navPanelToggle, .page-squash #return-to-top { display: none !important; }
+.page-squash #header, .page-squash #nav, .page-squash #navPanel, .page-squash #navPanelToggle, .page-squash #return-to-top, .page-squash #footer { display: none !important; }
 .page-squash #intro :is(.squash-home, .squash-full) { all: unset; font: 500 13.5px/22px Display, Arial, sans-serif; color: #8da8ad !important; cursor: pointer; }
 .page-squash #intro .squash-home { position: absolute; top: 14px; left: 20px; z-index: 2; }
 @media (max-width: 699px) { .page-squash #intro .squash-full { display: none; } }
@@ -107,6 +108,8 @@ body:has(.court-focus) .how .how-play { display: none; }
 /* The first screen as a game's menu (owner, 25 Dec 2026: "just improve the Ui of the main game screen"): a large
    title, Play game as the one bright button, the four levels as cards by their keys, and the keys of the match. */
 .page-squash #intro h1 { font-size: clamp(40px, 5.4vw, 78px); letter-spacing: -.045em; text-shadow: 0 0 34px #9df4de33; }
+/* Where the version would reach the name, the name starts under it. */
+@media (min-width: 440px) and (max-width: 959px), (max-width: 959px) and (max-height: 800px) { .page-squash #intro h1 { margin-top: 26px; } }
 /* Mono Squash: the M is drawn, one stroke with the ball in its fold, and stands for the letter. "ono" is light and teal. */
 .page-squash #intro h1 svg { width: 1.2em; height: 1.2em; margin: 0 -.2em 0 -.22em; vertical-align: -.225em; fill: none; stroke: #9df4de; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
 .page-squash #intro h1 circle { fill: #ffca83; stroke: none; }

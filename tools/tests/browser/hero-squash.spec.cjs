@@ -873,6 +873,13 @@ test('Space dives, the arrows move, and Escape pauses before it exits', async ({
   await page.keyboard.press('Escape');
   await expect(tag).toHaveAttribute('data-call', 'Paused · Any play key resumes · C changes level · R restarts · Esc exits');
   await expect(field).toBeFocused();
+  // A click on Resume is the J key, and the keys are back on the court.
+  await expect(dialog.locator('.court-rest button')).toHaveCount(5);
+  await dialog.locator('.court-rest').getByRole('button', { name: 'Resume' }).click();
+  await expect(tag).not.toHaveAttribute('data-call', /Paused/);
+  await expect(field).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(tag).toHaveAttribute('data-call', /Paused/);
   await page.keyboard.press('j');
   await expect(tag).not.toHaveAttribute('data-call', /Paused/);
   await page.keyboard.press('Escape');

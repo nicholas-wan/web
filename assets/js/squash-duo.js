@@ -2,7 +2,7 @@
 /* The hidden squash game. The field supplies its lines, its amber ball and the clock.
    Court coordinates: x across, y up, z from the glass towards the front wall.
    See docs/contracts/home.md for sources, approximations and controls. */
-window.heroPictures.version = '2.15';
+window.heroPictures.version = '2.16';
 window.heroPictures.duo = function (HERO) {
   'use strict';
   const { AMBER, COURT, PALE, SCENES, TAU, clamp, court: lens, ease, mix, rgba: ink, smooth } = HERO;
@@ -1501,6 +1501,12 @@ window.heroPictures.duo = function (HERO) {
       const hit = e.target.closest?.('.court-pick button, [data-menu]');
       if (hit?.dataset.best) return size(+hit.dataset.best), light(s.menu.at);
       if (hit?.matches('[data-how]')) return learn();
+      // Exit game and Resume in the pause do what Escape and J do.
+      if (hit?.dataset.menu === 'esc') return s.play.click();
+      if (hit?.dataset.menu === 'j') {
+        canvas.focus({ preventScroll: true });
+        return ['keydown', 'keyup'].forEach(type => d.onkeydown({ key: 'j', type, target: canvas, preventDefault() {}, stopPropagation() {} }));
+      }
       if (hit) return hit.dataset.level ? choose(+hit.dataset.level) : hit.dataset.go ? answer(+hit.dataset.go) : hit.dataset.menu ? restart() : open(true);
       const g = s.game, up = e.target.closest?.('[data-up]');
       if (!g?.over) return;
@@ -1665,12 +1671,12 @@ window.heroPictures.duo = function (HERO) {
     const rest = s.help.querySelector('.court-rest'), paused = s.away && !s.waiting && !g.over;
     const why = s.duo && !s.duo.on ? s.duo.why : '';
     if (rest && rest.dataset.why !== why) { rest.dataset.why = why; rest.replaceChildren(); }
-    if (rest && paused === !rest.firstChild) rest.innerHTML = paused ? '<b>Paused</b>' + (why ? '<span>' + why + '</span>' : '<kbd>J</kbd><span>Resume</span>') + (choosing(s) ? '<button type="button" data-menu><kbd>C</kbd><span>Change level</span></button><button type="button" data-menu="again"><kbd>R</kbd><span>Restart</span></button>' + (s.learn ? '<button type="button" data-menu data-how><kbd>H</kbd><span>How to play</span></button>' : '') : '') + '<kbd>Esc</kbd><span>Exit game</span>' : '';
+    if (rest && paused === !rest.firstChild) rest.innerHTML = paused ? '<b>Paused</b>' + (why ? '<span>' + why + '</span>' : '<button type="button" data-menu="j"><kbd>J</kbd><span>Resume</span></button>') + (choosing(s) ? '<button type="button" data-menu><kbd>C</kbd><span>Change level</span></button><button type="button" data-menu="again"><kbd>R</kbd><span>Restart</span></button>' + (s.learn ? '<button type="button" data-menu data-how><kbd>H</kbd><span>How to play</span></button>' : '') : '') + '<button type="button" data-menu="esc"><kbd>Esc</kbd><span>Exit game</span></button>' : '';
     if (paused) {
       // Low on the court, on the front wall or between: the first place that covers neither the ball nor its landing ring.
       // A small court may have none: then above it, or if that has no room, clear of the ball alone.
-      const P = court(s), k = min(max(innerWidth * .54, innerWidth - 426) / 2.1, (innerHeight - 154) / 1.8, 414), seen = list => list.filter(Boolean).map(p => P(...p)).map(([x, y]) => [(x - s.x) / s.r, (y - s.y) / s.r]), marks = seen([g.ball, g.shot?.floor?.p]), both = seen([g.you.p, g.foe.p].map(p => [p[0], .9, p[2]]));
-      const spot = list => [.64, -.5, .1].find(y => list.every(m => abs(m[0]) > 280 / k || abs(m[1] - y) > 85 / k));
+      const P = court(s), k = min(max(innerWidth * .54, innerWidth - 426) / 2.1, (innerHeight - 154) / 1.8, 414), seen = list => list.filter(Boolean).map(p => P(...p)).map(([x, y]) => [(x - s.x) / s.r, (y - s.y) / s.r]), marks = seen([g.ball, g.shot?.floor?.p]), both = seen([g.you.p, g.foe.p].map(p => [p[0], .9, p[2]])), [wide, tall] = innerWidth > 640 && innerWidth < 1021 && s.learn && choosing(s) ? [170, 105] : [280, 85];
+      const spot = list => [.64, -.5, .1].find(y => list.every(m => abs(m[0]) > wide / k || abs(m[1] - y) > tall / k));
       rest?.style.setProperty('--y', spot([...marks, ...both]) ?? spot(marks) ?? (innerHeight / 2 - .87 * k > 285 ? -.87 - 60 / k : spot(marks.slice(0, 1)) ?? .64));
     }
     // Before the first serve, say whether this level has the coach.
@@ -2107,6 +2113,7 @@ window.heroPictures.duo = function (HERO) {
     const won = g.points > g.bot;
     g.why = rival(s, g.called?.[2] || '');
     g.clean = g.called?.[0] === 'Two bounces';
+    g.final = g.called;
     g.called = false;
     g.server = null;
     g.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -2123,12 +2130,12 @@ window.heroPictures.duo = function (HERO) {
   // After the last point the winner walks to the T and the loser stays where
   // the ball beat them. Then the card.
   function ending(s, g, dt) {
-    if (g.card) return;
     const t = g.w - g.pause, won = g.points > g.bot, [a, b] = won ? [g.you, g.foe] : [g.foe, g.you];
     if (t >= .4 && !s.bar) {
       s.help?.insertAdjacentHTML?.('afterend', scoreBar(g));
       s.bar = s.help?.nextSibling;
     }
+    if (g.card) return;
     if (t >= g.stay) return s.finale();
     g.gone = max(g.gone, smooth(.3, .7, t));
     getUp(a, b.p, dt);
@@ -2225,7 +2232,7 @@ window.heroPictures.duo = function (HERO) {
     const mins = g.log.map(e => max(1, Math.round(e.secs / 60))), cell = (n, up) => up ? '<b>' + n + '</b>' : '<i>' + n + '</i>', [mine, its] = g.games;
     const row = (name, won, lost, me, it) => '<span>' + name + '</span>' + cell(won, won >= lost) + '<i></i>' + g.log.map(e => cell(e[me], e[me] > e[it])).join('');
     return '<div class="court-bar" aria-hidden="true"><p>Mono Squash · Best of ' + (g.to > 2 ? 'five' : 'three') + '</p><svg viewBox="-32 -32 64 64"><rect x="-30" y="-30" width="60" height="60" rx="13"/><path d="M-17 18V-16L0 5 17-16V18"/><circle cy="-12.5" r="5"/></svg><div><em>'
-      + (max(mine, its) < g.to ? 'Game ' + mins.length : 'Match') + '</em>' + [mins.reduce((a, b) => a + b), ...mins].map(n => '<em>' + n + '′</em>').join('').replace('</em>', '</em><i></i>')
+      + (max(mine, its) < g.to ? 'Game ' + (mine + its) : 'Match') + '</em>' + [mins.reduce((a, b) => a + b, 0), ...mins].map(n => '<em>' + n + '′</em>').join('').replace('</em>', '</em><i></i>')
       + row('You', mine, its, 'you', 'bot') + row(g.duo || g.sent ? 'Rival' : 'Bot <small>[' + levels[g.level] + ']</small>', its, mine, 'bot', 'you') + '</div></div>';
   }
   // Everything above the tables.
@@ -2415,7 +2422,9 @@ window.heroPictures.duo = function (HERO) {
     const part = rolling(s) && s.reel.parts[s.reel.i], { spot: at, size: r = 3 } = s.reel?.g || {};
     s.veil = +!!(part && (part.board || part.near[1] > 1 && at && (abs(at[0] - s.x) > 1.03 * s.r - r || abs(at[1] - s.y + .1 * s.r) > .82 * s.r - r)));
     const reel = rolling(s) && s.reel;
-    if (!s.reel && s.cam) s.swept = t;
+    // A pause ends the wipe at once: no more frames come, and its card must show. (After the last point `away` is no pause.)
+    const held = s.away && !s.game.over;
+    if (!s.reel && (s.cam || held)) s.swept = held ? -1e3 : t;
     // The score and the keys are away while it runs, both wipes included.
     s.tag?.toggleAttribute?.('data-reel', !!reel || !s.reel && t - s.swept < 1e3 * OPENS);
     if (s.reel && !reel) return s.reel.beg > 0 && !s.away ? keep(s) : undefined;
@@ -2551,6 +2560,11 @@ window.heroPictures.duo = function (HERO) {
   }
   // A very good shot of yours is named where it happened. Then none is for HUSH rallies.
   const HUSH = 5, praise = (s, g, text, to = g) => { if (!(s.hush > 0)) { s.hush = HUSH; to.named = { text, at: g.ball, w: g.w }; } };
+  // Why there is nothing to review: the call went your way, a rule settled it, nobody held you up, or it was a line call.
+  const moot = (g, yours = c => c[1]) => {
+    const c = g.called || g.final || [];
+    return 'Nothing to review · ' + (yours(c) ? 'The call is yours' : g.note || /^[SL]/.test(c[0]) ? 'This call is settled' : c[0] === 'Two bounces' ? 'You were not held up' : 'Line calls stand');
+  };
   // R shows the last point again, V has the call looked at.
   function ask(s, review, best, bot) {
     const g = s.game, k = bot ? s.claim : s.case, end = s.film[s.film.length - 1]?.g.w, [left] = bot ? g.appeals : g.reviews;
@@ -2558,9 +2572,7 @@ window.heroPictures.duo = function (HERO) {
     // (A guest of a match for two only shows the host's review: the host is the one who refuses.)
     if (review && g.reviewed && !s.duo?.guest) { if (bot) s.claim = null; return bot ? undefined : say(s, 'Nothing to review · This point has been reviewed', true); }
     if (review && (bot || (k && left))) s.claim = null;
-    // Why not: the call went your way, a rule settled it, nobody held you up, or it was a line call.
-    if (review && !(k && left)) return say(s, k ? 'No review left this game' : 'Nothing to review · ' + (g.called?.[1] ? 'The call is yours'
-      : g.note || /^[SL]/.test(g.called?.[0]) ? 'This call is settled' : g.called?.[0] === 'Two bounces' ? 'You were not held up' : 'Line calls stand'), true);
+    if (review && !(k && left)) return say(s, k ? 'No review left this game' : moot(g), true);
     // The guest shows what the host shows, with whatever it has of the rally.
     if (s.film.length < (s.duo?.guest ? 1 : 9)) return;
     if (s.duo && !review && !best) {
@@ -2639,7 +2651,7 @@ window.heroPictures.duo = function (HERO) {
     const over = g.over, put = (o, was) => { for (const key in o) if (!(key in was)) delete o[key]; Object.assign(o, was); };
     put(g.you, back.you);
     put(g.foe, back.foe);
-    put(g, { ...back.g, t: g.t });
+    put(g, { ...back.g, t: g.t, to: g.to });
     s.match = back.match;
     best = back.best;
     if (over) try { back.kept ? localStorage.setItem(BEST, back.kept) : localStorage.removeItem(BEST); } catch {}
@@ -2694,7 +2706,7 @@ window.heroPictures.duo = function (HERO) {
     if (key === 'r' || key === 'v') {
       if (!down || reel || !(g.pause > 0) || s.away) return;
       if (key === 'v' && !(D.claim && g.appeals[0])) {
-        D.said = [D.claim ? 'No review left this game' : 'Nothing to review · ' + (g.called && g.called[0] !== 'Let' && !g.called[1] ? 'The call is yours' : g.note || /^[SL]/.test(g.called?.[0]) ? 'This call is settled' : g.called?.[0] === 'Two bounces' ? 'You were not held up' : 'Line calls stand'), true];
+        D.said = [D.claim ? 'No review left this game' : moot(g, c => c[0] && c[0] !== 'Let' && !c[1]), true];
         return;
       }
       keep(s);
@@ -2758,6 +2770,7 @@ window.heroPictures.duo = function (HERO) {
       knock: g.knock && !g.pause ? [round3(g.knock.p), r3(g.knock.w), +!g.knock.own] : 0,
       call: D.call,
       score: [g.bot, g.points, [g.games[1], g.games[0]], +!g.server, g.side, +!!g.choose, +(!g.server && !!g.serving), +(!g.server && !!g.crossing), g.pause < 0 ? -9 : r3(g.pause), g.to],
+      log: g.log.map(e => [e.bot, e.you, e.secs]),
       over: g.over ? { stat: [g.stat[1], g.stat[0], g.stat[3], g.stat[2]], breakdown: g.breakdown2, top: g.fast, fast: g.top, centre: g.centre2, played: g.played, volleys: g.volleys2, dives: g.dives2, lets: g.lets, up: g.down, down: g.up, best: g.best, wait: g.stay } : 0,
       revs: [g.appeals.slice(0, 3), g.reviews.slice(0, 3)],
       case: D.claim ? 1 + D.claim.offer : 0,
@@ -2859,6 +2872,12 @@ window.heroPictures.duo = function (HERO) {
         s.aim = 0;
         s.dive = false;
         if (g.over && !last.over) { Object.assign(g, { over: false, card: 0, stay: 0 }); s.match = { level: s.level, games: last.score[2], to: g.to, log: g.log = g.log.slice(0, -1) }; }
+        // The card this screen had gone on to: the match's keys are back in its place.
+        if (!last.over && s.help?.querySelector('.court-sum')) {
+          s.help.innerHTML = SCENES.projects.help;
+          c.canvas.focus?.({ preventScroll: true });
+          highlight(s);
+        }
         prize(s, g, c2.won, c2.reason);
         g.pick = g.preview = null;
         g.armed = false;
@@ -2922,6 +2941,8 @@ window.heroPictures.duo = function (HERO) {
       g.stay = m.over.wait;
       g.games = s.match.games = last.score[2];
     }
+    // A guest who came in late has not seen every game.
+    if (m.log) g.log = m.log.map(([you, bot, secs]) => ({ you, bot, secs }));
     if (m.feel) [g.you, g.foe].forEach((o, i) => {
       const e = m.feel[i];
       if (!e) return;
@@ -3122,7 +3143,7 @@ window.heroPictures.duo = function (HERO) {
       return g;
     }
     if (g.away) {
-      g.ready = s.report && g.shot && !g.pause ? 3 * COUNT : 0;
+      g.ready = s.report && g.shot && !g.pause && !s.ruled ? 3 * COUNT : 0;
       if (g.shot || g.server) say(s, g.away, !!g.pause);
       else say(s, 'Bot serves');
       g.away = '';
@@ -5554,7 +5575,7 @@ window.heroPictures.duo = function (HERO) {
       c.fillStyle = ink(HOT, .85);
       c.fillText('OFFICIAL DECISION', x + cap * .11, top - cap * .95);
       // As large as the room above the rules allows.
-      const free = top - cap * 2.6 + m.f / m.a, scale = min(px(1.5), (free - px(24)) / 95);
+      const free = top - cap * 2.6 + m.f / m.a, scale = min(px(1.5), (free - px(innerWidth < 940 ? 54 : 24)) / 95);
       badge(x, top - cap * 2.6 - 51 * scale, scale);
       face(250, big);
       const a = first && c.measureText(first + ' ').width;
@@ -5664,7 +5685,7 @@ window.heroPictures.duo = function (HERO) {
     '#intro :is([data-serve="1"] .court-score,[data-serve="0"] .court-bot){background:linear-gradient(var(--t) 0 0) 100%/64px no-repeat,conic-gradient(from 60deg at 0 50%,currentColor 60deg,#0000 0) 60px/8px 14px no-repeat}',
     '#intro .court-score.ball{--t:#d9a866}#intro .court-bot.ball{--t:#7cc4b1}#intro small .ball i{color:#051923}',
     '#intro .is-playing[data-hush]::after,#intro .court-focus:has(.court-cue:not(:empty),.court-tip:not(:empty)) .is-playing:not([data-decision],[data-call^="You are"],[data-call^=Tired])::after{content:none}',
-    '@media(max-width:1100px){#intro .court-level .court-play{padding:5px 9px}}@media(min-width:981px) and (max-width:1200px){#intro .court-level:not([hidden]){left:3%;transform:none}}@media(max-width:980px){#intro .court-level:not([hidden]){top:58px}}',
+    '@media(max-width:1100px){#intro .court-level .court-play{padding:5px 9px}}@media(min-width:730px) and (max-width:1200px){#intro .court-level:not([hidden]){left:3%;transform:none}}@media(max-width:729px){#intro .court-level:not([hidden]){top:58px}}',
     '@media(max-width:640px){#intro .court-focus .court-key{top:58px;left:auto;right:3%;max-width:calc(94% - 196px);text-align:right;text-wrap:balance}#intro .court-focus .court-level:not([hidden]){top:182px}#intro .court-focus:has(.court-sum) .court-level{top:58px;left:3%;transform:none}}',
     '#intro :is(.court-rally,.court-pace,.court-legs){order:2;margin-top:8px;font:500 15px/20px Display,Arial,sans-serif;color:#b9d5d9}',
     '#intro [data-call^="You are"] :is(.court-rally,.court-pace,.court-left){visibility:hidden}',
@@ -5699,9 +5720,10 @@ window.heroPictures.duo = function (HERO) {
     '#intro .court-focus .hero-field:focus-visible{outline:none}',
     '#intro .court-focus:has([data-call^=Paused]) .hero-field{opacity:.4}',
     '#intro .court-rest:empty{display:none}#intro .court-rest{position:fixed;left:50%;top:calc(50% + (var(--y)*var(--s) - 7px)/var(--z,1));transform:translate(-50%,-50%);display:flex;align-items:center;gap:12px;box-sizing:border-box;height:96px;padding:0 28px;border:1px solid #9df4de55;border-radius:12px;background:#04121e;white-space:nowrap}',
-    '#intro .court-rest b{margin-right:16px;font:600 30px/1 Display,Arial,sans-serif;color:#fff4e0}#intro .court-rest kbd{margin:0}#intro .court-rest b+kbd{background:#ffca83;border-color:#ffca83;color:#051923}#intro .court-rest span+kbd{margin-left:8px}',
-    '#intro .court-rest [data-menu]{height:auto;min-width:0;text-transform:none;letter-spacing:0;box-shadow:none;display:flex;align-items:center;gap:12px;margin:0 0 0 8px;padding:0;border:0;background:none;color:inherit!important;font:inherit;letter-spacing:0;cursor:pointer;pointer-events:auto}#intro .court-rest button+kbd{margin-left:8px}#intro .court-rest [data-menu]:is(:hover,:focus-visible){color:#ffca83!important}',
-    '@media(max-width:640px){#intro .court-rest:not(:empty){flex-wrap:wrap;justify-content:center;align-content:center;gap:12px 6px;width:94vw;height:auto;min-height:116px;padding:12px 6px;font-size:14px}#intro .court-rest b{flex:0 0 100%;margin:0;text-align:center;font-size:26px}#intro .court-rest [data-menu]{gap:6px;margin-left:4px}#intro .court-rest button+kbd{margin-left:4px}}@media(min-width:641px){#intro .court-rest:has([data-how]){display:grid;grid-template-columns:auto 36px repeat(3,auto);width:max-content;gap:12px;height:auto;padding:18px 28px;text-align:left}#intro .court-rest:has([data-how]) b{grid-row:1/3}#intro .court-rest [data-how]{grid-column:2/4;margin:0}#intro [data-how]~:is(kbd,span){grid-area:2/4;justify-self:start;margin-left:8px}#intro [data-how]~span{margin-left:56px}}',
+    '#intro .court-rest b{margin-right:16px;font:600 30px/1 Display,Arial,sans-serif;color:#fff4e0}#intro .court-rest kbd{margin:0}#intro .court-rest b+button kbd{background:#ffca83;border-color:#ffca83;color:#051923}',
+    '#intro .court-rest [data-menu]{height:auto;min-width:0;text-transform:none;letter-spacing:0;box-shadow:none;display:flex;align-items:center;gap:12px;margin:0 0 0 8px;padding:0;border:0;background:none;color:inherit!important;font:inherit;letter-spacing:0;cursor:pointer;pointer-events:auto}#intro .court-rest b+[data-menu]{margin:0}#intro .court-rest [data-menu]:is(:hover,:focus-visible){color:#ffca83!important}',
+    '@media(max-width:640px){#intro .court-rest:not(:empty){flex-wrap:wrap;justify-content:center;align-content:center;gap:12px 6px;width:94vw;height:auto;min-height:116px;padding:12px 6px;font-size:14px}#intro .court-rest b{flex:0 0 100%;margin:0;text-align:center;font-size:26px}#intro .court-rest [data-menu]{gap:6px;margin-left:4px}}@media(min-width:641px){#intro .court-rest:has([data-how]){display:grid;grid-template-columns:repeat(4,auto);width:max-content;gap:12px;height:auto;padding:18px 28px;text-align:left}#intro .court-rest:has([data-how]) b{grid-row:1/3}#intro .court-rest [data-how]{margin:0}}',
+    '@media(max-width:500px){#intro .court-rest{margin-top:8px}}@media(min-width:641px) and (max-width:1020px){#intro .court-rest{padding:0 14px}#intro .court-rest:has([data-how]){grid-template-columns:auto auto;gap:8px 20px;padding:14px 24px}#intro .court-rest:has([data-how]) b{grid-area:1/1/2/3;margin:0;font-size:26px}#intro .court-rest [data-menu]{margin:0}}',
     // The level popup. The buttons above the court are left for the result card.
     '#intro .court-focus:not(:has(.court-sum)) .court-level{display:none}',
     '#intro .court-focus:has(.court-pick) .hero-field{opacity:.16}#intro .court-focus:has(.court-pick) :is(.court-help,.court-key,.is-playing small){visibility:hidden}#intro .court-focus:has(.court-pick) .is-playing::after{content:none!important}',
@@ -5710,6 +5732,7 @@ window.heroPictures.duo = function (HERO) {
     '@media(prefers-reduced-motion:no-preference){@keyframes court-pick{from{opacity:0;translate:0 10px}}#intro .court-pick>div{animation:court-pick .2s ease-out}#intro .court-three button{transition:background .15s,border-color .15s}}',
     '#intro .court-pick strong{display:block;margin:0 0 20px;font:600 30px/1.1 Display,Arial,sans-serif;letter-spacing:-.01em;color:#fff4e0}',
     '#intro .court-three{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}@media(max-width:900px){#intro .court-three{grid-template-columns:1fr 1fr;gap:10px}}',
+    '@media(min-width:641px) and (max-width:900px){#intro .court-three{grid-auto-rows:1fr}#intro .court-three em{position:absolute;top:21px;right:50px}}',
     '#intro .court-three em{padding:1px 9px;border-radius:9px;background:#ff9a86;font:600 14px/20px Display,Arial,sans-serif;color:#051923}',
     '#intro :is(.court-three,.court-span) button{display:flex;flex-direction:column;gap:8px;height:auto;min-width:0;text-transform:none;letter-spacing:0;box-shadow:none;white-space:normal;margin:0;padding:18px;border:1px solid #9df4de40;border-radius:10px;background:none;color:#b9d5d9!important;font:inherit;text-wrap:balance;align-items:flex-start;justify-content:flex-start;position:relative;letter-spacing:0;text-align:left;cursor:pointer}',
     '#intro :is(.court-three,.court-span) button:hover{border-color:#9df4de}#intro :is(.court-three [aria-pressed=true],.court-span [aria-checked=true]){border-color:#ffca83;background:#2b2415;box-shadow:inset 0 0 0 1px #ffca83;color:#fff4e0!important}#intro .court-three button:focus-visible{outline:none}',
@@ -5737,8 +5760,8 @@ window.heroPictures.duo = function (HERO) {
     '#intro :is(.court-move span,.court-hold,.court-legend){transition:opacity .4s}#intro :is(.quiet :is(.court-move span,.court-hold,.court-legend),.court-again:not(:empty)~.court-legend){opacity:0}#intro .court-again:not(:empty)~.court-legend{transition:none}',
     '#intro :is(.quiet .court-dive,.quiet>span){color:#8da8ad}#intro :is(.court-dive,.court-help>span):has(>kbd:is(.tip,.armed)){color:#ffca83}#intro .quiet :is(.court-move kbd,[data-shot]):not(.tip,.armed,.down){border-color:#9df4de40;color:#9df4deb0}',
     '#intro .court-move span{grid-column:1/-1}#intro .court-move span:nth-of-type(1){margin-top:-8px}#intro .court-help :is(.court-move span,.court-hold){grid-column:1/-1;margin-inline:-12px}',
-    '#intro .court-legend span:before{content:"";width:13px;height:7px;margin-right:-2px;border:2px solid #ffb854;border-radius:50%}',
-    '#intro .court-legend span:last-child:before{width:10px;height:10px;margin:0 1px 0 2px;border-color:#ff4e53;border-radius:0;transform:rotate(45deg)}#intro .court-legend span:first-child:before{height:3px;border:0;border-radius:2px;background:#ffca83;width:17px}',
+    '#intro .court-legend span:before{content:"";width:13px;height:7px;margin:0 0 0 2px;border:2px solid #ffb854;border-radius:50%}',
+    '#intro .court-legend span:last-child:before{width:10px;height:10px;margin:0 1.5px 0 3.5px;border-color:#ff4e53;border-radius:0;transform:rotate(45deg)}#intro .court-legend span:first-child:before{height:3px;border:0;border-radius:2px;background:#ffca83;width:17px;margin:0 -2px 0 0}',
     '#intro .court-tip{font-style:normal;color:#ffe1b4}@media(max-width:760px){#intro .is-playing::after,#intro .court-line{font-size:15px}}',
     '#intro .court-help>span:nth-of-type(3){white-space:nowrap;justify-self:center;font-size:14px;translate:4px}#intro .court-help>span:nth-of-type(3) kbd{width:36px;margin-inline:auto;translate:-4px}',
     '@media(max-width:640px){#intro .court-help>span:nth-of-type(3){font-size:12px;letter-spacing:-.01em;translate:none}#intro .court-help>span:nth-of-type(3) kbd{translate:none}}',
@@ -5774,6 +5797,9 @@ window.heroPictures.duo = function (HERO) {
     '#intro .court-sum table+table td:nth-child(n){color:#d8ecee}#intro .court-sum table+table th:nth-child(n){color:#b9d5d9}',
     '#intro .court-sum thead tr{border-bottom:1px solid #9df4de33}',
     '#intro .court-sum div{margin:8px 0 0}',
+    // A low window has closer rows, so that the card does not scroll.
+    '@media(max-height:640px){#intro .court-help:has(.court-sum){padding-block:7px}#intro .court-sum :is(th,td){line-height:21px}}@media(max-height:690px){#intro .court-sum:has(tr:nth-child(8)) :is(th,td){line-height:20px}}',
+    '@media(max-width:729px){#intro .court-help:has(.court-sum){max-height:calc(100% - 19*var(--e) - 128px)}}@media(min-width:661px){#intro .court-go .court-play:only-of-type{grid-column:2/4}}@media(max-width:660px){#intro .court-help:has(.court-sum){padding-block:10px}#intro .court-goal{margin:-2px 0 6px}}',
     '#intro .court-focus{--b:min(94vw,max(768px,min(100vh,900px)));--e:calc(var(--b)/100);--n:34em;--g:14em;--p:2.6em repeat(5,8.1em)}',
     '@media(max-width:640px){#intro .court-focus{--e:calc(var(--b)/52.6);--n:16.6em;--g:7.4em;--p:.6em repeat(5,5.3em)}#intro .court-bar small{display:none}}',
     '#intro .court-bar{position:fixed;left:calc(50% - var(--b)/2);bottom:16px;width:var(--b);overflow:hidden;border-radius:.9em;font:600 var(--e)/1 Display,Arial,sans-serif;text-align:center;text-transform:uppercase;color:#fff;box-shadow:0 0 0 1px #9df4de3d,0 1em 3em #000a;background:radial-gradient(60% 130% at 100% 100%,#ffb8543d,#0000 75%),linear-gradient(#0d3442,#061a27 38%,#03101b);'
@@ -6000,7 +6026,7 @@ window.heroPictures.lobby = function (frame) {
     #intro .duo p{margin:0;max-width:none;font:inherit;text-align:left}
     #intro .duo form,#intro .duo .row{display:flex;gap:10px;margin:14px 0}
     #intro .duo input{box-sizing:border-box;flex:1;min-width:0;width:auto;height:42px;margin:0;padding:0 12px;border:1px solid #9df4de60;border-radius:8px;background:#0a2230;box-shadow:none;color:#fff4e0;font:600 15px/1 Display,Arial,sans-serif;letter-spacing:0}
-    #intro .duo [name=code]{font-size:20px;letter-spacing:.16em;text-transform:uppercase}
+    #intro .duo [name=code]{font-size:20px;letter-spacing:.16em;text-transform:uppercase}#intro .duo [name=code]::placeholder{color:#7d999e}
     #intro .duo output{display:block;margin:2px 0 14px;font:600 44px/1.15 Display,Arial,sans-serif;letter-spacing:.14em;color:#ffca83}
     #intro .duo .court-play{padding:9px 18px;border-radius:21px;box-shadow:none;color:#051923!important;font:600 16px/24px Display,Arial,sans-serif;text-align:center}
     #intro .duo .soft{background:none;outline:1px solid #9df4de80;color:#9df4de!important}#intro .duo .soft:hover{background:#9df4de22}
@@ -6025,7 +6051,7 @@ window.heroPictures.lobby = function (frame) {
   // Said on its own, after a match or when there is nothing to type again.
   const notice = (title, text, again) => show(title, '<p role="alert">' + text + '</p>' + go(again ? button('again', 'Try again') : '', button('close', 'Close', again)));
   function ask(note = '', code = '') {
-    show('Join a match', '<form><input name="code" maxlength="' + (LENGTH + 2) + '" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Match code" aria-describedby="duo-note"><button class="court-play">Join</button></form><p role="alert" id="duo-note"></p>' + go(button('close', 'Cancel', true)), 'input');
+    show('Join a match', '<p>Enter the code the host sent you.</p><form><input name="code" placeholder="Code" maxlength="' + (LENGTH + 2) + '" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Match code" aria-describedby="duo-note"><button class="court-play">Join</button></form><p role="alert" id="duo-note"></p>' + go(button('close', 'Cancel', true)), 'input');
     const input = page.querySelector('input');
     input.value = code;
     input.select();

@@ -20,7 +20,7 @@ const setup = [
 // A canvas that draws nothing.
 const stop = { addColorStop() {} };
 const pen = new Proxy({}, { get: (own, name) => name in own ? own[name] : () => stop, set: (own, name, value) => (own[name] = value, true) });
-const api = vm.runInNewContext(setup, { window: { heroPictures: {} }, pen, devicePixelRatio: 1 });
+const api = vm.runInNewContext(setup, { window: { heroPictures: {} }, pen, devicePixelRatio: 1, innerWidth: 1400, innerHeight: 900, matchMedia: () => ({ matches: false }) });
 const { game, flight, strike } = api;
 
 test('a warm double yellow dot returns 25 to 30 percent of a 2.54 m drop', () => {
@@ -570,6 +570,32 @@ test('a pause does not advance the rally', () => {
   game(s, 976);
   assert.ok(s.game.time > 0 && s.game.time < .02);
   assert.equal(s.tag.dataset.call, 'Bot serves');
+});
+
+test('in a pause a click on Resume does what J does, and a click on Exit game leaves', () => {
+  function paused() {
+    const s = reviewScene(901), d = { querySelectorAll: () => [] }, canvas = { focus() { s.focused = true; } };
+    let i = 0;
+    s.left = 0;
+    s.play = { click() { s.left++; } };
+    api.keyboard({ s, d, keys: new Set() }, canvas);
+    const step = n => { while (n--) game(s, ++i * 1000 / 60); };
+    step(120);
+    s.away = true;
+    step(2);
+    assert.match(s.tag.dataset.call, /^Paused/);
+    return { s, d, canvas, step, click: menu => d.onclick({ target: { closest: q => q.includes('[data-menu]') ? { dataset: { menu }, matches: () => false } : null } }) };
+  }
+  const a = paused(), b = paused();
+  a.click('j');
+  for (const type of ['keydown', 'keyup']) b.d['on' + type]({ key: 'j', type, target: b.canvas, preventDefault() {}, stopPropagation() {} });
+  assert.deepEqual([a.s.away, a.s.focused, a.s.left], [false, true, 0]);
+  a.step(200);
+  b.step(200);
+  assert.equal(state(a.s.game), state(b.s.game), 'the match goes on as it does after J');
+  const c = paused();
+  c.click('esc');
+  assert.deepEqual([c.s.left, c.s.away], [1, true]);
 });
 
 // The owner, 25 Dec 2026: "resume should have a countdown too".
@@ -1395,8 +1421,35 @@ test('the score and the keys are away while a replay runs, both wipes included, 
   draw(1);
   for (let n = 0; s.reel && n < 900; n++) { assert.ok(away); draw(1); }
   assert.ok(!s.reel && away, 'still away as the badge opens on the match');
-  draw(18);
-  assert.equal(away, false);
+  // A pause now: the page draws one more frame and stops.
+  s.away = true;
+  draw(1);
+  assert.equal(away, false, 'the Paused card shows at once');
+  s.away = false;
+  draw(1);
+  assert.equal(away, false, 'and the wipe does not start again');
+});
+
+test('the panels stay away for the whole closing wipe after a replay of the last point, and after one left alone', () => {
+  for (const last of [false, true]) {
+    const o = twoBounces(901, false, 0, 3, last ? g => Object.assign(g, { points: 6, bot: 10 }) : undefined), { s } = o;
+    let away = false, t;
+    s.k = 1;
+    s.tag.toggleAttribute = (name, on) => { if (name === 'data-reel') away = on; };
+    const draw = n => { while (n--) api.paint(s, t += 1000 / 60); };
+    o.step(20);
+    assert.equal(!!s.game.over, last);
+    t = s.game.t;
+    draw(1);
+    o.tap('r');
+    for (let n = 0; s.reel && n < 900; n++) draw(1);
+    // The result card leaves the page `away`. That is no pause.
+    s.away = last;
+    draw(8);
+    assert.ok(away);
+    draw(10);
+    assert.equal(away, false);
+  }
 });
 
 // The owner, 25 Dec 2026: "reviews and replays cannot skip even in solo". No key ends one or hurries it along.
@@ -2349,6 +2402,65 @@ test('the bar between games has a column for each finished game, and an overturn
   assert.ok(p.s.reel && !p.s.bar, 'and away for the review');
   p.reel();
   assert.ok(!g.over && !p.s.bar && !g.log.length && !p.s.match?.log.length && g.bot === 10);
+});
+
+// What the page gives a match that has ended, without the page.
+const page = s => Object.assign(s, { report() {}, wake() {}, silent: true, finale() {}, help: { querySelector() {}, querySelectorAll: () => [], insertAdjacentHTML() { this.nextSibling = { remove() {} }; } } });
+
+test('the bar comes back after a replay that ends with the result card up', () => {
+  const o = twoBounces(901, false, 0, 3, g => Object.assign(g, { points: 6, bot: 10 })), s = page(o.s);
+  o.step(40);
+  assert.ok(s.game.over && s.bar);
+  o.tap('r');
+  assert.ok(s.reel && !s.bar);
+  s.game.card = 1;
+  o.reel();
+  o.step(5);
+  assert.ok(s.bar);
+});
+
+test('the bar numbers the game from the games won, also with a log that misses some or all of them', () => {
+  const bar = log => api.scoreBar({ log, games: [1, 2], to: 4, level: 1 });
+  for (const log of [[], [{ you: 9, bot: 11, secs: 300 }]]) assert.match(bar(log), /<em>Game 3<\/em>/);
+});
+
+test('a last point overturned while the window was away is ruled at once on the way back, with no count', () => {
+  const o = twoBounces(902, false, .2, 2, g => Object.assign(g, { points: 6, bot: 10 })), s = page(o.s);
+  o.step(40);
+  o.tap('v');
+  assert.ok(s.reel?.turned);
+  o.step(30);
+  s.away = true;
+  o.reel();
+  o.step(5);
+  assert.ok(!s.game.over && s.ruled);
+  s.away = false;
+  o.step(2);
+  assert.ok(!s.ruled && !(s.game.ready > 0) && s.game.pause > 0 && s.game.called);
+});
+
+test('an overturned call keeps the length of the match chosen since the point', () => {
+  const o = twoBounces(903, false, .45, 2), { s } = o;
+  o.step(20);
+  s.game.to = 3;
+  o.tap('v');
+  assert.ok(s.reel?.turned);
+  o.reel();
+  assert.equal(s.game.to, 3);
+});
+
+test('V after the last point says why there is nothing to review, as after any other', () => {
+  for (const [yours, why] of [[true, 'The call is yours'], [false, 'You were not held up']]) for (const last of [false, true]) {
+    const o = match(904);
+    page(o.s);
+    o.rally(3, yours);
+    stage(o, yours, 0, 3, last ? g => Object.assign(g, yours ? { points: 10, bot: 6 } : { points: 6, bot: 10 }) : undefined);
+    o.step(40);
+    assert.equal(!!o.s.game.over, last);
+    o.s.claim = null;
+    o.tap('v');
+    assert.equal(o.s.tag.dataset.call, 'Nothing to review · ' + why);
+  }
 });
 
 test('H in a pause opens How to play and leaves the match as it is', () => {

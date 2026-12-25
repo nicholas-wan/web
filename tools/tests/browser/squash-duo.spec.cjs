@@ -307,11 +307,16 @@ test('the guest can leave and come back by the same link; when the host leaves t
   for (const page of [host, guest]) await expect.poll(async () => (await state(page)).away).toBe(false);
   await host.keyboard.press('Escape');
   for (const page of [host, guest]) await expect(page.locator('.court-rest')).toHaveText('PausedJResumeEscExit game');
+  // A click on Resume is the J key, for the guest too.
+  await guest.locator('.court-rest').getByRole('button', { name: 'Resume' }).click();
+  for (const page of [host, guest]) await expect.poll(async () => (await state(page)).away).toBe(false);
+  await host.keyboard.press('Escape');
+  for (const page of [host, guest]) await expect.poll(async () => (await state(page)).away).toBe(true);
   // A reload leads back too.
   await guest.reload();
   await expect.poll(() => guest.evaluate(() => !!window.duoTest?.()?.s?.game?.spot)).toBe(true);
   await expect.poll(async () => (await state(guest)).score).toEqual([score[1], score[0]]);
-  await host.getByRole('button', { name: 'Exit game' }).click();
+  await host.locator('.is-playing').getByRole('button', { name: 'Exit game' }).click();
   await expect(host.getByRole('button', { name: 'Play game' })).toBeFocused();
   await expect(host.locator('dialog[open]')).toHaveCount(0);
   await expect(lobby(guest)).toContainText('The other player left.');

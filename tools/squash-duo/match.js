@@ -48,7 +48,7 @@
     if (key === 'r' || key === 'v') {
       if (!down || reel || !(g.pause > 0) || s.away) return;
       if (key === 'v' && !(D.claim && g.appeals[0])) {
-        D.said = [D.claim ? 'No review left this game' : 'Nothing to review · ' + (g.called && g.called[0] !== 'Let' && !g.called[1] ? 'The call is yours' : g.note || /^[SL]/.test(g.called?.[0]) ? 'This call is settled' : g.called?.[0] === 'Two bounces' ? 'You were not held up' : 'Line calls stand'), true];
+        D.said = [D.claim ? 'No review left this game' : moot(g, c => c[0] && c[0] !== 'Let' && !c[1]), true];
         return;
       }
       keep(s);
@@ -112,6 +112,7 @@
       knock: g.knock && !g.pause ? [round3(g.knock.p), r3(g.knock.w), +!g.knock.own] : 0,
       call: D.call,
       score: [g.bot, g.points, [g.games[1], g.games[0]], +!g.server, g.side, +!!g.choose, +(!g.server && !!g.serving), +(!g.server && !!g.crossing), g.pause < 0 ? -9 : r3(g.pause), g.to],
+      log: g.log.map(e => [e.bot, e.you, e.secs]),
       over: g.over ? { stat: [g.stat[1], g.stat[0], g.stat[3], g.stat[2]], breakdown: g.breakdown2, top: g.fast, fast: g.top, centre: g.centre2, played: g.played, volleys: g.volleys2, dives: g.dives2, lets: g.lets, up: g.down, down: g.up, best: g.best, wait: g.stay } : 0,
       revs: [g.appeals.slice(0, 3), g.reviews.slice(0, 3)],
       case: D.claim ? 1 + D.claim.offer : 0,
@@ -207,6 +208,12 @@
         s.aim = 0;
         s.dive = false;
         if (g.over && !last.over) { Object.assign(g, { over: false, card: 0, stay: 0 }); s.match = { level: s.level, games: last.score[2], to: g.to, log: g.log = g.log.slice(0, -1) }; }
+        // The card this screen had gone on to: the match's keys are back in its place.
+        if (!last.over && s.help?.querySelector('.court-sum')) {
+          s.help.innerHTML = SCENES.projects.help;
+          c.canvas.focus?.({ preventScroll: true });
+          highlight(s);
+        }
         prize(s, g, c2.won, c2.reason);
         g.pick = g.preview = null;
         g.armed = false;
@@ -270,6 +277,8 @@
       g.stay = m.over.wait;
       g.games = s.match.games = last.score[2];
     }
+    // A guest who came in late has not seen every game.
+    if (m.log) g.log = m.log.map(([you, bot, secs]) => ({ you, bot, secs }));
     if (m.feel) [g.you, g.foe].forEach((o, i) => {
       const e = m.feel[i];
       if (!e) return;

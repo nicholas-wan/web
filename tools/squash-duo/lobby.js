@@ -184,7 +184,7 @@ window.heroPictures.lobby = function (frame) {
     #intro .duo p{margin:0;max-width:none;font:inherit;text-align:left}
     #intro .duo form,#intro .duo .row{display:flex;gap:10px;margin:14px 0}
     #intro .duo input{box-sizing:border-box;flex:1;min-width:0;width:auto;height:42px;margin:0;padding:0 12px;border:1px solid #9df4de60;border-radius:8px;background:#0a2230;box-shadow:none;color:#fff4e0;font:600 15px/1 Display,Arial,sans-serif;letter-spacing:0}
-    #intro .duo [name=code]{font-size:20px;letter-spacing:.16em;text-transform:uppercase}
+    #intro .duo [name=code]{font-size:20px;letter-spacing:.16em;text-transform:uppercase}#intro .duo [name=code]::placeholder{color:#7d999e}
     #intro .duo output{display:block;margin:2px 0 14px;font:600 44px/1.15 Display,Arial,sans-serif;letter-spacing:.14em;color:#ffca83}
     #intro .duo .court-play{padding:9px 18px;border-radius:21px;box-shadow:none;color:#051923!important;font:600 16px/24px Display,Arial,sans-serif;text-align:center}
     #intro .duo .soft{background:none;outline:1px solid #9df4de80;color:#9df4de!important}#intro .duo .soft:hover{background:#9df4de22}
@@ -209,7 +209,7 @@ window.heroPictures.lobby = function (frame) {
   // Said on its own, after a match or when there is nothing to type again.
   const notice = (title, text, again) => show(title, '<p role="alert">' + text + '</p>' + go(again ? button('again', 'Try again') : '', button('close', 'Close', again)));
   function ask(note = '', code = '') {
-    show('Join a match', '<form><input name="code" maxlength="' + (LENGTH + 2) + '" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Match code" aria-describedby="duo-note"><button class="court-play">Join</button></form><p role="alert" id="duo-note"></p>' + go(button('close', 'Cancel', true)), 'input');
+    show('Join a match', '<p>Enter the code the host sent you.</p><form><input name="code" placeholder="Code" maxlength="' + (LENGTH + 2) + '" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Match code" aria-describedby="duo-note"><button class="court-play">Join</button></form><p role="alert" id="duo-note"></p>' + go(button('close', 'Cancel', true)), 'input');
     const input = page.querySelector('input');
     input.value = code;
     input.select();

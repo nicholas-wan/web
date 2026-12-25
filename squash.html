@@ -14,7 +14,7 @@
 		<!-- The site's bar is not shown on this page (squash.css): the match has the whole window. This is the way back. -->
 		<a class="squash-home" href="/">← Nicholas Wan</a>
 		<!-- The version is at the top, where it is seen at once (owner, 25 Dec 2026: "i cant see game version on the site"). -->
-		<div class="squash-top"><button type="button" class="squash-version" aria-haspopup="dialog"><span>Version 2.15</span> · What’s new</button><button type="button" class="squash-full" aria-pressed="false" hidden><span>Full screen</span><kbd>F</kbd></button></div>
+		<div class="squash-top"><button type="button" class="squash-version" aria-haspopup="dialog"><span>Version 2.16</span> · What’s new</button><button type="button" class="squash-full" aria-pressed="false" hidden><span>Full screen</span><kbd>F</kbd></button></div>
 		<!-- The name (owner, 25 Dec 2026: "Mono squash but the M dont duplicate it"): the drawn M, a ball in its fold, is the first letter of the word. -->
 		<h1 aria-label="Mono Squash"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6 26V7L16 19L26 7V26"/><circle cx="16" cy="9.4" r="2.4"/></svg><i>ono</i> Squash</h1>
 		<div class="squash-court">
@@ -46,12 +46,14 @@
 			<!-- The list is a player's: only what a player would notice. Developer notes shows every change of a release in its place (ul.squash-all). -->
 			<button type="button" class="squash-dev" aria-pressed="false">Developer notes</button>
 			<!-- The newest release is the card; a release before it is one row of the list under it, its patch one line. -->
-			<section class="squash-latest"><h3>2.15 <time datetime="2026-12-25">25 Dec 2026</time></h3>
-			<ul><li>How to play opens from the pause card and the level popup (H)</li><li>A stroke when you are kept from a winning return</li></ul>
-			<ul class="squash-all"><li>How to play opens over the paused match and closes back to the same score and rally, still paused</li><li>It is left out of a match for two and of a pause inside a replay</li><li>The match’s mute and the lessons’ speaker are one switch</li><li>The pause card is two rows beside the word Paused, clear of the score at 1024 px</li><li>Interference on the return of serve is ruled like any other shot; Rule 8 makes no exception for it</li><li>A striker kept from a winning return gets a stroke however short the hold-up (Rule 8.6.7), and the card says so</li></ul></section>
+			<section class="squash-latest"><h3>2.16 <time datetime="2026-12-25">25 Dec 2026</time></h3>
+			<ul><li>Fixes from a full review: the pause card always shows, and narrow windows no longer overlap</li><li>Resume and Exit game on the pause card can be clicked</li></ul>
+			<ul class="squash-all"><li>Pausing just after a replay or review showed no Paused card; a pause now ends the wipe</li><li>In a match for two, the guest’s result card no longer stays over the court when the host’s review overturns the last point, and the score bar comes back after a replay</li><li>A guest who reloads gets the right score bar: every finished game is sent again</li><li>A last point overturned while the window was away no longer waits behind a 3, 2, 1</li><li>Changing the match length at love all survives an overturned let</li><li>V after the last point gives the true reason</li><li>At 820 px and narrower: the level pills sit beside the toolbar and clear the result card, the pause card stacks clear of the keys, the title clears the version pill, the site’s footer is hidden</li><li>What’s new: Developer notes and Close use the page’s own button style; on a phone Developer notes no longer sits on the heading</li><li>Join a match says where the code goes</li><li>The ring round Try it in How to play is whole</li></ul></section>
 			<h4>Earlier</h4>
 			<div class="squash-log">
-			<h3>2.14 <time datetime="2026-12-25">25 Dec 2026</time></h3>
+			<h3>2.15 <time datetime="2026-12-25">25 Dec 2026</time></h3>
+			<ul><li>How to play opens from the pause card and the level popup (H)</li><li>A stroke when you are kept from a winning return</li></ul>
+			<ul class="squash-all"><li>How to play opens over the paused match and closes back to the same score and rally, still paused</li><li>It is left out of a match for two and of a pause inside a replay</li><li>The match’s mute and the lessons’ speaker are one switch</li><li>The pause card is two rows beside the word Paused, clear of the score at 1024 px</li><li>Interference on the return of serve is ruled like any other shot; Rule 8 makes no exception for it</li><li>A striker kept from a winning return gets a stroke however short the hold-up (Rule 8.6.7), and the card says so</li></ul>			<h3>2.14 <time datetime="2026-12-25">25 Dec 2026</time></h3>
 			<ul><li>A fourth level, Champion: very hard, expect to lose (4)</li></ul>
 			<ul class="squash-all"><li>Champion’s bot runs at 4.4 m/s (Pro 3.86), starts sooner, strays and mishits less, volleys and dives more, and boasts less</li><li>A scripted player wins about 13% of points against it (about 29% at Pro)</li><li>Its card carries a Very hard tag; there is no confirm box</li><li>A match won at Pro offers Step up to Champion, with the warning</li><li>Club, Competitive and Pro play exactly as before</li><li>Four level pills sit at the left between 981 and 1200 px wide, clear of the full-screen button</li></ul>			<h3>2.13 <time datetime="2026-12-25">25 Dec 2026</time></h3>
 			<ul><li>On the Pro court the cameraman crouches behind the side glass</li></ul>
