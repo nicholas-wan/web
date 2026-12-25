@@ -3341,7 +3341,7 @@ test('the floor gives back both players, under all that is drawn, at every level
   }
 });
 
-test('Champion has a court of its own: its own board, no lamps, and the crowd only at the end of a point', () => {
+test('Champion has a court of its own: its own board, no lamps, and a crowd in the dark all through', () => {
   const own = {}, plain = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
   let said, laid;
   const sheet = main => () => new Proxy({ canvas: { width: 1440, height: 900 }, getTransform: () => plain, fillText: text => said.add(text), drawImage: from => { if (main) laid.push(from); } }, { get: (o, n) => n in o ? o[n] : () => stop, set: (o, n, v) => (o[n] = v, true) });
@@ -3355,8 +3355,32 @@ test('Champion has a court of its own: its own board, no lamps, and the crowd on
   };
   const point = { pause: 1, w: 1.6, prize: {}, called: ['Winner', true] };
   assert.deepEqual(look(2), [false, true, false, true, true], 'Pro');
-  assert.deepEqual(look(3), [true, true, true, false, false], 'Champion in play');
+  assert.deepEqual(look(3), [true, true, true, false, true], 'Champion in play');
   assert.deepEqual(look(3, point).slice(2), [true, false, true], 'Champion at the end of a point');
+});
+
+// 2.25 drew two front walls in a replay at Champion: the marks and the glowing edges stayed where the camera had started.
+test('in a replay the pictures of the court are laid on by the camera of the moment, at both levels that have them', () => {
+  const plain = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }, own = {}, laid = [];
+  let at = [1, 0, 0, 1, 0, 0];
+  const page = new Proxy({ canvas: { width: 1440, height: 900 }, getTransform: () => plain, resetTransform() { at = [1, 0, 0, 1, 0, 0]; }, setTransform(...p) { at = p.length > 1 ? p : [1, 0, 0, 1, 0, 0]; }, drawImage(from) { laid.push([from, at]); } }, { get: (o, n) => n in o ? o[n] : () => stop, set: (o, n, v) => (o[n] = v, true) });
+  const sheet = () => new Proxy({ canvas: {}, getTransform: () => plain }, { get: (o, n) => n in o ? o[n] : () => stop, set: (o, n, v) => (o[n] = v, true) });
+  own.api = vm.runInNewContext(setup, { window: { heroPictures: {}, matchMedia: () => ({ matches: false }) }, matchMedia: () => ({ matches: false }), pen: page, devicePixelRatio: 1, Path2D: class {}, Date: { now: () => 2 }, document: { createElement: () => ({ getContext: sheet }), querySelector() {} } });
+  for (const level of [2, 3]) {
+    const s = Object.assign(reviewScene(902), { level, x: 720, y: 450, r: 300 }), { arena, court } = own.api, g = own.api.game(s, 0);
+    s.reel = { i: 0, t: 1.5, parts: [{ cam: 1, a: 0, b: 1, rate: .5, tail: 1, near: [[1, 0, 3], 1.2, 1.8] }] };
+    laid.length = 0;
+    own.api.stands(s, g, 1);
+    const from = court(Object.assign(Object.create(s), { start: true })), to = court(s);
+    assert.ok(to.scale(0) > 1.1 * from.scale(0), 'the camera has moved in');
+    for (const name of level > 2 ? ['marks', 'edges', 'scene'] : ['marks', 'lamps', 'scene']) {
+      const [, [k, , , , x, y]] = laid.find(([o]) => o === arena[name].canvas);
+      for (const p of [[0, 4.57, 9.75], [6.4, 0, 9.75], [6.4, 0, 4]]) {
+        const [a, b] = from(...p), [d, e] = to(...p);
+        assert.ok(Math.hypot(a * k + x - d, b * k + y - e) < .5, name + ' at level ' + level);
+      }
+    }
+  }
 });
 
 test('before a match the hall fills: they walk in and sit, and the stands are then as they are in play', () => {

@@ -1279,7 +1279,7 @@ test('How to play opens on a grouped list beside one court, shows a step once an
   const box = page.locator('dialog.how[open]'), state = () => page.evaluate(() => window.heroPictures.how.state());
   // The list. A replay that no longer ends as recorded has its row hidden, so these counts also say that every
   // recorded moment still plays on this build of the match: when they fail after a change to the play, record again.
-  await page.waitForFunction(() => window.heroPictures.how.state().ready, null, { timeout: 30000 });
+  await page.waitForFunction(() => window.heroPictures.how?.state().ready, null, { timeout: 30000 });
   await expect(box).toHaveAttribute('data-view', 'home');
   await expect(box.locator('.how-basics .how-tile:visible')).toHaveCount(3);
   await expect(box.locator('.how-shots .how-tile:visible')).toHaveCount(7);

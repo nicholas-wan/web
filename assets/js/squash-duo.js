@@ -4560,7 +4560,7 @@ window.heroPictures.duo = function (HERO) {
   const veil = g => g.over ? 1 - (isFinal(g) ? (g.points > g.bot ? 1 : .4) * finalCue(g, .9, 1.6) : smooth(.1, .9, g.w - g.pause)) : brink(g) && (g.pause ? smooth(1.4, 2, g.w - g.pause + (g.lag || 0)) : 1);
   // Champion's court. Its light comes out of its own edges: the foot of every wall, the posts and the top of the glass.
   // One picture, drawn again only when the view changes; the sheen on the glass is drawn over it.
-  function final(P, put, sheet, m, dpr, v, w, reel) {
+  function final(P, put, sheet, m, dpr, v, w, reel, lay) {
     // The sheet is as wide as the court and its glow, no more.
     const { width, height } = c.canvas, x0 = max(0, put(0, 0, 0)[0] - 9 * dpr | 0), span = min(width, put(W, 0, 0)[0] + 9 * dpr | 0) - x0, u = P.scale(L), tag = [arena.event[0], arena.home, reel, width, height, put(0, 0, 0), put(W, front, L)].join();
     if (span < 1) return;
@@ -4599,9 +4599,9 @@ window.heroPictures.duo = function (HERO) {
     }
     c.save();
     c.globalAlpha = v;
-    c.resetTransform();
+    lay();
     c.drawImage(arena.edges.canvas, x0, 0);
-    c.setTransform(m);
+    c.transform(m.a, 0, 0, m.d, m.e, m.f);
     // A sheen leans along each side wall, from the front to the back in 14 s, one wall half a turn behind the other.
     for (const x of [0, W]) {
       const n = calm() ? .4 : (w / 14 + x / W / 2) % 1, z = mix(L + 1.6, -1.6, n), [a, b] = P(x, 1.4, z), wide = 1.1 * P.scale(z) * (z > 0 ? 1 : 1 + .2 * z);
@@ -4866,6 +4866,8 @@ window.heroPictures.duo = function (HERO) {
   function setting([title, , , one, two, venue], put, dpr) {
     const far = L + .6, at = z => put(1, 0, z)[0] - put(0, 0, z)[0], quad = (x, y, w, h, z = far) => [put(x, y, z), put(x + w, y, z), put(x + w, y - h, z), put(x, y - h, z)];
     const sign = (name, [x, y], r, colour) => { c.save(); c.translate(x, y); c.scale(r, r); glyph(name, colour); c.restore(); }, both = [x => x, x => W - x];
+    // Not on the first screen, where the menu is up there, nor under the score.
+    const [left, high] = put(-4.8, 4.75, far), none = arena.home || left < 275 * dpr && high < 122 * dpr;
     if (venue === 1) {
       // A dark atrium: posts and beams of black steel before a wall of windows, one or two of them lit.
       const z = L + 3, k = at(z), steel = '96,112,140';
@@ -4875,7 +4877,7 @@ window.heroPictures.duo = function (HERO) {
         line([put(x + .1, 9, z), put(x + .1, .8, z)], ink(steel, .3), dpr);
       }
       for (const y of [6.2, 4.3, 1.5]) line([put(-18.8, y, z), put(W + 18.8, y, z)], ink(steel, .26), .1 * k);
-      for (const [x, y] of [[-4.5, 5.4], [-4.5, 4.9], [W + 5.3, 5.5], [W + 5.3, 5]]) fill(quad(x, y, .16, .42, z), ink('225,232,255', .5));
+      for (const [x, y] of [[-3.4, 4.7], [-3.4, 4.2], [W + 3.24, 4.7], [W + 3.24, 4.2]]) fill(quad(x, y, .16, .42, z), ink('225,232,255', .5));
     } else if (venue === 2) {
       // A station's hall: warm stone in lamplight at both edges, and a pale board over the stands on each side.
       const z = L + 2, k = at(z), warm = '214,146,82';
@@ -4884,11 +4886,10 @@ window.heroPictures.duo = function (HERO) {
         for (const [a, b] of [[-9.6, -8.2], [-6.9, -5.6], [-4.3, -3.2]]) {
           fill([[a, 8], [b, 8], [b, .6], [a, .6]].map(([x, y]) => put(to(x), y, z)), ink(warm, .1));
         }
-        // Not on the first screen, where the menu is up there.
-        if (arena.home) continue;
-        fill([[-7.2, 4.55], [-3.95, 4.3], [-3.95, 3.6], [-7.2, 3.75]].map(([x, y]) => put(to(x), y, far)), ink('226,222,214', .34));
-        sign(title, put(to(-4.75), 3.98, far), .22 * at(far), 'rgb(8,14,22)');
-        sign(one, put(to(-6.1), 4.05, far), .22 * at(far), 'rgb(8,14,22)');
+        if (none) continue;
+        fill([[-4.8, 4.75], [-2.7, 4.58], [-2.7, 4], [-4.8, 4.1]].map(([x, y]) => put(to(x), y, far)), ink('226,222,214', .34));
+        sign(title, put(to(-3.3), 4.33, far), .17 * at(far), 'rgb(8,14,22)');
+        sign(one, put(to(-4.3), 4.38, far), .17 * at(far), 'rgb(8,14,22)');
       }
     } else {
       // Open air at night: nothing but the dark, a screen at each upper corner with the court on it, and low boards along the sides.
@@ -4896,9 +4897,9 @@ window.heroPictures.duo = function (HERO) {
         fill([[.62, 9.4], [.62, 3], [0, 3], [0, 9.4]].map(([y, z]) => put(to(-2.7), y, z)), 'rgb(8,15,26)');
         line([put(to(-2.7), .62, 9.4), put(to(-2.7), .62, 3)], ink('190,214,240', .3), dpr);
         for (const [name, z] of [[one, 8.3], [title, 6.6], [two, 4.9]]) sign(name, put(to(-2.7), .31, z), .15 * at(z), ink('190,214,240', .34));
-        if (arena.home) continue;
-        const p = (u, v) => put(to(mix(-6.5, -4, u)), mix(5.1, 3.35, v), far), way = (...q) => q.map(([u, v]) => p(u, v));
-        glow(p(.5, .5), 2.2 * at(far), 1.6 * at(far), '96,176,220', .16);
+        if (none) continue;
+        const p = (u, v) => put(to(mix(-4.8, -2.9, u)), mix(4.75, 3.35, v), far), way = (...q) => q.map(([u, v]) => p(u, v));
+        glow(p(.5, .5), 1.7 * at(far), 1.25 * at(far), '96,176,220', .16);
         fill(way([0, 0], [1, 0], [1, 1], [0, 1]), 'rgb(18,40,58)');
         fill(way([.27, .08], [.73, .08], [.73, .52], [.27, .52]), 'rgb(30,62,122)');
         fill(way([.27, .55], [.73, .55], [.9, .96], [.1, .96]), 'rgb(104,132,146)');
@@ -5092,9 +5093,9 @@ window.heroPictures.duo = function (HERO) {
       c.save();
       // In a rally the marks stand back with the glass wall, and come forward again with it.
       c.globalAlpha = min(1, v / (1 - .6 * veil(g))) * mix(.6, 1, arena.back);
-      lay ? lay() : c.resetTransform();
+      lay();
       c.drawImage(arena.marks.canvas, x0, 0);
-      c.setTransform(m);
+      c.transform(m.a, 0, 0, m.d, m.e, m.f);
       c.globalAlpha = v;
       c.lineCap = 'butt';
       c.beginPath();
@@ -5167,7 +5168,7 @@ window.heroPictures.duo = function (HERO) {
     // The light on them: a hint in play, up for the applause, and up to stay at the end of a game.
     // At the end of a match it all goes, then comes up again behind the wave, but not for a match you lost.
     const last = isFinal(g), lamps = hall ? hall.edge : last ? 1 - .8 * finalCue(g, 0, .2) * (yours ? 1 - finalCue(g, .9, 1.25) : 1) : 1, turn = last ? finalCue(g, .9, 1.6) : 0;
-    const DIM = champ ? 0 : LIT[tier], light = hall ? mix(DIM, hall.up, hall.v) : last ? mix(DIM * (.4 - .2 * finalCue(g, 0, .2)), .95, yours ? finalCue(g, 1.3, 2.2) : 0) : DIM * (1 - .6 * veil(g)) * (1 - .4 * (g.dusk || 0)) + (live && (g.over ? (.95 - DIM) * smooth(.2, 1.2, beat) * (1 - (g.dusk || 0)) : (.86 - DIM) * smooth(.05, .4, beat) * (1 - smooth(1.5, 2.1, beat))));
+    const DIM = (champ && event[5] > 2 ? 0 : LIT[tier]) * (tier > 1 ? mix(.7, 1, arena.back ?? 1) : 1), light = hall ? mix(DIM, hall.up, hall.v) : last ? mix(DIM * (.4 - .2 * finalCue(g, 0, .2)), .95, yours ? finalCue(g, 1.3, 2.2) : 0) : DIM * (1 - .6 * veil(g)) * (1 - .4 * (g.dusk || 0)) + (live && (g.over ? (.95 - DIM) * smooth(.2, 1.2, beat) * (1 - (g.dusk || 0)) : (.86 - DIM) * smooth(.05, .4, beat) * (1 - smooth(1.5, 2.1, beat))));
     const half = Math.ceil(width / 2), sheet = (name, x = 0, y = 0, w = width, h = height, from = 0, wide = width, tall = height) => {
       const to = arena[name] ||= document.createElement('canvas').getContext('2d');
       if (to.canvas.width !== wide || to.canvas.height !== tall) { to.canvas.width = wide; to.canvas.height = tall; }
@@ -5374,9 +5375,9 @@ window.heroPictures.duo = function (HERO) {
     }
     // Those who play here wear a mark.
     arena.show = tier > 1;
-    const dressed = tier > 1 && dress(s, g, P, put, sheet, m, dpr, v * smooth(.9, 1, s.k) * lamps * (1 - .6 * veil(g)), still, !champ && lay);
+    const dressed = tier > 1 && dress(s, g, P, put, sheet, m, dpr, v * smooth(.9, 1, s.k) * lamps * (1 - .6 * veil(g)), still, lay);
     if (champ) {
-      final(P, put, sheet, m, dpr, v * smooth(.9, 1, s.k) * lamps, g.w, rolling(s));
+      final(P, put, sheet, m, dpr, v * smooth(.9, 1, s.k) * lamps, g.w, rolling(s), lay);
       if (!turn) return dressed();
     }
     // House lights over the side walls from Competitive. At Pro each throws a cone on the court, which
