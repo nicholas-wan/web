@@ -1,6 +1,6 @@
 /* How to play (25 Dec 2026): a few moments of the squash match to try, fetched only when opened.
-   It opens on a grid: a small court a step, still until it is pointed at, and its name. A step picked is one
-   short moment of real play that plays over and over: a second copy of the match (hero-projects.js,
+   It opens on a list of the steps in three groups, each row a key and a name, beside one court that plays the
+   row pointed at. A step picked is one short moment of real play that plays over and over: a second copy of the match (hero-projects.js,
    untouched) runs on a clock stepped by hand, from a fixed seed, with the keys of a script fed to its own
    keyboard handler. Press the step's key and the same moment starts again with the hands on the match
    instead of the script. Nothing here is drawn or decided by this file but the frame round it.
@@ -18,7 +18,7 @@ window.heroPictures.how = function (HERO) {
   // A moment is shown, and played, a little slower than a match: calmer to read and easier to join.
   const PACE = .8;
   const PLAY = ['w', 'a', 's', 'd', ' ', 'j', 'k', 'l', 'u', 'i', 'o'], ARROWS = { arrowup: 'w', arrowleft: 'a', arrowdown: 's', arrowright: 'd' };
-  // A newcomer could be put straight into the first step. The grid first is what was asked for.
+  // A newcomer could be put straight into the first step. The list first is what was asked for.
   const STRAIGHT = false;
   // A court that is never heard: every call on its sound is taken and dropped.
   const MUTE = new Proxy({}, { get: () => () => 0 });
@@ -173,40 +173,56 @@ window.heroPictures.how = function (HERO) {
     '.how::backdrop{background:#020912}',
     '.how *{box-sizing:border-box}.how button{all:unset;cursor:pointer}.how :focus-visible{outline:2px solid #9df4de;outline-offset:3px}.how [tabindex="-1"]{outline:0}',
     '.how-in{display:grid;grid-template-rows:auto minmax(0,1fr);height:100%;max-width:1180px;margin:0 auto;padding:16px 28px 26px}',
-    '.how-top{display:flex;align-items:center;justify-content:space-between;min-height:34px}.how-acts{display:flex;align-items:center;gap:14px}',
-    '.how[data-view=home] :is(.how-back,.how-snd,.how-step),.how[data-view=step] :is(.how-line,.how-play,.how-x,.how-home){display:none}',
+    '.how-top{position:relative;display:flex;align-items:center;justify-content:space-between;min-height:34px}.how-acts{display:flex;align-items:center;gap:14px}',
+    '.how[data-view=home] :is(.how-back,.how-snd,.how-step),.how[data-view=step] :is(.how-play,.how-x,.how-home){display:none}',
     '.how-line{margin:0;padding:0;font:600 20px/28px Display,Arial,sans-serif;letter-spacing:-.01em;color:#eefbf7}',
-    '.how :is(.how-x,.how-back){padding:1px 6px 1px 12px;border:1px solid #9df4de4d;border-radius:14px;font:500 13.5px/24px Display,Arial,sans-serif;color:#9cc9bf!important}.how :is(.how-x,.how-back,.how-snd):hover{border-color:#9df4de;color:#eefbf7!important}',
+    // How much is done: a count and a thin bar beside the title.
+    '.how-lead{display:flex;align-items:center;gap:18px}.how-done{display:flex;align-items:center;gap:10px;margin:0;padding:0;font:500 13.5px/20px Display,Arial,sans-serif;color:#8da8ad}.how-done i{width:96px;height:4px;border-radius:2px;background:linear-gradient(90deg,#9df4de var(--p,0%),#9df4de26 0)}',
+    '.how[data-view=step] .how-lead,.how[data-view=home] .how-crumb{display:none}',
+    '.how :is(.how-x,.how-back,.how-play){padding:1px 6px 1px 12px;border:1px solid #9df4de4d;border-radius:14px;font:500 13.5px/24px Display,Arial,sans-serif;color:#9cc9bf!important}.how :is(.how-x,.how-back,.how-snd,.how-play):hover{border-color:#9df4de;color:#eefbf7!important}.how .how-play{padding-right:12px}',
     '.how .how-snd{display:grid;place-items:center;width:30px;height:30px;border:1px solid #9df4de4d;border-radius:50%;color:#9cc9bf!important}.how-snd svg{width:18px;height:18px;fill:none;stroke-width:1.6;pointer-events:none}',
     '.how kbd{display:inline-block;min-width:22px;padding:0 6px;border:1px solid currentColor;border-radius:5px;background:none;font:600 12.5px/20px Display,Arial,sans-serif;text-align:center;color:inherit}',
-    '.how-x kbd,.how-back kbd,.how-next kbd{margin-left:9px;opacity:.75}',
-    '.how .how-next,.how .how-play{padding:10px 14px 10px 24px;border-radius:25px;font:600 19px/28px Display,Arial,sans-serif;white-space:nowrap}',
-    '.how .how-play{padding:4px 18px;font-size:16px;line-height:26px}',
-    '.how .how-next{grid-column:3;justify-self:end;outline:1px solid #9df4de4d;color:#8da8ad!important;transition:background .3s,color .3s}.how .how-next.go,.how .how-play{outline:0;background:#ffca83;color:#051923!important;box-shadow:0 0 0 5px #ffca831f}.how .how-next.go:hover,.how .how-play:hover{background:#ffdda8}',
-    // The grid: the basics a little larger and first, the shots under them. A tile is a court, a key and a name.
-    '.how-home{display:grid;align-content:center;justify-items:center;gap:clamp(4px,1.4vh,14px);min-height:0;overflow:auto}',
-    '.how-group{margin:0;padding:0;font:600 13px/20px Display,Arial,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#8da8ad}.how-group~.how-group{margin-top:clamp(6px,2vh,20px)}',
-    '.how-group small{margin-left:10px;padding:2px 9px;border-radius:10px;background:#ffca8326;font:600 11.5px/16px Display,Arial,sans-serif;letter-spacing:.02em;text-transform:none;color:#ffca83}',
-    '.how-tiles{display:flex;flex-wrap:wrap;justify-content:center;gap:14px}',
-    '.how .how-tile{display:grid;justify-items:center;gap:7px;--w:clamp(104px,min(10.6vw,20vh),148px)}.how-basics .how-tile{--w:clamp(150px,min(17vw,29vh),260px)}.how .how-tile[hidden]{display:none}',
-    '.how-tile canvas{display:block;width:var(--w);height:calc(var(--w)/1.16);border:1px solid #9df4de26;border-radius:10px;background:#030d18;transition:border-color .2s,box-shadow .2s}',
-    '.how .how-tile:is(:focus,:hover){outline:0}.how-tile:is(:focus,:hover) canvas{border-color:#ffca83;box-shadow:0 0 0 3px #ffca8326}',
-    '.how-tag{display:flex;align-items:center;gap:8px;font:600 15px/20px Display,Arial,sans-serif;color:#eefbf7}.how-basics .how-tag{font-size:17px}.how-tag kbd{font-size:11.5px;line-height:17px;min-width:20px;padding:0 5px;color:#9cc9bf}',
-    '.how-tile.seen .how-tag::after{content:"";width:6px;height:11px;margin:-3px 0 0 2px;border:solid #ffca83;border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}',
+    '.how-x kbd,.how-back kbd,.how-next kbd,.how-try kbd{margin-left:9px;opacity:.75}',
+    '.how .how-next,.how .how-try{padding:10px 14px 10px 24px;border-radius:25px;font:600 19px/28px Display,Arial,sans-serif;white-space:nowrap}',
+    '.how .how-try{padding:6px 12px 6px 20px;font-size:16px;line-height:26px}',
+    '.how .how-next{grid-column:3;justify-self:end;outline:1px solid #9df4de4d;color:#8da8ad!important;transition:background .3s,color .3s}.how .how-next.go,.how .how-try{outline:0;background:#ffca83;color:#051923!important;box-shadow:0 0 0 5px #ffca831f}.how .how-next.go:hover,.how .how-try:hover{background:#ffdda8}',
+    // The first view: the steps as a list in three groups, and one court that plays the row pointed at.
+    '.how-home{display:grid;grid-template-columns:minmax(290px,370px) minmax(0,1fr);align-content:safe center;align-items:start;gap:clamp(20px,4vw,56px);min-height:0;margin-left:-11px;padding-left:11px;overflow:auto}',
+    '.how-list{display:grid;gap:2px;margin-left:-11px;padding:4px 0 4px}',
+    '.how-group{display:flex;align-items:center;gap:10px;margin:0;padding:0 11px 5px;font:600 12.5px/20px Display,Arial,sans-serif;letter-spacing:.09em;text-transform:uppercase;color:#9cc9bf}.how-group~.how-group{margin-top:clamp(8px,2.4vh,24px)}',
+    '.how-group small{font:500 13px/20px Display,Arial,sans-serif;letter-spacing:0;text-transform:none;color:#6f8e94}',
+    '.how-tiles{display:grid;gap:2px}',
+    '.how .how-tile{display:grid;grid-template-columns:62px 92px minmax(0,1fr) 12px;align-items:center;gap:12px;height:clamp(32px,5.2vh,46px);padding:0 14px 0 10px;border:1px solid transparent;border-radius:10px;transition:border-color .2s,background .2s}.how .how-tile[hidden]{display:none}',
+    '.how-tile kbd{justify-self:start;font-size:11.5px;line-height:18px;color:#9cc9bf}.how-tile b{font:600 16px/20px Display,Arial,sans-serif;color:#eefbf7}.how-tile span{overflow:hidden;font:500 14px/20px Display,Arial,sans-serif;white-space:nowrap;text-overflow:ellipsis;color:#7f9ba0}',
+    '.how .how-tile:is(:focus,:hover){outline:0}.how-tile.on{border-color:#ffca8380;background:#ffca8312}.how-tile.on kbd{color:#ffca83}',
+    '.how-tile.seen::after{content:"";grid-column:4;justify-self:center;width:6px;height:11px;margin-top:-3px;border:solid #9df4de;border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}',
+    // The court of the list is as wide as the height of the window allows, and what is under it is as wide as the court.
+    '.how-view{display:grid;gap:14px;justify-self:end;width:min(100%,(100vh - 196px)*1.16)}',
+    '.how-view canvas{display:block;width:100%;height:auto;border:1px solid #9df4de26;border-radius:14px;background:#030d18}',
+    '.how-cap{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:16px;min-height:68px}',
+    '.how-hint{margin:0;padding:0;font:500 17px/22px Display,Arial,sans-serif;color:#9cc9bf}',
+    '.how-caps{display:flex;gap:6px}.how-caps kbd{min-width:46px;padding:0 10px;border:2px solid #9df4de80;border-radius:10px;background:#0b2c3a99;font:700 19px/40px Display,Arial,sans-serif;color:#eefbf7;transition:background .35s .2s,color .35s .2s,border-color .35s .2s}',
+    '.how-caps .how-wasd{gap:3px}.how-caps .how-wasd kbd{min-width:30px;padding:0;border-width:1.5px;border-radius:7px;font-size:13px;line-height:22px}',
+    '@media(max-width:860px){.how-home{grid-template-columns:minmax(0,420px);justify-content:center}.how-view{display:none}}@media(max-width:560px){.how-done{display:none}}',
     // A step: the name of the shot, the court, the keys with what to do under them (and for Move a quieter note), and Next.
     '.how-step{display:grid;grid-template-rows:auto minmax(0,1fr) auto;justify-items:center;min-height:0}',
+    // Where a step is: its group and its place in it, in the top row between Back and the sound.
+    '.how-crumb{position:absolute;left:50%;margin:0;padding:0;transform:translateX(-50%);font:600 12.5px/18px Display,Arial,sans-serif;letter-spacing:.09em;text-transform:uppercase;color:#8da8ad}',
     '.how-name{margin:0 0 14px;padding:0;font:580 clamp(28px,3.5vw,44px)/1.15 Display,Arial,sans-serif;letter-spacing:-.035em;text-transform:none;text-align:center;color:#eefbf7!important}',
     '.how-stage{position:relative;width:100%;min-height:0;overflow:hidden}',
     '.how-stage canvas{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border:1px solid #9df4de26;border-radius:14px;background:#030d18;transition:border-color .3s}.how-stage.yours canvas{border-color:#ffca83}',
+    // Whose turn it is, on the corner of the court, and a way to have the moment shown again.
+    '.how-turn{position:absolute;left:calc(50% - var(--w,0px)/2 + 14px);top:calc(50% - var(--h,0px)/2 + 12px);z-index:1;margin:0;padding:1px 10px;border-radius:11px;background:#020912cc;font:600 12.5px/20px Display,Arial,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#9cc9bf}.how[data-mode=you] .how-turn{background:#ffca83;color:#051923}',
+    '.how .how-again{display:flex;align-items:center;gap:8px;justify-self:start;padding:5px 8px 5px 12px;border:1px solid #9df4de4d;border-radius:17px;font:500 14.5px/22px Display,Arial,sans-serif;color:#9cc9bf!important}.how .how-again:hover{border-color:#9df4de;color:#eefbf7!important}.how-again svg{width:17px;height:17px;fill:none;stroke-width:1.8;pointer-events:none}.how-again kbd{opacity:.75}.how[data-mode=demo] .how-again{visibility:hidden}',
     '.how-foot{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;width:100%;min-height:104px;margin-top:14px}',
     '.how-do{grid-column:2;display:grid;justify-items:center;gap:7px}.how-say{margin:0;padding:0;font:500 17px/22px Display,Arial,sans-serif;color:#9cc9bf}.how-note{margin:-3px 0 0;padding:0;font:500 14px/18px Display,Arial,sans-serif;color:#7f9ba0}.how-note:empty{display:none}',
     '.how-keys{position:relative;display:flex;align-items:center;gap:12px}',
     '.how-keys kbd{min-width:68px;padding:0 18px;border:2px solid #9df4de80;border-radius:14px;background:#0b2c3a99;font:700 30px/60px Display,Arial,sans-serif;color:#eefbf7;transition:background .35s .2s,color .35s .2s,border-color .35s .2s}',
-    '.how-keys kbd.down{border-color:#ffca83;background:#ffca83;color:#051923;transition:none}',
+    '.how :is(.how-keys,.how-caps) kbd.down{border-color:#ffca83;background:#ffca83;color:#051923;transition:none}',
     '.how-wasd{display:grid;grid-template-columns:repeat(3,auto);gap:5px}.how-wasd kbd{min-width:48px;padding:0;font-size:20px;line-height:36px}.how-wasd kbd:first-child{grid-column:2}.how-wasd kbd:nth-child(2){grid-column:1}',
     // The tick: once the moment has been done, and it stays.
     '.how-keys::after{content:"";position:absolute;left:calc(100% + 16px);top:50%;width:13px;height:24px;border:solid #ffca83;border-width:0 4px 4px 0;transform:translateY(-70%) rotate(45deg) scale(0);transition:transform .25s}.how-keys.ok::after{transform:translateY(-70%) rotate(45deg)}',
-    '@media(max-width:700px){.how-foot{grid-template-columns:1fr;justify-items:center;gap:12px}.how-do,.how .how-next{grid-column:1;justify-self:center}}',
+    '@media(max-width:700px){.how-foot{grid-template-columns:1fr;justify-items:center;gap:12px}.how-do,.how .how-next,.how .how-again{grid-column:1;justify-self:center}}',
     '@media(prefers-reduced-motion:reduce){.how *{transition:none!important}}'
   ].join('');
 
@@ -215,12 +231,17 @@ window.heroPictures.how = function (HERO) {
   let seen = new Set();
   try { seen = new Set(JSON.parse(localStorage.getItem(SEEN)) || []); } catch {}
   const cap = k => k === ' ' ? 'Space' : k.toUpperCase();
-  // The small court of the grid: every tile's picture is drawn on it and copied. Its size, and its pixels.
-  const SMALL = [184, 158, 2];
+  // The court of the list: drawn at one size and fitted to its place by the page. Its size, and its pixels.
+  const SMALL = [720, 621, Math.min(devicePixelRatio || 1, 2)];
+  // The groups of the list, in order: a name, a few words, the steps. A step that is in none joins the last.
+  const GROUPS = [['Basics', 'Start here', 'move serve hit'], ['Attack', 'Win the point', 'aim power drop kill'], ['Defend', 'Buy time', 'lob boast dive']].map(g => [g[0], g[1], g[2].split(' ')]);
+  // What a step is for, on its row. A step named "Drop: short, to the front" says it in its name.
+  const WHAT = { move: 'Get into place', serve: 'Start the point', hit: 'Before it bounces twice', aim: 'Left or right', power: 'Hold to hit harder', dive: 'Reach a far ball' };
+  const short = s => s.tile || s.name.split(':')[0], what = s => WHAT[s.id] || (w => w && w[0].toUpperCase() + w.slice(1))((s.name.split(': ')[1] || ''));
 
-  // all: every step, the basics first. view: home (the grid) or step. mode: demo, or you.
-  let d, data, court, small, opener, raf = 0, run = 0, all = [], at = 0, view = 'home', mode = 'demo', won = false, idle = 0, touched = false, round = 0;
-  // The grid: the tile whose moment is playing, its frames, and whether every tile has its picture.
+  // all: every step, group by group. view: home (the list) or step. mode: demo, or you.
+  let d, data, court, small, probe, opener, raf = 0, run = 0, all = [], at = 0, view = 'home', mode = 'demo', won = false, idle = 0, touched = false, round = 0;
+  // The list: the row whose moment is playing, its frames, and whether every step has been played through unseen.
   let on = null, film = 0, reel = 0, ready = false, filling = false, took = 0, escaped = 0;
   // The play keys that are down under the hands, whoever has the match.
   const downs = new Set();
@@ -243,42 +264,54 @@ window.heroPictures.how = function (HERO) {
   function build() {
     d = el('dialog', 'how');
     d.setAttribute('aria-label', 'How to play');
-    const tiles = basic => all.filter(s => !s.basic === !basic).map(s => '<button type="button" class="how-tile" data-id="' + s.id + '"><canvas width="' + SMALL[0] * SMALL[2] + '" height="' + SMALL[1] * SMALL[2] + '"></canvas>'
-      + '<span class="how-tag"><kbd>' + (s.cap || [...s.keys].map(cap).join(' ')) + '</kbd>' + (s.tile || s.name.split(':')[0]) + '</span></button>').join('');
-    d.innerHTML = '<style>' + css + '</style><div class="how-in"><div class="how-top"><p class="how-line">Pick one to try</p><button type="button" class="how-back">Back<kbd>Esc</kbd></button>'
+    const row = s => '<button type="button" class="how-tile" data-id="' + s.id + '"><kbd>' + (s.cap || [...s.keys].map(cap).join(' ')) + '</kbd><b>' + short(s) + '</b><span>' + what(s) + '</span></button>';
+    const list = GROUPS.map(([name, hint], i) => '<p class="how-group">' + name + '<small>' + hint + '</small></p><div class="how-tiles ' + (i ? 'how-shots' : 'how-basics') + '">' + all.filter(s => s.group === i).map(row).join('') + '</div>').join('');
+    d.innerHTML = '<style>' + css + '</style><div class="how-in"><div class="how-top"><div class="how-lead"><p class="how-line">How to play</p><p class="how-done"><i></i><span></span></p></div><button type="button" class="how-back">Back<kbd>Esc</kbd></button><p class="how-crumb"></p>'
       + '<span class="how-acts"><button type="button" class="how-play">Play a game</button><button type="button" class="how-snd"></button><button type="button" class="how-x">Close<kbd>Esc</kbd></button></span></div>'
-      + '<div class="how-home"><p class="how-group">Basics<small>Start here</small></p><div class="how-tiles how-basics">' + tiles(true) + '</div><p class="how-group">Shots</p><div class="how-tiles how-shots">' + tiles(false) + '</div></div>'
-      + '<div class="how-step" tabindex="-1"><h3 class="how-name"></h3><div class="how-stage"><canvas></canvas></div>'
-      + '<div class="how-foot"><div class="how-do"><div class="how-keys"></div><p class="how-say"></p><p class="how-note"></p></div><button type="button" class="how-next">Next<kbd>Enter</kbd></button></div></div></div>';
+      + '<div class="how-home"><div class="how-list">' + list + '</div><div class="how-view"><canvas width="' + Math.round(SMALL[0] * SMALL[2]) + '" height="' + Math.round(SMALL[1] * SMALL[2]) + '"></canvas>'
+      + '<div class="how-cap"><div class="how-caps"></div><p class="how-hint"></p><button type="button" class="how-try">Try it<kbd>Enter</kbd></button></div></div></div>'
+      + '<div class="how-step" tabindex="-1"><h3 class="how-name"></h3><div class="how-stage"><p class="how-turn"></p><canvas></canvas></div>'
+      + '<div class="how-foot"><button type="button" class="how-again"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.4-5.5M4.5 4.5v4.6h4.6" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/></svg>Watch again<kbd>R</kbd></button><div class="how-do"><div class="how-keys"></div><p class="how-say"></p><p class="how-note"></p></div><button type="button" class="how-next">Next<kbd>Enter</kbd></button></div></div></div>';
     court = Court(q('.how-stage canvas'));
-    small = Court(el('canvas'), SMALL);
+    small = Court(q('.how-view canvas'), SMALL);
+    // A third court that is never seen: every step is played through on it once, to know that it still ends as recorded.
+    probe = Court(el('canvas'), [60, 52, 1]);
+    q('.how-try').onclick = () => pick(on);
     q('.how-x').onclick = () => d.close();
     q('.how-back').onclick = () => home(all[at]);
     q('.how-next').onclick = next;
+    q('.how-again').onclick = () => loop(false);
     q('.how-play').onclick = () => { d.close(); intro.querySelector('.court-play').click(); };
     const snd = q('.how-snd'), speaker = () => { snd.innerHTML = SPEAKER(!sounds()); snd.setAttribute('aria-label', sounds() ? 'Mute sound' : 'Unmute sound'); snd.title = snd.getAttribute('aria-label'); };
     snd.onclick = () => { quiet.off = sounds(); speaker(); if (view === 'step') loop(mode === 'you'); };
     speaker();
-    const grid = q('.how-home');
+    const grid = q('.how-list');
     grid.onclick = e => { const t = e.target.closest('.how-tile'); if (t) pick(all.find(s => s.id === t.dataset.id)); };
-    // The tile that is pointed at, by the mouse or the keys, is the one that plays.
-    grid.onmousemove = e => { const t = e.target.closest('.how-tile'); if (t && document.activeElement !== t) t.focus({ preventScroll: true }); };
+    // The row that is pointed at, by the mouse or the keys, is the one that plays, and it goes on playing
+    // when the pointer leaves the list for the button under the court.
+    // A row has to be rested on for a moment, so that crossing the list on the way to the button picks nothing.
+    let over, wait;
+    grid.onmousemove = e => { const t = e.target.closest('.how-tile'); if (t === over) return; over = t; clearTimeout(wait); if (t) wait = setTimeout(() => { if (over === t && document.activeElement !== t) t.focus({ preventScroll: true }); }, 120); };
+    grid.onmouseleave = () => { over = null; clearTimeout(wait); };
     grid.addEventListener('focusin', e => watch(all.find(s => s.id === e.target.closest('.how-tile')?.dataset.id)));
-    grid.addEventListener('focusout', () => watch(null));
     // A click leaves the keys with the lesson, not with the button: Space is a key of the match.
     d.onclick = e => { if (e.target.closest('button') && d.open && view === 'step') q('.how-step').focus({ preventScroll: true }); };
     d.onclose = () => { stop(); hush(); watch(null); downs.clear(); opener?.focus({ preventScroll: true }); };
-    // Esc in a step goes back to the grid. In the grid it closes.
+    // Esc in a step goes back to the list. In the list it closes.
     d.oncancel = e => { if (view === 'step' || performance.now() - escaped < 300) { e.preventDefault(); if (view === 'step') home(all[at]); } };
     d.onkeydown = d.onkeyup = e => {
       const key = ARROWS[e.key.toLowerCase()] || e.key.toLowerCase(), down = e.type === 'keydown';
       if (e.altKey || e.ctrlKey || e.metaKey || key === 'tab') return;
       if (view === 'home') {
         if (!down) return;
-        // The arrows, or the move keys, go from tile to tile. A key that is one shot's alone opens that shot.
+        // The arrows, or the move keys, go from row to row. A key that is one shot's alone opens that shot.
+        // Enter opens the row that is playing, when the focus is on no button.
         if (key.length === 1 && 'wasd'.includes(key)) { e.preventDefault(); return move(key); }
-        const its = e.repeat ? [] : all.filter(s => s.ok && s.keys === key);
-        if (its.length === 1) { e.preventDefault(); pick(its[0]); }
+        // A key of the row that is playing opens it too (J is three steps' key). A button other than a row keeps its own keys.
+        if (e.repeat || e.target.closest('button:not(.how-tile)')) return;
+        const its = all.filter(s => s.ok && s.keys === key), mine = on && key.length === 1 && on.keys.includes(key);
+        if (mine || its.length === 1) { e.preventDefault(); pick(mine ? on : its[0]); }
+        else if (key === 'enter' && !e.target.closest('button')) { e.preventDefault(); pick(on); }
         return;
       }
       if (key === 'escape') { if (down) { e.preventDefault(); escaped = performance.now(); home(all[at]); } return; }
@@ -292,7 +325,10 @@ window.heroPictures.how = function (HERO) {
         else if (down || court.lit()[key]) court.key(key, down);
         return;
       }
-      if (!down || e.repeat || e.target.closest('button') || key !== 'enter') return;
+      if (!down || e.repeat) return;
+      // R has the moment shown once more, as R in a match shows a point again.
+      if (key === 'r') { e.preventDefault(); if (d.dataset.mode === 'you') loop(false); return; }
+      if (e.target.closest('button') || key !== 'enter') return;
       next();
       e.preventDefault();
     };
@@ -307,6 +343,8 @@ window.heroPictures.how = function (HERO) {
     if (w < 40) return;
     c.style.width = w + 'px';
     c.style.height = Math.floor(w / 1.16) + 'px';
+    stage.style.setProperty('--w', w + 'px');
+    stage.style.setProperty('--h', Math.floor(w / 1.16) + 'px');
     court.size();
     if (court.s) court.paint();
   }
@@ -315,86 +353,89 @@ window.heroPictures.how = function (HERO) {
     try { localStorage.setItem(SEEN, JSON.stringify([...seen])); } catch {}
     // The card on the first screen shows the same ticks, and so do the tiles.
     intro.querySelectorAll('.squash-learn [data-id]').forEach(li => li.classList.toggle('seen', seen.has(li.dataset.id)));
-    d?.querySelectorAll('.how-tile').forEach(t => t.classList.toggle('seen', seen.has(t.dataset.id)));
+    d?.querySelectorAll('.how-tile').forEach(t => { t.title = t.classList.toggle('seen', seen.has(t.dataset.id)) ? 'Done' : ''; });
+    if (!d) return;
+    const live = all.filter(s => s.ok !== false), done = live.filter(s => seen.has(s.id)).length;
+    q('.how-done span').textContent = done + ' of ' + live.length + ' done';
+    q('.how-done i').style.setProperty('--p', 100 * done / (live.length || 1) + '%');
   }
 
-  /* ---------- the grid ---------- */
+  /* ---------- the list ---------- */
 
-  const draw = (s, from) => { const x = tile(s).firstChild.getContext('2d'); x.clearRect(0, 0, from.width, from.height); x.drawImage(from, 0, 0); };
-  // A tile's picture: its moment played through unseen on the small court, and stopped just after your shot.
-  // A replay written for another version of the match may no longer end as it did: its tile is left out,
-  // because words that no longer fit the picture are worse than none.
+  const caps = s => { const key = k => '<kbd data-k="' + k + '">' + cap(k) + '</kbd>', row = [...s.keys].map(key).join(''); return s.keys === 'wasd' ? '<div class="how-wasd">' + row + '</div>' : row; };
+  // The keys follow the script, or the hands: down while held.
+  const lights = (c, sel) => { const lit = c.lit(); q(sel).querySelectorAll('kbd').forEach(k => k.classList.toggle('down', !!lit[k.dataset.k])); };
+  // A step is played through once, unseen. A replay written for another version of the match may no longer end
+  // as it did: its row is left out, because words that no longer fit the picture are worse than none.
+  // still: where a single picture of it is taken, just after your shot.
   function prepare(s) {
-    const c = s.clip, mid = c.from + (c.to - c.from >> 1);
-    small.reset(c).to(c.from);
-    let shot = small.g.shot, hit = 0, drawn = false;
-    const snap = () => { drawn = true; small.paint(); s.pic = el('canvas'); s.pic.width = small.canvas.width; s.pic.height = small.canvas.height; s.pic.getContext('2d').drawImage(small.canvas, 0, 0); };
-    while (small.n < c.to) {
-      small.tick();
-      if (!hit && small.g.shot !== shot) { shot = small.g.shot; if (small.g.yours) hit = small.n; }
-      if (!drawn && (hit ? small.n >= hit + 9 : s.need === 'move' && small.n >= mid)) snap();
-    }
-    if (!drawn) snap();
-    s.ok = small.mark() === c.mark && (!s.also || small.reset(s.also).to(s.also.to).mark() === s.also.mark);
-    draw(s, s.pic);
+    const c = s.clip;
+    probe.reset(c).to(c.from);
+    let shot = probe.g.shot, hit = 0;
+    while (probe.n < c.to) { probe.tick(); if (!hit && probe.g.shot !== shot) { shot = probe.g.shot; if (probe.g.yours) hit = probe.n; } }
+    s.still = Math.min(c.to, hit ? hit + 9 : s.need === 'move' ? c.from + (c.to - c.from >> 1) : c.to);
+    s.ok = probe.mark() === c.mark && (!s.also || probe.reset(s.also).to(s.also.to).mark() === s.also.mark);
     tile(s).hidden = !s.ok;
   }
-  // One tile a turn of the page, so that the grid is there at once and fills in.
+  // One step a turn of the page, so that the list is there at once.
   function fill() {
     const t0 = performance.now(), s = all.find(s => s.ok === undefined);
     if (s) prepare(s);
     took += performance.now() - t0;
     if (s) return setTimeout(fill);
     ready = true;
+    ticks();
     if (!all.some(s => s.ok)) q('.how-line').textContent = 'These lessons are for another version of the match.';
-    if (view === 'home') watch(all.find(s => tile(s) === document.activeElement));
   }
-  // The tile that plays: its moment over and over on the small court, copied to the tile. The others are still.
+  // The row that plays: its moment over and over on the court beside the list, its keys lit as they are pressed.
   function watch(s) {
-    if (!ready || on === s && film) return;
+    if (s && s.ok === undefined) prepare(s);
+    s = s && s.ok && view === 'home' ? s : null;
+    if (on === s && (film || !s || motion.matches)) return;
     cancelAnimationFrame(film);
     film = 0;
     reel++;
-    if (on?.pic) draw(on, on.pic);
-    on = s && s.ok && view === 'home' && !motion.matches ? s : null;
+    tile(on)?.classList.remove('on');
+    on = s;
     if (!on) return;
-    const mine = reel, c = on.clip;
-    let last = performance.now(), owed = 0, rest = 0, odd = false;
-    small.reset(c).to(c.from);
+    tile(on).classList.add('on');
+    q('.how-hint').textContent = on.say;
+    q('.how-caps').innerHTML = caps(on);
+    const mine = reel, c = on.clip, again = () => small.reset(c).to(motion.matches ? on.still : c.from);
+    let last = performance.now(), owed = 0, rest = 0;
+    again();
+    small.paint();
+    // Nothing moves for a reader who asked for stillness, or where the window has no room for the court.
+    if (motion.matches || !small.canvas.offsetWidth) return;
     const frame = now => {
       if (mine !== reel || !d.open) return;
       film = requestAnimationFrame(frame);
       const dt = Math.min(50, now - last);
       last = now;
-      if (rest > 0) { if ((rest -= dt) <= 0) small.reset(c).to(c.from); return; }
+      if (rest > 0) { if ((rest -= dt) <= 0) again(); return; }
       owed += dt * PACE;
       while (owed >= STEP && !rest) { owed -= STEP; small.tick(); if (small.n >= c.to) rest = 650; }
-      // A picture this small is drawn every other frame: half the work, and no less calm.
-      if (odd = !odd) return;
       small.paint();
-      draw(on, small.canvas);
+      lights(small, '.how-caps');
     };
     film = requestAnimationFrame(frame);
   }
-  // From tile to tile with a move key: along the row, or to the nearest tile of the row above or below.
+  // From row to row with a move key: W and A go up the list, S and D down.
   function move(key) {
-    const tiles = [...d.querySelectorAll('.how-tile:not([hidden])')], here = document.activeElement.closest?.('.how-tile'), i = tiles.indexOf(here);
-    if (i < 0) return tiles[0]?.focus({ preventScroll: true });
-    const box = t => t.getBoundingClientRect(), a = box(here), mid = r => r.left + r.width / 2;
-    let to = key === 'a' ? tiles[i - 1] : key === 'd' ? tiles[i + 1] : null;
-    if (!to && 'ws'.includes(key)) {
-      const rows = tiles.filter(t => key === 'w' ? box(t).bottom <= a.top + 2 : box(t).top >= a.bottom - 2);
-      const edge = rows.length && (key === 'w' ? Math.max(...rows.map(t => box(t).top)) : Math.min(...rows.map(t => box(t).top)));
-      to = rows.filter(t => Math.abs(box(t).top - edge) < 4).sort((x, y) => Math.abs(mid(box(x)) - mid(a)) - Math.abs(mid(box(y)) - mid(a)))[0];
-    }
+    const tiles = [...d.querySelectorAll('.how-tile:not([hidden])')], i = tiles.indexOf(tile(on));
+    const to = tiles[i < 0 ? 0 : i + ('wa'.includes(key) ? -1 : 1)] || tiles[i];
     to?.focus({ preventScroll: true });
+    to?.scrollIntoView({ block: 'nearest' });
   }
   function home(s) {
     stop();
     hush();
     view = d.dataset.view = 'home';
     mode = 'demo';
-    (tile(s?.ok === false ? null : s) || q('.how-tile:not([hidden])') || q('.how-x')).focus({ preventScroll: true });
+    const t = tile(s?.ok === false ? null : s) || q('.how-tile:not([hidden])');
+    (t || q('.how-x')).focus({ preventScroll: true });
+    t?.scrollIntoView({ block: 'nearest' });
+    watch(t && all.find(s => s.id === t.dataset.id));
   }
   function pick(s) {
     if (!s) return;
@@ -404,18 +445,18 @@ window.heroPictures.how = function (HERO) {
 
   /* ---------- a step ---------- */
 
-  // The keys follow the script, or the hands: down while held.
-  function keys() { const lit = court.lit(); q('.how-keys').querySelectorAll('kbd').forEach(k => k.classList.toggle('down', !!lit[k.dataset.k])); }
+  const keys = () => lights(court, '.how-keys');
   function step(i) {
     watch(null);
     at = i;
     view = d.dataset.view = 'step';
-    const s = all[at], key = k => '<kbd data-k="' + k + '">' + cap(k) + '</kbd>';
+    const s = all[at], group = all.filter(x => x.group === s.group && x.ok !== false);
+    q('.how-crumb').textContent = GROUPS[s.group][0] + ' · ' + (group.indexOf(s) + 1) + ' of ' + group.length;
     q('.how-name').textContent = s.name;
     q('.how-say').textContent = s.say;
     // A step may add one quieter line: Move says that a shot key runs to the ball by itself.
     q('.how-note').textContent = s.note || '';
-    q('.how-keys').innerHTML = s.keys === 'wasd' ? '<div class="how-wasd">' + [...s.keys].map(key).join('') + '</div>' : [...s.keys].map(key).join('');
+    q('.how-keys').innerHTML = caps(s);
     q('.how-keys').classList.remove('ok');
     q('.how-next').classList.remove('go');
     q('.how-step').focus({ preventScroll: true });
@@ -426,12 +467,15 @@ window.heroPictures.how = function (HERO) {
     loop(false);
   }
 
-  // The moment, over and over. yours: the script's keys stop where the moment begins, and the hands have the match.
-  // A step with two scripts (aim: one to each side) shows them in turn.
+  // The moment is shown once by its script, and then it is yours, over and over: the script's keys stop where the
+  // moment begins, and the hands have the match. Watch again (R) shows it once more, and so do three rounds left
+  // untouched. A step with two scripts (aim: one to each side) shows them in turn.
   function loop(yours) {
     stop();
     const mine = run, s = all[at], c = !yours && s.also && round++ % 2 ? s.also : s.clip;
-    mode = yours ? 'you' : 'demo';
+    mode = d.dataset.mode = yours ? 'you' : 'demo';
+    if (!yours) idle = 0;
+    q('.how-turn').textContent = yours ? 'Your turn' : 'Watch';
     q('.how-stage').classList.toggle('yours', yours);
     live = false;
     court.reset(yours ? { ...c, keys: c.keys.filter(e => e[0] < c.from) } : c, sounds() ? real && ears : MUTE).to(c.from);
@@ -449,11 +493,12 @@ window.heroPictures.how = function (HERO) {
       const dt = Math.min(50, now - last);
       last = now;
       if (rest > 0) {
-        // A breath, and the moment again. Left alone for two rounds, it is shown again by the script.
+        // A breath, and the moment again: yours after it has been shown, and shown once more after three rounds untouched.
         if ((rest -= dt) > 0) return;
-        if (!yours && motion.matches) return cancelAnimationFrame(raf);
+        // For a reader who asked for stillness nothing moves again until a key does it.
+        if (!yours && motion.matches) { d.dataset.mode = 'you'; q('.how-turn').textContent = 'Your turn'; return cancelAnimationFrame(raf); }
         if (yours) idle = touched || downs.size ? 0 : idle + 1;
-        return loop(yours && idle < 2);
+        return loop(!yours || idle < 3);
       }
       owed += dt * PACE;
       live = true;
@@ -489,17 +534,19 @@ window.heroPictures.how = function (HERO) {
     // The match's own small note for a point on the score.
     if (real && !shut) try { real.land(true); } catch {}
   }
-  // Next: the following step. After the last of the basics, and after the last shot, the grid.
+  // Next: the following step of the group. After the last of a group, the list, with the next step pointed at.
   function next() {
     const s = all[at], n = all.slice(at + 1).find(x => x.ok !== false);
-    n && s.basic === n.basic ? pick(n) : home(n || all.find(x => x.ok && !seen.has(x.id)) || s);
+    n && s.group === n.group ? pick(n) : home(n || all.find(x => x.ok && !seen.has(x.id)) || s);
   }
 
   async function open(from) {
     opener = from || document.activeElement;
     if (!data) {
       data = await fetch(intro.dataset.lessons).then(r => r.json());
-      all = [...data.basics.map(s => ({ name: s.say, ...s, basic: true })), ...data.more.map(s => ({ name: s.say, ...s, basic: false }))];
+      // Group by group, in the order the groups name their steps.
+      const place = s => { const i = GROUPS.findIndex(g => g[2].includes(s.id)), g = i < 0 ? GROUPS.length - 1 : i; return { group: g, order: g * 99 + GROUPS[g][2].indexOf(s.id) }; };
+      all = [...data.basics, ...data.more].map(s => ({ name: s.say, ...s, ...place(s) })).sort((a, b) => a.order - b.order);
     }
     if (!d) build();
     d.showModal();

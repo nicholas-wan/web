@@ -1004,7 +1004,10 @@ Assert-FileSizeBudget 'assets\js\squash.js' 18
 # How to play: fetched only when opened, with its lessons.
 # 18 -> 25 (25 Dec 2026, night): it opens on a grid of small replays to pick from, a step names its technique apart
 # from its keys, and a step has the court's own sounds. About 24 KB built.
-Assert-FileSizeBudget 'assets\js\squash-tutorial.js' 25
+# 25 -> 29 (25 Dec 2026, late): the first view is a list in three groups beside one court that plays the row pointed at,
+# with how much is done; a step says its group and place, is shown once and then handed over, and can be shown again.
+# About 28.1 KB built.
+Assert-FileSizeBudget 'assets\js\squash-tutorial.js' 29
 if (-not $squashHtml.Contains('data-how="' + (Get-DistAssetRef 'assets/js/squash-tutorial.js') + '"') -or -not $squashHtml.Contains('data-lessons="' + (Get-DistAssetRef 'assets/data/squash-lessons.json') + '"') -or $squashHtml -match '<(?:script|link)[^>]*squash-(?:tutorial|lessons)') { throw 'Squash must name squash-tutorial.js and its lessons for squash.js, and never load them by itself.' }
 # The match for two (25 Dec 2026): the released game with a second player in place of the bot, the lobby and the
 # connection. Nobody fetches it before hosting, joining or opening a match link. 303 KB built, about 95 KB gzipped.

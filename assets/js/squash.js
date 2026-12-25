@@ -153,6 +153,8 @@
   const stamp = () => { if (window.heroPictures.version) version.firstChild.textContent = 'Version ' + window.heroPictures.version; };
   version.onclick = () => news.showModal();
   news.onclick = e => { if (e.target === news) news.close(); };
+  // Developer notes: every change of a release in place of the player's few lines.
+  news.querySelector('.squash-dev').onclick = e => e.target.setAttribute('aria-pressed', news.toggleAttribute('data-dev'));
   const fetching = {};
   let wanted = false;
   function load(which) {

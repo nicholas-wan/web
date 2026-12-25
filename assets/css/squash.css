@@ -76,6 +76,13 @@ html:has(> body.page-squash), .page-squash #wrapper { background: #020912; }
 #intro .squash-log .squash-patch { grid-column: 2; margin-top: -5px; font: 500 13px/19px Display, Arial, sans-serif; letter-spacing: 0; text-align: left; color: #7d999e; }
 #intro .squash-patch b { margin-right: 6px; font-weight: 600; color: #b9d5d9; }
 .squash-news form { position: absolute; top: 22px; right: 22px; margin: 0; }
+/* Developer notes: every change of a release, shown in place of the player's lines when the button is pressed. */
+.squash-news .squash-dev { position: absolute; top: 22px; right: 96px; }
+.squash-news .squash-dev[aria-pressed=true] { border-color: #ffca83; background: #ffca8322; color: #ffca83 !important; }
+#intro .squash-all, #intro .squash-news[data-dev] ul:has(+ .squash-all) { display: none; }
+#intro .squash-news[data-dev] .squash-all { display: block; }
+#intro .squash-log .squash-all li { display: block; padding: 0 0 3px; }
+#intro .squash-log .squash-all li::before { content: none; }
 .squash-news button { all: unset; padding: 3px 12px; border: 1px solid #9df4de60; border-radius: 6px; font: 600 13px/22px Display, Arial, sans-serif; color: #9df4de !important; cursor: pointer; }
 .squash-news button:hover { border-color: #9df4de; background: #9df4de22; }
 .squash-news button:focus-visible { outline: 2px solid #ffca83; outline-offset: 2px; }
