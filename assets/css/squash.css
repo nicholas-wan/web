@@ -41,6 +41,13 @@ html:has(> body.page-squash), .page-squash #wrapper { background: #020912; }
 #intro .court-play:disabled { cursor: progress; background: #ffca8333; color: #ffca83 !important; }
 #intro .hero-find__caption :focus-visible, #intro .court-play:focus-visible { outline: 2px solid #9df4de; outline-offset: 2px; }
 .page-squash #intro .squash-note { margin: 12px 0 0; font: 500 16px/1.45 Display, Arial, sans-serif; text-align: center; color: #ffca83; }
+/* The two-player row that squash.js adds to the level popup. */
+#intro .court-two { display: flex; align-items: center; gap: 12px; margin-top: 20px; padding-top: 18px; border-top: 1px solid #9df4de26; }
+#intro .court-two b { margin-right: auto; font: 600 18px/24px Display, Arial, sans-serif; color: #9df4de; }
+#intro .court-two .court-play { padding: 6px 16px; background: none; outline: 1px solid #9df4de80; color: #9df4de !important; font: 600 15px/24px Display, Arial, sans-serif; text-align: center; }
+#intro .court-two .court-play:hover { background: #9df4de22; }
+#intro .court-two .court-play:focus-visible { outline: 2px solid #ffca83; outline-offset: 2px; }
+@media (max-width: 640px) { #intro .court-two { flex-wrap: wrap; margin-top: 14px; padding-top: 12px; gap: 10px; } #intro .court-two b { flex: 0 0 100%; } #intro .court-two .court-play { flex: 1; padding: 6px 0; } }
 /* The credit the voice's licence asks for, out of the flow in the corner. */
 .page-squash #intro .squash-credit { position: absolute; right: 20px; bottom: 10px; z-index: 2; margin: 0; font: 500 13px/20px Display, Arial, sans-serif; }
 .page-squash #intro .squash-credit a { border: 0; color: #8da8ad !important; }

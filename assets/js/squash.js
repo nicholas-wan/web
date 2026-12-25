@@ -3,6 +3,8 @@
    came from hero-finds.js when the game left the homepage, so the match finds
    the same names: s is the court it draws on, full is the open dialog. The
    first screen draws the serve that the homepage's hidden court plays.
+   A match for two is a second file, squash-duo.js, asked for only when somebody
+   hosts, joins or opens a match link. It comes with its own copy of the game.
    Contract: docs/contracts/squash.md. */
 (function () {
   'use strict';
@@ -120,11 +122,15 @@
       if (!motion.matches) raf = requestAnimationFrame(tick);
       return;
     }
+    const { start } = full;
     drawCourt(t);
+    s.duo?.frame(t);
+    // The other player may just have ended the match.
+    if (!full) return;
     // Keep the zoom and rallies at display speed. The pre-serve breathing
     // needs only occasional frames. Paused and finished games can sleep.
     const serving = !s.away && s.game?.serving;
-    if (t - full.start < 340 || (!s.away && !s.game?.over && !serving)) raf = requestAnimationFrame(tick);
+    if (s.duo || t - start < 340 || (!s.away && !s.game?.over && !serving)) raf ||= requestAnimationFrame(tick);
     else if (s.waiting || serving) rest = setTimeout(wake, 80);
   }
   function wake() {
@@ -134,17 +140,18 @@
 
   /* ---------- the match ---------- */
 
-  // What hero-projects.js may use. It adds itself to SCENES.
-  const SCENES = { projects: {} };
-  const HERO = { AMBER, COURT, PALE, SCENES, TAU, clamp, court: lens, cx, ease, mix, rgba, smooth, trace };
+  // What the match may use. It adds itself to SCENES. The match for two is a game of its own, with its own SCENES.
+  const HERO = { AMBER, COURT, PALE, TAU, clamp, court: lens, cx, ease, mix, rgba, smooth, trace };
+  const SCENES = { game: { projects: {} }, duo: { projects: {} } };
   window.heroPictures = {};
-  let fetching, wanted = false;
-  function load() {
-    return fetching ||= new Promise(done => {
+  const fetching = {};
+  let wanted = false;
+  function load(which) {
+    return fetching[which] ||= new Promise(done => {
       const script = el('script');
-      script.onload = () => { window.heroPictures.projects(HERO); done(true); };
-      script.onerror = () => { script.remove(); fetching = null; done(false); };
-      script.src = intro.dataset.game;
+      script.onload = () => { window.heroPictures[which === 'duo' ? 'duo' : 'projects']({ ...HERO, SCENES: SCENES[which] }); done(true); };
+      script.onerror = () => { script.remove(); fetching[which] = null; done(false); };
+      script.src = intro.dataset[which];
       document.body.append(script);
     });
   }
@@ -154,7 +161,7 @@
     wanted = true;
     // Said only when there is a wait: once the match is here, Play opens it at once.
     const slow = setTimeout(() => { s.play.textContent = 'Loading…'; }, 60);
-    load().then(ok => {
+    load('game').then(ok => {
       clearTimeout(slow);
       wanted = false;
       s.play.textContent = ok ? 'Play game' : 'Retry game';
@@ -162,11 +169,72 @@
     });
   };
 
+  /* ---------- two players ---------- */
+
+  // The one place for the relay's address is data-relay in squash.html. Empty: nothing below is ever used.
+  const relay = intro.dataset.relay;
+  let lobby, busy = false;
+  // what: 'host', 'ask' (for a code) or 'join' (with one).
+  async function two(what, button, code) {
+    if (busy) return;
+    busy = true;
+    const words = button?.textContent, slow = button && setTimeout(() => { button.textContent = 'Loading…'; }, 60);
+    const ok = await load('duo');
+    busy = false;
+    clearTimeout(slow);
+    if (button) button.textContent = ok ? words : 'Try again';
+    else if (!ok) s.tag.querySelector('small').textContent = 'The match did not load. Reload the page.';
+    // The popup may have been left in the meantime.
+    if (!ok || s.duo || button && !button.isConnected) return;
+    lobby ||= window.heroPictures.lobby({ intro, relay, play: duo => { exitCourt(); play(duo); }, exit: exitCourt });
+    lobby[what](code);
+  }
+  // A match link is /squash#CODE. What follows a # is never sent to a server.
+  function invited() {
+    const [, code] = location.hash.match(/^#([B-DF-HJ-NP-TV-XZ]{6})$/i) || [];
+    if (code && !s.duo) two('join', null, code);
+  }
+  // One row under the levels. The popup and its keys are the match's own: Tab, Enter and clicks on the row stop here.
+  function offer(panel) {
+    const row = el('div');
+    row.className = 'court-two';
+    row.setAttribute('role', 'group');
+    row.setAttribute('aria-label', 'Two players');
+    row.innerHTML = '<b>Two players</b><button type="button" class="court-play">Host a match</button><button type="button" class="court-play">Join a match</button>';
+    panel.querySelector('.court-three').after(row);
+    const both = [...row.querySelectorAll('button')], [host, join] = both;
+    row.onclick = e => {
+      e.stopPropagation();
+      if (e.target === host) two('host', host);
+      if (e.target === join) two('ask', join);
+    };
+    panel.onkeydown = panel.onkeyup = e => {
+      const { key, shiftKey: back } = e, at = both.indexOf(document.activeElement), lit = panel.querySelector('[aria-pressed=true]');
+      if (at >= 0 && (key === 'Enter' || key === ' ')) return e.stopPropagation();
+      let to;
+      if (key === 'Tab') to = at < 0 ? (back ? !lit.previousElementSibling && join : !lit.nextElementSibling && host) : back ? both[at - 1] || lit : both[at + 1];
+      else if (at >= 0) to = key === 'ArrowUp' ? lit : key === 'ArrowDown' || /^Arrow/.test(key) && both[1 - at];
+      if (!to) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.type === 'keydown') (to === true ? both[at] : to).focus({ preventScroll: true });
+    };
+  }
+  // Nothing of one kind of match is left on s for the other.
+  const OWN = ['id', 'k', 'tag', 'play', 'x', 'y', 'r'];
+  function wipe() { for (const key in s) if (!OWN.includes(key)) delete s[key]; }
+
+  /* ---------- on the court ---------- */
+
   let full, muted = false, level = 0;
-  function play() {
+  // duo: this side of a match for two, from squash-duo.js.
+  function play(duo) {
     if (full) return;
+    if (duo) wipe();
+    s.duo = duo;
     s.caption = s.tag.querySelector('small').textContent;
-    const d = el('dialog'), scene = SCENES.projects;
+    if (duo) s.tag.querySelector('small').textContent = '';
+    const d = el('dialog'), scene = SCENES[duo ? 'duo' : 'game'].projects;
     d.className = 'court-focus';
     d.setAttribute('aria-label', 'Squash game');
     const help = s.help = el('div');
@@ -208,7 +276,7 @@
     intro.append(d);
     // Restore the shot clock from the input event, excluding time spent paused.
     const stage = intro.getBoundingClientRect();
-    full = { s, d, keys: new Set(), start: performance.now() - (motion.matches ? 340 : 0), from: [s.x + stage.left, s.y + stage.top], wake, resume() {
+    full = { s, d, scene, keys: new Set(), start: performance.now() - (motion.matches ? 340 : 0), from: [s.x + stage.left, s.y + stage.top], wake, resume() {
       if (s.game) s.game.t = performance.now();
       wake();
     } };
@@ -237,7 +305,7 @@
       return choice;
     });
     levels.append(...choices);
-    d.append(levels);
+    if (!duo) d.append(levels);
     function selectLevel() {
       choices.forEach((choice, i) => choice.setAttribute('aria-pressed', i === level));
       levels.hidden = false;
@@ -249,13 +317,13 @@
       selectLevel();
       const summary = el('div');
       summary.className = 'court-sum';
-      summary.innerHTML = scene.summary(g);
+      summary.innerHTML = scene.summary(g, duo);
       help.replaceChildren(summary, again);
       again.focus({ preventScroll: true });
     };
     function startGame() {
       selectLevel();
-      s.level = level;
+      s.level = duo ? 1 : level;
       // The winner of a game serves first in the next.
       s.botFirst = s.game?.over ? s.game.bot > s.game.points : s.waiting && s.botFirst;
       s.game = null;
@@ -270,11 +338,14 @@
       canvas.focus({ preventScroll: true });
       wake();
     }
-    again.onclick = startGame;
+    s.restart = startGame;
+    again.onclick = duo?.guest ? () => duo.again() : startGame;
+    duo?.open(s, scene.duo);
     startGame();
     sizeCourt();
     d.oncancel = e => { e.preventDefault(); escapeCourt(); };
     scene.keyboard(full, canvas);
+    if (relay && !duo) offer(d.querySelector('.court-pick'));
     canvas.onblur = pauseCourt;
     s.rest = () => { pauseCourt(); wake(); };
   }
@@ -289,10 +360,12 @@
     wake();
   }
 
-  function pauseCourt() {
+  function pauseCourt(e) {
     if (!full) return;
-    const { s, keys } = full;
-    s.away = true;
+    const { s, keys } = full, blur = e?.type === 'blur';
+    // Against a person the match goes on when this window loses the keyboard.
+    s.duo?.drop(!blur);
+    if (!s.duo || !blur) s.away = true;
     s.audio?.mute(true);
     s.heldAim = s.swap = 0;
     if (s.held) s.release = s.game?.w;
@@ -315,8 +388,10 @@
   }
   function exitCourt() {
     if (!full) return;
-    const { d } = full;
+    const { d } = full, { duo } = s;
     full = null;
+    s.duo = null;
+    duo?.leave();
     s.audio?.close();
     s.audio = null;
     s.mute.remove();
@@ -336,18 +411,18 @@
     d.close();
     court.after(canvas, s.tag);
     d.remove();
+    if (duo) wipe();
     fit();
     s.play.focus({ preventScroll: true });
   }
   // The court grows from its place on the page to the whole window, and then holds still.
   function drawCourt(t) {
-    const { scale, x, y, start, from } = full;
+    const { scale, x, y, start, from, scene } = full;
     const u = smooth(0, 1, (t - start) / 340), k = mix(1, scale, u);
     cx.resetTransform();
     cx.clearRect(0, 0, canvas.width, canvas.height);
     cx.setTransform(DPR * k, 0, 0, DPR * k, (mix(from[0], x, u) - k * s.x) * DPR, (mix(from[1], y, u) - k * s.y) * DPR);
     cx.lineJoin = 'round';
-    const scene = SCENES.projects;
     scene.before(s, t);
     scene.after(s, t);
     const [X, Y, size, hush = 0] = scene.amber(s, t);
@@ -371,5 +446,9 @@
   s.play.disabled = false;
   s.play.textContent = 'Play game';
   // The visitor came for the match, so it is fetched straight away. A failure waits for the next press.
-  if (fine) load();
+  if (fine) load('game');
+  if (fine && relay) {
+    invited();
+    window.addEventListener('hashchange', invited);
+  }
 })();

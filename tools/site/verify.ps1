@@ -587,7 +587,7 @@ $prewed = Read-PageMarkup 'prewed.html'
 # Byte-copied runtime assets must match their sources, or dist predates the
 # working tree and every self-consistent hash check below would tell us nothing.
 foreach ($copiedAsset in @('assets/css/icons.css', 'assets/css/main.css', 'assets/css/noscript.css',
-        'assets/js/game.js', 'assets/js/hero-finds.js', 'assets/js/hero-work.js', 'assets/js/hero-travel.js', 'assets/js/hero-personal.js', 'assets/js/hero-projects.js', 'assets/js/squash.js', 'assets/css/squash.css', 'assets/js/listing-effects.js', 'assets/js/journal-progress.js',
+        'assets/js/game.js', 'assets/js/hero-finds.js', 'assets/js/hero-work.js', 'assets/js/hero-travel.js', 'assets/js/hero-personal.js', 'assets/js/hero-projects.js', 'assets/js/squash.js', 'assets/js/squash-duo.js', 'assets/css/squash.css', 'assets/js/listing-effects.js', 'assets/js/journal-progress.js',
         'assets/js/gallery.js', 'assets/js/gallery-viewer.js', 'assets/js/prewed-lean.js', 'assets/js/travel-nav.js', 'assets/js/travel-map.js',
         'assets/js/personal-timeline.js', 'assets/icons/phosphor.svg', 'assets/js/scramble-reveal.js',
         'assets/js/travel-discovery.js', 'assets/js/photo-search.js',
@@ -987,9 +987,16 @@ $heroFindsJs = Get-Content -LiteralPath (Join-Path $dist 'assets\js\hero-finds.j
 # The squash match has its own page (25 Dec 2026). Only that page may name the match, and old links to it are sent on.
 $squashHtml = Read-PageMarkup 'squash.html'
 if (-not $squashHtml.Contains('data-game="' + (Get-DistAssetRef 'assets/js/hero-projects.js') + '"') -or -not $squashHtml.Contains('<script src="' + (Get-DistAssetRef 'assets/js/squash.js') + '">')) { throw 'Squash must load squash.js and name hero-projects.js for it.' }
-foreach ($page in $pages) { if ($page.Name -ne 'squash.html' -and (Read-PageMarkup $page.Name) -match 'hero-projects\.js|squash\.js|audio/marker') { throw "$($page.Name) must not name the squash match or its voice." } }
+foreach ($page in $pages) { if ($page.Name -ne 'squash.html' -and (Read-PageMarkup $page.Name) -match 'hero-projects\.js|squash(?:-duo)?\.js|audio/marker') { throw "$($page.Name) must not name the squash match or its voice." } }
 if ($homeHtml -notmatch "location\.hash==='#squash'" -or $homeHtml -notmatch "location\.replace\('squash'\)" -or $heroFindsJs -notmatch "s\.play\.href = 'squash'") { throw 'Home must link to /squash and send its old #squash links there.' }
-Assert-FileSizeBudget 'assets\js\squash.js' 13
+# 13 -> 14 (25 Dec 2026): the two-player row on the level popup, the match link and the way in to the second file.
+Assert-FileSizeBudget 'assets\js\squash.js' 14
+# The match for two (25 Dec 2026): the released game with a second player in place of the bot, the lobby and the
+# connection. Nobody fetches it before hosting, joining or opening a match link. 289 KB built, about 92 KB gzipped.
+# It follows hero-projects.js, so its limit is that file's plus 65.
+Assert-FileSizeBudget 'assets\js\squash-duo.js' ($pictureBudget.projects + 65)
+if (-not $squashHtml.Contains('data-duo="' + (Get-DistAssetRef 'assets/js/squash-duo.js') + '"') -or $squashHtml -match '<(?:script|link)[^>]*squash-duo') { throw 'Squash must name squash-duo.js for squash.js, and never load it by itself.' }
+if ($squashHtml -notmatch ' data-relay="(?:wss://[a-z0-9.-]+)?"') { throw 'data-relay in squash.html is empty (no two-player option) or the wss:// address of the relay, with nothing after the host.' }
 Assert-FileSizeBudget 'assets\css\squash.css' 6
 if (-not $homeHtml.Contains('data-finds="' + (Get-DistAssetRef 'assets/js/hero-finds.js') + '"') -or $canvasJs -notmatch "getAttribute\('data-finds'\)") { throw 'Home must fetch hero-finds.js after load from the canvas script''s data-finds.' }
 foreach ($find in [regex]::Matches($heroFindsJs, "sub: '[^']+', href: '([a-z]+)(?:#([a-z-]+))?'")) {
