@@ -9,7 +9,8 @@ const groups = {
 		['SquashBot', 'Book a court', 'projects#demo-squashbot', 'images/projects/icon-squashbot.webp'],
 		['Nag-bot', 'Household chores', 'projects#demo-nag-bot', 'images/projects/icon-nag-bot.svg'],
 		['Finance tracker', 'Track net worth', 'projects#demo-finance-tracker', 'images/projects/icon-finance.svg'],
-		['Travel Packing', 'Packing checklist', 'projects#demo-travel-packing', 'images/projects/icon-packing.svg']
+		['Travel Packing', 'Packing checklist', 'projects#demo-travel-packing', 'images/projects/icon-packing.svg'],
+		['Squash', 'Play a match', 'squash', 'images/projects/icon-squash.svg']
 	]],
 	personal: ['Photo albums', [
 		['Our home', '10 photos', 'house', 'images/personal/house/house_12-480.webp'],

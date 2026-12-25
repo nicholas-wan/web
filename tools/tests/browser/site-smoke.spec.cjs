@@ -43,7 +43,7 @@ test('menu tabs show page icons, mark the current page and share one equal phone
     expect(Math.abs(box.width - boxes[0].width)).toBeLessThan(1);
     if (i) expect(box.left).toBeGreaterThanOrEqual(boxes[i - 1].right);
   }
-  await expect(page.locator('#navPanel .nav-cards a')).toHaveCount(4);
+  await expect(page.locator('#navPanel .nav-cards a')).toHaveCount(5);
   for (const box of boxes) expect(box.height).toBeGreaterThanOrEqual(44);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 });
