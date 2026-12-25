@@ -60,12 +60,19 @@ html:has(> body.page-squash), .page-squash #wrapper { background: #020912; }
 .squash-news { box-sizing: border-box; inset: 0; margin: auto; width: min(94vw, 540px); max-height: 86vh; overflow: auto; padding: 26px 28px; border: 1px solid #9df4de55; border-radius: 12px; background: #04121e; color: #b9d5d9; font: 500 15px/22px Display, Arial, sans-serif; text-align: left; }
 .squash-news::backdrop { background: #020912cc; }
 .squash-news h2 { margin: 0 0 14px; font: 600 28px/1.1 Display, Arial, sans-serif; letter-spacing: -.01em; text-transform: none; color: #fff4e0 !important; }
-.squash-news h3 { margin: 16px 0 4px; font: 600 16px/22px Display, Arial, sans-serif; letter-spacing: 0; text-transform: none; color: #ffca83 !important; }
-.squash-news time { margin-left: 8px; font-weight: 500; color: #8da8ad; }
-.squash-news ul { margin: 0; padding-left: 18px; }
-.squash-news li { padding: 0; }
-.squash-news .squash-patch { margin: 4px 0 0; font-size: 13.5px; color: #8da8ad; }
-.squash-news .squash-patch b { margin-right: 6px; color: #cfe9e6; }
+/* The list of changes, set out as release notes: the number and its date on the left, what changed on the right. */
+#intro .squash-log { display: grid; grid-template-columns: 96px 1fr; margin-top: 4px; }
+#intro .squash-log > * { margin: 0; padding: 12px 0; border-top: 1px solid #9df4de1f; }
+#intro .squash-log h3 { font: 700 18px/22px Display, Arial, sans-serif; letter-spacing: 0; text-transform: none; color: #ffca83 !important; }
+#intro .squash-log time { display: block; font: 500 12px/18px Display, Arial, sans-serif; color: #6f8b91; }
+#intro .squash-log ul { padding-left: 0; list-style: none; color: #a9c6ca; }
+#intro .squash-log li { padding: 0; }
+#intro .squash-log li + li { margin-top: 5px; }
+#intro .squash-log h3:first-child::after { content: 'Latest'; display: inline-block; margin-top: 5px; padding: 0 8px; border-radius: 9px; background: #ffca83; font: 700 11px/17px Display, Arial, sans-serif; color: #051923; }
+#intro .squash-log h3:first-child + ul { font-size: 16px; color: #eefbf7; }
+#intro .squash-log ul:has(+ .squash-patch) { padding-bottom: 8px; }
+#intro .squash-log .squash-patch { grid-column: 2; padding: 0 0 13px; border: 0; font: 500 13.5px/20px Display, Arial, sans-serif; letter-spacing: 0; text-align: left; color: #8da8ad; }
+#intro .squash-patch b { margin-right: 8px; padding: 1px 7px; border: 1px solid #9df4de55; border-radius: 9px; font: 600 12px/16px Display, Arial, sans-serif; color: #cfe9e6; }
 .squash-news form { position: absolute; top: 22px; right: 22px; margin: 0; }
 .squash-news button { all: unset; padding: 3px 12px; border: 1px solid #9df4de60; border-radius: 6px; font: 600 13px/22px Display, Arial, sans-serif; color: #9df4de !important; cursor: pointer; }
 .squash-news button:hover { border-color: #9df4de; background: #9df4de22; }
