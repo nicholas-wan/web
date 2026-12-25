@@ -43,7 +43,7 @@ const PATCHES = [
   ["      if (e.repeat || g.over) return;\n      s.help?.querySelector(key === ' '", "      if (e.repeat || g.over) return;\n      s.duo?.key(key, down);\n      s.help?.querySelector(key === ' '"],
   ["else if (pick === BACK && !back && !g.pause && !g.glass?.on) {", "else if (pick === BACK && !back && !g.pause && !mine2(s).glass?.on) {"],
   ['        s.audio.mute(s.silent);\n      }\n      s.waiting = s.away = s.idle = false;\n', '        s.audio.mute(s.silent);\n      }\n      if (!s.duo?.guest) s.waiting = s.away = s.idle = false;\n'],
-  ["    const g = s.game, tip = s.reel ? null : g.tip,", "    const g = mine2(s), tip = s.reel ? null : g.tip,"],
+  ["    const g = s.game, tip = s.reel || ", "    const g = mine2(s), tip = s.reel || "],
   ["    const g = s.game, k = s.help?.querySelector('[data-dive]'), on =", "    const g = mine2(s), k = s.help?.querySelector('[data-dive]'), on ="],
   ["  function cue(s, serving) {\n    const g = s.game;", "  function cue(s, serving) {\n    const g = mine2(s);"],
   ["!s.away && s.film.length > 8;", "!s.away && s.film.length > 8 && !(s.duo && !s.case && g.replayed === g.pause);"],
@@ -65,7 +65,7 @@ const PATCHES = [
   // The length of a match is the host's choice in the popup, which is the other game's. The guest is told it with the score.
   ["to: on && m.to || (bestOf + 1) / 2,", "to: on && m.to || (s.duo && !s.duo.guest && window.heroPictures.bestOf === 5 ? 3 : 2),"],
   // The end of a match lasts as long for the loser as for the winner: the guest waits as long as the host.
-  ["(won ? 4.6 : 4)", "(won || s.duo ? 4.6 : 4)"],
+  ["(won ? 4.8 : 4.6)", "(won || s.duo ? 4.8 : 4.6)"],
   // settle: the games count, the personal bests do not.
   ["    best = { rally: max(old.rally, g.best), speed", "    if (!s.duo) best = { rally: max(old.rally, g.best), speed"],
   ["    g.past = old;\n", "    g.past = s.duo ? {} : old;\n"],
@@ -94,7 +94,7 @@ const PATCHES = [
   // A let refused is told to each from their own side, and never in place of a swing that missed or a late pick, whoever's it was.
   ["!(mine && (g.tardy || slipped(g))) ? 'No let", "!((mine || D) && (g.tardy || slipped(g))) ? 'No let"],
   ["&& s.refused ? s.refused", "&& s.refused ? mine === !g.yours ? s.refused : s.refused.replace(/you(?= were| could)|the bot(?= was| could)/, m => m === 'you' ? 'the bot' : 'you').replace('you was', 'you were').replace('the bot were', 'the bot was')"],
-  [" crowded|on the swing');\n", " crowded|on the swing');\n      if (D && soft && g.miss) D.call.called[2] = g.called[2].replace(/^You were|^The bot was/, g.miss.mine ? 'The bot was' : 'You were');\n"],
+  [" crowded on the swing|' + g.miss.apart.toFixed(2) + ' m apart');\n", " crowded on the swing|' + g.miss.apart.toFixed(2) + ' m apart');\n      if (D && soft && g.miss) D.call.called[2] = g.called[2].replace(/^You were|^The bot was/, g.miss.mine ? 'The bot was' : 'You were');\n"],
   ["const first = !s.ruled && ended(g, won, reason);\n", "const first = !s.ruled && ended(g, won, reason);\n      if (D) D.call.first = first === 'you' ? 'bot' : first === 'bot' ? 'you' : first || '';\n"],
   ["        s.claim = contests(g, k) ? k : null;\n", "        s.claim = !D && contests(g, k) ? k : null;\n        if (D) {\n          D.claim = won || reason === 'Let' ? k : null;\n          if (k) k.back.g.breakdown2 = Object.fromEntries(Object.entries(g.breakdown2).map(([k, n]) => [k, [...n]]));\n        }\n"],
   ["      if (s.case) s.case.offer = open(s.case);\n", "      if (s.case) s.case.offer = open(s.case);\n      if (D?.claim) D.claim.offer = open(D.claim, true);\n      if (D?.claim && !D.claim.offer) D.claim = null;\n"],
@@ -149,7 +149,11 @@ const PATCHES = [
   ["g.cut = s.cut;", "g.cut = I.cut;"],
   ["      s.cut = 0;\n", "      s.cut = 0;\n      if (D) D.rival.cut = 0;\n"],
   // The way out of a back corner: the guest is told it.
-  ["const escape = g => { const p = !g.yours && !g.pause", "const escape = (g, any) => { if (g.sent) return g.pause ? '' : ['', 'Boast', BACK][g.way || 0]; const p = (any || !g.yours) && !g.pause"],
+  ["    if (g.yours || f.fault || was.to === BACK) return;\n", "    if (f.fault || was.to === BACK) return;\n"],
+  ["(on || early(g) && intercept", "(on || early(g, true) && intercept"],
+  ["  const escape = g => {\n", "  const escape = (g, any) => {\n    if (g.sent) { g.told = g.way ? { f: g.shot, to: /· O /.test(g.way) ? BACK : 'Boast', say: g.way } : null; return !g.pause && g.told?.to || ''; }\n"],
+  ["f !== g.shot || g.yours || g.pause || to === BACK && !g.glass?.on && !early(g)", "f !== g.shot || g.yours && !any || g.pause || to === BACK && !g.glass?.on && !early(g, any)"],
+  ["      if (!yours) counsel(g);\n", "      if (D || !yours) counsel(g);\n"],
   ["      if (s.next && !auto) {\n", "      if (I.next && !auto) {\n"],
   ["          g.stale = '' + (s.dir || [0, 0]);\n        }\n        g.pick = s.next;\n        s.next = null;", "          g.stale = I.stale = '' + (I.dir || [0, 0]);\n        }\n        g.pick = I.next;\n        I.next = null;"],
   ["      const dir = s.aim || 0;\n", "      const dir = I.aim || 0;\n"],

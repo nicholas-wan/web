@@ -97,18 +97,16 @@ test('the guest is told of a dying ball, and gets the same advice as the host', 
   const text = read('tools/squash-duo/match.js'), sent = text.match(/^      own: \[(.*)\],$/m)[1], got = text.match(/const \[(armed, .*)\] = m\.own;/)[1].split(', ');
   // Sent and read in the same order.
   assert.deepEqual(got, ['armed', 'on', 'only', 'snug', 'nope', 'wait', 'dying', 'again', 'cut', 'way']);
-  const all = sent.split(/, (?=\+)/);
+  const all = sent.split(/, (?=\+|chase)/);
   assert.equal(all.length, got.length);
   assert.match(all[6], /g\.dying/);
   assert.match(all[7], /second\(g\)/);
   assert.match(all[8], /g\.cut/);
   assert.match(all[9], /escape\(g, true\)/);
-  const cue = await piece('function cue(s, serving) {', { mine2: s => s.game, soon: () => false, slipped: () => null, BACK: 'Back wall', escape: g => ['', 'Boast', 'Back wall'][g.way || 0] }, 'cue');
-  const shot = { name: 'Serve', floor: { t: 2 }, wall: { t: .4 } }, told = dying => cue({ game: { points: 3, bot: 3, time: 1, shot, snug: 1, dying } });
-  assert.deepEqual([told(1), told(0)], ['Dying length · Boast it', 'Too tight to volley · After the bounce']);
-  // The way out of a back corner reaches the guest as a number, and reads as it does for the host.
-  const deep = way => cue({ game: { points: 3, bot: 3, time: 3, shot, dying: 1, way } });
-  assert.deepEqual([deep(1), deep(2)], ['Too deep · U boasts it out', 'Too deep · O off the back wall']);
+  const cue = await piece('function cue(s, serving) {', { mine2: s => s.game, soon: () => false, slipped: () => null, BACK: 'Back wall', escape: g => { g.told = { say: g.way }; return g.way || ''; } }, 'cue');
+  const shot = { name: 'Serve', floor: { t: 2 }, wall: { t: .4 } }, told = way => cue({ game: { points: 3, bot: 3, time: 1, shot, snug: 1, dying: way ? 1 : 0, way } });
+  // The words of the advice reach the guest as they are, and come before the others.
+  assert.deepEqual([told('Dying length · Boast it'), told('Too deep · O off the back wall'), told(0)], ['Dying length · Boast it', 'Too deep · O off the back wall', 'Too tight to volley · After the bounce']);
 });
 
 test('V on a point already reviewed says the same to the guest as to the host', async () => {

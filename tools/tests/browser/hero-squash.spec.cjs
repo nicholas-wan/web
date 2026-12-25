@@ -430,7 +430,7 @@ test('the drawn front wall clears the top of the window after the zoom', async (
       }
       return -1;
     });
-    expect(line).toBeGreaterThan(48);
+    expect(line).toBeGreaterThan(40);
     expect(line).toBeLessThan(height * .25);
   }
 });

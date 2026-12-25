@@ -8,7 +8,7 @@ const path = require('node:path');
 const hero = name => fs.readFileSync(path.join(__dirname, '../../assets/js/hero-' + name + '.js'), 'utf8');
 const common = hero('finds');
 const source = hero('projects').replace('  SCENES.projects =', `
-  return { game, flight, strike, playerShot, COURT, R, blocks, call, restitution, place, rebound, run, scoreBar, player, court, keyboard, reply, recover, clearSpot, fold, T, REACH, slip, advise, pace, tire, plantFeet, figure, intercept, stretch, sound, volleyAt, stands, arena, hook, paint, cue, dying, wipe, gauge, clip, arrive, LAW, EYE, eye, judged, stepOff };
+  return { game, flight, strike, playerShot, COURT, R, blocks, call, restitution, place, rebound, run, scoreBar, player, court, keyboard, reply, recover, clearSpot, fold, T, REACH, slip, advise, pace, tire, plantFeet, figure, intercept, stretch, sound, volleyAt, stands, arena, hook, paint, cue, dying, wipe, gauge, counsel, clip, arrive, LAW, EYE, eye, judged, stepOff };
   SCENES.projects =`);
 const setup = [
   common.match(/const COURT = .*;/)[0],
@@ -1916,11 +1916,11 @@ test('the decision card arrives in order, the ruling with the marker, and stays 
   o.step(60);
   s.k = 1;
   o.tap('v');
-  while (s.reel && !s.reel.i) o.step();
+  while (s.reel && s.reel.i < 2) o.step();
   let head, end = 0, t = s.game.t;
   try {
     pen.fillText = text => {
-      if (s.reel?.i && pen.globalAlpha > .5) { first[text] ??= s.reel.t; end = s.reel.t; }
+      if (s.reel?.i > 1 && pen.globalAlpha > .5) { first[text] ??= s.reel.t; end = s.reel.t; }
     };
     while (s.reel) api.paint(s, t += 1000 / 60);
   } finally { delete pen.fillText; }
@@ -1929,6 +1929,19 @@ test('the decision card arrives in order, the ruling with the marker, and stays 
   assert.ok(at[1] > .5 && at[1] < .65 && at[3] < 1.2, at.join());
   // The badge comes over it .32 s before the end.
   assert.ok(end - .32 - at[1] > 1.4, 'the ruling is up for ' + (end - .32 - at[1]) + ' s');
+});
+
+test('a review shows the original decision until its card', () => {
+  const o = twoBounces(912, false, .2, 3.2), { s } = o, up = [0, 0, 0];
+  o.step(60);
+  s.k = 1;
+  o.tap('v');
+  let t = s.game.t;
+  try {
+    pen.fillText = text => { if (s.reel && text === 'ORIGINAL DECISION' && pen.globalAlpha > .9) up[s.reel.i]++; };
+    while (s.reel) api.paint(s, t += 1000 / 60);
+  } finally { delete pen.fillText; }
+  assert.ok(up[0] > 60 && up[1] > 60 && !up[2], up.join());
 });
 
 test('R plays the shot that decided the point, once', () => {
@@ -1951,14 +1964,15 @@ test('a review plays once and ends on a decision that says what the call became'
     o.step(60);
     o.tap('v');
     const { parts } = s.reel;
-    assert.equal(parts.length, 2);
-    assert.ok(!parts[0].board && parts[0].cam > 0, 'one pass, from a camera of its own');
-    assert.equal(parts[1].board[0], ruling);
-    assert.equal(!!parts[1].board[1], whose, ruling);
-    assert.equal(parts[1].board[2], turned ? 'Call overturned · review kept' : 'Call stands · review used');
+    assert.equal(parts.length, 3);
+    assert.ok(!parts[0].board && !parts[1].board && parts[0].b === parts[1].a && parts[0].tail === 0, 'one pass: the second camera goes on where the first stops');
+    assert.deepEqual([parts[0].cam, parts[1].cam], [1, 2], 'the low camera, then the high one');
+    assert.equal(parts[2].board[0], ruling);
+    assert.equal(!!parts[2].board[1], whose, ruling);
+    assert.equal(parts[2].board[2], turned ? 'Call overturned · review kept' : 'Call stands · review used');
     let first = 0, card = 0, line;
     while (s.reel) {
-      if (s.reel.i) { card++; line = s.tag.dataset.call; } else first++;
+      if (s.reel.i > 1) { card++; line = s.tag.dataset.call; } else first++;
       o.step();
     }
     // No let says whose point it is, so that it cannot be read as the end of a let.
@@ -1981,8 +1995,8 @@ test('a review goes to its decision and back to the game by itself, whatever is 
     o.step(2);
     assert.equal(s.reel?.i, 0, key + ' does not jump to the decision');
     let n = 0;
-    while (s.reel?.i === 0 && n++ < 1500) o.step();
-    assert.ok(s.reel?.i === 1 && /^Decision stands/.test(s.tag.dataset.call), key + ': ' + s.tag.dataset.call);
+    while (s.reel?.i < 2 && n++ < 1500) o.step();
+    assert.ok(s.reel?.i === 2 && /^Decision stands/.test(s.tag.dataset.call), key + ': ' + s.tag.dataset.call);
     o.tap(key);
     o.step(2);
     assert.ok(s.reel, key + ' does not end it');
@@ -2227,6 +2241,8 @@ test('the bot dives for a ball its run will not reach, saves some, and gets up a
       else if (!s.reel && !g.pause && !g.yours && g.time > .35 && !g.pick) o.tap('jjlkiu'[n++ % 6]);
       o.step();
       if (g.foe.dive > 0 && !down) dives++;
+      // Slower up than you: 1.3 to 1.5 s after the landing.
+      if (g.foe.dive > .4) assert.ok(g.foe.way[6] >= .9 && g.foe.way[6] <= 1.06, 'pace ' + g.foe.way[6]);
       if (down && g.scraped) saves++;
       down = g.foe.dive > 0;
     }
@@ -2289,7 +2305,7 @@ test('a striker kept from a winning return has a stroke, on court and on review,
   for (const [yours, spot, more, call] of [[false, front, {}, 'Let'], [false, back, {}, 'Stroke'], [true, front, {}, 'Let'], [true, back, {}, 'Stroke'],
     // Wrong-footed but able to recover: a let, and a stroke for a winner (8.8.3).
     [false, front, { off: 0, astray: 1.2 }, 'Let'], [false, back, { off: 0, astray: 1.2 }, 'Stroke']]) {
-    const g = twoBounces(902, yours, .35, 1.7, at(spot, more)).s.game;
+    const g = twoBounces(903, yours, .35, 1.7, at(spot, more)).s.game;
     assert.deepEqual([g.called[0], !!g.called[1]], [call, call === 'Stroke' && !yours], yours + ' ' + spot + ' ' + JSON.stringify(more));
   }
   // Too short a hold-up for a call on court: the review gives the stroke, and the card says why.
@@ -2297,7 +2313,7 @@ test('a striker kept from a winning return has a stroke, on court and on review,
   assert.equal(s.game.called[0], 'Two bounces');
   o.step(60);
   o.tap('v');
-  assert.deepEqual([s.reel.parts[1].board[0], s.reel.parts[1].board[3]], ['Stroke to you', 'The bot was in the way|of a winning return']);
+  assert.deepEqual([s.reel.parts[2].board[0], s.reel.parts[2].board[3]], ['Stroke to you', 'The bot was in the way|of a winning return']);
   o.reel();
   assert.deepEqual([s.game.called[0], !!s.game.called[1]], ['Stroke', true]);
 });
@@ -2667,17 +2683,18 @@ test('a miss with the bot close by is reviewed for the interference, and the car
   assert.ok(s.case.offer);
   const points = g.bot;
   o.tap('v');
-  assert.deepEqual([s.reel.parts[1].board[0], s.reel.parts[1].board[3]], ['Yes let', 'The bot was ' + apart.toFixed(2) + ' m away,|inside your swing']);
+  assert.deepEqual([s.reel.parts[2].board[0], s.reel.parts[2].board[3]], ['Yes let', 'The bot was ' + apart.toFixed(2) + ' m away,|inside your swing']);
   o.reel();
-  assert.deepEqual([g.called[0], g.called[2], g.bot, g.reviews[0]], ['Let', 'You were crowded|on the swing', points - 1, 1]);
+  assert.deepEqual([g.called[0], g.called[2], g.bot, g.reviews[0]], ['Let', 'You were crowded on the swing|' + apart.toFixed(2) + ' m apart', points - 1, 1]);
 });
 test('a miss after a hold-up on the way is a let: at once over .3 s, on review over .15 s', () => {
   const long = whiffed(.9, g => { g.blocked = .4; }).g;
-  assert.deepEqual([long.called[0], long.called[2]], ['Let', 'You were held up|before the swing']);
+  assert.equal(long.called[0], 'Let');
+  assert.match(long.called[2], /^You were held up 0\.4\d s\|before the swing$/);
   const { o, g } = whiffed(.9, g => { g.blocked = .2; g.foe.p = [3.2, 0, .5]; }), s = rest(o);
   assert.equal(g.called[0], 'Two bounces');
   o.tap('v');
-  assert.match(s.reel.parts[1].board[3], /^You were held up for 0\.2\d s\|and swung late$/);
+  assert.match(s.reel.parts[2].board[3], /^You were held up for 0\.2\d s\|and swung late$/);
   o.reel();
   assert.equal(g.called[0], 'Let');
 });
@@ -2697,7 +2714,7 @@ test('a miss with room to swing stands: no question with the bot far off, a revi
   ({ o, g } = whiffed(.9, g => { crowding(1.3, true)(g); g.blocked = 0; }));
   s = rest(o);
   o.tap('v');
-  assert.deepEqual([s.reel.parts[1].board[0], s.reel.parts[1].board[3]], ['No let', 'The bot was ' + g.miss.apart.toFixed(2) + ' m away:|you had room to swing']);
+  assert.deepEqual([s.reel.parts[2].board[0], s.reel.parts[2].board[3]], ['No let', 'The bot was ' + g.miss.apart.toFixed(2) + ' m away:|you had room to swing']);
   o.reel();
   assert.deepEqual([g.called[0], g.reviews[0]], ['Two bounces', 0]);
 });
@@ -3018,6 +3035,28 @@ function finish(yours, games, press) {
   return { said, bar, card, frames, first, hidden: api.hook(g).match(/<strong[^>]*>([^<]*)/)[1] };
 }
 
+test('at the end of a match the two are at the T with their right hands out, and a key goes past it to a card with both in full', () => {
+  for (const [won, press] of [[true, 0], [false, 0], [true, 2.45]]) {
+    const o = match(901), { s } = o;
+    let end;
+    o.rally(3, won);
+    page(s);
+    Object.assign(s, { k: 1, finale() { end ||= { ...s.game }; s.game.card = 1; }, claim: null });
+    s.help.insertAdjacentHTML = function () { this.nextSibling = { remove() {} }; };
+    stage(o, won, 0, 3, g => Object.assign(g, won ? { points: 10, bot: 6 } : { points: 6, bot: 10 }, { games: won ? [1, 0] : [0, 1], to: 2 }));
+    o.step();
+    for (let i = 0; i < 400 && !end; i++) {
+      if (press && s.game.w - s.game.pause + (s.game.lag || 0) > press) o.tap('k');
+      o.step();
+    }
+    const { you, foe } = end;
+    assert.equal(end.seen, 1, 'both in full');
+    if (press) continue;
+    assert.ok(end.meet && Math.abs(Math.hypot(you.p[0] - foe.p[0], you.p[2] - foe.p[2]) - .86) < .01, 'a handshake apart');
+    assert.ok(Math.abs((you.p[0] + foe.p[0]) / 2 - 3.2) < .01, 'at the T');
+  }
+});
+
 test('a match won has its own ending, a game in mid-match does not, and a play key goes straight to the card', () => {
   const about = (n, want, what) => assert.ok(Math.abs(n - want) < .1, what + ' at ' + n);
   const won = finish(true, [1, 0]);
@@ -3025,13 +3064,13 @@ test('a match won has its own ending, a game in mid-match does not, and a play k
   about(won.said.MATCH, .45, 'MATCH');
   about(won.said['2–0'], 1.3, 'the games');
   about(won.bar, 2.4, 'the bar');
-  about(won.card, 4.6, 'the card');
+  about(won.card, 4.8, 'the card, after the handshake');
   assert.deepEqual([won.first, won.hidden], ['You won 2–0', 'You win the match 2–0']);
-  // Lost: the same words, and the card a little sooner.
+  // Lost: the same words, and the card a moment sooner.
   const lost = finish(false, [1, 1]);
   about(lost.said.MATCH, .45, 'MATCH');
   about(lost.said['2–1'], 1.3, 'the games');
-  assert.ok(lost.card > 3.9 && lost.card < 4.7, 'the card at ' + lost.card);
+  assert.ok(lost.card > 4.5 && lost.card < 4.7, 'the card at ' + lost.card);
   assert.deepEqual([lost.first, lost.hidden], ['Bot won 2–1', 'Bot wins the match 2–1']);
   const mid = finish(true, [0, 0]);
   assert.ok(mid.said['GAME TO YOU'] < .3 && mid.said['11–6'] < .7 && !mid.said.MATCH, JSON.stringify(mid.said));
@@ -3374,7 +3413,7 @@ test('the floor gives back both players, under all that is drawn, at every level
   }
 });
 
-test('Champion has a court of its own: its own board, no lamps, and a crowd in the dark all through', () => {
+test('Champion has a court of its own: the final of its event on the board, no lamps, and a crowd in the dark all through', () => {
   const own = {}, plain = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
   let said, laid;
   const sheet = main => () => new Proxy({ canvas: { width: 1440, height: 900 }, getTransform: () => plain, fillText: text => said.add(text), drawImage: from => { if (main) laid.push(from); } }, { get: (o, n) => n in o ? o[n] : () => stop, set: (o, n, v) => (o[n] = v, true) });
@@ -3384,7 +3423,7 @@ test('Champion has a court of its own: its own board, no lamps, and a crowd in t
     const s = Object.assign(reviewScene(902), { level, x: 720, y: 450, r: 300 });
     own.api.stands(s, Object.assign(own.api.game(s, 0), over), 1);
     const { edges, lamps } = own.api.arena;
-    return [said.has('THE GLASS FINAL'), [...said].some(text => / (OPEN|CLASSIC|CUP|MASTERS|TROPHY|SERIES)$/.test(text)), laid.includes(edges?.canvas), laid.includes(lamps?.canvas), laid.length > 5];
+    return [[...said].some(text => / \u00b7 FINAL$/.test(text)), [...said].some(text => / (OPEN|CLASSIC|CUP|MASTERS|TROPHY|SERIES)$/.test(text)), laid.includes(edges?.canvas), laid.includes(lamps?.canvas), laid.length > 5];
   };
   const point = { pause: 1, w: 1.6, prize: {}, called: ['Winner', true] };
   assert.deepEqual(look(2), [false, true, false, true, true], 'Pro');
@@ -3420,13 +3459,13 @@ test('before a match the hall fills: they walk in and sit, and the stands are th
   const own = {}, plain = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
   const sheet = () => new Proxy({ canvas: { width: 1440, height: 900 }, getTransform: () => plain }, { get: (o, n) => n in o ? o[n] : () => stop, set: (o, n, v) => (o[n] = v, true) });
   const hall = (level, calm) => {
-    own.api = vm.runInNewContext(setup, { window: { heroPictures: {}, matchMedia: () => ({ matches: calm }) }, matchMedia: () => ({ matches: calm }), pen: sheet(), devicePixelRatio: 1, Path2D: class {}, document: { createElement: () => ({ getContext: sheet }), querySelector() {} }, clearTimeout() {}, setTimeout() {} });
+    own.api = vm.runInNewContext(setup, { window: { heroPictures: {}, matchMedia: () => ({ matches: calm }) }, matchMedia: () => ({ matches: calm }), pen: sheet(), devicePixelRatio: 1, Path2D: class {}, Date: { now: () => 2 }, document: { createElement: () => ({ getContext: sheet }), querySelector() {} }, clearTimeout() {}, setTimeout() {} });
     const s = Object.assign(reviewScene(902), { level, x: 720, y: 450, r: 300, away: true, menu: {}, fill: { since: { [level]: 1000 } } }), g = own.api.game(s, 0);
     g.shot = null;
     // Not there yet, on the way, in a seat.
     return { s, g, at(ms) { g.t = 1000 + ms; own.api.stands(s, g, 1); const all = own.api.arena.fans[Math.min(2, level)]; return [all.filter(o => o.walk === 0).length, all.filter(o => o.walk).length, all.filter(o => o.walk == null).length]; } };
   };
-  for (const [level, all, come] of [[0, 11, 2], [1, 32, 12], [2, 58, 30], [3, 58, 30]]) {
+  for (const [level, all, come] of [[0, 11, 2], [1, 32, 12], [2, 115, 60], [3, 115, 60]]) {
     const h = hall(level, false), [out, , there] = h.at(0);
     assert.equal(out + there, all);
     assert.ok(out >= come, 'level ' + level + ': ' + out + ' still to come');
@@ -3473,13 +3512,16 @@ test('the crowd grows with the level: a handful, half a house, every seat', () =
   // The stands are drawn, so this copy of the game has a canvas of a real size.
   const own = {}, plain = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
   const sheet = () => new Proxy({ canvas: { width: 1440, height: 900 }, getTransform: () => plain }, { get: (o, n) => n in o ? o[n] : () => stop, set: (o, n, v) => (o[n] = v, true) });
-  own.api = vm.runInNewContext(setup, { window: { heroPictures: {} }, pen: sheet(), devicePixelRatio: 1, Path2D: class {}, document: { createElement: () => ({ getContext: sheet }), querySelector() {} } });
-  const watching = [0, 1, 2, 3].map(level => {
+  const look = (lot, level) => {
+    own.api = vm.runInNewContext(setup, { window: { heroPictures: {} }, pen: sheet(), devicePixelRatio: 1, Path2D: class {}, Date: { now: () => lot }, document: { createElement: () => ({ getContext: sheet }), querySelector() {} } });
     const s = Object.assign(reviewScene(902), { level, x: 720, y: 450, r: 300 });
     own.api.stands(s, own.api.game(s, 0), 1);
-    return own.api.arena.rows.flatMap(row => [...row.all]).map(o => [o.x, o.y].map(n => n.toFixed(2)).join());
-  });
-  assert.deepEqual(watching.map(all => all.length), [11, 32, 58, 58]);
+    return own.api.arena.rows.flatMap(row => [...row.all]);
+  }, watching = [0, 1, 2, 3].map(level => [...look(2, level)].map(o => [o.x, o.y].map(n => n.toFixed(2)).join()));
+  assert.deepEqual(watching.map(all => all.length), [11, 32, 115, 115]);
+  // Out of doors nobody sits at the sides: they are all behind the front wall.
+  const open = look(86, 2);
+  assert.ok(open.length > 25 && open.every(o => o.z > 9.75), open.length + ' in the open air');
   assert.deepEqual(watching[3], watching[2], 'Champion is played before the crowd of Pro');
   // Whoever comes to a level is in the same seat at the next.
   assert.ok(watching[0].every(seat => watching[1].includes(seat)) && watching[1].every(seat => watching[2].includes(seat)));
@@ -3615,6 +3657,44 @@ test('a length that dies at the back wall is scooped by degree, whatever is hit 
     assert.equal(hit('Lob', 1).scoop, .5);
     assert.ok(!hit('Boast', 1).scoop && hit('Boast', 1).kmh === hit('Boast', 0).kmh);
   }
+});
+
+test('a boast from the corner comes out nearly always with room and time, and a little over half the time with neither', () => {
+  let seed = 7;
+  const g = { rally: 5, random: () => (seed = seed * 16807 % 2147483647) / 2147483647 };
+  // Yours, and the bot's at Competitive.
+  const out = (dug, you) => { let good = 0; for (let i = 0; i < 600; i++) { const p = Object.assign([.5, .35, .3 + 1.4 * (1 - dug)], { dug, hand: 1 - dug }); good += !(you ? api.playerShot('Boast', p, 0, 0, .4, ...api.slip(g, 'Boast', p, 0, .4, 1)) : api.strike('Boast', p, 5.9, .4, 0, false, 0, ...api.slip(g, 'Boast', p, 0, .4, 1, 1.15))).fault; } return good / 600; };
+  for (const you of [true, false]) {
+    const odds = [0, .4, .7, 1].map(dug => out(dug, you));
+    assert.ok(odds[0] > .98 && odds[1] > .93 && odds[2] < .9 && odds[3] > .5 && odds[3] < .7, you + ' ' + odds);
+  }
+  // By the room behind the ball and the time he had.
+  const f = { path: [], floor: { t: 0 }, end: 9, fault: 'x' }, dug = (z, hand, dead) => { const p = [.8, .4, z]; api.gauge({ yours: false, rank: 1, ease: 1, shot: f }, p, 1, { p: [1.6, 0, z + .2], hand, legs: 1 }); return p.dug; };
+  assert.ok(dug(.2, 0) > .9 && dug(.2, 1) < .4 && dug(.2, 1) > 0 && dug(.6, 0) === 0, [dug(.2, 0), dug(.2, 1), dug(.6, 0)].join());
+});
+
+test('the bot has no case after its own error unless you were at the ball it swung at, or had held it up', () => {
+  const k = (apart, held, clear) => [...api.judged({ miss: { apart, held, clear }, mine: false, base: [true, 'Tin'] })];
+  assert.deepEqual(k(1, 0, true), [true, 'Tin']);
+  assert.deepEqual(k(1, 0, false), [false, 'Let']);
+  assert.deepEqual(k(1, .2, true), [false, 'Let']);
+});
+
+test('whoever waits with the ball behind him turns his shoulders to it, the way it went, and squares up again', () => {
+  const o = match(905), { s } = o, P = api.court({ x: 0, y: 0, r: 100 }), seen = { left: 0, right: 0, front: 0 };
+  o.rally(3, false);
+  for (let i = 0; i < 6000 && Math.min(...Object.values(seen)) < 20 && !s.game.over; i++) {
+    const g = s.game;
+    if (g.serving || !g.pause && !g.yours && g.time > .4 && !g.pick) o.tap('j');
+    o.step();
+    const m = s.game, him = m.yours ? m.you : m.foe;
+    for (const p of [m.you, m.foe]) if (!p.dive) api.figure(P, m, p, 1);
+    if (m.pause || him.dive || !m.shot || m.time < .5) continue;
+    const back = him.p[2] - m.ball[2], side = m.ball[0] - him.p[0];
+    if (back > 1.5 && Math.abs(side) > 1.5 && m.time > 1) { assert.ok(him.watch * -side > 0 && Math.abs(him.watch) > .3, side + ' ' + him.watch); seen[side < 0 ? 'left' : 'right']++; }
+    if (back < -3) { assert.ok(Math.abs(him.watch) < .25, 'square ' + him.watch); seen.front++; }
+  }
+  assert.ok(Math.min(...Object.values(seen)) >= 20, JSON.stringify(seen));
 });
 
 test('time in hand makes a drive land nearer the wall and closer together, on average and never every time', () => {
@@ -3799,7 +3879,7 @@ test('a cheer joins the applause for your own nick and for a rally of 30 shots, 
   const pro = (s, at) => { s.level = 2; s.wake ||= () => {}; if (s.game) s.game.points = at; };
   const ends = [];
   // Seeds whose first point lasts six shots: at 10 up, a point won on the way there ends the match before the staged one.
-  for (const seed of [902, 903, 904, 905, 907, 908]) {
+  for (const seed of [901, 902, 903, 904, 905, 907]) {
     const last = await rally(30, { mine: true, seed, real: 6, prep: s => pro(s, 10), set: s => pro(s, 10) });
     assert.deepEqual([last.won, last.over, last.keys[0], last.keys.length], [[1, 0], true, 'pro-end', 2]);
     ends.push(last.keys[1]);
@@ -3899,7 +3979,7 @@ test('every stroke to the bot and every let can be reviewed, and a call that sta
     const left = g.reviews[0];
     tap('v');
     assert.ok(s.reel && !s.reel.bot, call + ': V has it looked at');
-    const why = s.reel.parts[1].board[3];
+    const why = s.reel.parts[2].board[3];
     assert.match(why, /^(You|The bot)\S*( \S+)+\|\S+( \S+)+$/, 'two lines of words');
     assert.ok(!/undefined|NaN/.test(why), why);
     const { turned } = s.reel;
@@ -3964,11 +4044,21 @@ test('in the back corner the room behind the ball decides: a drive, a boast, or 
   assert.deepEqual(at(.08, { warmup: {} }), [0, 0]);
   assert.deepEqual(at(.08, { shot: { ...g.shot, floor: { t: 2 } } }), [0, 0]);
   // The line under the court names the shot that is on, until it is the one picked.
-  const o = match(906), m = o.rally(3, false), say = (pick, jam, stuck) => { Object.assign(m, { pick, time: m.shot.floor.t + .1, glass: null, late: 0, snug: 0, hard: 0, preview: { contact: { t: 9, p: Object.assign([.8, .4, .2], { jam, stuck }) } } }); return api.cue(o.s, false); };
+  const o = match(906), m = o.rally(3, false), say = (pick, jam, stuck, only = false, told = null) => { Object.assign(m, { pick, told, time: m.shot.floor.t + .1, glass: { f: m.shot, on: true, only }, late: 0, snug: 0, hard: 0, dying: 0, preview: { pick, contact: { t: 9, p: Object.assign([.8, .4, .2], { jam, stuck }) } } }); api.counsel(m); return api.cue(o.s, false); };
   assert.equal(say('Drive', .9, .1), 'Too deep · U boasts it out');
   assert.equal(say('Drive', 1, .9), 'Too deep · O off the back wall');
   assert.doesNotMatch(say('Boast', .9, .1), /^Too deep/);
   assert.doesNotMatch(say('Drive', .2, 0), /^Too deep/);
+  // Held once it is given: from the boast to the back wall once, and never back.
+  say('Drive', .9, .1);
+  assert.equal(say('Drive', .6, 0, false, m.told), 'Too deep · U boasts it out');
+  assert.equal(say('Drive', .9, .1, true, m.told), 'Going past you · O plays it off the back wall');
+  assert.equal(say('Drive', .9, .1, false, m.told), 'Going past you · O plays it off the back wall');
+  // The boast that was in time after all: nothing more is said, and O that is off is not named.
+  assert.doesNotMatch(say('Boast', .9, .1, false, m.told), /back wall|boasts/);
+  m.glass.on = false;
+  m.pick = null;
+  assert.doesNotMatch(api.cue(o.s, false), /\bO\b/);
 });
 
 test('after a boast from the back the bot follows you up to cover the drop, sooner at Pro than at Club, and not after a drive', () => {

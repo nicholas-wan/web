@@ -80,12 +80,13 @@
         top = st + 5;
         // Under the home bar there is only the foot of the glass.
         const foot = Math.min(sb, 12);
-        r = Math.min((h - top - foot) / 1.734, (w - sl - sr - 300) / 2.06);
-        top += (h - top - foot - 1.734 * r) / 2;
+        r = Math.min((h - top - foot) / 1.696, (w - sl - sr - 300) / 2.06);
+        top += (h - top - foot - 1.696 * r) / 2;
       }
-      const lift = 1.1 + .2368 * (high - 6.2);
-      me.camera = ['', high, 9, 2.88, lift];
-      const mid = top + (lift - .1536 * (high - 4.57)) * r, bottom = mid + (.32 * high - lift) * r;
+      // Upright the court fills the width as it is. On its side it is seen from farther back through a longer lens, as on a wide screen.
+      const lift = 1.1 + .2368 * (high - 6.2), back = up ? 9 : 12;
+      me.camera = ['', high, back, .32 * back, lift];
+      const mid = top + (lift - .32 * back / (back + 9.75) * (high - 4.57)) * r, bottom = mid + (.32 * high - lift) * r;
       me.size = [2.048 * r, bottom - top];
       f.x = sl + (w - sl - sr) / 2;
       f.y = mid;

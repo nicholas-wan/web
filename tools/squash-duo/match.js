@@ -137,7 +137,7 @@
       revs: [g.appeals.slice(0, 3), g.reviews.slice(0, 3)],
       case: D.claim ? 1 + D.claim.offer : 0,
       pick: v ? [g.pick, v.name, v.contact ? [v.contact.p.map(r3), r3(v.contact.t)] : 0, v.landing ? v.landing.map(r3) : 0, v.risk ? [v.risk.fault, v.risk.hits[v.risk.hits.length - 1]] : 0] : 0,
-      own: [+(chase && !!g.armed), +(chase && !!g.glass?.on), +(chase && !!g.glass?.only), +(chase && !!g.snug), +!!I.nope, +(chase && !!g.wait), +(chase && !!g.dying), +(chase && !g.pick && g.whiff?.f === f && !!g.whiff.steady && !!second(g)), +(chase && g.cut || 0), +(chase && { Boast: 1, [BACK]: 2 }[escape(g, true)] || 0)],
+      own: [+(chase && !!g.armed), +(chase && !!g.glass?.on), +(chase && !!g.glass?.only), +(chase && !!g.snug), +!!I.nope, +(chase && !!g.wait), +(chase && !!g.dying), +(chase && !g.pick && g.whiff?.f === f && !!g.whiff.steady && !!second(g)), +(chase && g.cut || 0), chase && escape(g, true) && g.told.say || 0],
       whiff: f && !g.pause && g.whiff?.f === f ? [+!!g.whiff.steady, r3(chaser.hit), round3(chaser.contact), r3(g.whiff.t), g.whiff.why || 0, +!!g.whiff.lost, round3(g.whiff.p || 0)] : 0,
       // Where the ball can next be played after a miss: it moves on, so it is not part of the miss itself.
       chance: chase && g.whiff?.f === f && g.whiff.on && g.whiff.next ? [g.whiff.on, round3(g.whiff.next.p), r3(g.whiff.next.t)] : 0,
@@ -240,7 +240,7 @@
         s.next = null;
         s.aim = 0;
         s.dive = false;
-        if (g.over && !last.over) { Object.assign(g, { over: false, card: 0, stay: 0 }); s.match = { level: s.level, games: last.score[2], to: g.to, log: g.log = g.log.slice(0, -1) }; }
+        if (g.over && !last.over) { Object.assign(g, { over: false, card: 0, stay: 0, meet: 0, seen: 1 }); s.match = { level: s.level, games: last.score[2], to: g.to, log: g.log = g.log.slice(0, -1) }; }
         // The card this screen had gone on to: the match's keys are back in its place.
         if (!last.over && s.help?.querySelector('.court-sum')) {
           s.help.innerHTML = SCENES.projects.help;
@@ -388,7 +388,7 @@
       if (a && !g.over) lay(g, a, null, 0, 0);
       if (i < 0) { if (r.beg !== undefined) r.beg = max(r.beg, .1); return; }
       r.beg = 0;
-      if (r.i < i) { r.i = i; r.t = r.at = 0; }
+      if (r.i < i) { r.i = i; r.t = 0; }
       const p = r.parts[r.i];
       r.t = min(r.t, (p.b - p.a) / p.rate + p.tail - .09);
       return;

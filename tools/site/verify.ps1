@@ -1002,7 +1002,9 @@ Assert-FileSizeBudget 'assets\js\hero-finds.js' 65
 # event names and halls: about 22 KB before minifying). The match is fetched on its own page only, after Play.
 # projects 352 -> 362 (26 Dec 2026, 2.26): tighter drives and length let go by, higher lobs and the way out of a dead back
 # corner, and a bot that covers the front, steps aside and errs under pressure. 355.5 KB built, with 6 KB of room.
-$pictureBudget = @{ work = 37; travel = 30; personal = 30; projects = 362 }
+# projects 362 -> 372 (26 Dec 2026, 2.27): a crowd of people with reactions (4.5 KB), the review's original decision and
+# overhead cut (2 KB), the handshake (1.3 KB), back-corner advice held, boast quality, level steps (2.6 KB).
+$pictureBudget = @{ work = 37; travel = 30; personal = 30; projects = 372 }
 foreach ($picture in @('work', 'travel', 'personal', 'projects')) {
     Assert-FileSizeBudget "assets\js\hero-$picture.js" $pictureBudget[$picture]
     if ($picture -ne 'projects' -and -not $homeHtml.Contains("data-$picture=`"" + (Get-DistAssetRef "assets/js/hero-$picture.js") + '"')) { throw "Home must name hero-$picture.js for hero-finds.js to fetch at the first hover." }

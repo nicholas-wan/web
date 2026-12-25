@@ -475,8 +475,8 @@
     if (!(s.r > 0)) return;
     full.x = w / 2;
     // Leave room above the front wall for difficulty and below the glass for calls.
-    full.y = (h - 14) / 2;
-    full.scale = Math.max(35, Math.min(Math.max(w * .54, w - 426) / 2.1, (h - 154) / 1.8, 570)) / s.r;
+    full.y = h / 2 - 20;
+    full.scale = Math.max(35, Math.min(Math.max(w * .54, w - 366) / 2.1, h / 2, 640)) / s.r;
     s.touch?.fit(full, w, h);
     canvas.width = w * DPR;
     canvas.height = h * DPR;
