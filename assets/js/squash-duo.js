@@ -2,7 +2,7 @@
 /* The hidden squash game. The field supplies its lines, its amber ball and the clock.
    Court coordinates: x across, y up, z from the glass towards the front wall.
    See docs/contracts/home.md for sources, approximations and controls. */
-window.heroPictures.version = '2.24';
+window.heroPictures.version = '2.25';
 window.heroPictures.duo = function (HERO) {
   'use strict';
   const { AMBER, COURT, PALE, SCENES, TAU, clamp, court: lens, ease, mix, rgba: ink, smooth } = HERO;
@@ -4562,12 +4562,13 @@ window.heroPictures.duo = function (HERO) {
   // One picture, drawn again only when the view changes; the sheen on the glass is drawn over it.
   function final(P, put, sheet, m, dpr, v, w, reel) {
     // The sheet is as wide as the court and its glow, no more.
-    const { width, height } = c.canvas, x0 = max(0, put(0, 0, 0)[0] - 9 * dpr | 0), span = min(width, put(W, 0, 0)[0] + 9 * dpr | 0) - x0, u = P.scale(L), tag = [reel, width, height, put(0, 0, 0), put(W, front, L)].join();
+    const { width, height } = c.canvas, x0 = max(0, put(0, 0, 0)[0] - 9 * dpr | 0), span = min(width, put(W, 0, 0)[0] + 9 * dpr | 0) - x0, u = P.scale(L), tag = [arena.event[0], arena.home, reel, width, height, put(0, 0, 0), put(W, front, L)].join();
     if (span < 1) return;
     if (arena.final !== tag) {
       arena.final = tag;
       const page = c, unit = dpr / m.a;
       c = sheet('edges', x0, 0, span, height, x0, span, height);
+      arena.under();
       c.transform(m.a, 0, 0, m.d, m.e, m.f);
       fill([P(0, 0, 0), P(0, 0, L), P(W, 0, L), P(W, 0, 0)], fade(P(C, 0, L), P(C, 0, 0), ink('28,84,150', .3), ink('28,84,150', .1)));
       // Strip on strip, each a little wider: the light falls off along the floor and up the glass.
@@ -4585,11 +4586,9 @@ window.heroPictures.duo = function (HERO) {
       const type = size => { c.font = '600 ' + size * u + 'px Display,Arial,sans-serif'; };
       c.textAlign = 'center';
       c.textBaseline = 'middle';
-      type(.2);
       c.fillStyle = ink(HOT, .62);
-      ['NORVANE', 'MERIDEW', 'HEXWELL', 'KORVELLE'].forEach((name, i) => c.fillText(name, ...P(.8 + 1.6 * i, tin / 2, L)));
       // The board. Where the wall is too narrow for words the call of a point is written in its place, and a replay has its label there.
-      if (!reel && W * u / unit > 200) {
+      if (!reel && !arena.zone && W * u / unit > 200) {
         type(.27);
         c.letterSpacing = .07 * u + 'px';
         c.fillText('THE GLASS FINAL', ...P(C, front + .42, L));
@@ -4688,7 +4687,9 @@ window.heroPictures.duo = function (HERO) {
   function followSpot(P, m, half, lamp, at, wide, a) {
     if (a < .01) return;
     const foot = P(...at), r = wide * P.scale(at[2]), top = P(...lamp), out = at[0] < 0 || at[0] > W, flat = out ? .8 * r : .42 * r;
-    for (const n of [1, .86, .7, .5]) fill([top, [foot[0] - n * r, foot[1]], [foot[0] + n * r, foot[1]]], fade(top, foot, ...[.4, .28, .14, 0].map(q => ink(HOT, .24 * q * a))));
+    // A cone that would cross the title is let go; its pool on the floor stays.
+    const z = arena.zone, gaps = z ? [z[1], z[3]].map(y => clamp((y - top[1]) / (foot[1] - top[1]))).map(t => { const x = mix(top[0], foot[0], t); return max(z[0] - x - r * t, x - r * t - z[2]); }) : [], seen = z && foot[1] > z[1] ? smooth(0, .3 * P.scale(L), min(...gaps)) : 1;
+    if (seen) for (const n of [1, .86, .7, .5]) fill([top, [foot[0] - n * r, foot[1]], [foot[0] + n * r, foot[1]]], fade(top, foot, ...[.4, .28, .14, 0].map(q => ink(HOT, .24 * q * a * seen))));
     glow(foot, 1.25 * r, 1.25 * flat, HOT, .3 * a);
     glow(top, .5 * P.scale(lamp[2]), .5 * P.scale(lamp[2]), HOT, .4 * a);
     if (!out) return;
@@ -4712,7 +4713,7 @@ window.heroPictures.duo = function (HERO) {
     if (n < 3) return;
     [g.you, g.foe].forEach((o, i) => {
       const d = i ? 1 : -1, on = smooth(4.2, 5.8, u), x = C + d * 5.1 * cos(1.15 * u + .5 * i), z = 6.6 + 1.5 * sin(.9 * u + i);
-      followSpot(P, m, half, [i ? -.5 : W + .5, 5, L - 1], [mix(x, o.p[0], on), onStand(x) * (1 - on), mix(z, o.p[2], on)], mix(1, .85, on), v * smooth(0, .8, u) * (u > 90 ? .75 : mix(1, .75, on)));
+      followSpot(P, m, half, [C + (i ? -1 : 1) * (arena.zone ? 5.6 : C + .5), 5, L - 1], [mix(x, o.p[0], on), onStand(x) * (1 - on), mix(z, o.p[2], on)], mix(1, .85, on), v * smooth(0, .8, u) * (u > 90 ? .75 : mix(1, .75, on)));
     });
   }
   // Shows the arena of level `i` on a court with no match on it: the popup's here, and the page's own on its first screen.
@@ -4748,10 +4749,385 @@ window.heroPictures.duo = function (HERO) {
     c.restore();
     s.wake?.();
   }
+  // The sponsors' marks, in a circle of radius 1: one or two closed shapes each, no gap under a seventh of the height. Made up, like
+  // their names. The second, where there is one, is for a shirt, a mark a few pixels wide.
+  // A fin, a nut, a drop with the moon in it, a sandglass, a wheel with a T for spokes, a quartered shield, a rock over a swell.
+  const LOGOS = {
+    NORVANE: ['M-.42-.08 0-.76Q.1-.92.3-.92H1L.86-.36Q.2-.38-.42-.08ZM-.63.27Q.1-.08.79-.04L.55.92H-1Z'],
+    HEXWELL: ['M-.12-.95Q0-1 .12-.95L.77-.57Q.87-.5.87-.38V.38Q.87.5.77.57L.12.95Q0 1-.12.95L-.77.57Q-.87.5-.87.38V-.38Q-.87-.5-.77-.57ZM.45 0A.45.45 0 0 0-.45 0 .45.45 0 0 0 .45 0Z'],
+    MERIDEW: ['M0-1C.2-.55.76-.15.76.3A.76.7 0 0 1-.76.3C-.76-.15-.2-.55 0-1ZM.51.26A.38.38 0 0 0-.25.26.38.38 0 0 0 .51.26Z', 'M0-1C.2-.55.76-.15.76.3A.76.7 0 0 1-.76.3C-.76-.15-.2-.55 0-1Z'],
+    KORVELLE: ['M-.74-1H.74L.2 0 .74 1H-.74L-.2 0ZM-.3-.72H.3L0-.16Z'],
+    TARROVAN: ['M1 0A1 1 0 0 0-1 0 1 1 0 0 0 1 0ZM-.67-.22A.7.7 0 0 1 .67-.22ZM-.69.1H-.16L-.24.66A.7.7 0 0 1-.69.1ZM.69.1H.16L.24.66A.7.7 0 0 0 .69.1Z'],
+    QUENDREL: ['M-.84-.94H.84V-.04C.84.5.42.82 0 1-.42.82-.84.5-.84-.04ZM0-.64H.54V0H0ZM0 0V.66C-.32.5-.54.28-.54 0Z'],
+    OSKERRY: ['M-.84.06A.84.92 0 0 1 .84.06Q.42.38 0 .06T-.84.06ZM-1 .42Q-.5.06 0 .42T1 .42V.8Q.5 1.14 0 .8T-1 .8Z']
+  };
+  const glyph = (name, colour, shirt = 0) => {
+    const all = LOGOS[name], n = min(shirt, all.length - 1);
+    if (all[n].big) all[n] = new Path2D(all[n]);
+    c.fillStyle = colour;
+    c.fill(all[n], 'evenodd');
+  };
+  // And their names, each in a hand of its own: the words, the face, the space between letters, how wide they are drawn, how far they
+  // lean, how large.
+  const SANS = 'px Display,Arial,sans-serif', SERIF = 'px Georgia,"Noto Serif",serif', WORDMARKS = {
+    NORVANE: ['Norvane', '650 100' + SANS, 0, 1.08, .24],
+    HEXWELL: ['HEXWELL', '850 100' + SANS, 2, .74],
+    MERIDEW: ['Meridew', 'italic 100' + SERIF, 1, 1.04, 0, 1.12],
+    KORVELLE: ['KORVELLE', '420 100' + SANS, 28],
+    TARROVAN: ['TARROVAN', '800 100' + SANS, 0, 1.2],
+    QUENDREL: ['QUENDREL', '100' + SERIF, 9],
+    OSKERRY: ['oskerry', '720 100' + SANS, -3, 1.04, 0, 1.25]
+  };
+  // A sponsor round 0, 0, its capitals 1 high: 0 the symbol, 1 the name, 2 the two as a badge, small, so set closer and bolder, 3 the two
+  // in a row. Gives its length and height, and draws only when there is a colour.
+  const brand = (name, kind, colour) => {
+    const [text, font, apart, wide = 1, lean = 0, big = 1] = WORDMARKS[name], small = kind === 2, k = big / 69, two = small && name === 'HEXWELL', oval = small && name === 'MERIDEW';
+    const space = small ? min(14, apart) : apart;
+    c.save();
+    c.font = (oval ? 'bold ' : '') + font;
+    c.letterSpacing = space + 'px';
+    c.textAlign = 'left';
+    c.textBaseline = 'alphabetic';
+    const size = t => (c.measureText(t).width - space) * wide * k, write = (t, x, y) => {
+      c.save();
+      c.transform(k * wide, 0, -lean * k, k, x, y);
+      c.fillText(t, 0, 0);
+      c.restore();
+    }, mark = (x, y, r) => {
+      c.save();
+      c.translate(x, y);
+      c.scale(r, r);
+      glyph(name, colour);
+      c.restore();
+    };
+    let long = size(text), high = 1, r = 1;
+    if (!kind) long = high = 2;
+    else if (kind > 2) long += 2.05, high = 1.5;
+    else if (two) long = 5.8, high = 3;
+    else if (oval) long *= 1.2, high = 2.9;
+    else if (small) r = limit(long / 3.8 - .72, .8, 1.5), high = 2 * r + 1.45;
+    if (colour) {
+      c.fillStyle = c.strokeStyle = colour;
+      if (!kind) mark(0, 0, 1);
+      else if (kind > 2) mark(.75 - long / 2, 0, .75), write(text, 2.05 - long / 2, .5);
+      else if (two) {
+        mark(-1.4, 0, 1.25);
+        for (const [t, y] of [['HEX', -.13], ['WELL', 1.25]]) {
+          c.save();
+          c.translate(.12, y);
+          c.scale(2.3 / size(t), 1.12);
+          write(t, 0, 0);
+          c.restore();
+        }
+      } else if (oval) {
+        c.lineWidth = .2;
+        c.beginPath();
+        c.ellipse(0, 0, long / 2 - .1, high / 2 - .1, 0, 0, TAU);
+        c.stroke();
+        write(text, -long / 2.4, .45);
+      } else {
+        if (small) mark(0, r - high / 2, r);
+        write(text, -size(text) / 2 - lean * big / 2, high / 2);
+      }
+    }
+    c.restore();
+    return [long, high];
+  };
+  // Where a shirt has its marks, on the chest and on the back: how far under the shoulders, how far to the left, how large, all in
+  // metres. `sleeve` is a mark on the free arm. Never more than two in view.
+  const KITS = [
+    { chest: [[.12, .1, .05]], back: [[.075, 0, .046]] },
+    { chest: [[.12, .1, .05]], back: [], sleeve: 1 },
+    { chest: [[.13, 0, .055]], back: [[.17, 0, .078]] },
+    { chest: [], back: [[.075, 0, .046]], sleeve: 1 },
+    { chest: [[.2, 0, .09]], back: [[.19, 0, .115]] }
+  ];
+  // Pro and Champion are played on a show court. Every name here is made up and must stay so.
+  // The events: the title sponsor, what it is called, the city, the two partners, the venue. All made up.
+  const EVENTS = [
+    ['NORVANE', 'OPEN', 'HALVERMERE', 'HEXWELL', 'MERIDEW', 1], ['KORVELLE', 'CLASSIC', 'LINDRAVOSS', 'QUENDREL', 'OSKERRY', 2], ['OSKERRY', 'CUP', 'SKELLHAVN', 'NORVANE', 'TARROVAN', 3],
+    ['HEXWELL', 'MASTERS', 'VELLAMOOR', 'KORVELLE', 'NORVANE', 2], ['QUENDREL', 'TROPHY', 'MARROWGATE', 'MERIDEW', 'HEXWELL', 1], ['TARROVAN', 'SERIES', 'CALDERWYN', 'OSKERRY', 'KORVELLE', 3]
+  ];
+  // The title sponsor's symbol and name in a row, `size` the size of the letters, `y` the middle of the capitals, `x` of the whole, which
+  // is no wider than `most`.
+  function lockup(name, x, y, size, a, most) {
+    const k = min(.54 * size, most / brand(name, 3)[0]);
+    c.save();
+    c.translate(x, y);
+    c.scale(k, k);
+    brand(name, 3, ink(mint, a));
+    c.restore();
+  }
+  // The venues: the court's lines, its out lines and the tin's edge, the side glass and how much of it, the front wall, the floor.
+  const VENUES = [, { lines: '118,186,246', out: '118,186,246', pane: '56,92,190', deep: .15, wall: '40,48,130', floor: '160,190,190' },
+    { lines: '128,210,244', out: '255,236,168', pane: '44,100,226', deep: .2, wall: '34,84,214', floor: '206,176,128' },
+    { lines: '190,214,240', out: '190,214,240', pane: '128,172,226', deep: .13, wall: '40,82,168', floor: '196,212,224' }];
+  // The little that shows round the court, on the page `c`, which is in screen pixels.
+  function setting([title, , , one, two, venue], put, dpr) {
+    const far = L + .6, at = z => put(1, 0, z)[0] - put(0, 0, z)[0], quad = (x, y, w, h, z = far) => [put(x, y, z), put(x + w, y, z), put(x + w, y - h, z), put(x, y - h, z)];
+    const sign = (name, [x, y], r, colour) => { c.save(); c.translate(x, y); c.scale(r, r); glyph(name, colour); c.restore(); }, both = [x => x, x => W - x];
+    if (venue === 1) {
+      // A dark atrium: posts and beams of black steel before a wall of windows, one or two of them lit.
+      const z = L + 3, k = at(z), steel = '96,112,140';
+      for (let x = -18.8, i = 0; x < W + 18.8; x += 2.1, i++) {
+        for (const [y, h] of [[8, 1.7], [6.1, 1.7], [4.2, 2.6]]) fill(quad(x + .1, y, 1.9, h, z), ink('70,84,190', .05 + .05 * luck(i * 3 + y)));
+        line([put(x, 9, z), put(x, .8, z)], ink(steel, .3), .13 * k);
+        line([put(x + .1, 9, z), put(x + .1, .8, z)], ink(steel, .3), dpr);
+      }
+      for (const y of [6.2, 4.3, 1.5]) line([put(-18.8, y, z), put(W + 18.8, y, z)], ink(steel, .26), .1 * k);
+      for (const [x, y] of [[-4.5, 5.4], [-4.5, 4.9], [W + 5.3, 5.5], [W + 5.3, 5]]) fill(quad(x, y, .16, .42, z), ink('225,232,255', .5));
+    } else if (venue === 2) {
+      // A station's hall: warm stone in lamplight at both edges, and a pale board over the stands on each side.
+      const z = L + 2, k = at(z), warm = '214,146,82';
+      for (const to of both) {
+        glow(put(to(-6.6), 4.6, z), 5 * k, 3.8 * k, warm, .32);
+        for (const [a, b] of [[-9.6, -8.2], [-6.9, -5.6], [-4.3, -3.2]]) {
+          fill([[a, 8], [b, 8], [b, .6], [a, .6]].map(([x, y]) => put(to(x), y, z)), ink(warm, .1));
+        }
+        // Not on the first screen, where the menu is up there.
+        if (arena.home) continue;
+        fill([[-7.2, 4.55], [-3.95, 4.3], [-3.95, 3.6], [-7.2, 3.75]].map(([x, y]) => put(to(x), y, far)), ink('226,222,214', .34));
+        sign(title, put(to(-4.75), 3.98, far), .22 * at(far), 'rgb(8,14,22)');
+        sign(one, put(to(-6.1), 4.05, far), .22 * at(far), 'rgb(8,14,22)');
+      }
+    } else {
+      // Open air at night: nothing but the dark, a screen at each upper corner with the court on it, and low boards along the sides.
+      for (const to of both) {
+        fill([[.62, 9.4], [.62, 3], [0, 3], [0, 9.4]].map(([y, z]) => put(to(-2.7), y, z)), 'rgb(8,15,26)');
+        line([put(to(-2.7), .62, 9.4), put(to(-2.7), .62, 3)], ink('190,214,240', .3), dpr);
+        for (const [name, z] of [[one, 8.3], [title, 6.6], [two, 4.9]]) sign(name, put(to(-2.7), .31, z), .15 * at(z), ink('190,214,240', .34));
+        if (arena.home) continue;
+        const p = (u, v) => put(to(mix(-6.5, -4, u)), mix(5.1, 3.35, v), far), way = (...q) => q.map(([u, v]) => p(u, v));
+        glow(p(.5, .5), 2.2 * at(far), 1.6 * at(far), '96,176,220', .16);
+        fill(way([0, 0], [1, 0], [1, 1], [0, 1]), 'rgb(18,40,58)');
+        fill(way([.27, .08], [.73, .08], [.73, .52], [.27, .52]), 'rgb(30,62,122)');
+        fill(way([.27, .55], [.73, .55], [.9, .96], [.1, .96]), 'rgb(104,132,146)');
+        fill(way([.12, .16], [.27, .08], [.27, .55], [.1, .96]), 'rgb(66,98,148)');
+        fill(way([.88, .16], [.73, .08], [.73, .55], [.9, .96]), 'rgb(66,98,148)');
+        line(way([.2, .78], [.8, .78]), 'rgb(190,214,240)', dpr);
+        line(way([.5, .78], [.5, .96]), 'rgb(190,214,240)', dpr);
+      }
+    }
+    // It goes dark behind the people, and is not seen through the tinted glass, where the marks are.
+    c.globalCompositeOperation = 'destination-out';
+    if (venue < 3) {
+      const [, high] = put(0, 3.6, far), [, low] = put(0, 1.9, far);
+      c.fillStyle = fade([0, high], [0, low], 'transparent', '#000');
+      c.fillRect(0, high, c.canvas.width, c.canvas.height);
+    }
+    for (const x of [0, W]) fill([[0, 0], [front, 0], [front, L], [0, L]].map(([y, z]) => put(x, y, z)), '#000');
+  }
+  // The photographers: where each head is, a lean of the head, how wide the elbows are, and whether the lens is a long one.
+  const CREW = [[1.62, .92, -.02, .28], [2.72, .85, .03, .31], [4.55, .94, .02, .27, 1]];
+  // One of them through `at`, metres on the plane they sit in, `k` pixels each. `part` 0 is the body, 1 the arms and the camera, `low` down from the face.
+  function snap([x, y, lean, wide, long], at, k, part, low = 0) {
+    const p = (a, b) => at(x + a, y + b), eye = -.035 - .28 * low, way = lean < 0 ? 1 : -1;
+    if (!part) {
+      fill([[-.31, -.75], [-.31, -.27], [-.25, -.18], [-.08, -.13], [-.06, -.08], [.06, -.08], [.08, -.13], [.25, -.18], [.31, -.27], [.31, -.75]].map(q => p(...q)), shade(.075));
+      oval(p(lean, 0), .11 * k, .14 * k, shade(.13));
+      fill([[-.112, .045], [-.105, .1], [-.055, .15], [.055, .15], [.105, .1], [.112, .045], [.15 * way, .035]].map(([a, b]) => p(a + lean, b)), shade(.08));
+      return;
+    }
+    for (const n of [-1, 1]) {
+      line([p(.25 * n, -.27), p(wide * n, -.33 - .1 * low), p(.1 * n + lean, eye - .02)], shade(.095), .075 * k);
+      oval(p(.1 * n + lean, eye - .02), .042 * k, .05 * k, shade(.13));
+    }
+    const lens = long ? [lean + .1, eye - .07] : [lean, eye - .005], r = long ? .08 : .052;
+    if (long) line([p(...lens), p(lens[0], -.75)], shade(.04), .03 * k);
+    fill([[-.085, -.065], [-.085, .035], [-.035, .04], [-.025, .07], [.025, .07], [.035, .04], [.085, .035], [.085, -.065]].map(([a, b]) => p(a + lean, b + eye)), shade(.03));
+    if (long) line([p(lean, eye), p(...lens)], shade(.03), .14 * k);
+    oval(p(...lens), r * k, r * k, shade(.02));
+    oval(p(...lens), r * k, r * k, shade(.13), .02 * k);
+  }
+  // Does a box touch the title of the first screen?
+  const titled = (a, b, d, e) => { const z = arena.zone; return !!z && a < z[2] && d > z[0] && b < z[3] && e > z[1]; };
+  const BOX = .255, BOXES = [1.04, W - 1.04];
+  function dress(s, g, P, put, sheet, m, dpr, v, still, lay) {
+    const [title, called, city, one, two, venue] = arena.event, MARKS = [
+      // The name, the middle of its pane, half its length, its height and its middle over the floor; 0 a symbol, 1 a word, 2 both; how pale.
+      [title, 1.05, .64, .7, 3.84, 2, .23], [one, 2.92, .64, .68, 3.98, 2, .22], [two, 4.61, .56, .56, 4.12, 2, .22], [title, 6.3, .5, .42, 4.25, 0, .2],
+      [one, 1.05, .6, .46, .66, 0, .1], [title, 2.92, .72, .34, .62, 1, .1], [two, 4.61, .56, .46, .66, 0, .1], [one, 6.3, .7, .34, .62, 1, .1], [title, 8.3, .6, .46, .66, 0, .1]
+    ], { width, height } = c.canvas, champ = s.level > 2, u = P.scale(L), [left, top] = put(0, front, L), [right, foot] = put(W, 0, L);
+    const x0 = max(0, put(0, 0, 0)[0] | 0), span = min(width, Math.ceil(put(W, 0, 0)[0])) - x0, tall = min(height, Math.ceil(max(put(0, .3, .5)[1], put(C, 0, L - 1.7)[1])));
+    const dt = min(.1, abs(g.w - (arena.clock ?? g.w))), fades = (was, on) => limit(+on, (was ?? +on) - dt / .12, (was ?? +on) + dt / .6);
+    arena.clock = g.w;
+    // The clock of a match stands still before its first serve.
+    arena.back = s.waiting && (!g.warmup || g.warmup.count) ? 1 : fades(arena.back, !!(g.pause || g.serving || g.over));
+    if (span < 1 || tall < 1) {
+      arena.under = () => {};
+      return arena.under;
+    }
+    const tag = [title, arena.home, arena.zone, champ, width, height, m.a, put(0, 0, 0), put(W, front, L)].join();
+    if (arena.dressed !== tag) {
+      arena.dressed = tag;
+      const page = c;
+      const say = (text, x, y, size, a) => {
+        c.font = '600 ' + size + 'px Display,Arial,sans-serif';
+        c.letterSpacing = .2 * size + 'px';
+        c.fillStyle = ink(mint, a);
+        c.fillText(text, x + .1 * size, y);
+      };
+      const sign = (name, [x, y], r, a) => {
+        c.save();
+        c.translate(x, y);
+        c.scale(r, r);
+        glyph(name, ink(mint, a));
+        c.restore();
+      };
+      c = sheet('marks', x0, 0, span, tall, x0, span, tall);
+      // On the side glass each upright strip of a mark is one depth, so it is laid on strip by strip and stands in the wall's perspective.
+      const flat = (arena.flat ||= document.createElement('canvas').getContext('2d')), to = c;
+      // A symbol, a name or both in a box of `w` by `h` round 0, 0. On a side wall, seen at a slant, they are drawn up to `most` times as long.
+      const fit = (name, w, h, kind, a, most = 2) => {
+        const [long, high] = brand(name, kind), k = min(w / long, h / high);
+        c.save();
+        c.scale(min(w / long, most * k), k);
+        brand(name, kind, ink(mint, a));
+        c.restore();
+      };
+      for (const i of [0, W]) for (const [text, z, half, long, y, kind, a0] of MARKS) {
+        const [z0, z1] = i ? [z + half, z - half] : [z - half, z + half], [k0, k1] = [z0, z1].map(P.scale), [a, b] = [z0, z1].map(z => put(i, y, z)[0]), wide = Math.ceil(3 * (b - a)), high = Math.ceil(long * P.scale(z) * m.a);
+        if (wide < 6 * dpr || b < x0 || a > x0 + span) continue;
+        if ([0, W].some(i => { const q = [z - half, z + half].flatMap(z => [P(i, y - long / 2, z), P(i, y + long / 2, z)]), [xs, ys] = [0, 1].map(n => q.map(p => p[n])); return titled(min(...xs), min(...ys), max(...xs), max(...ys)); })) continue;
+        flat.canvas.width = wide;
+        flat.canvas.height = high;
+        c = flat;
+        c.setTransform(wide / 2 / half, 0, 0, high / long, wide / 2, high / 2);
+        fit(text, 2 * half, long, kind, a0);
+        c = to;
+        for (let x = Math.ceil(a); x < b; x++) {
+          const at = x => (1 / mix(k0, k1, (x - a) / (b - a)) - 1 / k0) / (1 / k1 - 1 / k0), n = max(0, at(x)), z = mix(z0, z1, n), [, h] = put(i, y + long / 2, z), [, l] = put(i, y - long / 2, z);
+          c.drawImage(flat.canvas, n * wide, 0, max(.5, min(wide - n * wide, (at(x + 1) - n) * wide)), high, x, h, 1, l - h);
+        }
+      }
+      // Photographers sit low behind the front wall and are seen through its clear foot, over the tin.
+      c = sheet('dress', x0, 0, span, tall, x0, span, tall);
+      CREW.forEach((who, i) => [0, 1].forEach(part => part && i === 1 || snap(who, (x, y) => put(x, y, L + .3), P.scale(L + .3) * m.a, part)));
+      c.clearRect(left, put(0, tin, L)[1], right - left, height);
+      c.transform(m.a, 0, 0, m.d, m.e, m.f);
+      c = to;
+      c.transform(m.a, 0, 0, m.d, m.e, m.f);
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      const [bx, by] = P(C, 3.3, L), strong = champ ? .52 : .42;
+      if (!arena.home) lockup(title, bx, by, .6 * u, .23, 3.4 * u);
+      if (!arena.home) say(venue > 1 ? city : called, bx, by + .62 * u, .2 * u, .23);
+      const [, high] = P(C, 4.15, L);
+      if (venue > 2 && !titled(bx, high - .2 * u, bx, high + .2 * u)) sign(Object.keys(LOGOS).find(x => ![title, one, two].includes(x)), P(C, 4.15, L), .19 * u, .2);
+      // The tin: the tournament, between the two partners. One ink: amber is the ball's and yours.
+      say(title + ' ' + called, ...P(C, tin / 2, L), .22 * u, strong);
+      [[one, .4], [two, W - .4]].forEach(([name, x]) => { sign(name, P(x, tin / 2, L), .13 * u, strong); });
+      // The top corners.
+      for (const [name, x] of [[one, .74], [two, W - .74]]) {
+        const [px, py] = P(x, 4.12, L);
+        if (titled(px - .52 * u, py - .29 * u, px + .52 * u, py + .29 * u)) continue;
+        c.save();
+        c.translate(px, py);
+        if (venue === 2) {
+          c.fillStyle = 'rgba(40,84,226,.48)';
+          c.fillRect(-.52 * u, -.29 * u, 1.04 * u, .58 * u);
+        }
+        // The one badge that is a thin oval needs more of the room.
+        if (name === 'MERIDEW') c.scale(1.25, 1.25);
+        fit(name, .82 * u, .42 * u, 2, venue === 2 ? .6 : .26, 1);
+        c.restore();
+      }
+      // The players' towel boxes, closed, stand on the floor at the foot of the tin and a little proud of it, well below its edge,
+      // which is the edge of play. Scenery: no ball ever meets them. The line along the floor stops at them (paint).
+      for (const x of BOXES) {
+        const [a, b, z, h, l] = [x - BOX, x + BOX, L - .25, .22, 0];
+        c = arena.dress;
+        fill([P(a, h, L), P(b, h, L), P(b, h, z), P(b, l, z), P(a, l, z), P(a, h, z)], 'rgb(7,32,45)');
+        fill([P(a, h, L), P(b, h, L), P(b, h, z), P(a, h, z)], 'rgb(5,23,34)');
+        c = to;
+        for (const [y, d] of [[h, L], [l, z]]) line([P(a, h, z), P(a, y, d), P(b, y, d), P(b, h, z), P(a, h, z)], ink(mint, .5), dpr / m.a);
+        sign(title, P(x, h / 2, z), .08 * u, .45);
+      }
+      // The city, flat on the floor in front of the tin.
+      const [fx, fy] = P(C, 0, L - 1.15), deep = P(C, 0, L - 1.5)[1] - P(C, 0, L - .8)[1];
+      c.translate(fx, fy);
+      c.scale(1, deep / (.42 * u));
+      if (venue < 2) say(city, 0, 0, .42 * u, .26);
+      c.letterSpacing = '0px';
+      c.restore();
+      arena.dress.restore();
+      c = page;
+    }
+    // Into the picture of the lamps.
+    arena.under = () => {
+      c.drawImage(arena.dress.canvas, x0, 0);
+      c.globalCompositeOperation = 'destination-over';
+      const { pane, deep, wall, floor, lines, out } = VENUES[arena.event[5]], [, near] = put(0, 0, 0), boards = arena.event[5] < 3, wide = boards ? .32 : 1.6;
+      // The panes: a tint, lighter and lighter to the top edge, two slanting reflections, the joins.
+      for (const x of [0, W]) {
+        const quad = (a, b, y0, y1, lean = 0) => [put(x, y0, a), put(x, y0, b), put(x, y1, b + lean), put(x, y1, a + lean)];
+        for (const n of [9, 5]) line([put(x, rear, 0), put(x, front, L)], ink(out, .07), n * dpr);
+        line([put(x, front, 0), put(x, front, L)], ink(lines, .4), 1.4 * dpr);
+        for (const z of [2.05, 3.8, 5.45, 7.2]) line([put(x, 0, z), put(x, front, z)], ink(mint, .13), dpr);
+        for (const [a, b] of [[1.3, 2.3], [2.6, 2.9], [5.6, 7]]) fill(quad(a, b, 0, front, 1.4), ink(mint, .028));
+        for (let i = 1; i < 9; i++) fill(quad(0, L, front - .22 * i, front), ink(pane, .17 * deep));
+        fill(quad(0, L, 0, front), ink(pane, deep));
+      }
+      // The front wall: a sheen that comes and goes across it, a join at each side, clear of the names, and its lines' glow.
+      const sheen = c.createLinearGradient(left, 0, right, 0);
+      [.03, .075, .02, .06, .02, .075, .03].forEach((a, i) => sheen.addColorStop(i / 6, ink(wall, .1 + 1.6 * a)));
+      for (const y of [service, front, tin]) for (const n of [9, 5]) line([put(0, y, L), put(W, y, L)], ink(y === service ? lines : out, .07), n * dpr);
+      for (const x of [1.41, W - 1.41]) line([put(x, tin, L), put(x, front, L)], ink(mint, .09), dpr);
+      const [, clear] = put(0, 1.14, L), [, soft] = put(0, 1.42, L);
+      fill([[left, top], [right, top], [right, clear], [left, clear]], sheen);
+      // Its foot is clear glass on a dark hall, the darkest of the wall, with a soft upper edge: the photographers sit behind it.
+      fill([[left, soft], [right, soft], [right, foot], [left, foot]], fade([0, soft], [0, clear], 'rgba(2,6,13,0)', 'rgba(2,6,13,.94)'));
+      // Boards, each a shade of its own, their joins fading with the distance.
+      for (let i = 0; i < W / wide; i++) {
+        const x = i * wide, to = min(W, x + wide), tint = luck(i + 2.4), end = 1.2 + 7 * luck(i + 7.7);
+        if (boards) for (const z of [end, (end + 4.6) % L]) line([put(x, 0, z), put(to, 0, z)], ink('2,9,18', .4), dpr);
+        if (i) line([put(x, 0, 0), put(x, 0, L)], fade([0, near], [0, foot], ink('2,9,18', .5), ink('2,9,18', .12)), dpr);
+        fill([put(x, 0, 0), put(to, 0, 0), put(to, 0, L), put(x, 0, L)], ink(floor, boards ? .03 + .055 * tint : .1));
+      }
+      c.globalCompositeOperation = 'source-over';
+    };
+    // One of them lets his camera down when a rally has ended.
+    arena.down = limit((arena.down || 0) + (g.over || g.pause > 0 && g.w - g.pause + (g.lag || 0) > .9 ? dt : -dt) * 1.6, 0, 1);
+    return () => {
+      c.save();
+      // In a rally the marks stand back with the glass wall, and come forward again with it.
+      c.globalAlpha = min(1, v / (1 - .6 * veil(g))) * mix(.6, 1, arena.back);
+      lay ? lay() : c.resetTransform();
+      c.drawImage(arena.marks.canvas, x0, 0);
+      c.setTransform(m);
+      c.globalAlpha = v;
+      c.lineCap = 'butt';
+      c.beginPath();
+      c.rect(P(1.8, 0, L)[0], P(0, 1.3, L)[1], 1.8 * P.scale(L), (1.28 - tin) * P.scale(L));
+      c.clip();
+      snap(CREW[1], (x, y) => P(x, y, L + .3), P.scale(L + .3), 1, still ? 0 : ease(arena.down));
+      c.restore();
+    };
+  }
   function stands(s, g, v) {
     const { width, height } = c.canvas || {}, m = c.getTransform(), beat = g.pause > 0 ? g.w - g.pause + (g.lag || 0) : -1, still = calm();
     if (!width || s.k < .9) return;
-    const cam = rolling(s) ? s.reel.parts[s.reel.i].cam : 0, P = court(Object.assign(Object.create(s), { k: 1, start: true })), key = [cam, +rolling(s), s.level || 0, width, height, s.r, s.x, s.y, m.a, m.e, m.f].map(n => n.toFixed(1)).join() + (rolling(s) ? s.reel.parts[s.reel.i].near : '');
+    // Whose marks the players wear, and the event, are drawn by lot on the page's first screen, apart from the match's own chance. The match
+    // started there keeps them, its rematches too; the next lot is drawn on the way back. For two players the code of their match draws it.
+    const played = !!s.report;
+    if (arena.on !== played) s.lot = played ? arena.lot : null;
+    arena.on = played;
+    arena.lot = s.lot ??= arena.lot && played ? arena.lot : Date.now() % 1e6;
+    const names = Object.keys(LOGOS), lot = s.duo?.code ? parseInt(s.duo.code, 36) : s.lot || 0, one = lot % 7;
+    arena.worn = [names[one], names[(one + 1 + (lot / 7 | 0) % 6) % 7]];
+    // And how they wear it. The large mark is the rare one.
+    const cut = (lot / 252 | 0) % 9;
+    arena.kits = [cut, (cut + 1 + (lot / 2268 | 0) % 7) % 9].map(n => KITS[n === 8 ? 4 : n % 4]);
+    if (s.duo?.guest) for (const pair of [arena.worn, arena.kits]) pair.reverse();
+    arena.home = !!s.menu && !s.menu.paused;
+    const spot = arena.home && !s.report && [width, height, s.r, m.a, m.e, m.f].join();
+    if (arena.spot !== spot) {
+      arena.spot = spot;
+      const h1 = spot && document.querySelector('#intro h1')?.getBoundingClientRect(), box = c.canvas.getBoundingClientRect?.(), n = width / box?.width, room = .3 * h1?.height;
+      arena.zone = h1 && box.width ? [((h1.left - room - box.left) * n - m.e) / m.a, ((h1.top - room - box.top) * n - m.f) / m.d, ((h1.right + room - box.left) * n - m.e) / m.a, ((h1.bottom + room - box.top) * n - m.f) / m.d] : null;
+    }
+    const event = arena.event = EVENTS[(lot / 42 | 0) % EVENTS.length], [title, called, city, partner, other] = event;
+    const cam = rolling(s) ? s.reel.parts[s.reel.i].cam : 0, P = court(Object.assign(Object.create(s), { k: 1, start: true })), key = title + [cam, +rolling(s), s.level || 0, width, height, s.r, s.x, s.y, m.a, m.e, m.f].map(n => n.toFixed(1)).join() + (rolling(s) ? s.reel.parts[s.reel.i].near : '');
     // While a replay's camera moves in: all of it is laid out as it was at the start, and `now` makes it as large as it is at this moment.
     const now = [1, 0, 0];
     if (rolling(s)) {
@@ -4813,8 +5189,9 @@ window.heroPictures.duo = function (HERO) {
       to.fillRect(...box);
       to.lineWidth = dpr;
       to.strokeRect(...box);
-      type(to, .23 * k);
-      to.fillStyle = tier > 1 ? ink(AMBER) : shade(.7);
+      type(to, (tier > 1 ? .185 : .23) * k);
+      to.letterSpacing = (tier > 1 ? .025 * k : 0) + 'px';
+      to.fillStyle = tier > 1 ? ink(mint, .7) : shade(.7);
       to.fillText(tier > 1 ? 'NORVANE OPEN' : 'LEAGUE NIGHT', ...put(W + 2.5, 2.31, z));
     };
     // Everyone in this box, the farthest first. Each half of the picture has a sheet of its own.
@@ -4823,7 +5200,7 @@ window.heroPictures.duo = function (HERO) {
       h = min(y + h, height) - (y = max(y, 0));
       if (w < 1 || h < 1) return;
       const to = sheet(n, x, y, w, h, n * half, half);
-      if (tier && !champ) room(to);
+      if (tier === 1) room(to);
       // The far row, then row by row from the back: each has its bench in front of the legs of the row behind.
       for (const { way, all, bench } of arena.rows) {
         for (const p of bench) {
@@ -4961,38 +5338,28 @@ window.heroPictures.duo = function (HERO) {
     lay();
     for (const x of [-1.5, W + 1.5]) glow(put(x, 1.5, 7), P.scale(7) * m.a * 4.2, P.scale(7) * m.a * 2.6, '52,120,138', ((champ ? .12 * light : .12) + (hall ? .3 * hall.air : 0)) * (1 - .8 * veil(g)));
     const seen = c.globalAlpha, high = max(0, arena.high), deep = min(height, arena.low);
+    if (tier > 1) {
+      const tall = min(height, Math.ceil(put(0, 0, event[5] > 2 ? 3 : 7)[1]));
+      if (tall > 0 && arena.setting !== key) {
+        const page = c;
+        arena.setting = key;
+        c = sheet('scene', 0, 0, width, tall, 0, width, tall);
+        setting(event, put, dpr);
+        c.restore();
+        c = page;
+      }
+      c.globalAlpha = seen * (champ ? .45 + .4 * light : .5 + .5 * light) * lamps * (1 - .7 * veil(g));
+      if (tall > 0) c.drawImage(arena.scene.canvas, 0, 0);
+    }
     c.globalAlpha = seen * light;
     // Down to the floor line there is less and less of them, so they are laid on in steps.
-    const [ax, ay] = put(0, 0, L), [bx, by] = put(0, 0, 0), bands = champ && !light ? 0 : 4;
+    const [ax, ay] = put(0, 0, L), [bx, by] = put(0, 0, 0), bands = champ && !light || tier > 1 && event[5] > 2 ? 0 : 4;
     for (let i = 0; i < bands; i++) {
       const y = Math.round(mix(high, deep, i / bands)), h = Math.round(mix(high, deep, (i + 1) / bands)) - y, w = Math.ceil(clamp((y - ay) / (by - ay)) * (bx - ax) + ax) + 2;
       if (w > 0 && h > 0) {
         c.drawImage(arena[0].canvas, 0, y, w, h, 0, y, w, h);
         c.drawImage(arena[1].canvas, width - w - half, y, w, h, width - w, y, w, h);
       }
-    }
-    // At Pro a cameraman sits low outside the side glass near the back, his back to us. The camera at his shoulder
-    // follows the ball, slowly.
-    // Before the match he comes along the glass and gets down behind his camera.
-    const crew = tier > 1 && !champ && hall && hall.u < 4 && !hall.cut && smooth(3, 3.8, hall.u);
-    if (crew !== false && crew !== null && crew < 1) {
-      const z = mix(6.2, 2.6, clamp((hall.u - .4) / 2.6)), w = hall.u > .4 && hall.u < 3 ? .27 * sin(TAU / 2 * (hall.u - .4) * 1.4 / .68) : 0;
-      if (hall.u > .4) fan(c, { x: mix(-.95, -.55, crew), z, k: P.scale(z) * m.a, y: 0, way: 1, a: .5, b: .5, d: .7, tall: mix(.95, .85, crew), turn: mix(-TAU / 4, 1.35, crew), tone: .5, lit: light * smooth(.4, .9, hall.u) * mix(.6, 1, crew) }, put, [1 - crew, crew, 0], crew ? null : w);
-    } else if (tier > 1 && !champ) {
-      const eye = [-.3, .86, 2.8], pull = 1 - exp(-2.45 * min(.1, abs(g.w - (arena.at ?? g.w)))), aim = arena.aim = still ? [C, 1, 5] : (arena.aim || g.ball).map((n, i) => n + pull * ((i > 1 ? max(g.ball[i], 5) : g.ball[i]) - n));
-      arena.at = g.w;
-      const far = hypot(...aim.map((n, i) => n - eye[i])), at = u => put(...eye.map((n, i) => n + (aim[i] - n) * u / far));
-      c.globalAlpha = seen;
-      c.lineCap = 'butt';
-      for (const [u, w, wide] of [[-.22, .2, .2], [.2, .36, .11]]) {
-        c.beginPath();
-        c.moveTo(...at(u));
-        c.lineTo(...at(w));
-        c.lineWidth = wide * P.scale(eye[2]) * m.a;
-        c.strokeStyle = shade(.9 * light);
-        c.stroke();
-      }
-      fan(c, { x: -.55, z: 2.6, k: P.scale(2.6) * m.a, y: 0, way: 1, a: .5, b: .5, d: .7, tall: .85, turn: 1.35, tone: .5, lit: light }, put, [0, 1, 0]);
     }
     // The row behind the front wall never brightens.
     const [, top] = put(0, service, L), tall = put(0, tin, L)[1] - top | 0;
@@ -5005,25 +5372,29 @@ window.heroPictures.duo = function (HERO) {
       spots(hall, s, g, P, m, half);
       c.restore();
     }
+    // Those who play here wear a mark.
+    arena.show = tier > 1;
+    const dressed = tier > 1 && dress(s, g, P, put, sheet, m, dpr, v * smooth(.9, 1, s.k) * lamps * (1 - .6 * veil(g)), still, !champ && lay);
     if (champ) {
       final(P, put, sheet, m, dpr, v * smooth(.9, 1, s.k) * lamps, g.w, rolling(s));
-      if (!turn) return;
+      if (!turn) return dressed();
     }
     // House lights over the side walls from Competitive. At Pro each throws a cone on the court, which
-    // sways a little when a game is won, and the tin carries names. The names are made up.
-    const x0 = max(0, put(-1.1, 0, 2)[0] | 0), span = min(width, put(W + 1.1, 0, 2)[0] | 0) - x0, drop = min(height, put(C, 0, 1.4)[1] | 0);
+    // sways a little when a game is won.
+    const x0 = max(0, put(-1.1, 0, 2)[0] | 0), span = min(width, put(W + 1.1, 0, 2)[0] | 0) - x0, drop = min(height, put(C, 0, 0)[1] | 0);
     if (!tier || span < 1 || drop < 1) return;
     // At the end of a match the cones swing on to the winner and stop there: all of them for you, one for the bot.
     // It is a lamp on the side where the bot stands.
-    const { p: on } = yours ? g.you : g.foe, right = g.foe.p[0] > g.you.p[0], sway = live && g.over && !last ? smooth(.5, 2.5, beat) * sin(.8 * beat) : 0, tag = [tier, sway, hall && hall.lamps, turn && [turn, yours, right, on[0].toFixed(2), on[2].toFixed(2)], put(-.5, 4.8, 3), put(W, 0, L)].join();
+    const { p: on } = yours ? g.you : g.foe, right = g.foe.p[0] > g.you.p[0], sway = live && g.over && !last ? smooth(.5, 2.5, beat) * sin(.8 * beat) : 0, tag = [title, arena.home, tier, sway, hall && hall.lamps, turn && [turn, yours, right, on[0].toFixed(2), on[2].toFixed(2)], put(-.5, 4.8, 3), put(W, 0, L), champ].join();
     // One picture, drawn again only when the view changes or the cones sway.
     if (arena.lit !== tag) {
       arena.lit = tag;
       const page = c;
       c = sheet('lamps', x0, 0, span, drop, x0, span, drop);
+      if (tier > 1 && !champ) arena.under();
       c.transform(m.a, 0, 0, m.d, m.e, m.f);
       for (const i of [-.5, W + .5]) {
-        line([P(i, 4.95, 2), P(i, 4.95, L)], ink(mint, .22), dpr / m.a);
+        if (tier < 2) line([P(i, 4.95, 2), P(i, 4.95, L)], ink(mint, .22), dpr / m.a);
         for (const z of [3, 7]) {
           // The one for the bot is drawn stronger, by as much as the rest of the picture is laid on fainter.
           const u = yours || i > 0 === right && z < 5 ? turn : 0, more = (yours ? 1 : 1 + 4 * u) * (hall ? mix(.12, 1, hall.lamp((i > 0 ? 2 : 0) + (z < 5))) : 1);
@@ -5031,20 +5402,17 @@ window.heroPictures.duo = function (HERO) {
           // The cone is three thin ones, one in the other, so its sides are soft; it is gone before the floor, where its pool lies.
           if (tier > 1 || u) {
             const beam = (.05 + .05 * u) * more, foot = P(x, 0, far), flat = (P(x, 0, far - .875 * wide)[1] - P(x, 0, far + .875 * wide)[1]) / 2, round = wide * P.scale(far);
-            for (const n of [1, .81, .6]) fill([lamp, P(x - n * wide, 0, far), P(x + n * wide, 0, far)], fade(lamp, foot, ...[1, .6 + .2 * u, .24 + .36 * u, 0].map(a => ink(mint, min(1, a * beam)))));
+            if (u) for (const n of [1, .81, .6]) fill([lamp, P(x - n * wide, 0, far), P(x + n * wide, 0, far)], fade(lamp, foot, ...[1, .6 + .2 * u, .24 + .36 * u, 0].map(a => ink(mint, min(1, a * beam)))));
             glow(foot, 1.19 * round, flat, mint, min(1, .1 * more));
             glow(foot, .69 * round, .58 * flat, mint, min(1, .04 * more));
           }
+          if (tier > 1 && !u) continue;
           glow(lamp, .55 * r, .55 * r, mint, min(1, .16 * tier * more));
           oval(lamp, .11 * r, .08 * r, ink(mint, min(1, (.35 + .2 * tier) * more)));
         }
       }
       if (tier > 1 && !champ) {
         glow(P(C, 0, 5), 3.6 * P.scale(5), 1.3 * P.scale(5), mint, .04);
-        type(c, .2 * P.scale(L));
-        // Amber is the ball's and yours: on the wall the ball plays to, the names are pale.
-        c.fillStyle = ink(mint, .34);
-        ['NORVANE', 'MERIDEW', 'HEXWELL', 'KORVELLE'].forEach((name, i) => c.fillText(name, ...P(.8 + 1.6 * i, tin / 2, L)));
       }
       c.restore();
       c = page;
@@ -5054,6 +5422,7 @@ window.heroPictures.duo = function (HERO) {
     c.globalAlpha = v * smooth(.9, 1, s.k) * lamps * (champ ? turn : 1);
     c.drawImage(arena.lamps.canvas, x0, 0);
     c.restore();
+    if (tier > 1) dressed();
   }
 
   // Every line of the court, end to end, for the pulse that follows a point.
@@ -5826,7 +6195,23 @@ window.heroPictures.duo = function (HERO) {
     };
     // The page's own line art: dark limbs with a lit outline, and a shirt,
     // shorts and cap in tints of the player's colour.
-    const skin = tone(.05), big = 1.1, cloth = tone(.2);
+    const skin = tone(.05), big = 1.1, [shirt, sleeve, panel, trim, cloth] = [.44, .44, .24, .92, .2].map(tone);
+    // A sleeve or a leg of the shorts, round at the body and cut across at `b`. The cut opens to an ellipse as the limb, `long` metres of it, turns to us.
+    const tube = (a, b, wide, thin, long, colour, hem, more) => {
+      const turn = Math.atan2(b[1] - a[1], b[0] - a[0]), r = thin * big * k / 2, open = [...b, r * sqrt(max(0, 1 - (hypot(b[0] - a[0], b[1] - a[1]) / long / k) ** 2)), r, turn, -TAU / 4, TAU / 4];
+      c.beginPath();
+      // A seam (`more` below 0) runs down both sides and round the cut, not over the shoulder.
+      if (more < 0) c.moveTo(a[0] + wide * big * k / 2 * sin(turn), a[1] - wide * big * k / 2 * cos(turn));
+      else c.arc(...a, wide * big * k / 2, turn + TAU / 4, turn - TAU / 4);
+      c.ellipse(...open);
+      if (more < 0) c.lineTo(a[0] - wide * big * k / 2 * sin(turn), a[1] + wide * big * k / 2 * cos(turn));
+      else c.closePath();
+      if (more) return line(null, hem, abs(more));
+      fill(null, colour);
+      c.beginPath();
+      c.ellipse(...open);
+      line(null, hem, .024 * k);
+    };
     // Outline every part of a group, then fill every part, so the parts
     // join as one silhouette with no seam at a knee or an elbow.
     const body = (parts, alpha = 1) => {
@@ -5945,6 +6330,7 @@ window.heroPictures.duo = function (HERO) {
       const joint = flat(knee), foot = flat(ankle), away = toes[2] > .5;
       if (away) shoe();
       body([[[top, joint], .15, .1], [[joint, foot], .102, .062]], n ? .95 : .6);
+      tube(foot, between(joint, foot, .5), .07, .092, .225, tone(n ? .62 : .45), tone(n ? .9 : .65));
       if (!away) shoe();
       // Bright trainers that point the way the player faces. Seen from behind
       // the shin stands in front of the shoe, so the toes point away.
@@ -5956,9 +6342,11 @@ window.heroPictures.duo = function (HERO) {
         line([at(-.09, heel - .028), at(.09, -.028), at(.18, -.028)], ink(navy, .8), fine * 1.2);
       }
     });
-    // Shorts: one cut of cloth over both thighs.
-    for (const colour of [edge, cloth]) {
-      for (const { top, knee } of legs) taperline([[top, between(top, flat(knee), .5)], .175, .15], colour, (colour === edge ? fine * 1.7 : 0));
+    // Shorts: one cut of cloth over both thighs, open at the leg, with a stripe down the outside of each.
+    for (const more of [fine * 1.7, 0]) for (const { top, knee } of legs) tube(top, between(top, flat(knee), .56), .18, .185, .263, cloth, more ? edge : tone(.6), more);
+    for (const { j, socket, knee } of legs) {
+      const seam = hipsR.map(n => n * j * .088);
+      if (seam[2] < .03) line([add(socket, seam), add(between(socket, knee, .54), seam)].map(flat), trim, .03 * k);
     }
     const mitt = edge;
     // `part` 1 is the upper arm alone, 2 the forearm and hand, 0 the whole arm.
@@ -5969,7 +6357,15 @@ window.heroPictures.duo = function (HERO) {
       if (!dim) for (const each of parts) taperline(each, ink(navy), fine * 4.4);
       body(parts, dim ? .55 : 1);
       if (band && part !== 1) line([between(b, e, .7), between(b, e, .9)], edge, .066 * big * k);
-      if (part !== 2) taperline([[a, between(a, b, .55)], .094, .086], tone(dim ? .3 : .42), 0);
+      if (part !== 2) for (const more of [-fine * 3.4, 0]) tube(a, between(a, b, .6), .13, .145, .216, sleeve, more ? dim ? edge : ink(navy) : trim, more && (dim ? fine * 1.7 : more));
+      if (worn && sewn.sleeve && !band && !dim && part !== 2 && .038 * fine2 > 1.6) {
+        c.save();
+        c.translate(...between(a, b, .34));
+        c.rotate(Math.atan2(b[1] - a[1], b[0] - a[0]) - TAU / 4);
+        c.scale(.04 * k, .04 * k);
+        glyph(worn, tone(.86), 1);
+        c.restore();
+      }
       if (part !== 1) oval(e, (band ? .04 : .032) * big * k, (band ? .04 : .032) * big * k, mitt);
     };
     // A hand held in front of the chest is on the far side of the body, so
@@ -5983,17 +6379,48 @@ window.heroPictures.duo = function (HERO) {
       return m * n < 0 && abs(n) > .03 ? [[chest[2] + m, () => arm(A, B, E, band, m > .05, 1)], [e[2], () => arm(A, B, E, band, n > .05, 2)]]
         : [[chest[2] + m, () => arm(A, B, E, band, m > .05)]];
     };
+    // The sponsor's mark on the shirt: in the plane of the trunk, on its back or its chest, whichever we see.
+    const worn = arena.show && arena.worn[+!gold], sewn = arena.show && arena.kits[+!gold], fine2 = k * zoom / min(2, devicePixelRatio || 1);
+    const crest = () => {
+      if (!worn) return;
+      const wide = across || R, up = unit(add(chest, hip, -1)), out = unit(cross(wide, up)), seen = dot(out, unit(add([C, 5, -9], chest, -1))), way = seen > 0 ? 1 : -1;
+      for (const [down, left, r] of way > 0 ? sewn.chest : sewn.back) {
+        const there = smooth(.3, .55, abs(seen)) * smooth(1.6, 2.4, r * fine2);
+        if (there < .02) continue;
+        const mid = add(add(add(chest, up, -down), wide, -left), out, .1 * way), [x, y] = flat(mid), [a, b] = flat(add(mid, wide, -way * r)), [d, e] = flat(add(mid, up, -r));
+        c.save();
+        c.globalAlpha *= there;
+        c.transform(a - x, b - y, d - x, e - y, x, y);
+        glyph(worn, tone(r > .08 ? .78 : .86), 1);
+        c.restore();
+      }
+    };
     const trunk = () => {
-      const [l, r] = [-.16, .16].map(n => flat(across ? add(chest, across, n) : from(chest, n, -.05, 0)));
-      const [a, b] = [-.06, .06].map(n => flat(hip.map((m, i) => m + n * (across || hipsR)[i] + (i === 1 ? .07 * (1 - lie) : 0))));
-      const shape = [l, r, b, a, l, r], top = flat(chest), low = flat(hip);
+      const top = flat(chest), low = flat(hip), wide = across || R, up = unit(add(chest, hip, -1)), out = unit(cross(wide, up));
+      const [X, D] = [wide, out].map(way => add(flat(add(chest, way, .1)), top, -1).map(n => 10 * n)), down = unit(add(low, top, -1)), flank = [down[1], -down[0]];
+      // Where a ring round the spine, `y` over the shoulders, is widest toward `turn`: 0 our right, a quarter down the back, a half our left.
+      const ring = (y, w, d) => {
+        const mid = flat(add(chest, up, y));
+        return turn => {
+          const to = [0, 1].map(i => flank[i] * cos(turn) + down[i] * sin(turn)), a = w * (X[0] * to[0] + X[1] * to[1]), b = d * (D[0] * to[0] + D[1] * to[1]), n = hypot(a, b) || 1;
+          return mid.map((m, i) => m + (a * w * X[i] + b * d * D[i]) / n);
+        };
+      };
+      const half = [0, .5, 1, 1.5, 2, 2.5, 3].map(n => n * TAU / 6), collar = ring(.09, .085, .07), yoke = ring(.03, .2, .085), rib = ring(-.18, .195, .115), waist = ring(-.36, .165, .11), hem = ring(-.53, .19, .13);
+      const shape = [yoke, rib, waist].map(at => at(0)).concat(half.map(hem), [waist, rib, yoke, collar].map(at => at(TAU / 2)), [collar, yoke, rib].map(at => at(0)));
+      const dressed = () => {
+        line(shape, edge, .03 * k + fine * 1.7);
+        line(shape, shirt, .03 * k);
+        fill(shape, shirt);
+        for (const n of [0, TAU / 2]) line([rib, waist, hem].map(at => between(at(n), at(TAU / 2 - n), .07)), panel, .045 * k);
+        // The neckline, and on the chest the buttons.
+        line(half.map(collar), trim, .05 * k);
+        if (out[2] < -.3) line([[.07, .08], [-.08, .11]].map(([y, d]) => flat(add(add(chest, up, y), out, d))), trim, .024 * k);
+        crest();
+      };
       const at = flat(head);
       body([[[top, between(top, at, BODY.dive ? mix(.55, 1, lie) : .55)], .1, .09]]);
-      line(shape, edge, .2 * k + fine * 1.7);
-      const shirt = fade(top, low, tone(.5), tone(.3));
-      line(shape, shirt, .2 * k);
-      fill(shape, shirt);
-      if (F[2] > .5 && !lie) line([-.13, .13].map(n => flat(from(chest, n, -.07, 0))), ink(light, (F[2] - .5) * 1.1), fine * 1.6);
+      dressed();
       // A head with hair above a headband, and a cap's peak that shows
       // which way the player is looking.
       // The head follows the ball, as far as the neck turns.
@@ -6042,11 +6469,7 @@ window.heroPictures.duo = function (HERO) {
       c.rotate(-roll);
       if (lz <= 0) peak();
       c.restore();
-      if (bow > .3 && F[2] > .5) {
-        line(shape, edge, .2 * k + fine * 1.7);
-        line(shape, shirt, .2 * k);
-        fill(shape, shirt);
-      }
+      if (bow > .3 && F[2] > .5) dressed();
     };
     // The racket: a wristband, a wrapped handle, a thin shaft and a slim
     // teardrop head that is widest near the tip.
@@ -6121,6 +6544,29 @@ window.heroPictures.duo = function (HERO) {
     c.globalAlpha = 1;
     line(null, fade([0, top], [0, top + FLOOR * k], ink(light, .16 * v), ink(light, .06 * v), ink(light, 0)), .14 * k);
   }
+  // The back glass wall, the plane nearest the eye, as a broadcast shows it: hardly there. A hairline along its top, and the fittings:
+  // and the fins that hold it up, with their clamps. A trace of that while the ball is in play.
+  function pane(P, v) {
+    const top = rear + .025, unit = min(2, devicePixelRatio || 1) / c.getTransform().a, on = v * mix(.35, 1, arena.back ?? 1);
+    c.save();
+    c.globalAlpha = 1;
+    c.lineCap = 'butt';
+    line([P(0, top, 0), P(W, top, 0)], ink(mint, .2 * on), unit);
+    // Four fins of clear glass hold the wall up from outside, at right angles to it: up to seven tenths of its height, the outer corner cut
+    // off, a foot on the floor toward us, and small clamps where they meet the wall. The middle pair stand by the door; its handle is a block.
+    const high = .7 * rear, box = (x, y, w, h) => fill([[-w, -h], [w, -h], [w, h], [-w, h]].map(([n, m]) => P(x + n, y + m, 0)), ink(navy, .85 * on));
+    for (const x of [1.36, 2.65, 3.75, W - 1.36]) {
+      const pane = [P(x, 0, 0), P(x, high, 0), P(x, high, -.22), P(x, high - .2, -.38), P(x, 0, -.38)];
+      fill(pane, ink(mint, .07 * on));
+      line([P(x, high, 0), P(x, top, 0)], ink(mint, .08 * on), unit);
+      line(pane, ink(mint, .24 * on), unit);
+      line(pane.slice(0, 2), ink(navy, .35 * on), unit);
+      fill([[-.035, 0], [.035, 0], [.035, -.38], [-.035, -.38]].map(([n, z]) => P(x + n, 0, z)), ink(mint, .16 * on));
+      for (const y of [.14, .76, 1.36]) box(x, y, .055, .045);
+    }
+    box(3.6, 1, .035, .09);
+    c.restore();
+  }
   const FLOOR = .72;
   function paint(s, t) {
     const g = onCourt(s, t), v = smooth(.81, 1, s.k);
@@ -6138,10 +6584,10 @@ window.heroPictures.duo = function (HERO) {
         // Pixels, not court units: 3 near the eye, 2 in the middle, 1.5 far off.
         ...[0, W].flatMap(i => [[.4, 1.5, [i, 0, back], [abs(i - edge), 0, back], [abs(i - edge), 0, near]], [.55, 1.5, [i, 0, L], [i, top, L]],
           [.65, 2, [i, rear + h, 0], [i, top, L]], [.6, 2, [i, 0, near], [i, 0, L]], [.8, 2.5, [i, 0, 0], [i, 0, near]]]),
-        [.5, 1.5, [0, service + h, L], [W, service + h, L]], [.6, 2, [0, 0, L], [W, 0, L]], [.75, 2, [0, top, L], [W, top, L]], [.85, 2, [0, tin - h, L], [W, tin - h, L]],
+        [.5, 1.5, [0, service + h, L], [W, service + h, L]], ...(arena.show ? [0, ...BOXES.flatMap(x => [x - BOX, x + BOX].map(x => C + 1.014 * (x - C))), W] : [0, W]).flatMap((x, i, all) => i % 2 ? [] : [[.6, 2, [x, 0, L], [all[i + 1], 0, L]]]), [.75, 2, [0, top, L], [W, top, L]], [.85, 2, [0, tin - h, L], [W, tin - h, L]],
         [.6, 2, [C, 0, 0], [C, 0, near]], [.6, 2, [0, 0, near], [W, 0, near]],
-        [.9, 3, [0, rear + h, 0], [0, 0, 0], [W, 0, 0], [W, rear + h, 0]]
-      ]) line(points.map(p => P(...p)), ink(mint, a * v), wide * min(2, devicePixelRatio || 1) / c.getTransform().a);
+        [arena.show ? .42 : .9, arena.show ? 1.5 : 3, [0, rear + h, 0], [0, 0, 0], [W, 0, 0], [W, rear + h, 0]]
+      ]) line(points.map(p => P(...p)), ink(!arena.show ? mint : VENUES[arena.event[5]][points.length < 4 && (points[0][1] > service + 1 || points[0][1] === tin - h || points[0][1] === rear + h) ? 'out' : 'lines'], a * v), wide * min(2, devicePixelRatio || 1) / c.getTransform().a);
     }
     const lit = v * (1 - (BEG.o ? BEG.u : 0)) * (1 - g.gone) * (1 - (g.over ? 0 : showing(g, g.server ? g.you : g.foe).v)), night = ease(s.dark || 0);
     // A swing of yours held into the red, until its ball comes to the floor.
@@ -6178,12 +6624,15 @@ window.heroPictures.duo = function (HERO) {
       c.globalAlpha = v;
     }
     if (g.rally > 7 && !s.demo && !g.pause && !s.reel && !left && !(g.time >= f?.dead)) {
-      const n = g.rally, [mx, my] = P(C, (service + front) / 2, L), wide = P(W, 0, L)[0] - P(0, 0, L)[0];
-      const size = wide * .23 * min(1.6, 1.055 ** (n - 8)) * (still ? 1 : 1 + .2 * (1 - smooth(0, .2, g.time)));
-      const [bx, by] = P(...g.ball), near = max(abs(bx - mx) / (size * .33 * (n + '').length), abs(by - my) / (size * .5));
-      c.globalAlpha = v * min(.34, .2 + .012 * (n - 8)) * (1 + .3 * (1 - smooth(.05, .45, g.time))) * mix(.4, 1, smooth(1, 1.6, near));
-      write(n, mx, my + size * .28, size, ink(mint));
-      if (wide * c.getTransform().a > 220 * min(2, devicePixelRatio || 1)) write('shots', mx, my + size * .28 + wide * .075, wide * .055, ink(mint));
+      // Under the service line: over it are the names.
+      const n = g.rally, wide = P(W, 0, L)[0] - P(0, 0, L)[0], [, my] = P(C, 1.44, L), word = wide * .05, large = wide * c.getTransform().a > 220 * min(2, devicePixelRatio || 1);
+      const size = wide * (large ? .1 : .14) * min(1.12, 1.01 ** (n - 8)) * (still ? 1 : 1 + .2 * (1 - smooth(0, .2, g.time)));
+      c.font = '600 ' + word + 'px Display,Arial,sans-serif';
+      const says = large ? c.measureText('shots').width + .2 * size : 0, mx = P(C, 0, L)[0] - says / 2, num = .3 * size * (n + '').length;
+      const [bx, by] = P(...g.ball), near = max(abs(bx - P(C, 0, L)[0]) / (num + says / 2), abs(by - my) / (size * .5));
+      c.globalAlpha = v * min(.8, .6 + .02 * (n - 8)) * (1 + .3 * (1 - smooth(.05, .45, g.time))) * mix(.4, 1, smooth(1, 1.6, near));
+      write(n, mx, my + size * .36, size, ink(mint));
+      if (large) write('shots', mx + num + .1 * size, my + size * .36, word, ink(mint), 'left');
     }
     // A fault lights the line it broke, and the spot, for a moment.
     // Before a risky shot of yours the line it could break glows faintly.
@@ -6436,6 +6885,7 @@ window.heroPictures.duo = function (HERO) {
     c.lineCap = c.lineJoin = 'round';
     for (const o of players) if (o.drawn?.legs) mirror(P, o.drawn, o === g.you ? YOURS : THEIRS, lit * (1 - .68 * night));
     c.restore();
+    if (arena.show && !rolling(s)) pane(P, v * (1 - .68 * night));
     // The match is the small court enlarged, so sizes here are in its units. `px`
     // turns screen pixels into them (the field draws at up to two device pixels a
     // pixel), which keeps lettering readable in a narrow window too.
@@ -6628,7 +7078,7 @@ window.heroPictures.duo = function (HERO) {
         // Off the rally count and the speed too, which stands over your ball's mark on the front wall, or under it.
         const kmh = get && f.wall && P(...f.wall.p);
         if (kmh) for (const n of [-2, -1, 0, 1, 2]) bodies.push([[kmh[0] + n * px(17), kmh[1] + (f.name === 'Lob' || g.rally > 7 && f.wall.p[1] > 1.2 ? 1 : -1) * px(24)], px(20)]);
-        if (g.rally > 7) bodies.push([P(C, (service + front) / 2, L), P.scale(L) * 1.7]);
+        if (g.rally > 7) bodies.push([P(C, 1.44, L), P.scale(L) * .8]);
         // Never across a line or an edge of the court, on its way up either, nor on the ball's last half second.
         const gone = Array.from({ length: 10 }, (_, i) => P(...place(f, g.time - .05 * i))), edges = LINES.flatMap(([a, b]) => { const [p, q] = [P(...a), P(...b)]; return Array.from({ length: 81 }, (_, i) => between([...p, 0], [...q, 0], i / 80)); });
         const crosses = ([x, y]) => edges.some(([u, w]) => abs(u - x) < wide + px(5) && abs(w - y + px(4)) < h / 2 + px(9));
@@ -7299,11 +7749,13 @@ window.heroPictures.lobby = function (frame) {
           if (D.ending) setTimeout(() => end || notice('Match over', D.ending));
         });
         D.hue = hue;
+        D.code = code;
         box.close();
         play(D);
       };
       const meet = () => { mine.send({ ver: own, hue: window.heroPictures.colour }); if (!end) { opens = begin; settle(); } };
       if (m.sys === 'in') {
+        code = m.code;
         if (as === 'guest') address(m.code);
         if (m.other) meet();
         if (end) { end.on = m.other; end.fresh(); }

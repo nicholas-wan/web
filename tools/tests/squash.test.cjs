@@ -3345,17 +3345,17 @@ test('Champion has a court of its own: its own board, no lamps, and the crowd on
   const own = {}, plain = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
   let said, laid;
   const sheet = main => () => new Proxy({ canvas: { width: 1440, height: 900 }, getTransform: () => plain, fillText: text => said.add(text), drawImage: from => { if (main) laid.push(from); } }, { get: (o, n) => n in o ? o[n] : () => stop, set: (o, n, v) => (o[n] = v, true) });
-  own.api = vm.runInNewContext(setup, { window: { heroPictures: {} }, pen: sheet(true)(), devicePixelRatio: 1, document: { createElement: () => ({ getContext: sheet() }) } });
+  own.api = vm.runInNewContext(setup, { window: { heroPictures: {} }, pen: sheet(true)(), devicePixelRatio: 1, Path2D: class {}, Date: { now: () => 2 }, document: { createElement: () => ({ getContext: sheet() }), querySelector() {} } });
   const look = (level, over) => {
     [said, laid] = [new Set(), []];
     const s = Object.assign(reviewScene(902), { level, x: 720, y: 450, r: 300 });
     own.api.stands(s, Object.assign(own.api.game(s, 0), over), 1);
     const { edges, lamps } = own.api.arena;
-    return [said.has('THE GLASS FINAL'), said.has('NORVANE OPEN'), laid.includes(edges?.canvas), laid.includes(lamps?.canvas), laid.length > 3];
+    return [said.has('THE GLASS FINAL'), [...said].some(text => / (OPEN|CLASSIC|CUP|MASTERS|TROPHY|SERIES)$/.test(text)), laid.includes(edges?.canvas), laid.includes(lamps?.canvas), laid.length > 5];
   };
   const point = { pause: 1, w: 1.6, prize: {}, called: ['Winner', true] };
   assert.deepEqual(look(2), [false, true, false, true, true], 'Pro');
-  assert.deepEqual(look(3), [true, false, true, false, false], 'Champion in play');
+  assert.deepEqual(look(3), [true, true, true, false, false], 'Champion in play');
   assert.deepEqual(look(3, point).slice(2), [true, false, true], 'Champion at the end of a point');
 });
 
@@ -3363,7 +3363,7 @@ test('before a match the hall fills: they walk in and sit, and the stands are th
   const own = {}, plain = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
   const sheet = () => new Proxy({ canvas: { width: 1440, height: 900 }, getTransform: () => plain }, { get: (o, n) => n in o ? o[n] : () => stop, set: (o, n, v) => (o[n] = v, true) });
   const hall = (level, calm) => {
-    own.api = vm.runInNewContext(setup, { window: { heroPictures: {}, matchMedia: () => ({ matches: calm }) }, matchMedia: () => ({ matches: calm }), pen: sheet(), devicePixelRatio: 1, document: { createElement: () => ({ getContext: sheet }) }, clearTimeout() {}, setTimeout() {} });
+    own.api = vm.runInNewContext(setup, { window: { heroPictures: {}, matchMedia: () => ({ matches: calm }) }, matchMedia: () => ({ matches: calm }), pen: sheet(), devicePixelRatio: 1, Path2D: class {}, document: { createElement: () => ({ getContext: sheet }), querySelector() {} }, clearTimeout() {}, setTimeout() {} });
     const s = Object.assign(reviewScene(902), { level, x: 720, y: 450, r: 300, away: true, menu: {}, fill: { since: { [level]: 1000 } } }), g = own.api.game(s, 0);
     g.shot = null;
     // Not there yet, on the way, in a seat.
@@ -3393,11 +3393,30 @@ test('before a match the hall fills: they walk in and sit, and the stands are th
   }
 });
 
+// The owner, 26 Dec 2026: "during a rally, make the logos a bit less obvious too, all the court decorations - similar to the glass wall".
+test('a match is played in the hall its first screen showed, and the marks stand back in a rally', () => {
+  const own = {}, plain = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }, laid = [];
+  const sheet = main => () => new Proxy({ canvas: { width: 1440, height: 900 }, getTransform: () => plain, drawImage(from) { if (main) laid.push([from, this.globalAlpha]); } }, { get: (o, n) => n in o ? o[n] : () => stop, set: (o, n, v) => (o[n] = v, true) });
+  let now = 1e9;
+  own.api = vm.runInNewContext(setup, { window: { heroPictures: {} }, pen: sheet(true)(), devicePixelRatio: 1, Path2D: class {}, Date: { now: () => now += 42 }, document: { createElement: () => ({ getContext: sheet() }), querySelector() {} } });
+  const scene = report => Object.assign(reviewScene(902), { level: 2, x: 720, y: 450, r: 300, menu: report ? null : {}, report }), first = scene(), match = scene(() => {}), { arena } = own.api;
+  const see = (s, over) => { const g = own.api.game(s, 0), was = g.seed; laid.length = 0; own.api.stands(s, Object.assign(g, over), 1); assert.equal(g.seed, was, 'the lot is not of the match'); return arena.event[0] + ' ' + arena.worn; };
+  const shown = see(first);
+  assert.equal(see(match), shown, 'the match');
+  match.game = null;
+  assert.equal(see(match), shown, 'and its rematch');
+  assert.notEqual(see(first), shown, 'back on the first screen');
+  const strength = over => { see(match, over); return laid.find(([from]) => from === arena.marks.canvas)[1]; };
+  let rest, rally;
+  for (let w = 1; w < 3; w += .1) rest = strength({ w, pause: 1 });
+  for (let w = 3; w < 5; w += .1) rally = strength({ w, pause: 0, serving: false, rally: 3 });
+  assert.ok(Math.abs(rest - 1) < .01 && Math.abs(rally - .6) < .01, [rest, rally].join());
+});
 test('the crowd grows with the level: a handful, half a house, every seat', () => {
   // The stands are drawn, so this copy of the game has a canvas of a real size.
   const own = {}, plain = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
   const sheet = () => new Proxy({ canvas: { width: 1440, height: 900 }, getTransform: () => plain }, { get: (o, n) => n in o ? o[n] : () => stop, set: (o, n, v) => (o[n] = v, true) });
-  own.api = vm.runInNewContext(setup, { window: { heroPictures: {} }, pen: sheet(), devicePixelRatio: 1, document: { createElement: () => ({ getContext: sheet }) } });
+  own.api = vm.runInNewContext(setup, { window: { heroPictures: {} }, pen: sheet(), devicePixelRatio: 1, Path2D: class {}, document: { createElement: () => ({ getContext: sheet }), querySelector() {} } });
   const watching = [0, 1, 2, 3].map(level => {
     const s = Object.assign(reviewScene(902), { level, x: 720, y: 450, r: 300 });
     own.api.stands(s, own.api.game(s, 0), 1);

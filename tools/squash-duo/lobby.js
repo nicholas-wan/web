@@ -282,11 +282,13 @@ window.heroPictures.lobby = function (frame) {
           if (D.ending) setTimeout(() => end || notice('Match over', D.ending));
         });
         D.hue = hue;
+        D.code = code;
         box.close();
         play(D);
       };
       const meet = () => { mine.send({ ver: own, hue: window.heroPictures.colour }); if (!end) { opens = begin; settle(); } };
       if (m.sys === 'in') {
+        code = m.code;
         if (as === 'guest') address(m.code);
         if (m.other) meet();
         if (end) { end.on = m.other; end.fresh(); }
