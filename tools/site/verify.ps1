@@ -997,7 +997,11 @@ if ($homeHtml -notmatch "location\.hash==='#squash'" -or $homeHtml -notmatch "lo
 # 14 -> 15 (25 Dec 2026, afternoon): the version at the foot of the first screen and the list of changes it opens.
 # 15 -> 16 (25 Dec 2026, afternoon): the first screen's keys, Enter or P to play and a digit for a level.
 # 16 -> 17 (25 Dec 2026, afternoon): full screen, by F or a button on the first screen and in the match.
-Assert-FileSizeBudget 'assets\js\squash.js' 17
+# 17 -> 18 (25 Dec 2026, evening): How to play, its card's button, its ticks and the H key.
+Assert-FileSizeBudget 'assets\js\squash.js' 18
+# How to play: fetched only when opened, with its lessons. About 16 KB built.
+Assert-FileSizeBudget 'assets\js\squash-tutorial.js' 18
+if (-not $squashHtml.Contains('data-how="' + (Get-DistAssetRef 'assets/js/squash-tutorial.js') + '"') -or -not $squashHtml.Contains('data-lessons="' + (Get-DistAssetRef 'assets/data/squash-lessons.json') + '"') -or $squashHtml -match '<(?:script|link)[^>]*squash-(?:tutorial|lessons)') { throw 'Squash must name squash-tutorial.js and its lessons for squash.js, and never load them by itself.' }
 # The match for two (25 Dec 2026): the released game with a second player in place of the bot, the lobby and the
 # connection. Nobody fetches it before hosting, joining or opening a match link. 303 KB built, about 95 KB gzipped.
 # It follows hero-projects.js, so its limit is that file's plus 65.
@@ -1010,7 +1014,8 @@ if ($squashHtml -notmatch ' data-relay="(?:wss://[a-z0-9.-]+)?"') { throw 'data-
 # 9 -> 10 (25 Dec 2026, evening): the list of changes laid out as release notes.
 # 10 -> 11 (25 Dec 2026, evening): the first screen as a game's menu (level cards, the keys of the match).
 # 11 -> 12 (25 Dec 2026, evening): the list of changes with the newest release as a card.
-Assert-FileSizeBudget 'assets\css\squash.css' 12
+# 12 -> 15 (25 Dec 2026, evening): the How to play card beside the court and its folded form.
+Assert-FileSizeBudget 'assets\css\squash.css' 15
 if (-not $homeHtml.Contains('data-finds="' + (Get-DistAssetRef 'assets/js/hero-finds.js') + '"') -or $canvasJs -notmatch "getAttribute\('data-finds'\)") { throw 'Home must fetch hero-finds.js after load from the canvas script''s data-finds.' }
 foreach ($find in [regex]::Matches($heroFindsJs, "sub: '[^']+', href: '([a-z]+)(?:#([a-z-]+))?'")) {
     $findPage = Join-Path $dist ($find.Groups[1].Value + '.html')
@@ -1622,8 +1627,8 @@ $projectTabs = @([regex]::Matches($projectsHtml, 'class="app-rail__tab"[^>]*aria
 if ($projectTabs.Count -ne 4 -or $projectTabs[0] -ne 'squashbot' -or ($projectTargets -join ' ') -ne ($projectTabs[1..3] -join ' ')) { throw 'Phone shortcuts should skip the first visible demo and match the other three tabs.' }
 # Squash has an address of its own (25 Dec 2026, evening: tools/squash-pages). Projects links to it from one band after the four demos, never from a tab or a card.
 $projectGame = [regex]::Match($projectsHtml, '(?s)<aside class="pj-game".*?</aside>').Value
-if ($projectGame -notmatch '<a class="pj-game__go" href="https://squash-match\.pages\.dev/">' -or $projectsHtml.IndexOf('<aside class="pj-game"') -lt $projectsHtml.LastIndexOf('</article>')) { throw 'Projects should link to the squash page from one band after the four demos.' }
-if ((Get-Content -LiteralPath (Join-Path $dist 'assets\js\nav-shortcuts.js') -Raw -Encoding UTF8) -notmatch "\['Squash', 'Play a match', 'https://squash-match\.pages\.dev/', 'images/projects/icon-squash\.svg'\]") { throw 'The Projects menu should end with Squash, a link to its own address.' }
+if ($projectGame -notmatch '<a class="pj-game__go" href="https://mono-squash\.pages\.dev/">' -or $projectsHtml.IndexOf('<aside class="pj-game"') -lt $projectsHtml.LastIndexOf('</article>')) { throw 'Projects should link to the squash page from one band after the four demos.' }
+if ((Get-Content -LiteralPath (Join-Path $dist 'assets\js\nav-shortcuts.js') -Raw -Encoding UTF8) -notmatch "\['Mono Squash', 'Play a match', 'https://mono-squash\.pages\.dev/', 'images/projects/icon-squash\.svg'\]") { throw 'The Projects menu should end with Squash, a link to its own address.' }
 if ($projectsHtml -notmatch '<meta property="og:image" content="https://nicholaswan.me/images/projects/share.jpg" />' -or $projectsHtml -notmatch 'twitter:card" content="summary_large_image' -or $projectsHtml -notmatch '<body class="is-preload page-experience page-projects">' -or [regex]::Matches($projectsHtml, 'class="app-card"').Count -ne 4 -or [regex]::Matches($projectsHtml, 'data-demo="(?:squash|nag|finance|packing)"').Count -ne 4 -or $projectsHtml -notmatch [regex]::Escape((Get-DistAssetRef 'assets/js/projects.js')) -or $projectsHtml -match 'assets/js/(?:internship-peek|scramble-reveal).js') { throw "Projects must carry four interactive demos, its own script and its own share-preview image (images/projects/share.jpg)." }
 # Owner, 9 Nov 2026: no Sample label on Finance (its figures are invented and scaled down instead).
 if ($projectsHtml -match 'WeeYingxian/avery|lab/projects|This site|class="f-sample"') { throw "Projects must keep household repositories unlinked and Finance without a Sample label." }

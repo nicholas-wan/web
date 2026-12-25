@@ -158,7 +158,7 @@
   function load(which) {
     return fetching[which] ||= new Promise(done => {
       const script = el('script');
-      script.onload = () => { window.heroPictures[which === 'duo' ? 'duo' : 'projects']({ ...HERO, SCENES: SCENES[which] }); stamp(); done(true); };
+      script.onload = () => { window.heroPictures[which === 'game' ? 'projects' : which]({ ...HERO, SCENES: SCENES[which], intro }); stamp(); done(true); };
       script.onerror = () => { script.remove(); fetching[which] = null; done(false); };
       script.src = intro.dataset[which];
       document.body.append(script);
@@ -180,6 +180,11 @@
     });
   };
   intro.querySelector('.squash-keys').onclick = e => { const b = e.target.closest('button'); if (b) s.play.onclick(e, +b.dataset.level); };
+  // How to play (H): the card beside the court. Its lessons are a file of their own, fetched when asked for, after
+  // the match they replay. The ticks are the basics already done (kept by that file under squash.how).
+  const learn = intro.querySelector('.squash-learn'), how = learn.querySelector('button');
+  how.onclick = () => load('game').then(ok => ok && load('how')).then(ok => ok && window.heroPictures.how.open(how));
+  try { JSON.parse(localStorage['squash.how']).forEach(id => learn.querySelector('[data-id=' + id + ']')?.classList.add('seen')); } catch {}
   // The popup comes a frame or two after the court and takes a choice once the match is set up: asked until it has gone.
   function pick(level, tries) {
     const b = intro.querySelector('.court-pick [data-level="' + level + '"]');
@@ -220,11 +225,11 @@
   // The first screen's keys (owner, 25 Dec 2026): Enter or P plays, a digit plays at that level. Not while
   // something else has the key: a box that is open, the menu, a field, or for Enter a button or a link in focus.
   document.addEventListener('keydown', e => {
-    const key = e.key.toLowerCase(), level = ['1', '2', '3'].indexOf(key), enter = key === 'enter';
+    const key = e.key.toLowerCase(), level = ['1', '2', '3'].indexOf(key), enter = key === 'enter', h = key === 'h';
     if (full || !fine || e.repeat || e.altKey || e.ctrlKey || e.metaKey || document.querySelector('dialog[open]')) return;
-    if (!enter && key !== 'p' && level < 0 || e.target.closest?.('input, select, textarea, #navPanel' + (enter ? ', a, button' : ''))) return;
+    if (!enter && !h && key !== 'p' && level < 0 || e.target.closest?.('input, select, textarea, #navPanel' + (enter ? ', a, button' : ''))) return;
     e.preventDefault();
-    s.play.onclick(e, level);
+    h ? how.click() : s.play.onclick(e, level);
   });
 
   /* ---------- two players ---------- */

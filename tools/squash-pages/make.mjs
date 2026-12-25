@@ -6,16 +6,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const HOME = 'https://squash-match.pages.dev';
+export const HOME = 'https://mono-squash.pages.dev';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'), dist = path.join(root, 'dist'), out = path.join(root, 'dist-squash');
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   let html = fs.readFileSync(path.join(dist, 'squash.html'), 'utf8');
   // Each piece must be there exactly once: a page that changed stops the copy instead of leaking a line of the site.
   const swap = (find, put) => { const all = html.match(new RegExp(find.source, find.flags + 'g')) || []; if (all.length !== 1) throw new Error(all.length + ' of ' + find); html = html.replace(find, put); };
-  swap(/<title>[^<]*<\/title>/, '<title>Squash</title>');
+  swap(/<title>[^<]*<\/title>/, '<title>Mono Squash</title>');
   swap(/<link rel="canonical" href="[^"]*" \/>/, `<link rel="canonical" href="${HOME}/" />`);
-  swap(/<meta property="og:title" content="[^"]*" \/>/, '<meta property="og:title" content="Squash" />');
+  swap(/<meta property="og:title" content="[^"]*" \/>/, '<meta property="og:title" content="Mono Squash" />');
   swap(/<meta property="og:url" content="[^"]*" \/>/, `<meta property="og:url" content="${HOME}/" />`);
   swap(/<meta property="og:image" content="[^"]*" \/>/, `<meta property="og:image" content="${HOME}/images/squash/share.jpg" />`);
   swap(/\s*<link rel="manifest" href="site\.webmanifest" \/>/, '');
@@ -31,7 +31,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   fs.rmSync(out, { recursive: true, force: true });
   const copy = name => fs.cpSync(path.join(dist, name), path.join(out, name), { recursive: true });
   for (const name of ['assets/css/main.css', 'assets/css/custom.css', 'assets/css/icons.css', 'assets/css/squash.css', 'assets/css/noscript.css',
-    'assets/js/main.js', 'assets/js/squash.js', 'assets/js/hero-projects.js', 'assets/js/squash-duo.js',
+    'assets/js/main.js', 'assets/js/squash.js', 'assets/js/hero-projects.js', 'assets/js/squash-duo.js', 'assets/js/squash-tutorial.js', 'assets/data/squash-lessons.json',
     'assets/fonts', 'assets/audio', 'assets/icons/fontawesome', 'images/squash']) copy(name);
   fs.cpSync(path.join(dist, 'images/projects/icon-squash.svg'), path.join(out, 'images/icon.svg'));
   fs.writeFileSync(path.join(out, 'index.html'), html);

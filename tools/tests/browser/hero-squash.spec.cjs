@@ -84,7 +84,7 @@ test('old links to the game on the homepage land on its page', async ({ page }) 
     await page.goto('about:blank');
     await page.goto(link);
     await expect(page).toHaveURL(/\/squash$/);
-    await expect(page.getByRole('heading', { name: 'Squash', level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Mono Squash', level: 1 })).toBeVisible();
   }
 });
 
@@ -981,4 +981,59 @@ test('the squash page shows no site bar, has a way home, and F or a button takes
   await expect.poll(on).toBe(false);
   await expect(tag).not.toHaveAttribute('data-call', /^Paused/);
   expect(bad).toEqual([]);
+});
+
+// How to play (version 2.3). Owner, 25 Dec 2026: "tutorial should let them control something that continously
+// replays. i feel its still too overwhelming". A step is one moment of real play that loops by itself and is taken
+// over by its key. A replay that no longer ends as recorded is left out, so the counts below also say that every
+// recorded moment still plays on this build of the match: when they fail after a change to the play, record again.
+test('How to play loops a moment, hands it over at its key, and keeps a tick for each basic done', async ({ page }) => {
+  test.setTimeout(180000);
+  const lessons = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, '../../../assets/data/squash-lessons.json'), 'utf8'));
+  const asked = [], errors = [];
+  page.on('request', r => asked.push(r.url()));
+  page.on('pageerror', e => errors.push(e.message));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/squash');
+  await expect(page.locator('.court-play')).toBeEnabled();
+  const card = page.locator('.squash-learn');
+  await expect(card.locator('h2')).toHaveText('How to play');
+  await expect(card.locator('li')).toHaveText(['Move', 'Serve', 'Hit it back']);
+  await expect(card.locator('li.seen')).toHaveCount(0);
+  // Nothing of it comes with the page.
+  expect(asked.filter(url => /squash-(tutorial|lessons)/.test(url))).toEqual([]);
+  await page.keyboard.press('h');
+  const box = page.locator('dialog.how[open]'), state = () => page.evaluate(() => window.heroPictures.how.state());
+  await expect(box.locator('.how-count')).toHaveText('1 of 3');
+  await expect(box.locator('.how-say')).toHaveText(lessons.basics[0].say);
+  // One court, one line, and no more than seven words of it.
+  expect(await box.locator('canvas:visible').count()).toBe(1);
+  for (const step of [...lessons.basics, ...lessons.more]) expect(step.say.split(' ').length, step.say).toBeLessThanOrEqual(7);
+  // Left alone it plays: a key lights, and the moment comes round again.
+  await expect(box.locator('.how-keys kbd.down').first()).toBeVisible({ timeout: 15000 });
+  const n = (await state()).n;
+  await page.waitForFunction(at => window.heroPictures.how.state().n < at, n + 1, { timeout: 20000 });
+  expect((await state()).mode).toBe('demo');
+  // Each basic is taken over by its key; doing it once ticks it and brightens Next.
+  for (const step of lessons.basics) {
+    if (step.need === 'move') { await page.keyboard.down('d'); await page.waitForTimeout(900); await page.keyboard.up('d'); }
+    else await page.keyboard.press(step.keys);
+    await expect(box.locator('.how-keys.ok'), step.id).toBeVisible({ timeout: 20000 });
+    await expect(box.locator('.how-next.go')).toBeVisible();
+    await page.keyboard.press('Enter');
+  }
+  await expect(box.locator('.how-card h3')).toHaveText('That’s the basics.');
+  // The other shots, one a step, every recorded one of them.
+  await box.locator('.how-other').click();
+  await expect(box.locator('.how-count')).toHaveText('1 of ' + lessons.more.length);
+  expect(lessons.more.length).toBe(7);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('dialog.how[open]')).toHaveCount(0);
+  await expect(card.locator('li.seen')).toHaveCount(3);
+  await page.reload();
+  await expect(card.locator('li.seen')).toHaveCount(3);
+  // A match still plays afterwards.
+  await page.keyboard.press('1');
+  await expect(page.locator('.hero-find__caption').last()).toHaveAttribute('data-call', /Press J/, { timeout: 15000 });
+  expect(errors).toEqual([]);
 });

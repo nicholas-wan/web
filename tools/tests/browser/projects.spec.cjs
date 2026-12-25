@@ -43,7 +43,7 @@ for (const width of [375, 1366]) test('the Squash band sits under the demos and 
   await page.goto('/projects');
   const band = page.locator('.pj-game'), play = band.locator('a');
   await expect(page.locator('.app-rail .pj-game, .app-grid .pj-game')).toHaveCount(0);
-  await expect(band.locator('h2')).toHaveText('Squash');
+  await expect(band.locator('h2')).toHaveText('Mono Squash');
   await expect(play).toHaveText('Play');
   const places = await page.evaluate(() => {
     const box = selector => document.querySelector(selector).getBoundingClientRect();
@@ -56,7 +56,7 @@ for (const width of [375, 1366]) test('the Squash band sits under the demos and 
   expect(places.play.height).toBeGreaterThanOrEqual(44);
   expect(places.overflow).toBeLessThanOrEqual(0);
   // The match is at an address of its own (tools/squash-pages); the test does not leave the site.
-  await expect(play).toHaveAttribute('href', 'https://squash-match.pages.dev/');
+  await expect(play).toHaveAttribute('href', 'https://mono-squash.pages.dev/');
 });
 
 test('Projects has four equal apps, sample labels and safe source links between Work and Personal', CHROMIUM_ONLY, async ({ page }) => {

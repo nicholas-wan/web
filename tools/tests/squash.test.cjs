@@ -2524,4 +2524,6 @@ test('the page, its list of changes and both builds of the match name one versio
   assert.deepEqual(listed, [...listed].sort((a, b) => b.split('.')[0] - a.split('.')[0] || b.split('.')[1] - a.split('.')[1]), 'newest first');
   assert.equal(new Set(listed).size, listed.length, 'each version once');
   assert.ok(read('assets/js/squash-duo.js').includes("window.heroPictures.version = '" + own + "';"), 'the match for two');
+  // How to play: its lessons are recorded on one build of the match, and say which.
+  assert.equal(JSON.parse(read('assets/data/squash-lessons.json')).game, own, 'the lessons of How to play: record them again, or check that the play did not change');
 });

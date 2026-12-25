@@ -98,6 +98,10 @@ html:has(> body.page-squash), .page-squash #wrapper { background: #020912; }
 /* The first screen as a game's menu (owner, 25 Dec 2026: "just improve the Ui of the main game screen"): a large
    title, Play game as the one bright button, the three levels as cards by their keys, and the keys of the match. */
 .page-squash #intro h1 { font-size: clamp(40px, 5.4vw, 78px); letter-spacing: -.045em; text-shadow: 0 0 34px #9df4de33; }
+/* Mono Squash: the M is drawn, one stroke with the ball in its fold, and stands for the letter. "ono" is light and teal. */
+.page-squash #intro h1 svg { width: 1.2em; height: 1.2em; margin: 0 -.2em 0 -.22em; vertical-align: -.225em; fill: none; stroke: #9df4de; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+.page-squash #intro h1 circle { fill: #ffca83; stroke: none; }
+.page-squash #intro h1 i { margin-right: .06em; font-style: normal; font-weight: 300; letter-spacing: -.02em; color: #9df4de; }
 #intro > .hero-find__caption .court-play { min-width: 150px; padding: 11px 30px; border-radius: 26px; font-size: 20px; box-shadow: 0 0 0 5px #ffca831f, 0 8px 26px #ffca8326; }
 #intro > .hero-find__caption .court-play:not(:disabled):hover { box-shadow: 0 0 0 6px #ffca8333, 0 8px 30px #ffca8340; }
 .page-squash #intro .squash-keys { display: flex; flex-wrap: wrap; align-items: stretch; justify-content: center; gap: 10px; margin: 14px 0 0; font: 500 15px/22px Display, Arial, sans-serif; letter-spacing: 0; text-align: center; color: #b9d5d9; }
@@ -119,3 +123,26 @@ html:has(> body.page-squash), .page-squash #wrapper { background: #020912; }
   .page-squash #intro .squash-touch { display: block; }
   #intro > .hero-find__caption .court-play, #intro > .hero-find__caption small { display: none; }
 }
+/* How to play: a card beside the court, with the three basics as ticks. Where there is no room beside the court
+   it is one button under Play game. Not for a finger: the lessons are keys. */
+.page-squash #intro .squash-learn { position: absolute; z-index: 3; top: 50%; left: max(28px, calc(50% - .57 * (100svh - 330px) - 262px)); box-sizing: border-box; width: 222px; padding: 18px 18px 16px; border: 1px solid #9df4de80; border-radius: 16px; background: #0b2c3a99; text-align: left; transform: translateY(-50%); }
+.page-squash #intro .squash-learn h2 { margin: 0; padding: 0; font: 600 22px/1.2 Display, Arial, sans-serif; letter-spacing: -.02em; text-transform: none; color: #eefbf7; }
+.page-squash #intro .squash-learn p { margin: 4px 0 12px; font: 500 14.5px/20px Display, Arial, sans-serif; letter-spacing: 0; text-align: left; color: #9cc9bf; }
+.page-squash #intro .squash-learn ol { display: grid; gap: 5px; margin: 0 0 15px; padding: 0; list-style: none; font: 500 14.5px/20px Display, Arial, sans-serif; color: #b9d5d9; }
+.page-squash #intro .squash-learn li { padding: 0; }
+.page-squash #intro .squash-learn li::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 10px; border: 1.5px solid #9df4de66; border-radius: 50%; }
+.page-squash #intro .squash-learn li.seen::before { border-color: #ffca83; background: #ffca83; }
+.page-squash #intro .squash-learn button { all: unset; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 8px 8px 8px 18px; border-radius: 21px; background: #9df4de; font: 600 16.5px/24px Display, Arial, sans-serif; color: #051923 !important; cursor: pointer; }
+.page-squash #intro .squash-learn button:hover { background: #c9fbee; }
+.page-squash #intro .squash-learn button:focus-visible { outline: 2px solid #ffca83; outline-offset: 2px; }
+.page-squash #intro .squash-learn kbd { min-width: 24px; border-radius: 12px; background: #051923; font: 700 14px/24px Display, Arial, sans-serif; text-align: center; color: #9df4de; }
+.page-squash #intro .squash-learn button span + span { display: none; }
+@media (max-width: 1099px), (max-aspect-ratio: 4/3) {
+  .page-squash #intro .squash-learn { position: static; width: auto; margin-top: 12px; padding: 0; border: 0; background: none; transform: none; }
+  .page-squash #intro .squash-learn :is(h2, p, ol, span:first-child) { display: none; }
+  .page-squash #intro .squash-learn button { gap: 10px; width: auto; padding: 5px 6px 5px 16px; background: none; outline: 1px solid #9df4de; font-size: 15.5px; color: #9df4de !important; }
+  .page-squash #intro .squash-learn button:hover { background: #9df4de22; }
+  .page-squash #intro .squash-learn button span + span { display: inline; }
+  .page-squash #intro .squash-learn kbd { background: #9df4de; color: #051923; }
+}
+@media not all and (hover: hover) and (pointer: fine) { .page-squash #intro .squash-learn { display: none; } }
