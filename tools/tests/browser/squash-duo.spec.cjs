@@ -47,7 +47,7 @@ async function hosting(page) {
   await levels(page);
   await popup(page).getByRole('button', { name: 'Host a match' }).click();
   const code = lobby(page).locator('output');
-  await expect(code).toHaveText(/^[B-DF-HJ-NP-TV-XZ]{6}$/);
+  await expect(code).toHaveText(/^[B-DF-HJ-NP-TV-XZ]{4}$/);
   return code.textContent();
 }
 // Host and guest at one court, the guest in through the link.
@@ -309,18 +309,19 @@ test('the guest can leave and come back by the same link; when the host leaves t
 test('a guest joins by code; wrong, short and full codes are said, and Escape goes back to the levels', async ({ browser }) => {
   const [host, guest, third] = await Promise.all([0, 1, 2].map(async () => { const page = await (await browser.newContext()).newPage(); await prepare(page); return page; }));
   const code = await hosting(host);
-  const ask = async page => { await levels(page); await popup(page).getByRole('button', { name: 'Join a match' }).click(); await expect(lobby(page).getByLabel('Six-letter code')).toBeFocused(); };
-  const type = async (page, text) => { await lobby(page).getByLabel('Six-letter code').fill(text); await page.keyboard.press('Enter'); };
+  const ask = async page => { await levels(page); await popup(page).getByRole('button', { name: 'Join a match' }).click(); await expect(lobby(page).getByLabel('Match code')).toBeFocused(); };
+  const type = async (page, text) => { await lobby(page).getByLabel('Match code').fill(text); await page.keyboard.press('Enter'); };
   await ask(guest);
   await type(guest, 'BCD');
-  await expect(lobby(guest).getByRole('alert')).toHaveText('A code has six letters.');
+  await expect(lobby(guest).getByRole('alert')).toHaveText('That is not a match code.');
   await type(guest, code === 'BCDFGH' ? 'BCDFGJ' : 'BCDFGH');
   await expect(lobby(guest).getByRole('alert')).toHaveText('No match has that code.');
   await guest.keyboard.press('Escape');
   await expect(lobby(guest)).toHaveCount(0);
   await expect(popup(guest).getByRole('button', { name: 'Join a match' })).toBeFocused();
   await guest.keyboard.press('Enter');
-  await type(guest, code.toLowerCase());
+  // Small letters and a space in the middle, as somebody types what was read out to them.
+  await type(guest, code.toLowerCase().replace(/^../, '$& '));
   for (const page of [host, guest]) await expect.poll(() => page.evaluate(() => !!window.duoTest()?.s?.game?.spot)).toBe(true);
   await ask(third);
   await type(third, code);

@@ -3,7 +3,9 @@
 window.heroPictures.lobby = function (frame) {
   'use strict';
   const { intro, relay, play, exit } = frame;
-  const LENGTH = 6, RATE = 30, now = () => performance.now(), min = Math.min, max = Math.max;
+  // A code is four letters. Six are still taken: the codes of before 25 Dec 2026, and a relay not yet moved on.
+  // The box has room for a space or a dash as well.
+  const LENGTH = 6, CODE = /^[A-Z]{4,6}$/, RATE = 30, now = () => performance.now(), min = Math.min, max = Math.max;
   const stats = { out: 0, outBytes: 0, in: 0, inBytes: 0, lag: [], buffer: 0 };
 
   /* ---------- connection ---------- */
@@ -36,7 +38,7 @@ window.heroPictures.lobby = function (frame) {
         let m;
         try { m = JSON.parse(e.data, clean); } catch { return; }
         // The relay passes on whatever the other player sends, so a word of its own may be forged: the worst it can do is end the match.
-        if (!m || m.sys === 'in' && !/^[A-Z]{6}$/.test(m.code)) return;
+        if (!m || m.sys === 'in' && !CODE.test(m.code)) return;
         if (m.sys === 'in') { clearTimeout(late); code = m.code; key = encodeURIComponent(m.key || ''); tries = 0; been = true; }
         // The relay still holds the seat of a line that died without a word, for up to 20 seconds. It is our own seat.
         if (m.sys === 'full' && been) return;
@@ -207,7 +209,7 @@ window.heroPictures.lobby = function (frame) {
   // Said on its own, after a match or when there is nothing to type again.
   const notice = (title, text, again) => show(title, '<p role="alert">' + text + '</p>' + go(again ? button('again', 'Try again') : '', button('close', 'Close', again)));
   function ask(note = '', code = '') {
-    show('Join a match', '<form><input name="code" maxlength="' + LENGTH + '" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Six-letter code" aria-describedby="duo-note"><button class="court-play">Join</button></form><p role="alert" id="duo-note"></p>' + go(button('close', 'Cancel', true)), 'input');
+    show('Join a match', '<form><input name="code" maxlength="' + (LENGTH + 2) + '" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Match code" aria-describedby="duo-note"><button class="court-play">Join</button></form><p role="alert" id="duo-note"></p>' + go(button('close', 'Cancel', true)), 'input');
     const input = page.querySelector('input');
     input.value = code;
     input.select();
@@ -284,10 +286,11 @@ window.heroPictures.lobby = function (frame) {
   };
   box.onsubmit = e => {
     e.preventDefault();
-    const code = page.querySelector('[name=code]').value.trim().toUpperCase();
-    if (/^[A-Z]{6}$/.test(code)) start('guest', code);
+    // Typed in any case, and with whatever spaces or dashes it was read out with.
+    const code = page.querySelector('[name=code]').value.replace(/[\s-]/g, '').toUpperCase();
+    if (CODE.test(code)) start('guest', code);
     else {
-      page.querySelector('[role=alert]').textContent = 'A code has six letters.';
+      page.querySelector('[role=alert]').textContent = 'That is not a match code.';
       page.querySelector('input').focus();
     }
   };

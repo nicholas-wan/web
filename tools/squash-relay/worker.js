@@ -3,7 +3,9 @@
 // open rooms, and one Room per match. No game rules here, nothing about the players is stored.
 import { DurableObject } from 'cloudflare:workers';
 
-const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ', LENGTH = 6;
+// Four letters, easy to say and to type (owner, 25 Dec 2026: "hosted game code should be easier to type").
+// Six are still let in, for a match made before the change.
+const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ', LENGTH = 4, LONGEST = 6;
 const LIMITS = {
   rooms: 40,              // open at once
   text: 8192,             // characters in one message
@@ -30,7 +32,7 @@ export default {
       if (!(await env.OPENS.limit({ key: who })).success) return text(429, 'Too many matches');
       code = await env.DOOR.get(env.DOOR.idFromName('door')).open();
     }
-    if (code && !new RegExp('^[' + LETTERS + ']{' + LENGTH + '}$').test(code)) code = '';
+    if (code && !new RegExp('^[' + LETTERS + ']{' + LENGTH + ',' + LONGEST + '}$').test(code)) code = '';
     // An empty code goes to a room that never exists, so the page still gets a proper answer.
     return env.ROOM.get(env.ROOM.idFromName(code || 'none')).fetch('https://room/?as=' + as + '&room=' + code + '&key=' + encodeURIComponent(ask.get('key') || '') + (ask.get('room') ? '' : '&new=1'), request);
   }

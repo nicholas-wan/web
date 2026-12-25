@@ -2,6 +2,7 @@
 /* The hidden squash game. The field supplies its lines, its amber ball and the clock.
    Court coordinates: x across, y up, z from the glass towards the front wall.
    See docs/contracts/home.md for sources, approximations and controls. */
+window.heroPictures.version = '1.6';
 window.heroPictures.duo = function (HERO) {
   'use strict';
   const { AMBER, COURT, PALE, SCENES, TAU, clamp, court: lens, ease, mix, rgba: ink, smooth } = HERO;
@@ -1233,7 +1234,7 @@ window.heroPictures.duo = function (HERO) {
   // Below Pro it now and then swings at a ball glued to the wall, misses, and goes after it again.
   function plan(g) {
     const f = g.shot, to = choose(g), b = f.path.find(b => snug(f, b.t, b.p, stance(b.p, fore(b.p))) && distance(g.foe.p, stance(b.p, fore(b.p))) / g.speed + .32 < b.t);
-    g.duff = b && to.t > f.floor.t && g.random() < [0, .12, .35][g.ease] ? to : 0;
+    g.duff = b && to.t > f.floor.t && g.random() < (f.name === 'Serve' ? [0, .05, .06] : [0, .12, .35])[g.ease] ? to : 0;
     return g.duff ? b : to;
   }
   function reply(g, p, edge = 0) {
@@ -1625,6 +1626,14 @@ window.heroPictures.duo = function (HERO) {
     if (hint && hint.textContent !== instruction) hint.textContent = instruction;
   }
 
+  // After your swing and miss with your balance kept: can a second press still get there? The swing's own chase
+  // answers, as it does for the back wall key: a drive asked for a quarter of a second from now, about as soon
+  // as a hand can follow the words, and not before the arm is back. Asked ten times a second.
+  function second(g) {
+    const w = g.whiff, t = g.time + .25;
+    if (!(g.time < w.ask - 1e-6)) Object.assign(w, { ask: g.time + .1, on: !!intercept({ ...g, pick: 'Drive', react: t, at: t, wait: 0, whiff: { ...w, back: max(w.back, t) }, armed: false, leap: null }) });
+    return w.on;
+  }
   // Keep the last shot or referee's call visible. This line explains the
   // next action separately, even when the player picks it before the bot hits.
   function cue(s, serving) {
@@ -1642,7 +1651,7 @@ window.heroPictures.duo = function (HERO) {
       : g.charge >= 2 / 3 ? 'Hard off the glass · Sooner, less control' : opening ? 'A or D to aim · Change until contact' : '';
     if (g.yours) return opening ? 'Pick your next shot early to queue it' : '';
     if (g.late) return 'Too tight · Let it come off the back wall';
-    if ((g.whiff?.f === g.shot)) return !g.whiff.steady ? 'Too tight · Missed · Off balance' : g.pick ? '' : 'Too tight · Missed · Press again';
+    if ((g.whiff?.f === g.shot)) return !g.whiff.steady ? 'Too tight · Missed · Off balance' : g.pick ? '' : second(g) ? 'Too tight · Missed · Press again' : 'Too tight · Missed';
     if (g.snug && !g.dying && g.time < g.shot.floor.t) return 'Too tight to volley · After the bounce';
     if (g.late) return 'Too tight · Off the back wall';
     if (g.hard && g.time < g.shot.floor.t && !(g.pick && g.wait && (g.at || 0) <= g.shot.wall.t)) return g.hard > 1 ? 'Hard ball · Let it come off the back wall' : 'Hard ball · Safer after the bounce';
@@ -1658,7 +1667,7 @@ window.heroPictures.duo = function (HERO) {
 
   const snug = (f, t, p, feet, near = 1.12) => t > f.wall?.t && t < f.floor?.t && C - abs(p[0] - C) <= CLOSE && p[1] > .48 && p[1] < 2.2 && distance(feet, p) < near;
   const beside = p => [p[0] + .28 * (p[0] < C ? 1 : -1), p[1], p[2]];
-  const SPEED = [3.86, 3.73, 2.98], GIFT = [.46, .6, .3], TOES = .6;
+  const SPEED = [3.86, 3.73, 2.98], GIFT = [.56, .67, .3], TOES = .6, STEERED = .1, OWNED = .08;
   const HASTY = .2, holds = (g, f) => g.wait > 1 || g.wait && (g.at || 0) <= f.wall?.t;
   const volleyAt = (f, t, p, feet) => C - abs(p[0] - C) > CLOSE && t > f.wall?.t && t < f.floor.t
     && p[1] > .48 && p[1] < 2.2 && distance(feet, p) < 1.12;
@@ -2958,9 +2967,9 @@ window.heroPictures.duo = function (HERO) {
       if (name === 'Serve') g.plunged = g.scraped = 0;
       g.glass = null;
       // Your hit, or a serve, hands amber back to the guide.
-      if (yours && name !== 'Serve') g.hand = mix(g.hand || 0, g.own ? 1 : 0, .2);
+      if (yours && name !== 'Serve') g.hand = mix(g.hand || 0, g.own ? min(1, (g.steered || 0) / STEERED) : 0, .2);
       g.hand ||= 0;
-      if (yours || name === 'Serve') g.own = 0;
+      if (yours || name === 'Serve') g.own = g.steered = 0;
       if (name === 'Serve') { g.named = null; s.hush--; if (D) { D.rival.named = 0; D.rival.hush--; } }
       else if ((yours || D) && !shot.fault && g.edge > .6) praise(yours ? s : D.rival, g, 'Great get', yours ? g : D.rival);
       if (D) {
@@ -3303,6 +3312,8 @@ window.heroPictures.duo = function (HERO) {
         g.glass = { f, pick: g.pick, t: g.time + .1, on, only };
         if (was?.on !== on || was?.only !== only) highlight(s);
       }
+      // The invitation to press again comes down once a second press could no longer get there.
+      if (!auto && !g.pick && g.whiff?.f === f && g.whiff.on && !second(g)) highlight(s);
       if (D?.rival.nope && (g.yours && g.glass?.on || g.w - D.rival.nope > 1.6)) D.rival.nope = 0;
       if (g.nope && (mine2(s).glass?.on || g.w - g.nope > 1.6)) { g.nope = 0; highlight(s); }
       if (I.next === BACK && !auto) {
@@ -3360,7 +3371,7 @@ window.heroPictures.duo = function (HERO) {
       if (g.stale !== '' + [dx, dz]) g.stale = 0;
       const manual = (dx || dz) && !g.stale && (auto || !g.pick);
       // Once steered, amber is yours until your next hit: the guide to the T stays off.
-      if (manual) g.own = 1;
+      if (manual && (g.steered = (g.steered || 0) + dt) > OWNED) g.own = 1;
       const steer = [you.p[0] + dx, 0, you.p[2] + dz], paths = D ? [steer2(I, a, !g.pick), steer2(J, b, true)] : [manual && steer];
       // Use short substeps for moving bodies and the contact window, even
       // when a frame was delayed. The shot's clock stays in real seconds.
@@ -5474,7 +5485,9 @@ window.heroPictures.duo = function (HERO) {
 window.heroPictures.lobby = function (frame) {
   'use strict';
   const { intro, relay, play, exit } = frame;
-  const LENGTH = 6, RATE = 30, now = () => performance.now(), min = Math.min, max = Math.max;
+  // A code is four letters. Six are still taken: the codes of before 25 Dec 2026, and a relay not yet moved on.
+  // The box has room for a space or a dash as well.
+  const LENGTH = 6, CODE = /^[A-Z]{4,6}$/, RATE = 30, now = () => performance.now(), min = Math.min, max = Math.max;
   const stats = { out: 0, outBytes: 0, in: 0, inBytes: 0, lag: [], buffer: 0 };
 
   /* ---------- connection ---------- */
@@ -5507,7 +5520,7 @@ window.heroPictures.lobby = function (frame) {
         let m;
         try { m = JSON.parse(e.data, clean); } catch { return; }
         // The relay passes on whatever the other player sends, so a word of its own may be forged: the worst it can do is end the match.
-        if (!m || m.sys === 'in' && !/^[A-Z]{6}$/.test(m.code)) return;
+        if (!m || m.sys === 'in' && !CODE.test(m.code)) return;
         if (m.sys === 'in') { clearTimeout(late); code = m.code; key = encodeURIComponent(m.key || ''); tries = 0; been = true; }
         // The relay still holds the seat of a line that died without a word, for up to 20 seconds. It is our own seat.
         if (m.sys === 'full' && been) return;
@@ -5678,7 +5691,7 @@ window.heroPictures.lobby = function (frame) {
   // Said on its own, after a match or when there is nothing to type again.
   const notice = (title, text, again) => show(title, '<p role="alert">' + text + '</p>' + go(again ? button('again', 'Try again') : '', button('close', 'Close', again)));
   function ask(note = '', code = '') {
-    show('Join a match', '<form><input name="code" maxlength="' + LENGTH + '" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Six-letter code" aria-describedby="duo-note"><button class="court-play">Join</button></form><p role="alert" id="duo-note"></p>' + go(button('close', 'Cancel', true)), 'input');
+    show('Join a match', '<form><input name="code" maxlength="' + (LENGTH + 2) + '" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Match code" aria-describedby="duo-note"><button class="court-play">Join</button></form><p role="alert" id="duo-note"></p>' + go(button('close', 'Cancel', true)), 'input');
     const input = page.querySelector('input');
     input.value = code;
     input.select();
@@ -5755,10 +5768,11 @@ window.heroPictures.lobby = function (frame) {
   };
   box.onsubmit = e => {
     e.preventDefault();
-    const code = page.querySelector('[name=code]').value.trim().toUpperCase();
-    if (/^[A-Z]{6}$/.test(code)) start('guest', code);
+    // Typed in any case, and with whatever spaces or dashes it was read out with.
+    const code = page.querySelector('[name=code]').value.replace(/[\s-]/g, '').toUpperCase();
+    if (CODE.test(code)) start('guest', code);
     else {
-      page.querySelector('[role=alert]').textContent = 'A code has six letters.';
+      page.querySelector('[role=alert]').textContent = 'That is not a match code.';
       page.querySelector('input').focus();
     }
   };

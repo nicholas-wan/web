@@ -148,12 +148,17 @@
   const HERO = { AMBER, COURT, PALE, TAU, clamp, court: lens, cx, ease, mix, rgba, smooth, trace };
   const SCENES = { game: { projects: {} }, duo: { projects: {} } };
   window.heroPictures = {};
+  // The version at the foot is the loaded match's own, so a lab build says so. A click opens the list of changes.
+  const version = intro.querySelector('.squash-version'), news = intro.querySelector('.squash-news');
+  const stamp = () => { if (window.heroPictures.version) version.firstChild.textContent = 'Version ' + window.heroPictures.version; };
+  version.onclick = () => news.showModal();
+  news.onclick = e => { if (e.target === news) news.close(); };
   const fetching = {};
   let wanted = false;
   function load(which) {
     return fetching[which] ||= new Promise(done => {
       const script = el('script');
-      script.onload = () => { window.heroPictures[which === 'duo' ? 'duo' : 'projects']({ ...HERO, SCENES: SCENES[which] }); done(true); };
+      script.onload = () => { window.heroPictures[which === 'duo' ? 'duo' : 'projects']({ ...HERO, SCENES: SCENES[which] }); stamp(); done(true); };
       script.onerror = () => { script.remove(); fetching[which] = null; done(false); };
       script.src = intro.dataset[which];
       document.body.append(script);
@@ -195,7 +200,7 @@
   }
   // A match link is /squash#CODE. What follows a # is never sent to a server.
   function invited() {
-    const [, code] = location.hash.match(/^#([B-DF-HJ-NP-TV-XZ]{6})$/i) || [];
+    const [, code] = location.hash.match(/^#([B-DF-HJ-NP-TV-XZ]{4,6})$/i) || [];
     if (code && !s.duo) two('join', null, code);
   }
   // One row under the levels. The popup and its keys are the match's own: Tab, Enter and clicks on the row stop here.

@@ -2267,8 +2267,9 @@ test('the bot runs a little slower against a player who steers, and never slower
     }
     return speeds;
   };
-  // Pro, Competitive, Club: what the bot runs at, and the most it gives away.
-  [[2.98, .3], [3.73, .6], [3.86, .6]].forEach(([dial, gift], level) => {
+  // Pro, Competitive, Club: what the bot runs at, and the most it gives away. Competitive gives .67, not .6, since a
+  // tap on a move key no longer counts as steering (25 Dec 2026): the allowance is for a player who really steers.
+  [[2.98, .3], [3.73, .67], [3.86, .6]].forEach(([dial, gift], level) => {
     const led = run(level, false), own = run(level, true);
     assert.ok(Math.min(...led) >= dial - .001, level + ' guided: ' + Math.min(...led));
     assert.ok(Math.min(...own) >= dial - gift - .001 && Math.min(...own) < dial - .1, level + ' steering: ' + Math.min(...own));
@@ -2407,4 +2408,16 @@ test('after a review the marker always says the ruling and the reviews left, and
     assert.ok(next && next.from - said.to < 200, name + ': the next call did not follow');
   }
   assert.ok(over > 3 && late > 1, over + ' serves and ' + late + ' ends of a point during a call');
+});
+
+test('the page, its list of changes and both builds of the match name one version', () => {
+  const read = file => fs.readFileSync(path.join(__dirname, '../..', file), 'utf8'), page = read('squash.html');
+  const [, own] = hero('projects').match(/^window\.heroPictures\.version = '(\d+\.\d+)';$/m) || [];
+  assert.ok(own, 'the match names its version');
+  assert.equal(page.match(/class="squash-version"[^>]*><span>Version ([\d.]+)<\/span>/)?.[1], own, 'the foot of the first screen');
+  const listed = [...page.matchAll(/<h3>([\d.]+) <time datetime="\d{4}-\d\d-\d\d">/g)].map(m => m[1]);
+  assert.equal(listed[0], own, 'the newest entry of the list is this version');
+  assert.deepEqual(listed, [...listed].sort((a, b) => b.split('.')[0] - a.split('.')[0] || b.split('.')[1] - a.split('.')[1]), 'newest first');
+  assert.equal(new Set(listed).size, listed.length, 'each version once');
+  assert.ok(read('assets/js/squash-duo.js').includes("window.heroPictures.version = '" + own + "';"), 'the match for two');
 });

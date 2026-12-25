@@ -978,7 +978,7 @@ Assert-FileSizeBudget 'assets\js\hero-finds.js' 65
 # projects 167 -> 232 (25 Dec 2026, night): 164.2 KB built before, 229.3 KB now (about 77 KB gzipped). The marker's voice
 # (its clips are separate files), the level popup, the back wall boast, tight balls, a bot that dives and asks for
 # reviews, doubtful pick-ups, and new poses. Limits are the built size plus 2 KB, set by the lab's ship.py.
-# projects 232 -> 244 (25 Dec 2026, afternoon): 241.9 KB built (about 81 KB gzipped). A restart in the pause, serve poses, a
+# projects 232 -> 244 (25 Dec 2026, afternoon): 242.6 KB built (about 81 KB gzipped). A restart in the pause, serve poses, a
 # follow-through, the receiver further back, the last pose held after a point, a dive that costs, safer lobs, a lit crowd and the result card.
 $pictureBudget = @{ work = 37; travel = 30; personal = 30; projects = 244 }
 foreach ($picture in @('work', 'travel', 'personal', 'projects')) {
@@ -992,14 +992,16 @@ if (-not $squashHtml.Contains('data-game="' + (Get-DistAssetRef 'assets/js/hero-
 foreach ($page in $pages) { if ($page.Name -ne 'squash.html' -and (Read-PageMarkup $page.Name) -match 'hero-projects\.js|squash(?:-duo)?\.js|audio/(?:marker|crowd)') { throw "$($page.Name) must not name the squash match or its voice." } }
 if ($homeHtml -notmatch "location\.hash==='#squash'" -or $homeHtml -notmatch "location\.replace\('squash'\)" -or $heroFindsJs -notmatch "s\.play\.href = 'squash'") { throw 'Home must link to /squash and send its old #squash links there.' }
 # 13 -> 14 (25 Dec 2026): the two-player row on the level popup, the match link and the way in to the second file.
-Assert-FileSizeBudget 'assets\js\squash.js' 14
+# 14 -> 15 (25 Dec 2026, afternoon): the version at the foot of the first screen and the list of changes it opens.
+Assert-FileSizeBudget 'assets\js\squash.js' 15
 # The match for two (25 Dec 2026): the released game with a second player in place of the bot, the lobby and the
 # connection. Nobody fetches it before hosting, joining or opening a match link. 303 KB built, about 95 KB gzipped.
 # It follows hero-projects.js, so its limit is that file's plus 65.
 Assert-FileSizeBudget 'assets\js\squash-duo.js' ($pictureBudget.projects + 65)
 if (-not $squashHtml.Contains('data-duo="' + (Get-DistAssetRef 'assets/js/squash-duo.js') + '"') -or $squashHtml -match '<(?:script|link)[^>]*squash-duo') { throw 'Squash must name squash-duo.js for squash.js, and never load it by itself.' }
 if ($squashHtml -notmatch ' data-relay="(?:wss://[a-z0-9.-]+)?"') { throw 'data-relay in squash.html is empty (no two-player option) or the wss:// address of the relay, with nothing after the host.' }
-Assert-FileSizeBudget 'assets\css\squash.css' 6
+# 6 -> 7 (25 Dec 2026, afternoon): the same list's box.
+Assert-FileSizeBudget 'assets\css\squash.css' 7
 if (-not $homeHtml.Contains('data-finds="' + (Get-DistAssetRef 'assets/js/hero-finds.js') + '"') -or $canvasJs -notmatch "getAttribute\('data-finds'\)") { throw 'Home must fetch hero-finds.js after load from the canvas script''s data-finds.' }
 foreach ($find in [regex]::Matches($heroFindsJs, "sub: '[^']+', href: '([a-z]+)(?:#([a-z-]+))?'")) {
     $findPage = Join-Path $dist ($find.Groups[1].Value + '.html')

@@ -52,6 +52,20 @@ html:has(> body.page-squash), .page-squash #wrapper { background: #020912; }
 .page-squash #intro .squash-credit { position: absolute; right: 20px; bottom: 10px; z-index: 2; margin: 0; font: 500 13px/20px Display, Arial, sans-serif; }
 .page-squash #intro .squash-credit a { border: 0; color: #8da8ad !important; }
 .page-squash #intro .squash-credit a:is(:hover, :focus-visible) { color: #9df4de !important; text-decoration: underline; }
+/* The version beside it, and the list of changes it opens. */
+.page-squash #intro .squash-version { all: unset; margin-right: 16px; color: #8da8ad !important; cursor: pointer; }
+.page-squash #intro .squash-version:is(:hover, :focus-visible) { color: #9df4de !important; text-decoration: underline; }
+.squash-news { box-sizing: border-box; inset: 0; margin: auto; width: min(94vw, 540px); max-height: 86vh; overflow: auto; padding: 26px 28px; border: 1px solid #9df4de55; border-radius: 12px; background: #04121e; color: #b9d5d9; font: 500 15px/22px Display, Arial, sans-serif; text-align: left; }
+.squash-news::backdrop { background: #020912cc; }
+.squash-news h2 { margin: 0 0 14px; font: 600 28px/1.1 Display, Arial, sans-serif; letter-spacing: -.01em; text-transform: none; color: #fff4e0 !important; }
+.squash-news h3 { margin: 16px 0 4px; font: 600 16px/22px Display, Arial, sans-serif; letter-spacing: 0; text-transform: none; color: #ffca83 !important; }
+.squash-news time { margin-left: 8px; font-weight: 500; color: #8da8ad; }
+.squash-news ul { margin: 0; padding-left: 18px; }
+.squash-news li { padding: 0; }
+.squash-news form { position: absolute; top: 22px; right: 22px; margin: 0; }
+.squash-news button { all: unset; padding: 3px 12px; border: 1px solid #9df4de60; border-radius: 6px; font: 600 13px/22px Display, Arial, sans-serif; color: #9df4de !important; cursor: pointer; }
+.squash-news button:hover { border-color: #9df4de; background: #9df4de22; }
+.squash-news button:focus-visible { outline: 2px solid #ffca83; outline-offset: 2px; }
 @media screen and (min-width: 981px) { .page-squash #intro { height: calc(100svh - 56px); } }
 /* On a phone held upright the court is as wide as the screen, with its words close under it. */
 @media (max-width: 736px) and (orientation: portrait) {

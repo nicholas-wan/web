@@ -21,7 +21,7 @@ Before taking it down, empty `data-relay` in `squash.html` and publish the site,
 | | |
 | --- | --- |
 | Pages | Only those in `ORIGINS`. Others get 403. A program that is not a browser can claim any origin |
-| Codes | Six letters of 20: 64 million. Connections, and so guesses, 30 a minute per address |
+| Codes | Four letters of 20: 160,000 (six until 25 Dec 2026, and a six-letter code is still let in). Connections, and so guesses, 30 a minute per address; a code only opens a match that is waiting for its second player |
 | Matches | 40 open at once, 6 opened a minute per address |
 | Messages | 90 a second and 8,192 characters each, or that player is cut off. The host sends about 30 a second |
 | Rooms end | 20 s after the host is gone, 15 min with nobody to play, 3 h at most. The code and key are then deleted |

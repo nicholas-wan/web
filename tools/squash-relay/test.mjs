@@ -55,7 +55,7 @@ try {
   ok('a wrong code', wrong.last()?.sys === 'none');
   const host = await join('as=host&room=&key='); await nap(300);
   const { code, key } = host.last() || {};
-  ok('a host gets a code of six letters', /^[B-Z]{6}$/.test(code) && !!key && host.last().other === false, code);
+  ok('a host gets a code of four letters', /^[B-Z]{4}$/.test(code) && !!key && host.last().other === false, code);
   const guest = await join('as=guest&room=' + code.toLowerCase()); await nap(200);
   ok('a guest comes in', guest.last()?.sys === 'in' && guest.last().other && !guest.last().key && host.last().sys === 'joined');
   const third = await join('as=guest&room=' + code), thief = await join('as=host&room=' + code + '&key=x'); await nap(200);

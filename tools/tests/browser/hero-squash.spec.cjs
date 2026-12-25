@@ -850,3 +850,32 @@ test('the first screen links to the voice credit, and Enter pressed with Play ga
   await expect(page.locator('.court-pick')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test('the first screen names the version of the match, and a click lists what changed', async ({ page }) => {
+  const bad = [];
+  page.on('pageerror', e => bad.push(e.message));
+  await page.goto('/squash');
+  const version = page.locator('.squash-version'), news = page.getByRole('dialog', { name: 'What’s new' });
+  await expect(page.getByRole('button', { name: 'Play game' })).toBeEnabled();
+  // The number is the loaded match's own.
+  await expect.poll(() => page.evaluate(() => window.heroPictures.version)).toMatch(/^\d+\.\d+$/);
+  const own = await page.evaluate(() => window.heroPictures.version);
+  await expect(version).toHaveText('Version ' + own + ' · What’s new');
+  await expect(news).toBeHidden();
+  await version.click();
+  await expect(news).toBeVisible();
+  await expect(news.locator('h3').first()).toContainText(own);
+  expect(await news.evaluate(box => {
+    const r = box.getBoundingClientRect();
+    return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight;
+  })).toBe(true);
+  // No match starts behind it, and Escape gives the focus back.
+  await page.keyboard.press('Escape');
+  await expect(news).toBeHidden();
+  await expect(version).toBeFocused();
+  await expect(page.locator('dialog.court-focus')).toHaveCount(0);
+  await version.click();
+  await news.getByRole('button', { name: 'Close' }).click();
+  await expect(news).toBeHidden();
+  expect(bad).toEqual([]);
+});
