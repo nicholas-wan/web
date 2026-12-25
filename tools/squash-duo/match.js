@@ -18,7 +18,7 @@
   // A let after a wrong-footed chase, from the other side. (footed)
   const turnNote = note => !note ? '' : /^Bot /.test(note) ? 'W' + note.slice(5) : 'Bot w' + note.slice(1);
   // As in play: held up by a player whose feet were the guide's is a let at most.
-  const held2 = (k, r) => k.back?.g.duo && r && r[1] === 'Stroke' && !k.back.foe.own && k.held <= GUIDED ? k.reason !== 'Let' && [false, 'Let'] : r;
+  const held2 = (k, r) => k.back?.g.duo && r && r[1] === 'Stroke' && !k.back.foe.own && k.held <= GUIDED && !k.win ? k.reason !== 'Let' && [false, 'Let'] : r;
   // The host is Player 1 and the guest Player 2, on both screens. The guest's match is turned round, so its "you" is 2.
   const no2 = (s, mine) => !mine === !!s.duo.guest ? 1 : 2;
   // The marker names both by number, as she would at a real court: the same clip on both screens, and no "you".
@@ -92,7 +92,7 @@
   const r3 = n => Math.round(n * 1000) / 1000, r2 = n => Math.round(n * 100) / 100, body = o => [o.p[0], o.p[2], o.vx, o.vz, o.step, o.next, o.legs].map(r3);
   const round3 = v => typeof v === 'number' ? r3(v) : Array.isArray(v) ? v.map(round3) : v;
   // A review, from the other side of it.
-  const flipCase = (k, turned) => ({ won: k.reason !== 'Let' && !k.won, reason: k.reason, mine: !k.mine, swing: +!!k.swing, near: r3(k.near), far: r3(k.far), held: r3(k.held), note: turnNote(k.note), wrong: k.wrong, could: k.could, dead: !!k.dead,
+  const flipCase = (k, turned) => ({ won: k.reason !== 'Let' && !k.won, reason: k.reason, mine: !k.mine, swing: +!!k.swing, near: r3(k.near), far: r3(k.far), held: r3(k.held), note: turnNote(k.note), wrong: k.wrong, could: k.could, win: k.win, dead: !!k.dead,
     get: k.get && { ...k.get, at: round3(k.get.at), mine: !k.get.mine }, turned: turned && [turned[1] !== 'Let' && !turned[0], turned[1]] });
   // The match as the guest should see it. `fast` moves every frame, `also` only now and then. Each entry of
   // `slow` is sent only when it changes.

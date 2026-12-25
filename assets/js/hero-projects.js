@@ -1,7 +1,7 @@
 /* The hidden squash game. The field supplies its lines, its amber ball and the clock.
    Court coordinates: x across, y up, z from the glass towards the front wall.
    See docs/contracts/home.md for sources, approximations and controls. */
-window.heroPictures.version = '2.14';
+window.heroPictures.version = '2.15';
 window.heroPictures.projects = function (HERO) {
   'use strict';
   const { AMBER, COURT, PALE, SCENES, TAU, clamp, court: lens, ease, mix, rgba: ink, smooth } = HERO;
@@ -1418,7 +1418,7 @@ window.heroPictures.projects = function (HERO) {
         + [3, 5].map(n => '<button type="button" role="radio" aria-checked="' + (n === bestOf) + '" tabindex="-1" data-best="' + n + '">Best of ' + n + '</button>').join('') + '<kbd>B</kbd></div></div><div class="court-three">'
         + levels.map((name, i) => '<button type="button" data-level="' + i + '"><b>' + name + '</b><kbd>' + (i + 1) + '</kbd>' + (i > 2 ? '<em>Very hard</em>' : '') + '<span>' + ABOUT[i] + '</span><small>'
           + [paused && i === s.level && 'Playing', old[i] && (margin(old[i]) > 0 ? 'Best ' : 'Closest ') + old[i].join('–')].filter(Boolean).join(' · ') + '</small></button>').join('')
-        + '</div>' + (paused ? '<p class="court-cost" role="status"></p>' : '') + '<p class="court-hint">' + (paused ? '<kbd>←</kbd><kbd>→</kbd> Choose <kbd>Enter</kbd> Select <kbd>Esc</kbd> Back' : 'Click a level, or press its number <kbd>Esc</kbd> Leave') + '</p></div>';
+        + '</div>' + (paused ? '<p class="court-cost" role="status"></p>' : '') + '<p class="court-hint">' + (paused ? '<kbd>←</kbd><kbd>→</kbd> Choose <kbd>Enter</kbd> Select <kbd>Esc</kbd> Back' : 'Click a level, or press its number <kbd>Esc</kbd> Leave') + (s.learn ? '<button type="button" data-how>How to play <kbd>H</kbd></button>' : '') + '</p></div>';
       s.menu = { panel, paused };
       d.append(panel);
       light(s.level || 0);
@@ -1460,12 +1460,18 @@ window.heroPictures.projects = function (HERO) {
       open(true);
       lost ? sure(s.level, 'Restart the match', 'Restart', lost) : begin(s.level);
     };
+    // How to play, over the match, which stays as it is. After it the keys are back where they were.
+    const learn = () => s.learn?.({ focus() {
+      if (!s.game) return;
+      s.menu ? light(s.menu.at) : canvas.focus({ preventScroll: true });
+      s.game.stopped = performance.now();
+    } });
     // The second click of a double click is not an answer.
     const answer = yes => performance.now() - s.menu.asked < 400 || (yes ? begin(s.menu.ask) : close());
     function menuKey(e, key, own) {
       const m = s.menu, b = e.target.closest?.('button,input,a'), press = key === 'enter' || key === ' ', step = { a: -1, w: -1, d: 1, s: 1, tab: e.shiftKey ? -1 : 1 }[key];
       if (b && !m.panel.contains(b) && press) return;
-      if (!press && !step && !shotsByKey[key] && !['escape', '1', '2', '3', '4', m.ask == null && 'b'].includes(key)) return;
+      if (!press && !step && !shotsByKey[key] && !['escape', '1', '2', '3', '4', ...m.ask == null ? 'bh' : ''].includes(key)) return;
       own();
       if (e.type !== 'keydown' || e.repeat && !step) return;
       if (m.ask != null) {
@@ -1475,10 +1481,11 @@ window.heroPictures.projects = function (HERO) {
         else if (!(key > '0' && key < '5')) close();
       } else if (key === 'escape') m.paused ? close() : s.play.click();
       else if (key === 'tab') {
-        // Round the popup: the length, the levels, and the page's row for two players if it is there.
-        const all = buttons('[aria-checked=true],[data-level],.court-two button'), i = all.indexOf(document.activeElement), to = all[((i < 0 ? m.at + 1 : i) + step + all.length) % all.length];
+        // Round the popup: the length, the levels, the page's row for two players if it is there, and How to play.
+        const all = buttons('[aria-checked=true],[data-level],.court-two button,[data-how]'), i = all.indexOf(document.activeElement), to = all[((i < 0 ? m.at + 1 : i) + step + all.length) % all.length];
         to.dataset.level ? light(+to.dataset.level) : to.focus({ preventScroll: true });
-      } else if (key === 'b' || step && b?.dataset.best) {
+      } else if (key === 'h' || press && b?.matches('[data-how]')) learn();
+      else if (key === 'b' || step && b?.dataset.best) {
         size(8 - bestOf);
         if (key !== 'b') buttons('[aria-checked=true]')[0].focus({ preventScroll: true });
       }
@@ -1491,6 +1498,7 @@ window.heroPictures.projects = function (HERO) {
     d.onclick = e => {
       const hit = e.target.closest?.('.court-pick button, [data-menu]');
       if (hit?.dataset.best) return size(+hit.dataset.best), light(s.menu.at);
+      if (hit?.matches('[data-how]')) return learn();
       if (hit) return hit.dataset.level ? choose(+hit.dataset.level) : hit.dataset.go ? answer(+hit.dataset.go) : hit.dataset.menu ? restart() : open(true);
       const g = s.game, up = e.target.closest?.('[data-up]');
       if (!g?.over) return;
@@ -1506,7 +1514,7 @@ window.heroPictures.projects = function (HERO) {
       if (down && (e.altKey || e.ctrlKey || e.metaKey)) return;
       const own = () => { e.preventDefault(); e.stopPropagation(); }, reel = s.reel;
       if (s.menu) return menuKey(e, key, own);
-      if (down && (key === 'c' || key === 'r') && choosing(s)) { own(); return key === 'c' ? open(true) : restart(); }
+      if (down && (key === 'c' || key === 'r' || key === 'h' && s.learn) && choosing(s)) { own(); return key === 'c' ? open(true) : key === 'r' ? restart() : e.repeat || learn(); }
       // No key ends a replay or a review, or hurries one along: each plays to its end.
       // The Escape that ended a replay, still held down, does not leave as well.
       if (down && key === 'escape' && e.repeat) return own();
@@ -1642,7 +1650,7 @@ window.heroPictures.projects = function (HERO) {
     if (s.next && soon(g)) s.help.querySelectorAll('[data-shot="' + s.next + '"]').forEach(k => { k.classList.add('armed'); k.parentNode.classList.remove('off'); });
     s.help.classList?.toggle('quiet', g.points + g.bot > 0 && !s.away);
     const rest = s.help.querySelector('.court-rest'), paused = s.away && !s.waiting && !g.over;
-    if (rest && paused === !rest.firstChild) rest.innerHTML = paused ? '<b>Paused</b><kbd>J</kbd><span>Resume</span>' + (choosing(s) ? '<button type="button" data-menu><kbd>C</kbd><span>Change level</span></button><button type="button" data-menu="again"><kbd>R</kbd><span>Restart</span></button>' : '') + '<kbd>Esc</kbd><span>Exit game</span>' : '';
+    if (rest && paused === !rest.firstChild) rest.innerHTML = paused ? '<b>Paused</b><kbd>J</kbd><span>Resume</span>' + (choosing(s) ? '<button type="button" data-menu><kbd>C</kbd><span>Change level</span></button><button type="button" data-menu="again"><kbd>R</kbd><span>Restart</span></button>' + (s.learn ? '<button type="button" data-menu data-how><kbd>H</kbd><span>How to play</span></button>' : '') : '') + '<kbd>Esc</kbd><span>Exit game</span>' : '';
     if (paused) {
       // Low on the court, on the front wall or between: the first place that covers neither the ball nor its landing ring.
       // A small court may have none: then above it, or if that has no room, clear of the ball alone.
@@ -1761,14 +1769,22 @@ window.heroPictures.projects = function (HERO) {
   // shot is up to .6 m. 1: he could still have got there but for the other player (g.could), so a let at
   // most (rule 8.8.3). 2: he could not, so no let (rule 8.6.2).
   const ASTRAY = [.7, .3];
+  // A winning return is one the other, at `o` when it is struck, could not reach (rule 8.6.7).
+  const wins = (f, o) => !f.fault && !f.path.some(e => e.t > f.wall.t && !(e.t >= f.dead) && e.p[1] < 2.25 && distance(o, e.p) < REACH + 3.9 * max(0, e.t - REACT));
+  // Held up on the way to the ball, he would have met it at g.meet: was his shot a winner? The bot's is its usual one from there.
+  const bested = (g, auto, aim) => {
+    const m = g.could > 0 && g.meet;
+    return !!m && wins(auto ? reply({ ...g, time: m.t, random: () => .5 }, m.p, m.edge) : playerShot(m.pick, m.p, aim, m.edge, power({ ...g, pick: m.pick })), m.o);
+  };
   const misread = g => !(g.astray > ASTRAY[+g.yours]) ? 0 : g.could ? 1 : 2;
   const footed = (mine, wrong) => (mine ? 'W' : 'Bot w') + 'rong-footed' + (wrong > 1 ? ', no let ·|could not get there' : ', but|could still get there');
   // Amber held the bot up on the game's guide, not your keys: let off for this long, in s, and no longer (rule 8.6.5).
   const GUIDED = .7;
   // What the referee saw, for the card, in two lines (rule 8). `mine`: you had the ball to play.
-  const because = ({ get, mine, swing, held, near, far, wrong, dead, could, reason }, call, bot) => {
+  const because = ({ get, mine, swing, held, near, far, wrong, dead, could, reason, win }, call, bot) => {
     const [me, it] = mine ? ['You', 'The bot'] : ['The bot', 'You'], My = me + (mine ? 'r' : '’s'), my = My.toLowerCase(), its = it.toLowerCase(), yes = call === 'Let', was = me + (mine ? ' were ' : ' was '), slow = was + 'held up for ', s = held.toFixed(2) + ' s';
     return get ? (get.mine ? 'You' : 'The bot') + ' reached it ' + abs(get.spare).toFixed(3) + ' s|' + (get.down ? 'after' : 'before') + ' the second bounce'
+      : win && call === 'Stroke' ? it + (mine ? ' was' : ' were') + ' in the way|of a winning return'
       : yes && !swing && wrong ? me + ' went the wrong way first,|but could still get to the ball'
       : swing && near >= (yes ? .95 : .72) ? My + ' shot would have hit ' + its + (yes ? ', but was|not going' : '|on its way') + ' straight to the front wall'
       : swing ? it + ' stood ' + near.toFixed(2) + ' m from the ball:|' + (yes ? my + ' swing was crowded, not prevented' : 'no room for ' + my + ' swing')
@@ -1891,7 +1907,9 @@ window.heroPictures.projects = function (HERO) {
       const got = q => ready && g.time >= at && g.time < f.end && !(g.time >= f.dead) && p[1] < 2.25 && distance(q.p, p) < (deep ? BEHIND : auto ? 1.31 : reachAt(f, g.time));
       if (g.blocked) {
         run(g.free = { ...g.free || start }, chase ? goal : g.free ? [g.free.p[0] + goal[0] - a.p[0], 0, g.free.p[2] + goal[2] - a.p[2]] : goal, [99, 0, 99], leg, step);
-        g.could = got(a) ? -1 : g.could || +got(g.free);
+        const known = g.could;
+        g.could = got(a) ? -1 : known || +got(g.free);
+        if (!known && g.could > 0) g.meet = { t: g.time, p: [...p], pick: g.pick, edge: stretch(g.free, p), o: [...b.p] };
       }
       // Only the start of the chase: not once he is half a metre nearer, beside the ball, or held up.
       if (!g.blocked && g.off > -.5 && from > REACH) g.astray = max(g.astray, g.off += distance(a.p, target.p) - from);
@@ -2465,7 +2483,7 @@ window.heroPictures.projects = function (HERO) {
   // the bot up under the guide, not your keys: a let at most up to GUIDED, as on court (g.own).
   const appeal = k => {
     let [won, reason] = ruling({ ...k, won: !k.won, mine: !k.mine }) || [];
-    if (reason === 'Stroke' && !k.back.g.own && k.held <= GUIDED) reason = k.reason !== 'Let' && 'Let';
+    if (reason === 'Stroke' && !k.back.g.own && k.held <= GUIDED && !k.win) reason = k.reason !== 'Let' && 'Let';
     return reason && [reason !== 'Let' && !won, reason];
   };
   // The bot asks when a call that went against it looks wrong to it. It misjudges by up to SLIP seconds
@@ -2481,11 +2499,11 @@ window.heroPictures.projects = function (HERO) {
   }
   // What the video referee makes of a call: nothing if it stands, or who
   // takes the point and why. The referee on court only calls what is clear.
-  function ruling({ won, reason, mine, held, near, swing, wrong, could, apart }) {
-    if (reason === 'Two bounces') return could > 0 && [false, 'Let'];
+  function ruling({ won, reason, mine, held, near, swing, wrong, could, apart, win }) {
+    if (reason === 'Two bounces') return could > 0 && (win ? [true, 'Stroke'] : [false, 'Let']);
     if (reason === 'Let') return !swing && mine && held > .4 && !wrong && [true, 'Stroke'];
     // A prevented swing (rule 8.9.2) was only crowded (8.9.1) if the two were apart as well.
-    return !won && swing && near > .66 && near < .72 && apart > 1.1 && [false, 'Let'];
+    return !won && swing && near > .66 && near < .72 && apart > 1.1 && !win && [false, 'Let'];
   }
   // A point worth seeing again: a rally of LONG shots, a full nick, a point won off a dive
   // (g.got). Not the point that ends a game: the card comes at once. After one is
@@ -2682,7 +2700,7 @@ window.heroPictures.projects = function (HERO) {
       g.rally = name === 'Serve' ? 1 : g.rally + 1;
       g.time = 0;
       g.yours = yours;
-      g.free = g.could = 0;
+      g.free = g.could = g.meet = g.win = 0;
       g.blocked = g.off = g.astray = g.round = g.aside = you.hand = foe.hand = 0;
       g.note = '';
       g.armed = g.scrape = false;
@@ -2757,7 +2775,7 @@ window.heroPictures.projects = function (HERO) {
         const mine = !g.yours, [near, far] = (mine ? [foe, you] : [you, foe]).map(o => distance(o.p, g.ball));
         let kept;
         try { kept = localStorage.getItem(BEST); } catch {}
-        const get = disputed(g, won, reason), k = get || ['Let', 'Stroke', 'Two bounces'].includes(reason) ? { won, reason, mine, swing, near, far, held: g.blocked, could: g.could, apart: distance(you.p, foe.p), note: g.note, wrong: misread(g), dead: g.time >= g.shot.dead, back: {
+        const get = disputed(g, won, reason), k = get || ['Let', 'Stroke', 'Two bounces'].includes(reason) ? { won, reason, mine, swing, near, far, held: g.blocked, could: g.could, win: swing && near > .66 && near < .72 ? wins(swing, (mine ? foe : you).p) : g.win, apart: distance(you.p, foe.p), note: g.note, wrong: misread(g), dead: g.time >= g.shot.dead, back: {
           g: { ...g, stat: [...g.stat], breakdown: Object.fromEntries(Object.entries(g.breakdown).map(([k, n]) => [k, [...n]])) },
           you: { ...you }, foe: { ...foe }, match: s.match, best, kept } } : null;
         if (k) k.get = get;
@@ -2784,7 +2802,7 @@ window.heroPictures.projects = function (HERO) {
       const near = g.time < f.end && distance((mine ? foe : you).p, g.ball), spot = f.hits[f.hits.length - 1];
       g.called = [reason, won, g.note ? g.note : soft || reason === 'Stroke'
         ? near === false ? soft ? (mine ? 'You were' : 'The bot was') + ' held up|on the way to the ball' : mine ? 'The bot blocked|your way to the ball' : 'You blocked the bot’s|way to the ball'
-          : near < (soft ? .95 : .72) ? (mine ? 'The bot was ' : 'You were ') + (soft ? 'too close|to ' : 'in the way|of ') + (mine ? 'your swing' : 'the bot’s swing')
+          : near < (soft || g.win ? .95 : .72) ? (mine ? 'The bot was ' : 'You were ') + (soft ? 'too close|to ' : 'in the way|of ') + (mine ? 'your swing' : 'the bot’s swing')
           : (mine ? 'Your ' : 'The bot’s ') + (soft ? 'angled ' : '') + 'shot would|have hit ' + (mine ? 'the bot' : 'you')
         : reason === 'Two bounces' && f.dead ? (won ? 'Your ' : 'The bot’s ') + what + ' died|where wall meets floor'
         : reason === 'Two bounces' ? won ? 'The bot did not reach|your ' + what : 'You did not ' + (g.pick ? 'reach' : 'play') + '|the bot’s ' + what
@@ -3102,13 +3120,15 @@ window.heroPictures.projects = function (HERO) {
         // Called or not, he did swing at it.
         if (close?.called) { a.hit = g.w; a.contact = g.ball; }
         if (g.time >= f.end && !(close && !close.called)) {
-          if (!f.fault && !f.dead && g.rally > 1 && g.blocked > .3 && !(g.could < 0) && (g.could || misread(g))) {
+          g.win = bested(g, auto, dir);
+          if (!f.fault && !f.dead && g.blocked > .3 && !(g.could < 0) && (g.could || misread(g))) {
             // He could have reached the ball but for the hold-up: a let (rule 8.6.6). Held up for over half a second,
-            // the other player did not clear: a stroke (8.6.5).
-            const wrong = misread(g);
-            if (wrong) g.note = footed(!auto, wrong);
+            // the other player did not clear: a stroke (8.6.5). Kept from a winner: a stroke however short it was (8.6.7).
+            const wrong = misread(g), long = !wrong && g.blocked > (!auto || g.own ? .5 : GUIDED);
+            if (long) g.win = false;
+            if (wrong && !g.win) g.note = footed(!auto, wrong);
             if (wrong > 1) finish(auto, 'Two bounces');
-            else if (!wrong && g.blocked > (!auto || g.own ? .5 : GUIDED)) finish(!auto, 'Stroke');
+            else if (long || g.win) finish(!auto, 'Stroke');
             else finish(false, 'Let');
           }
           else finish(f.fault ? !auto : auto, f.fault || (close ? 'Not up' : 'Two bounces'));
@@ -3128,9 +3148,10 @@ window.heroPictures.projects = function (HERO) {
         }
         if (dove) shot = buoy(shot, a.strain);
         if (knock) shot = Object.assign(scrape({ ...shot, name: 'Drive' }, 1), { name: shot.name, scoop: 0 });
-        // The server has had time to clear: no let on the return of serve.
         let stop = call(b.p, p, shot);
-        if (stop && (stop !== 'Let' || g.rally > 1)) finish(!g.yours, stop, shot);
+        // A let for the swing or an angled shot is a stroke if the shot was a winner (rules 8.9.1, 8.11.2).
+        if (stop === 'Let' && wins(shot, b.p)) { stop = 'Stroke'; g.win = true; }
+        if (stop) finish(!g.yours, stop, shot);
         else {
           g.air = hit === 'volley';
           if (!g.yours && g.air) g.volleys++;
@@ -5191,7 +5212,7 @@ window.heroPictures.projects = function (HERO) {
     '#intro .court-rest:empty{display:none}#intro .court-rest{position:fixed;left:50%;top:calc(50% + (var(--y)*var(--s) - 7px)/var(--z,1));transform:translate(-50%,-50%);display:flex;align-items:center;gap:12px;box-sizing:border-box;height:96px;padding:0 28px;border:1px solid #9df4de55;border-radius:12px;background:#04121e;white-space:nowrap}',
     '#intro .court-rest b{margin-right:16px;font:600 30px/1 Display,Arial,sans-serif;color:#fff4e0}#intro .court-rest kbd{margin:0}#intro .court-rest b+kbd{background:#ffca83;border-color:#ffca83;color:#051923}#intro .court-rest span+kbd{margin-left:8px}',
     '#intro .court-rest [data-menu]{height:auto;min-width:0;text-transform:none;letter-spacing:0;box-shadow:none;display:flex;align-items:center;gap:12px;margin:0 0 0 8px;padding:0;border:0;background:none;color:inherit!important;font:inherit;letter-spacing:0;cursor:pointer;pointer-events:auto}#intro .court-rest button+kbd{margin-left:8px}#intro .court-rest [data-menu]:is(:hover,:focus-visible){color:#ffca83!important}',
-    '@media(max-width:640px){#intro .court-rest:not(:empty){flex-wrap:wrap;justify-content:center;align-content:center;gap:12px 6px;width:94vw;height:auto;min-height:116px;padding:12px 6px;font-size:14px}#intro .court-rest b{flex:0 0 100%;margin:0;text-align:center;font-size:26px}#intro .court-rest [data-menu]{gap:6px;margin-left:4px}#intro .court-rest button+kbd{margin-left:4px}}',
+    '@media(max-width:640px){#intro .court-rest:not(:empty){flex-wrap:wrap;justify-content:center;align-content:center;gap:12px 6px;width:94vw;height:auto;min-height:116px;padding:12px 6px;font-size:14px}#intro .court-rest b{flex:0 0 100%;margin:0;text-align:center;font-size:26px}#intro .court-rest [data-menu]{gap:6px;margin-left:4px}#intro .court-rest button+kbd{margin-left:4px}}@media(min-width:641px){#intro .court-rest:has([data-how]){display:grid;grid-template-columns:auto 36px repeat(3,auto);width:max-content;gap:12px;height:auto;padding:18px 28px;text-align:left}#intro .court-rest:has([data-how]) b{grid-row:1/3}#intro .court-rest [data-how]{grid-column:2/4;margin:0}#intro [data-how]~:is(kbd,span){grid-area:2/4;justify-self:start;margin-left:8px}#intro [data-how]~span{margin-left:56px}}',
     // The level popup. The buttons above the court are left for the result card.
     '#intro .court-focus:not(:has(.court-sum)) .court-level{display:none}',
     '#intro .court-focus:has(.court-pick) .hero-field{opacity:.16}#intro .court-focus:has(.court-pick) :is(.court-help,.court-key,.is-playing small){visibility:hidden}#intro .court-focus:has(.court-pick) .is-playing::after{content:none!important}',
@@ -5207,9 +5228,9 @@ window.heroPictures.projects = function (HERO) {
     '#intro .court-three b{font:600 24px/28px Display,Arial,sans-serif;color:#9df4de}#intro .court-three [aria-pressed=true] b{color:#ffca83}',
     '#intro .court-three small{min-height:20px;margin-top:auto;font:600 15px/20px Display,Arial,sans-serif;color:#9df4de}#intro .court-three [aria-pressed=true] small{color:#ffca83}',
     '#intro .court-pick p{margin:16px 0 0;max-width:none;font:500 15px/20px Display,Arial,sans-serif;text-align:left}#intro .court-pick .court-cost{min-height:20px;color:#ffca83;font-weight:600}',
-    '#intro .court-pick .court-hint{display:flex;align-items:center;gap:8px;color:#93adb3}#intro .court-three kbd{position:absolute;top:20px;right:16px}#intro .court-three [aria-pressed=true] kbd{border-color:#ffca8380;color:#ffca83}#intro .court-pick kbd{min-width:24px;box-sizing:border-box;margin:0;padding:0 6px;border:1px solid #9df4de60;border-radius:5px;background:none;color:#b9d5d9;font:600 13px/22px Display,Arial,sans-serif;text-align:center}#intro .court-hint kbd+kbd{margin-left:-4px}#intro .court-hint kbd:nth-of-type(n+3){margin-left:12px}',
+    '#intro .court-pick .court-hint{display:flex;align-items:center;gap:8px;color:#93adb3}#intro .court-three kbd{position:absolute;top:20px;right:16px}#intro .court-three [aria-pressed=true] kbd{border-color:#ffca8380;color:#ffca83}#intro .court-pick kbd{min-width:24px;box-sizing:border-box;margin:0;padding:0 6px;border:1px solid #9df4de60;border-radius:5px;background:none;color:#b9d5d9;font:600 13px/22px Display,Arial,sans-serif;text-align:center}#intro .court-hint button{all:unset;display:flex;align-items:center;gap:8px;margin-left:auto;color:#9df4de!important;cursor:pointer}#intro .court-hint button:hover{text-decoration:underline}#intro .court-hint button:focus-visible{outline:2px solid #9df4de;outline-offset:3px;border-radius:4px}#intro .court-hint kbd+kbd{margin-left:-4px}#intro .court-hint kbd:nth-of-type(n+3){margin-left:12px}',
     '#intro .court-pick .court-go{display:flex;flex-wrap:wrap;gap:12px;margin-top:24px}#intro .court-pick .court-go .court-play{padding:8px 18px}#intro .court-pick [data-go="0"]{background:none;outline:1px solid #9df4de80;color:#9df4de!important}#intro .court-pick .court-go .court-play:focus-visible{outline:2px solid #fff4e0;outline-offset:3px}#intro .court-pick>div:has(.court-go){width:min(94vw,440px)}#intro .court-pick>div:has(.court-go) :is(strong,p){margin:0 0 8px}',
-    '@media(max-width:640px){#intro .court-pick>div{padding:20px 16px}#intro .court-three{grid-template-columns:1fr;gap:10px}#intro .court-three button{padding:14px 16px;gap:4px}#intro .court-three small:empty{display:none}}@media(max-width:640px) and (max-height:760px){#intro .court-three{grid-template-columns:1fr 1fr}#intro .court-three button{padding:10px 12px}#intro .court-three b{font-size:18px;line-height:24px}#intro .court-three kbd{top:10px;right:10px}}@media(min-width:641px) and (max-width:800px){#intro .court-three button{padding:16px 14px}#intro .court-three kbd{right:12px}}@media(max-height:520px){#intro .court-pick>div{padding:14px 20px}#intro .court-pick strong{margin-bottom:12px}}@media(pointer:coarse){#intro .court-pick :is(.court-hint,kbd){display:none}}',
+    '@media(max-width:640px){#intro .court-pick>div{padding:20px 16px}#intro .court-three{grid-template-columns:1fr;gap:10px}#intro .court-three button{padding:14px 16px;gap:4px}#intro .court-hint{flex-wrap:wrap;gap:10px 6px}#intro .court-hint kbd:nth-of-type(n+3){margin-left:4px}#intro .court-three small:empty{display:none}}@media(max-width:640px) and (max-height:760px){#intro .court-three{grid-template-columns:1fr 1fr}#intro .court-three button{padding:10px 12px}#intro .court-three b{font-size:18px;line-height:24px}#intro .court-three kbd{top:10px;right:10px}}@media(min-width:641px) and (max-width:800px){#intro .court-three button{padding:16px 14px}#intro .court-three kbd{right:12px}}@media(max-height:520px){#intro .court-pick>div{padding:14px 20px}#intro .court-pick strong{margin-bottom:12px}}@media(pointer:coarse){#intro .court-pick :is(.court-hint,kbd){display:none}}',
     '#intro .court-focus:has(.court-sum) .hero-field{opacity:.5}',
     '#intro .court-focus:has(.court-sum) :is(.court-rally,.court-pace,.court-legs){display:none}',
     '#intro :is(.court-help,.court-move){position:fixed;bottom:4%;display:grid;grid-template-columns:repeat(3,36px);gap:8px 12px;line-height:18px}',

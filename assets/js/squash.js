@@ -155,12 +155,14 @@
   news.onclick = e => { if (e.target === news) news.close(); };
   // Developer notes: every change of a release in place of the player's few lines.
   news.querySelector('.squash-dev').onclick = e => e.target.setAttribute('aria-pressed', news.toggleAttribute('data-dev'));
+  // The mute of the match and of How to play is one.
+  const sound = { get off() { return muted; }, set off(v) { if (v !== muted) full ? s.mute.click() : muted = v; } };
   const fetching = {};
   let wanted = false;
   function load(which) {
     return fetching[which] ||= new Promise(done => {
       const script = el('script');
-      script.onload = () => { window.heroPictures[which === 'game' ? 'projects' : which]({ ...HERO, SCENES: SCENES[which], intro }); stamp(); done(true); };
+      script.onload = () => { window.heroPictures[which === 'game' ? 'projects' : which]({ ...HERO, SCENES: SCENES[which], intro, sound }); stamp(); done(true); };
       script.onerror = () => { script.remove(); fetching[which] = null; done(false); };
       script.src = intro.dataset[which];
       document.body.append(script);
@@ -185,7 +187,10 @@
   // How to play (H): the card beside the court. Its lessons are a file of their own, fetched when asked for, after
   // the match they replay. The ticks are the basics already done (kept by that file under squash.how).
   const learn = intro.querySelector('.squash-learn'), how = learn.querySelector('button');
-  how.onclick = () => load('game').then(ok => ok && load('how')).then(ok => ok && window.heroPictures.how.open(how));
+  // The match opens it too (s.learn: H in its pause and its level popup), over the court, which stays paused under it.
+  // Not if the match went on, or was left, while the file was on its way.
+  const learning = (from, was = full) => load('game').then(ok => ok && load('how')).then(ok => ok && was === full && (!was || s.away) && window.heroPictures.how.open(from));
+  how.onclick = () => learning(how);
   try { JSON.parse(localStorage['squash.how']).forEach(id => learn.querySelector('[data-id=' + id + ']')?.classList.add('seen')); } catch {}
   // The popup comes a frame or two after the court and takes a choice once the match is set up: asked until it has gone.
   function pick(level, tries) {
@@ -296,6 +301,7 @@
     if (full) return;
     if (duo) wipe();
     s.duo = duo;
+    s.learn = !duo && learning;
     s.caption = s.tag.querySelector('small').textContent;
     if (duo) s.tag.querySelector('small').textContent = '';
     const d = el('dialog'), scene = SCENES[duo ? 'duo' : 'game'].projects;
@@ -510,7 +516,7 @@
 
   window.addEventListener('blur', pauseCourt);
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && full) { e.preventDefault(); if (!e.repeat) escapeCourt(true); }
+    if (e.key === 'Escape' && full && !document.querySelector('.how[open]')) { e.preventDefault(); if (!e.repeat) escapeCourt(true); }
   });
   document.addEventListener('visibilitychange', wake);
   motion.addEventListener('change', wake);

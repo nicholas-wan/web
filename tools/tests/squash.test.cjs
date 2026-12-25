@@ -624,7 +624,6 @@ function interference(s, offset, rally = 2) {
   g.you.p = [x - .8, 0, z];
   g.foe.p = [x + offset, 0, z - .04];
   g.pick = 'Drive';
-  // There is no let on the return of serve, so make this a later shot.
   g.rally = rally;
   game(s, g.t + 8);
 }
@@ -1069,10 +1068,14 @@ test('the shot table separates winners, errors and strokes, and Club explains a 
   assert.deepEqual(Object.keys(s.game.breakdown), []);
 });
 
-test('there is no let on the return of serve, but a stroke still stands', () => {
-  const s = scene(), g = game(s, 0);
+test('the return of serve is judged like any other: a crowded swing is a let, a prevented one a stroke, and so for the way to the ball', () => {
+  // World Squash rules 8.6.5, 8.6.6, 8.9.1 and 8.9.2 have no exception for it.
+  const s = scene();
+  game(s, 0);
   interference(s, .9, 1);
-  assert.ok(!g.pause && g.yours && g.shot.name === 'Drive');
+  assert.equal(s.tag.dataset.call, 'Let');
+  for (const [held, call] of [[0, 'Two bounces'], [.35, 'Let'], [.6, 'Stroke']])
+    assert.equal(twoBounces(901, false, held, 1.7, g => { g.rally = 1; }).s.game.called[0], call, held + ' s');
   const again = scene();
   game(again, 0);
   interference(again, .58, 1);
@@ -1973,6 +1976,25 @@ test('amber moved by the guide is let off a long hold-up up to .7 s, and no long
   assert.equal(twoBounces(901, false, .6, 3.7, g => { g.able = false; }).s.game.called[0], 'Two bounces');
 });
 
+test('a striker kept from a winning return has a stroke, on court and on review, however short the hold-up', () => {
+  // World Squash rule 8.6.7. `meet` is where he would have hit it, and where the other then stood: at the ball, or stranded at the back.
+  const at = (o, more) => g => Object.assign(g, { meet: { t: g.shot.end - .1, p: [1.4, .5, 2.4], pick: 'Kill', edge: 0, o } }, more), back = [5.6, 0, 9.4], front = [1.9, 0, 2.6];
+  for (const [yours, spot, more, call] of [[false, front, {}, 'Let'], [false, back, {}, 'Stroke'], [true, front, {}, 'Let'], [true, back, {}, 'Stroke'],
+    // Wrong-footed but able to recover: a let, and a stroke for a winner (8.8.3).
+    [false, front, { off: 0, astray: 1.2 }, 'Let'], [false, back, { off: 0, astray: 1.2 }, 'Stroke']]) {
+    const g = twoBounces(901, yours, .35, 1.7, at(spot, more)).s.game;
+    assert.deepEqual([g.called[0], !!g.called[1]], [call, call === 'Stroke' && !yours], yours + ' ' + spot + ' ' + JSON.stringify(more));
+  }
+  // Too short a hold-up for a call on court: the review gives the stroke, and the card says why.
+  const o = twoBounces(901, false, .2, 1.7, at(back)), s = o.s;
+  assert.equal(s.game.called[0], 'Two bounces');
+  o.step(60);
+  o.tap('v');
+  assert.deepEqual([s.reel.parts[1].board[0], s.reel.parts[1].board[3]], ['Stroke to you', 'The bot was in the way|of a winning return']);
+  o.reel();
+  assert.deepEqual([s.game.called[0], !!s.game.called[1]], ['Stroke', true]);
+});
+
 test('your own review closes the point', () => {
   // A let for a short hold-up: you may want the stroke. The bot has nothing to ask.
   const o = twoBounces(901, false, .33, 1.7);
@@ -2327,6 +2349,27 @@ test('the bar between games has a column for each finished game, and an overturn
   assert.ok(p.s.reel && !p.s.bar, 'and away for the review');
   p.reel();
   assert.ok(!g.over && !p.s.bar && !g.log.length && !p.s.match?.log.length && g.bot === 10);
+});
+
+test('H in a pause opens How to play and leaves the match as it is', () => {
+  const o = match(907), { s, press, tap } = o, asked = [];
+  o.rally(2, false);
+  tap('h');
+  s.learn = from => asked.push(from);
+  tap('h');
+  assert.equal(asked.length, 0, 'in play');
+  s.away = true;
+  o.step(2);
+  const was = state(s.game);
+  press('h');
+  press('h', 'keyup');
+  assert.equal(asked.length, 1);
+  o.step(300);
+  assert.equal(state(s.game), was);
+  assert.ok(s.away);
+  s.reel = { t: 0 };
+  tap('h');
+  assert.equal(asked.length, 1, 'in a replay');
 });
 
 test('the crowd grows with the level: a handful, half a house, every seat', () => {

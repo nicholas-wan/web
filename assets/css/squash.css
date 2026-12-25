@@ -45,6 +45,8 @@ html:has(> body.page-squash), .page-squash #wrapper { background: #020912; }
 #intro .court-two .court-play:hover { background: #9df4de22; }
 #intro .court-two .court-play:focus-visible { outline: 2px solid #ffca83; outline-offset: 2px; }
 @media (max-width: 640px) { #intro .court-two { flex-wrap: wrap; margin-top: 14px; padding-top: 12px; gap: 10px; } #intro .court-two b { flex: 0 0 100%; } #intro .court-two .court-play { flex: 1; padding: 6px 0; } }
+/* How to play over a match that is waiting: Close goes back to it. */
+body:has(.court-focus) .how .how-play { display: none; }
 /* The credit the voice's licence asks for, out of the flow in the corner. */
 .page-squash #intro .squash-credit { position: absolute; right: 20px; bottom: 10px; z-index: 2; margin: 0; font: 500 13px/20px Display, Arial, sans-serif; }
 .page-squash #intro .squash-credit a { border: 0; color: #8da8ad !important; }

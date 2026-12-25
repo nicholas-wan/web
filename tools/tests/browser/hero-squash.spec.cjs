@@ -813,6 +813,53 @@ test('the Club coach lights a key without moving the keys, and Competitive has n
   await expect(dialog.locator('kbd.tip')).toHaveCount(0);
 });
 
+// Owner's list, 25 Dec 2026: How to play from inside the match. The match waits under it, paused, exactly as it was.
+test('H opens How to play from the level popup and from a pause, and closing it goes back to the same match', async ({ page }) => {
+  test.setTimeout(90000);
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.goto('/squash');
+  await page.getByRole('button', { name: 'Play game' }).click();
+  const popup = page.getByRole('dialog', { name: 'Choose a level' }), how = page.locator('dialog.how[open]'), tag = page.locator('.hero-find__caption').last(), dialog = page.locator('dialog.court-focus');
+  await popup.waitFor();
+  await popup.getByRole('button', { name: 'How to play' }).click();
+  await expect(how).toBeVisible();
+  // Close goes back, so it does not offer to play a game.
+  await expect(how.locator('.how-play')).toBeHidden();
+  await how.getByRole('button', { name: /^Close/ }).click();
+  await expect(how).toHaveCount(0);
+  await expect(popup.getByRole('button', { name: /^Club/ })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(tag).toHaveAttribute('data-call', /Press J/);
+  await botHits(page, tag);
+  await page.keyboard.press('h');
+  await expect(how).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(tag).toHaveAttribute('data-call', /^Paused/);
+  const rally = await dialog.locator('.court-rally').textContent();
+  await expect(dialog.locator('.court-rest').getByRole('button', { name: 'How to play' })).toBeVisible();
+  await page.keyboard.press('h');
+  await expect(how).toBeVisible();
+  // One lesson, then Escape to the list, and Escape to the match.
+  await page.keyboard.press('Enter');
+  await expect(how).toHaveAttribute('data-view', 'step');
+  await page.keyboard.down('d');
+  await expect(how.locator('.how-keys.ok')).toBeVisible({ timeout: 20000 });
+  await page.keyboard.up('d');
+  await page.keyboard.press('Escape');
+  await expect(how).toHaveAttribute('data-view', 'home');
+  await page.waitForTimeout(400);
+  await page.keyboard.press('Escape');
+  await expect(how).toHaveCount(0);
+  await expect(dialog).toBeVisible();
+  await expect(tag).toHaveAttribute('data-call', /^Paused/);
+  await expect(dialog.locator('.court-rally')).toHaveText(rally);
+  await expect(dialog.locator('canvas')).toBeFocused();
+  await page.keyboard.press('j');
+  await expect(tag).not.toHaveAttribute('data-call', /^Paused/);
+  expect(errors).toEqual([]);
+});
+
 test('Space dives, the arrows move, and Escape pauses before it exits', async ({ page }) => {
   const { tag, dialog, field } = await match(page);
   await expect(tag).toHaveAttribute('data-call', /Press J/);
@@ -901,7 +948,7 @@ test('the first screen links to the voice credit, and Enter pressed with Play ga
     document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
   });
   await expect(page.locator('.court-pick')).toBeVisible();
-  await expect(page.locator('.court-hint')).toHaveText(/Click a level, or press its number\s*Esc\s*Leave/);
+  await expect(page.locator('.court-hint')).toHaveText(/Click a level, or press its number\s*Esc\s*Leave\s*How to play\s*H/);
   await page.waitForTimeout(300);
   await page.keyboard.press('Enter');
   await expect(page.locator('.court-pick')).toHaveCount(0);

@@ -242,7 +242,7 @@ window.heroPictures.how = function (HERO) {
   // all: every step, group by group. view: home (the list) or step. mode: demo, or you.
   let d, data, court, small, probe, opener, raf = 0, run = 0, all = [], at = 0, view = 'home', mode = 'demo', won = false, idle = 0, touched = false, round = 0;
   // The list: the row whose moment is playing, its frames, and whether every step has been played through unseen.
-  let on = null, film = 0, reel = 0, ready = false, filling = false, took = 0, escaped = 0;
+  let on = null, film = 0, reel = 0, ready = false, filling = false, took = 0, escaped = 0, speaker;
   // The play keys that are down under the hands, whoever has the match.
   const downs = new Set();
   const q = sel => d.querySelector(sel);
@@ -282,9 +282,9 @@ window.heroPictures.how = function (HERO) {
     q('.how-next').onclick = next;
     q('.how-again').onclick = () => loop(false);
     q('.how-play').onclick = () => { d.close(); intro.querySelector('.court-play').click(); };
-    const snd = q('.how-snd'), speaker = () => { snd.innerHTML = SPEAKER(!sounds()); snd.setAttribute('aria-label', sounds() ? 'Mute sound' : 'Unmute sound'); snd.title = snd.getAttribute('aria-label'); };
+    const snd = q('.how-snd');
+    speaker = () => { snd.innerHTML = SPEAKER(!sounds()); snd.setAttribute('aria-label', sounds() ? 'Mute sound' : 'Unmute sound'); snd.title = snd.getAttribute('aria-label'); };
     snd.onclick = () => { quiet.off = sounds(); speaker(); if (view === 'step') loop(mode === 'you'); };
-    speaker();
     const grid = q('.how-list');
     grid.onclick = e => { const t = e.target.closest('.how-tile'); if (t) pick(all.find(s => s.id === t.dataset.id)); };
     // The row that is pointed at, by the mouse or the keys, is the one that plays, and it goes on playing
@@ -550,6 +550,7 @@ window.heroPictures.how = function (HERO) {
     }
     if (!d) build();
     d.showModal();
+    speaker();
     ticks();
     // The first step not yet done is the one that is pointed at.
     const first = all.find(s => s.ok !== false && !seen.has(s.id)) || all[0];

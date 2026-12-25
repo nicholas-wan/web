@@ -988,7 +988,9 @@ Assert-FileSizeBudget 'assets\js\hero-finds.js' 65
 # Rule 8 (2 KB), the lofty ball that is no kill, the serve stance; with room for the power gauge that follows.
 # projects 258 -> 264 (25 Dec 2026, late): version 2.9, a match of best of three or five chosen with the level (2.8 KB),
 # with room for the between-games score bar that follows (about 2.5 KB). Owner: "maybe have an option for 3 or 5 games".
-$pictureBudget = @{ work = 37; travel = 30; personal = 30; projects = 264 }
+# projects 264 -> 268 (25 Dec 2026, night): versions 2.14 and 2.15. The Champion level (1.5 KB), How to play opened from
+# the pause card and the level popup (1.4 KB) and two more Rule 8 rulings (0.9 KB).
+$pictureBudget = @{ work = 37; travel = 30; personal = 30; projects = 268 }
 foreach ($picture in @('work', 'travel', 'personal', 'projects')) {
     Assert-FileSizeBudget "assets\js\hero-$picture.js" $pictureBudget[$picture]
     if ($picture -ne 'projects' -and -not $homeHtml.Contains("data-$picture=`"" + (Get-DistAssetRef "assets/js/hero-$picture.js") + '"')) { throw "Home must name hero-$picture.js for hero-finds.js to fetch at the first hover." }

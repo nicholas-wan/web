@@ -95,7 +95,9 @@ test('without a relay address the option is not on the page, and a match link do
   const seen = await prepare(page, '');
   await levels(page);
   await expect(popup(page)).not.toContainText('Two players');
-  await expect(popup(page).getByRole('button')).toHaveCount(4);
+  // The four levels and How to play: no Host a match, no Join a match.
+  await expect(popup(page).getByRole('button')).toHaveCount(5);
+  await expect(popup(page).getByRole('button', { name: /match/ })).toHaveCount(0);
   await page.goto('/404');
   await page.goto('/squash#BCDFGH');
   await expect(page.getByRole('button', { name: 'Play game' })).toBeEnabled();
@@ -115,12 +117,12 @@ test('a match against the bot fetches nothing for two, and the row keeps to its 
     expect(await popup(page).evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight), width + ' by ' + height).toBe(true);
   }
   await expect(button(/^Club/)).toBeFocused();
-  // The length of the match (best of 3 or 5) is one stop, after the row for two.
-  for (const name of [/^Competitive/, /^Pro/, /^Champion/, 'Host a match', 'Join a match', 'Best of 3', /^Club/]) {
+  // The length of the match (best of 3 or 5) is one stop, after the row for two and How to play.
+  for (const name of [/^Competitive/, /^Pro/, /^Champion/, 'Host a match', 'Join a match', /^How to play/, 'Best of 3', /^Club/]) {
     await page.keyboard.press('Tab');
     await expect(button(name)).toBeFocused();
   }
-  for (const [key, name] of [['Shift+Tab', 'Best of 3'], ['Shift+Tab', 'Join a match'], ['ArrowLeft', 'Host a match'], ['ArrowUp', /^Club/]]) {
+  for (const [key, name] of [['Shift+Tab', 'Best of 3'], ['Shift+Tab', /^How to play/], ['Shift+Tab', 'Join a match'], ['ArrowLeft', 'Host a match'], ['ArrowUp', /^Club/]]) {
     await page.keyboard.press(key);
     await expect(button(name)).toBeFocused();
   }
