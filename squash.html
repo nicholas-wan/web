@@ -13,7 +13,8 @@
 	<section id="intro" class="squash-stage" data-game="assets/js/hero-projects.js" data-duo="assets/js/squash-duo.js" data-relay="wss://squash.free-court.workers.dev">
 		<!-- The site's bar is not shown on this page (squash.css): the match has the whole window. This is the way back. -->
 		<a class="squash-home" href="/">← Nicholas Wan</a>
-		<button type="button" class="squash-full" aria-pressed="false" hidden><span>Full screen</span><kbd>F</kbd></button>
+		<!-- The version is at the top, where it is seen at once (owner, 25 Dec 2026: "i cant see game version on the site"). -->
+		<div class="squash-top"><button type="button" class="squash-version" aria-haspopup="dialog"><span>Version 2.0.1</span> · What’s new</button><button type="button" class="squash-full" aria-pressed="false" hidden><span>Full screen</span><kbd>F</kbd></button></div>
 		<h1>Squash</h1>
 		<div class="squash-court">
 			<!-- The court in units of its radius, seen as squash.js sees it: it is there before any script. -->
@@ -32,27 +33,26 @@
 		<p class="squash-keys">Start a game by pressing <button type="button" data-level="0"><kbd>1</kbd>Club</button><button type="button" data-level="1"><kbd>2</kbd>Competitive</button><button type="button" data-level="2"><kbd>3</kbd>Pro</button></p>
 		<p class="squash-note squash-touch">The match is played on a keyboard. Open this page on a laptop.</p>
 		<noscript><p class="squash-note">The match needs JavaScript. Turn it on and reload to play.</p></noscript>
-		<p class="squash-credit"><button type="button" class="squash-version" aria-haspopup="dialog"><span>Version 2.0</span> · What’s new</button><a href="assets/audio/marker/LICENSE.txt">Marker’s voice: credits</a></p>
+		<p class="squash-credit"><a href="assets/audio/marker/LICENSE.txt">Marker’s voice: credits</a></p>
 		<!-- What changed, newest first. The first number is the game's own (hero-projects.js): a unit test holds them together. -->
 		<dialog class="squash-news" aria-labelledby="squash-news">
 			<form method="dialog"><button>Close</button></form>
 			<h2 id="squash-news">What’s new</h2>
 			<h3>2.0 <time datetime="2026-12-25">25 Dec 2026</time></h3>
 			<ul><li>The match has the whole window: the site’s bar is gone from this page</li><li>Full screen, with F or the button</li></ul>
+			<p class="squash-patch"><b>2.0.1</b> Esc pauses in full screen · the version sits at the top</p>
 			<h3>1.9 <time datetime="2026-12-25">25 Dec 2026</time></h3>
-			<ul><li>A replay or a review plays to its end against the bot too</li><li>Match for two: both pages must be on the same version</li></ul>
+			<ul><li>No key skips a replay or a review</li></ul>
 			<h3>1.8 <time datetime="2026-12-25">25 Dec 2026</time></h3>
-			<ul><li>Enter or P plays; 1, 2 and 3 start at Club, Competitive and Pro</li><li>Match for two: a four-letter code</li><li>Match for two: a replay or a review plays to its end for both</li></ul>
+			<ul><li>Start a game with 1, 2 or 3</li><li>Match for two: a four-letter code</li></ul>
 			<h3>1.7 <time datetime="2026-12-25">25 Dec 2026</time></h3>
 			<ul><li>The crowd cheers your own nick and a rally of 30 shots</li></ul>
 			<h3>1.6 <time datetime="2026-12-25">25 Dec 2026</time></h3>
-			<ul><li>The version, and this list</li><li>Fewer aces from a lob off the side wall at Club and Competitive</li><li>A tap on a move key no longer slows the bot</li><li>“Press again” only when a second swing can still reach</li></ul>
-			<h3>1.5 <time datetime="2026-12-25">25 Dec 2026</time></h3>
-			<ul><li>Match for two: the marker calls Player 1 and Player 2</li></ul>
+			<ul><li>Fewer aces from a lob off the side wall</li></ul>
 			<h3>1.4 <time datetime="2026-12-25">25 Dec 2026</time></h3>
-			<ul><li>Match for two: a review plays on both screens</li><li>A restart is confirmed with Enter only</li></ul>
+			<ul><li>Match for two: a review plays on both screens</li></ul>
 			<h3>1.3 <time datetime="2026-12-25">25 Dec 2026</time></h3>
-			<ul><li>Restart from the pause with R</li><li>A held drive off a boast clears the tin</li><li>Safer lob serves, and a serve for each key</li><li>The receiver waits further back; a dive is a gamble</li></ul>
+			<ul><li>Restart from the pause with R</li><li>A serve for each key, and safer lobs</li></ul>
 			<h3>1.2 <time datetime="2026-12-25">25 Dec 2026</time></h3>
 			<ul><li>Recorded applause, one gallery a level</li></ul>
 			<h3>1.1 <time datetime="2026-12-25">25 Dec 2026</time></h3>

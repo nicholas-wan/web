@@ -1006,7 +1006,8 @@ if (-not $squashHtml.Contains('data-duo="' + (Get-DistAssetRef 'assets/js/squash
 if ($squashHtml -notmatch ' data-relay="(?:wss://[a-z0-9.-]+)?"') { throw 'data-relay in squash.html is empty (no two-player option) or the wss:// address of the relay, with nothing after the host.' }
 # 6 -> 7 (25 Dec 2026, afternoon): the same list's box.
 # 7 -> 8 (25 Dec 2026, afternoon): the three levels by their keys under the Play button.
-Assert-FileSizeBudget 'assets\css\squash.css' 8
+# 8 -> 9 (25 Dec 2026, evening): no site bar on the page, the way home, full screen and the version at the top.
+Assert-FileSizeBudget 'assets\css\squash.css' 9
 if (-not $homeHtml.Contains('data-finds="' + (Get-DistAssetRef 'assets/js/hero-finds.js') + '"') -or $canvasJs -notmatch "getAttribute\('data-finds'\)") { throw 'Home must fetch hero-finds.js after load from the canvas script''s data-finds.' }
 foreach ($find in [regex]::Matches($heroFindsJs, "sub: '[^']+', href: '([a-z]+)(?:#([a-z-]+))?'")) {
     $findPage = Join-Path $dist ($find.Groups[1].Value + '.html')

@@ -86,7 +86,9 @@ export async function start(port = 4872, origins = 'http://127.0.0.1:4321', limi
         for (let i = 0; i < n; i++) data[i] ^= mask[i & 3];
         rest = rest.subarray(at + 4 + n);
         if (op === 8) { socket.close(); return; }
-        if (op === 1) then(() => socket.open && socket.of.webSocketMessage(socket, data.toString()));
+        // Open or not is asked when the message comes, not when its turn does: a last word and the close after it
+        // may come in one packet, and a Durable Object hands over the word first.
+        if (op === 1 && socket.open) then(() => socket.of.webSocketMessage(socket, data.toString()));
       }
     });
     wire.on('close', () => {

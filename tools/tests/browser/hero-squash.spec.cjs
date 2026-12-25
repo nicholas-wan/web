@@ -867,13 +867,13 @@ test('the first screen names the version of the match, and a click lists what ch
   const version = page.locator('.squash-version'), news = page.getByRole('dialog', { name: 'What’s new' });
   await expect(page.getByRole('button', { name: 'Play game' })).toBeEnabled();
   // The number is the loaded match's own.
-  await expect.poll(() => page.evaluate(() => window.heroPictures.version)).toMatch(/^\d+\.\d+$/);
+  await expect.poll(() => page.evaluate(() => window.heroPictures.version)).toMatch(/^\d+\.\d+(\.\d+)?$/);
   const own = await page.evaluate(() => window.heroPictures.version);
   await expect(version).toHaveText('Version ' + own + ' · What’s new');
   await expect(news).toBeHidden();
   await version.click();
   await expect(news).toBeVisible();
-  await expect(news.locator('h3').first()).toContainText(own);
+  await expect(news.locator('h3').first()).toContainText(own.split('.').slice(0, 2).join('.'));
   expect(await news.evaluate(box => {
     const r = box.getBoundingClientRect();
     return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight;
@@ -956,5 +956,25 @@ test('the squash page shows no site bar, has a way home, and F or a button takes
   await page.keyboard.press('f');
   await expect.poll(on).toBe(false);
   await expect(dialog).toBeVisible();
+  // The owner, 25 Dec 2026: "from full screen - esc should pause instead of exiting full screen". Where the
+  // browser takes full screen away itself (it does on Escape where a page cannot keep the key), the match pauses.
+  const tag = page.locator('.hero-find__caption');
+  await big.click();
+  await expect.poll(on).toBe(true);
+  // Before the first serve the match is waiting already, so a point is started.
+  await page.keyboard.press('j');
+  await expect(tag).not.toHaveAttribute('data-call', /Press J|^Paused/);
+  await page.evaluate(() => document.exitFullscreen());
+  await expect.poll(on).toBe(false);
+  await expect(tag).toHaveAttribute('data-call', /^Paused/);
+  await expect(dialog).toBeVisible();
+  // Left by F, the match goes on.
+  await page.keyboard.press('j');
+  await expect(tag).not.toHaveAttribute('data-call', /^Paused/);
+  await page.keyboard.press('f');
+  await expect.poll(on).toBe(true);
+  await page.keyboard.press('f');
+  await expect.poll(on).toBe(false);
+  await expect(tag).not.toHaveAttribute('data-call', /^Paused/);
   expect(bad).toEqual([]);
 });

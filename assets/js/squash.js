@@ -186,10 +186,17 @@
     b?.click();
     if (tries && full && (b || tries > 80)) requestAnimationFrame(() => pick(level, tries - 1));
   }
-  // Full screen and back, by F or the button, on the first screen and in a match (owner, 25 Dec 2026). The
-  // browser's own Escape leaves it too. Where a browser has no full screen for a page, the button is not shown.
+  // Full screen and back, by F or the button, on the first screen and in a match (owner, 25 Dec 2026). Where a
+  // browser has no full screen for a page, the button is not shown.
+  // In full screen Escape pauses the match and does not leave full screen (owner: "from full screen - esc should
+  // pause instead of exiting full screen"). Chrome and Edge let a page keep the key; elsewhere the browser
+  // leaves full screen on Escape whatever the page does, and the match is paused at that moment.
   const wide = intro.querySelector('.squash-full');
-  const widen = () => { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}); };
+  let meant = false;
+  const widen = () => {
+    if (document.fullscreenElement) { meant = true; return document.exitFullscreen(); }
+    document.documentElement.requestFullscreen().then(() => navigator.keyboard?.lock?.(['Escape'])).catch(() => {});
+  };
   wide.hidden = !document.fullscreenEnabled;
   wide.onclick = widen;
   document.addEventListener('fullscreenchange', () => {
@@ -197,7 +204,14 @@
     wide.setAttribute('aria-pressed', on);
     wide.firstChild.textContent = on ? 'Leave full screen' : 'Full screen';
     s.wide?.setAttribute('aria-pressed', on);
+    if (!on) {
+      navigator.keyboard?.unlock?.();
+      if (!meant && full && !full.s.away && !full.s.game?.over) full.s.rest();
+      meant = false;
+    }
   });
+  // With no match open there is nothing to pause: Escape leaves full screen.
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !full && document.fullscreenElement && !document.querySelector('dialog[open]')) widen(); });
   document.addEventListener('keydown', e => {
     if (e.key.toLowerCase() !== 'f' || wide.hidden || e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.target.closest?.('input, select, textarea') || document.querySelector('dialog[open]:not(.court-focus)')) return;
     e.preventDefault();

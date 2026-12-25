@@ -53,8 +53,10 @@ html:has(> body.page-squash), .page-squash #wrapper { background: #020912; }
 .page-squash #intro .squash-credit a { border: 0; color: #8da8ad !important; }
 .page-squash #intro .squash-credit a:is(:hover, :focus-visible) { color: #9df4de !important; text-decoration: underline; }
 /* The version beside it, and the list of changes it opens. */
-.page-squash #intro .squash-version { all: unset; margin-right: 16px; color: #8da8ad !important; cursor: pointer; }
-.page-squash #intro .squash-version:is(:hover, :focus-visible) { color: #9df4de !important; text-decoration: underline; }
+.page-squash #intro .squash-top { position: absolute; top: 12px; right: 20px; z-index: 2; display: flex; align-items: center; gap: 16px; }
+.page-squash #intro .squash-version { all: unset; padding: 1px 12px; border: 1px solid #9df4de66; border-radius: 14px; font: 500 13.5px/24px Display, Arial, sans-serif; color: #cfe9e6 !important; cursor: pointer; }
+.page-squash #intro .squash-version span { font-weight: 700; color: #ffca83; }
+.page-squash #intro .squash-version:is(:hover, :focus-visible) { border-color: #9df4de; background: #9df4de22; }
 .squash-news { box-sizing: border-box; inset: 0; margin: auto; width: min(94vw, 540px); max-height: 86vh; overflow: auto; padding: 26px 28px; border: 1px solid #9df4de55; border-radius: 12px; background: #04121e; color: #b9d5d9; font: 500 15px/22px Display, Arial, sans-serif; text-align: left; }
 .squash-news::backdrop { background: #020912cc; }
 .squash-news h2 { margin: 0 0 14px; font: 600 28px/1.1 Display, Arial, sans-serif; letter-spacing: -.01em; text-transform: none; color: #fff4e0 !important; }
@@ -62,6 +64,8 @@ html:has(> body.page-squash), .page-squash #wrapper { background: #020912; }
 .squash-news time { margin-left: 8px; font-weight: 500; color: #8da8ad; }
 .squash-news ul { margin: 0; padding-left: 18px; }
 .squash-news li { padding: 0; }
+.squash-news .squash-patch { margin: 4px 0 0; font-size: 13.5px; color: #8da8ad; }
+.squash-news .squash-patch b { margin-right: 6px; color: #cfe9e6; }
 .squash-news form { position: absolute; top: 22px; right: 22px; margin: 0; }
 .squash-news button { all: unset; padding: 3px 12px; border: 1px solid #9df4de60; border-radius: 6px; font: 600 13px/22px Display, Arial, sans-serif; color: #9df4de !important; cursor: pointer; }
 .squash-news button:hover { border-color: #9df4de; background: #9df4de22; }
@@ -69,9 +73,9 @@ html:has(> body.page-squash), .page-squash #wrapper { background: #020912; }
 /* The match has the whole window: the site's bar is not shown on this page, and one small link leads back
    (owner, 25 Dec 2026: "remove the header on my squash game. give an option to make it full screen also"). */
 .page-squash #header, .page-squash #nav, .page-squash #navPanel, .page-squash #navPanelToggle, .page-squash #return-to-top { display: none !important; }
-.page-squash #intro :is(.squash-home, .squash-full) { all: unset; position: absolute; top: 14px; z-index: 2; font: 500 13.5px/22px Display, Arial, sans-serif; color: #8da8ad !important; cursor: pointer; }
-.page-squash #intro .squash-home { left: 20px; }
-.page-squash #intro .squash-full { right: 20px; }
+.page-squash #intro :is(.squash-home, .squash-full) { all: unset; font: 500 13.5px/22px Display, Arial, sans-serif; color: #8da8ad !important; cursor: pointer; }
+.page-squash #intro .squash-home { position: absolute; top: 14px; left: 20px; z-index: 2; }
+@media (max-width: 699px) { .page-squash #intro .squash-full { display: none; } }
 .page-squash #intro .squash-full[hidden] { display: none; }
 .page-squash #intro .squash-full kbd { margin-left: 8px; padding: 0 6px; border: 1px solid #9df4de55; border-radius: 5px; font: 600 12px/18px Display, Arial, sans-serif; color: #cfe9e6; }
 .page-squash #intro :is(.squash-home, .squash-full):is(:hover, :focus-visible) { color: #9df4de !important; text-decoration: underline; }

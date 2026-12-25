@@ -2504,11 +2504,13 @@ test('a cheer joins the applause for your own nick and for a rally of 30 shots, 
 
 test('the page, its list of changes and both builds of the match name one version', () => {
   const read = file => fs.readFileSync(path.join(__dirname, '../..', file), 'utf8'), page = read('squash.html');
-  const [, own] = hero('projects').match(/^window\.heroPictures\.version = '(\d+\.\d+)';$/m) || [];
+  const [, own] = hero('projects').match(/^window\.heroPictures\.version = '(\d+\.\d+(?:\.\d+)?)';$/m) || [];
   assert.ok(own, 'the match names its version');
-  assert.equal(page.match(/class="squash-version"[^>]*><span>Version ([\d.]+)<\/span>/)?.[1], own, 'the foot of the first screen');
+  assert.equal(page.match(/class="squash-version"[^>]*><span>Version ([\d.]+)<\/span>/)?.[1], own, 'the top of the first screen');
   const listed = [...page.matchAll(/<h3>([\d.]+) <time datetime="\d{4}-\d\d-\d\d">/g)].map(m => m[1]);
-  assert.equal(listed[0], own, 'the newest entry of the list is this version');
+  // A release has an entry; a patch (2.0.1) has one short line under its release, or none.
+  assert.equal(listed[0], own.split('.').slice(0, 2).join('.'), 'the newest entry of the list is this release');
+  if (own.split('.')[2]) assert.ok(page.includes('<p class="squash-patch"><b>' + own + '</b>'), 'the patch has its line');
   assert.deepEqual(listed, [...listed].sort((a, b) => b.split('.')[0] - a.split('.')[0] || b.split('.')[1] - a.split('.')[1]), 'newest first');
   assert.equal(new Set(listed).size, listed.length, 'each version once');
   assert.ok(read('assets/js/squash-duo.js').includes("window.heroPictures.version = '" + own + "';"), 'the match for two');

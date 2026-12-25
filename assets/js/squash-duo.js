@@ -2,7 +2,7 @@
 /* The hidden squash game. The field supplies its lines, its amber ball and the clock.
    Court coordinates: x across, y up, z from the glass towards the front wall.
    See docs/contracts/home.md for sources, approximations and controls. */
-window.heroPictures.version = '2.0';
+window.heroPictures.version = '2.0.1';
 window.heroPictures.duo = function (HERO) {
   'use strict';
   const { AMBER, COURT, PALE, SCENES, TAU, clamp, court: lens, ease, mix, rgba: ink, smooth } = HERO;
@@ -5704,7 +5704,7 @@ window.heroPictures.lobby = function (frame) {
     // this rule says nothing, and after four seconds counts as older.
     const own = String(window.heroPictures.version || ''), same = () => theirs === own;
     const apart = () => 'The two games are different versions: yours is ' + own + (theirs ? ', the other player’s ' + theirs : ', the other player’s is older') + '. '
-      + (theirs && parseFloat(theirs) > parseFloat(own) ? 'Reload this page and start again.' : 'Ask the other player to reload the page, then start again.');
+      + (theirs && theirs.localeCompare(own, undefined, { numeric: true }) > 0 ? 'Reload this page and start again.' : 'Ask the other player to reload the page, then start again.');
     const settle = () => {
       clearTimeout(due);
       if (line !== mine || !opens) return;
@@ -5746,10 +5746,12 @@ window.heroPictures.lobby = function (frame) {
         else if (as === 'host') invite(m.code);
         else if (!m.other) show('Join a match', wait('Waiting for the other player…') + go(button('close', 'Cancel', true)));
       } else if (m.sys === 'joined') {
-        theirs = null;
         meet();
         if (end) { end.on = true; end.fresh(); }
       } else if (m.sys === 'left' || m.sys === 'lost') {
+        // Whoever comes next says its own version. It is forgotten here, not when the next one joins: what a
+        // page says may arrive a moment before the word that it joined.
+        theirs = null;
         if (!end) return;
         gone = m.sys;
         end.on = false;
