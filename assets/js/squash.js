@@ -2,7 +2,7 @@
    The match itself is hero-projects.js, which this page alone loads. The frame
    came from hero-finds.js when the game left the homepage, so the match finds
    the same names: s is the court it draws on, full is the open dialog. The
-   first screen draws the serve that the homepage's hidden court plays.
+   first screen is the arena of the level that is picked, drawn by the match.
    A match for two is a second file, squash-duo.js, asked for only when somebody
    hosts, joins or opens a match link. It comes with its own copy of the game.
    Contract: docs/contracts/squash.md. */
@@ -56,7 +56,7 @@
   // x, y: the middle of the court on the stage. r: its radius. k: how far it has opened, always 1 here.
   const tag = intro.querySelector('.hero-find__caption');
   const s = { id: 'projects', k: 1, tag, play: tag.querySelector('button') };
-  let W = 0, H = 0, DPR = 1, onScreen = true, began = performance.now();
+  let W = 0, H = 0, DPR = 1, onScreen = true;
 
   // The court takes its size from the drawing already on the page, so nothing moves as it starts.
   function fit() {
@@ -72,44 +72,69 @@
     if (full) return sizeCourt();
     canvas.width = W * DPR;
     canvas.height = H * DPR;
+    if (look) [look.x, look.y, look.r] = [s.x, s.y, s.r];
+    shown = 0;
     wake();
   }
 
-  // One serve every 3.1 seconds, from each box in turn, between the actual contacts of
-  // strike('Serve', [1.1, 1.15, 3.35], 5.3). Reduced motion shows it once, landed.
-  const LEGS = [.4, .97, .82], TOTAL = 2.19;
-  const STOPS = [[1.1, 1.15, 3.35], [2.8, 3.02, 9.73], [5.13, .02, 3.61], [6.26, .02, 1.12]];
-  function drawServe(t) {
-    const P = lens(s), still = motion.matches, w = Math.max(0, (t - began) / 1000 - .5);
-    const flip = !still && Math.floor(w / 3.1) % 2, u = still ? TOTAL : TOTAL * clamp(w % 3.1 / TOTAL / 1.15);
-    const at = v => {
-      let i = 0;
-      while (i < 2 && v > LEGS[i]) v -= LEGS[i++];
-      const a = STOPS[i], b = STOPS[i + 1], d = LEGS[i], k = clamp(v / d), x = mix(a[0], b[0], k);
-      return P(flip ? COURT.width - x : x, mix(a[1], b[1], k) + 9.81 * d * d / 2 * k * (1 - k), mix(a[2], b[2], k));
-    };
-    cx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    cx.clearRect(0, 0, W, H);
-    // The box it was served into lights as it lands.
-    const landed = still ? 1 : smooth(1.37, 1.54, u) * (1 - smooth(2.85, 3.1, w % 3.1));
-    if (landed) {
-      const side = flip ? 0 : COURT.width, mid = COURT.width / 2;
-      trace([P(mid, 0, 0), P(side, 0, 0), P(side, 0, COURT.short), P(mid, 0, COURT.short)]);
-      cx.closePath();
-      cx.fillStyle = rgba(AMBER, .07 * landed);
-      cx.fill();
-      cx.strokeStyle = rgba(AMBER, .6 * landed);
-      cx.lineWidth = 1.2;
-      cx.stroke();
-    }
-    const n = Math.max(1, Math.ceil(u / .025)), p = at(u);
-    cx.strokeStyle = rgba(AMBER, .55);
-    cx.lineWidth = 1.2;
-    trace(Array.from({ length: n + 1 }, (_, i) => at(u * i / n)));
-    cx.stroke();
-    light(...p, 24, .2);
-    dot(...p, 5, .95);
+  // The arena of the picked level: the match's own hall and players, with no match on. It fills, and then hardly moves:
+  // the match asks for a frame (wake) when it needs one.
+  let look, level = 0, shown = 0;
+  try { level = Math.max(0, ['0', '1', '2', '3'].indexOf(localStorage['squash.level'])); } catch {}
+  function showArena() {
+    const box = el('div'), scene = SCENES.game.projects;
+    box.innerHTML = '<div></div><div></div><span></span><div><small></small></div>';
+    const [help, note, status, tag] = box.children;
+    help.innerHTML = scene.help;
+    look = { id: 'projects', k: 1, x: s.x, y: s.y, r: s.r, tag, help, note, status, level, seed: 1, menu: {}, film: [], away: true, silent: true, wake };
+    settings(scene);
+    select(level);
+    intro.dataset.arena = '';
+    tune.hidden = !fine || !intro.dataset.warmup;
+    if (humming) hum();
   }
+  function select(i) {
+    level = i;
+    keys.querySelectorAll('button').forEach((b, n) => b.setAttribute('aria-pressed', n === i));
+    if (look) SCENES.game.projects.tour(look, i);
+  }
+  // Best of 3 or 5 and your colour, as in the match's own popup, which has them for a match that is on.
+  function settings(scene) {
+    const radio = (on, more, text) => '<button type="button" role="radio" aria-checked="' + on + '" tabindex="' + (on ? 0 : -1) + '" ' + more + '>' + text + '</button>';
+    set.querySelector('.squash-best').innerHTML = [3, 5].map(n => radio(n === scene.best(), 'value="' + n + '"', 'Best of ' + n)).join('') + '<kbd>B</kbd>';
+    set.querySelector('.squash-hues').innerHTML = '<span>Your colour</span>' + scene.colours.map(([name, hex], i) => radio(i === scene.colour(), 'value="' + i + '" aria-label="' + name + '" title="' + name + '" style="color:' + hex + '!important"', '')).join('');
+  }
+  function choose(b, focus) {
+    const scene = SCENES.game.projects, group = b.parentNode;
+    group.matches('.squash-best') ? scene.best(+b.value) : scene.colour(+b.value);
+    for (const o of group.querySelectorAll('button')) { o.setAttribute('aria-checked', o === b); o.tabIndex = o === b ? 0 : -1; }
+    if (focus) b.focus({ preventScroll: true });
+    wake();
+  }
+
+  // The music before a match begins here, with the first tap or key (no browser plays any sooner), and Play carries it on
+  // into the warm-up. It is the match's own music, on the match's own s. It rests while the window is not in front, and
+  // for the lessons, which have sounds of their own. A page without data-warmup has none.
+  const tune = intro.querySelector('.squash-music');
+  let humming = false;
+  function hum(on = true) {
+    const { music } = SCENES.game.projects;
+    humming = on;
+    if (!music || full || !fine || !intro.dataset.warmup) return;
+    s.warmup = intro.dataset.warmup;
+    s.silent = muted;
+    music(s, on);
+  }
+  const tell = () => { tune.textContent = 'Music ' + (heroPictures.music ? 'on' : 'off'); };
+  tune.onmousedown = e => e.preventDefault();
+  tune.onclick = () => { SCENES.game.projects.tuned(s, !heroPictures.music); tell(); };
+  // Not a press that opens the lessons.
+  const lessons = e => /^h$/i.test(e.key) || e.target.closest?.('.how') || e.target.closest?.('.squash-learn') && /^(undefined|Enter| )$/.test(e.key);
+  const touched = e => { if (!full && !e.altKey && !e.ctrlKey && !e.metaKey && !lessons(e)) hum(); };
+  document.addEventListener('keydown', touched, true);
+  document.addEventListener('click', touched);
+  window.addEventListener('blur', () => { const on = humming; hum(false); humming = on; });
+  window.addEventListener('focus', () => { if (humming) hum(); });
 
   /* ---------- running ---------- */
 
@@ -120,8 +145,15 @@
     if (!full) {
       // A page opened in the background is woken before it has been laid out. fit() wakes it again.
       if (!onScreen || !(s.r > 0)) return;
-      drawServe(t);
-      if (!motion.matches) raf = requestAnimationFrame(tick);
+      // Thirty pictures a second are enough for people on the way to their seats.
+      if (look && t - shown < 30) raf = requestAnimationFrame(tick);
+      else if (look) {
+        shown = t;
+        cx.resetTransform();
+        cx.clearRect(0, 0, canvas.width, canvas.height);
+        cx.setTransform(DPR, 0, 0, DPR, 0, 0);
+        picture(SCENES.game.projects, look, t);
+      }
       return;
     }
     const { start } = full;
@@ -148,6 +180,9 @@
   const HERO = { AMBER, COURT, PALE, TAU, clamp, court: lens, cx, ease, mix, rgba, smooth, trace };
   const SCENES = { game: { projects: {} }, duo: { projects: {} } };
   window.heroPictures = {};
+  // Music before a match, on or off: one setting, for this page and both kinds of match.
+  try { heroPictures.music = localStorage['squash.music'] !== '0'; } catch { heroPictures.music = true; }
+  tell();
   // The version at the foot is the loaded match's own, so a lab build says so. A click opens the list of changes.
   const version = intro.querySelector('.squash-version'), news = intro.querySelector('.squash-news');
   const stamp = () => { if (window.heroPictures.version) version.firstChild.textContent = 'Version ' + window.heroPictures.version; };
@@ -162,14 +197,13 @@
   function load(which) {
     return fetching[which] ||= new Promise(done => {
       const script = el('script');
-      script.onload = () => { window.heroPictures[which === 'game' ? 'projects' : which]({ ...HERO, SCENES: SCENES[which], intro, sound }); stamp(); done(true); };
+      script.onload = () => { window.heroPictures[which === 'game' ? 'projects' : which]({ ...HERO, SCENES: SCENES[which], intro, sound }); stamp(); if (which === 'game') showArena(); done(true); };
       script.onerror = () => { script.remove(); fetching[which] = null; done(false); };
       script.src = intro.dataset[which];
       document.body.append(script);
     });
   }
-  // level: straight to that level, from the 1 to 4 keys of the first screen.
-  s.play.onclick = (e, level) => {
+  s.play.onclick = () => {
     if (full) return exitCourt();
     if (wanted) return;
     wanted = true;
@@ -180,24 +214,21 @@
       wanted = false;
       s.play.textContent = ok ? 'Play game' : 'Retry game';
       if (ok) play();
-      if (ok && level >= 0) pick(level, 90);
     });
   };
-  intro.querySelector('.squash-keys').onclick = e => { const b = e.target.closest('button'); if (b) s.play.onclick(e, +b.dataset.level); };
+  // A level shows its arena and starts nothing (owner, 26 Dec 2026: "this shouldnt start game it should change arena").
+  const keys = intro.querySelector('.squash-keys'), set = intro.querySelector('.squash-set');
+  keys.onclick = e => { const b = e.target.closest('button'); if (b) select(+b.dataset.level); };
+  set.onclick = e => { const b = e.target.closest('[role=radio]'); if (b) choose(b); };
+  select(level);
   // How to play (H): the card beside the court. Its lessons are a file of their own, fetched when asked for, after
   // the match they replay. The ticks are the basics already done (kept by that file under squash.how).
   const learn = intro.querySelector('.squash-learn'), how = learn.querySelector('button');
   // The match opens it too (s.learn: H in its pause and its level popup), over the court, which stays paused under it.
   // Not if the match went on, or was left, while the file was on its way.
   const learning = (from, was = full) => load('game').then(ok => ok && load('how')).then(ok => ok && was === full && (!was || s.away) && window.heroPictures.how.open(from));
-  how.onclick = () => learning(how);
+  how.onclick = () => { hum(false); learning(how); };
   try { JSON.parse(localStorage['squash.how']).forEach(id => learn.querySelector('[data-id=' + id + ']')?.classList.add('seen')); } catch {}
-  // The popup comes a frame or two after the court and takes a choice once the match is set up: asked until it has gone.
-  function pick(level, tries) {
-    const b = intro.querySelector('.court-pick [data-level="' + level + '"]');
-    b?.click();
-    if (tries && full && (b || tries > 80)) requestAnimationFrame(() => pick(level, tries - 1));
-  }
   // Full screen and back, by F or the button, on the first screen and in a match (owner, 25 Dec 2026). Where a
   // browser has no full screen for a page, the button is not shown.
   // In full screen Escape pauses the match and does not leave full screen (owner: "from full screen - esc should
@@ -229,14 +260,23 @@
     e.preventDefault();
     widen();
   });
-  // The first screen's keys (owner, 25 Dec 2026): Enter or P plays, a digit plays at that level. Not while
+  // The first screen's keys: Enter or P plays, 1 to 4 and the arrows pick a level, B the length of the match. Not while
   // something else has the key: a box that is open, the menu, a field, or for Enter a button or a link in focus.
+  // A card or a setting that was clicked keeps the focus, and Enter plays from there too. Space presses it.
   document.addEventListener('keydown', e => {
-    const key = e.key.toLowerCase(), level = ['1', '2', '3', '4'].indexOf(key), enter = key === 'enter', h = key === 'h';
-    if (full || !fine || e.repeat || e.altKey || e.ctrlKey || e.metaKey || document.querySelector('dialog[open]')) return;
-    if (!enter && !h && key !== 'p' && level < 0 || e.target.closest?.('input, select, textarea, #navPanel' + (enter ? ', a, button' : ''))) return;
+    const key = e.key.toLowerCase(), enter = key === 'enter', on = e.target, step = { arrowleft: -1, arrowup: -1, arrowright: 1, arrowdown: 1 }[key];
+    if (full || !fine || e.repeat && !step || e.altKey || e.ctrlKey || e.metaKey || document.querySelector('dialog[open]')) return;
+    if (!enter && !step && !['p', 'h', 'b', '1', '2', '3', '4'].includes(key) || on.closest?.('input, select, textarea, #navPanel' + (enter ? ', a, button:not([data-level], [role=radio])' : ''))) return;
     e.preventDefault();
-    h ? how.click() : s.play.onclick(e, level);
+    const group = step && on.closest?.('[role=radiogroup]'), next = box => { const all = [...box.querySelectorAll('button')], at = all.findIndex(b => b.ariaChecked === 'true'); return all[(at + (step || 1) + all.length) % all.length]; };
+    if (key === 'h') how.click();
+    else if (enter || key === 'p') s.play.onclick();
+    else if (group) choose(next(group), true);
+    else if (key === 'b') look && choose(next(set.querySelector('.squash-best')));
+    else {
+      select(step ? (level + step + 4) % 4 : key - 1);
+      if (on.dataset?.level) keys.querySelectorAll('button')[level].focus({ preventScroll: true });
+    }
   });
 
   /* ---------- two players ---------- */
@@ -253,9 +293,9 @@
     busy = false;
     clearTimeout(slow);
     if (button) button.textContent = ok ? words : 'Try again';
-    else if (!ok) s.tag.querySelector('small').textContent = 'The match did not load. Reload the page.';
-    // The popup may have been left in the meantime.
-    if (!ok || s.duo || button && !button.isConnected) return;
+    else if (!ok) { s.tag.querySelector('small').textContent = 'The match did not load. Reload the page.'; s.tag.dataset.said = ''; }
+    // A match may have been started in the meantime.
+    if (!ok || s.duo || button && full) return;
     lobby ||= window.heroPictures.lobby({ intro, relay, play: duo => { exitCourt(); play(duo); }, exit: exitCourt });
     lobby[what](code);
   }
@@ -264,30 +304,11 @@
     const [, code] = location.hash.match(/^#([B-DF-HJ-NP-TV-XZ]{4,6})$/i) || [];
     if (code && !s.duo) two('join', null, code);
   }
-  // One row under the levels. The popup and its keys are the match's own: Enter, arrows and clicks on the row stop here.
-  function offer(panel) {
-    const row = el('div');
-    row.className = 'court-two';
-    row.setAttribute('role', 'group');
-    row.setAttribute('aria-label', 'Two players');
-    row.innerHTML = '<b>Two players</b><button type="button" class="court-play">Host a match</button><button type="button" class="court-play">Join a match</button>';
-    panel.querySelector('.court-three').after(row);
-    const both = [...row.querySelectorAll('button')], [host, join] = both;
-    row.onclick = e => {
-      e.stopPropagation();
-      if (e.target === host) two('host', host);
-      if (e.target === join) two('ask', join);
-    };
-    panel.onkeydown = panel.onkeyup = e => {
-      const { key } = e, at = both.indexOf(document.activeElement), lit = panel.querySelector('[aria-pressed=true]');
-      if (at >= 0 && (key === 'Enter' || key === ' ')) return e.stopPropagation();
-      let to;
-      if (at >= 0) to = key === 'ArrowUp' ? lit : key === 'ArrowDown' || /^Arrow/.test(key) && both[1 - at];
-      if (!to) return;
-      e.preventDefault();
-      e.stopPropagation();
-      if (e.type === 'keydown') (to === true ? both[at] : to).focus({ preventScroll: true });
-    };
+  // Host and Join, beside the settings.
+  function offer() {
+    const row = set.querySelector('.squash-two');
+    row.innerHTML = '<b>Two players</b><button type="button">Host a match</button><button type="button">Join a match</button>';
+    row.onclick = e => { const n = [...row.querySelectorAll('button')].indexOf(e.target); if (n >= 0) two(n ? 'ask' : 'host', e.target); };
   }
   // Nothing of one kind of match is left on s for the other.
   const OWN = ['id', 'k', 'tag', 'play', 'x', 'y', 'r'];
@@ -295,13 +316,19 @@
 
   /* ---------- on the court ---------- */
 
-  let full, muted = false, level = 0;
+  let full, muted = false;
   // duo: this side of a match for two, from squash-duo.js.
   function play(duo) {
     if (full) return;
-    if (duo) wipe();
+    // A match for two has a game, and so a sound, of its own.
+    if (duo) {
+      s.audio?.close();
+      wipe();
+    }
     s.duo = duo;
     s.learn = !duo && learning;
+    // A match opens on a warm-up, with this file as its music ('' for none).
+    s.warmup = intro.dataset.warmup;
     s.caption = s.tag.querySelector('small').textContent;
     if (duo) s.tag.querySelector('small').textContent = '';
     const d = el('dialog'), scene = SCENES[duo ? 'duo' : 'game'].projects;
@@ -394,7 +421,8 @@
     }
     s.report = () => {
       const g = s.game;
-      if (!s.waiting && !levels.hidden) levels.hidden = true;
+      // Out of the way in play and in the warm-up, back for the first serve.
+      if (!g.over && levels.hidden === !!s.waiting) levels.hidden = !s.waiting;
       if (!g.over) return;
       selectLevel();
       const summary = el('div');
@@ -406,6 +434,7 @@
     function startGame() {
       selectLevel();
       s.level = duo ? 1 : level;
+      if (!duo) try { localStorage['squash.level'] = level; } catch {}
       // The winner of a game serves first in the next.
       s.botFirst = s.game?.over ? s.game.bot > s.game.points : s.waiting && s.botFirst;
       s.game = null;
@@ -426,8 +455,9 @@
     startGame();
     sizeCourt();
     d.oncancel = e => { e.preventDefault(); escapeCourt(); };
+    // The match takes over the hall as it stands on the first screen, with the people who are on their way in.
+    s.fill = duo ? null : { since: { ...look.fill.since } };
     scene.keyboard(full, canvas);
-    if (relay && !duo) offer(d.querySelector('.court-pick'));
     canvas.onblur = pauseCourt;
     s.rest = () => { pauseCourt(); wake(); };
   }
@@ -497,6 +527,10 @@
     d.remove();
     if (duo) wipe();
     fit();
+    // The level may have been changed in the match, and the music switched.
+    select(level);
+    humming = false;
+    tell();
     s.play.focus({ preventScroll: true });
   }
   // The court grows from its place on the page to the whole window, and then holds still.
@@ -506,6 +540,10 @@
     cx.resetTransform();
     cx.clearRect(0, 0, canvas.width, canvas.height);
     cx.setTransform(DPR * k, 0, 0, DPR * k, (mix(from[0], x, u) - k * s.x) * DPR, (mix(from[1], y, u) - k * s.y) * DPR);
+    cx.lineJoin = 'round';
+    picture(scene, s, t);
+  }
+  function picture(scene, s, t) {
     cx.lineJoin = 'round';
     scene.before(s, t);
     scene.after(s, t);
@@ -529,9 +567,11 @@
   new IntersectionObserver(entries => { onScreen = entries[entries.length - 1].isIntersecting; wake(); }).observe(intro);
   s.play.disabled = false;
   s.play.textContent = 'Play game';
-  // The visitor came for the match, so it is fetched straight away. A failure waits for the next press.
+  // The match draws the arena, so it is fetched straight away, on a phone too once the page is there. A failure waits for the next press.
   if (fine) load('game');
+  else document.readyState === 'complete' ? load('game') : window.addEventListener('load', () => load('game'));
   if (fine && relay) {
+    offer();
     invited();
     window.addEventListener('hashchange', invited);
   }

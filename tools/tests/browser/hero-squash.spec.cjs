@@ -3,6 +3,10 @@ const { test, expect } = require('./fixtures.cjs');
 
 test.use({ reducedMotion: 'no-preference', viewport: { width: 1440, height: 900 } });
 
+// A match opens on a warm-up. Every test but the warm-up's own (by its title) opens on the first serve, as before.
+test.beforeEach(({ page }, info) => /warm-up/.test(info.title) ? undefined : page.addInitScript(() =>
+  document.addEventListener('DOMContentLoaded', () => document.getElementById('intro')?.removeAttribute('data-warmup'))));
+
 async function court(page) {
   // The page asks for the match while it loads, and some tests hold that back.
   await page.goto('/squash', { waitUntil: 'domcontentloaded' });
@@ -14,12 +18,10 @@ async function court(page) {
   return { tag, play, dialog, field };
 }
 
-// Play game asks for the level first. Enter takes the one that is lit: Club, on a first visit.
+// Play game goes straight to the court, at the level that is picked: Club, on a first visit.
 async function begin(page) {
-  const levels = page.getByRole('dialog', { name: 'Choose a level' });
-  await expect(levels).toBeVisible();
-  await page.keyboard.press('Enter');
-  await expect(levels).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: 'Squash game' })).toBeVisible();
+  await expect(page.locator('.court-pick')).toHaveCount(0);
 }
 
 async function match(page) {
@@ -153,7 +155,7 @@ test('the court is on the page before any script, and without one it says so', a
 });
 
 // Seen live on 25 Dec 2026: a page loaded in a hidden pane was woken before its first layout and drew with no size.
-test('the first screen survives a start with no size, and draws the serve once it has one', async ({ page }) => {
+test('the first screen survives a start with no size, and draws the arena once it has one', async ({ page }) => {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   const painted = () => page.evaluate(() => {
@@ -181,14 +183,19 @@ test('the first screen survives a start with no size, and draws the serve once i
   expect(errors).toEqual([]);
 });
 
-test('a touch screen gets the court and a line about the keyboard, and fetches no match', async ({ browser }) => {
+test('a touch screen gets the four arenas and a line about the keyboard', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   const page = await context.newPage(), loads = matchLoads(page);
   await page.goto('/squash', { waitUntil: 'networkidle' });
   await expect(page.getByText('The match is played on a keyboard. Open this page on a laptop.')).toBeVisible();
   await expect(page.locator('.court-play')).toBeHidden();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
-  expect(loads).toEqual(['/assets/js/squash.js']);
+  // The match is fetched to draw the arena, and no sound of it.
+  expect(loads).toEqual(['/assets/js/squash.js', '/assets/js/hero-projects.js']);
+  await expect(page.locator('#intro')).toHaveAttribute('data-arena', '');
+  await page.locator('.squash-keys').getByRole('button', { name: /Pro/ }).tap();
+  await expect(page.locator('.squash-keys').getByRole('button', { name: /Pro/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
   await context.close();
 });
 
@@ -256,37 +263,37 @@ test('a click on Play says Loading and survives a resize during the download', a
   await expect(field).toBeFocused();
 });
 
-test('Play game opens on a choice of level: Club is lit, every level is open and Escape leaves', async ({ page }) => {
+test('the first screen picks the arena and starts nothing; Play game goes straight on, and the level is kept', async ({ page }) => {
   const { field, dialog, play, tag } = await court(page);
-  await play.click();
-  const levels = page.getByRole('dialog', { name: 'Choose a level' }), level = name => levels.getByRole('button', { name: new RegExp('^' + name) });
-  await expect(level('Club')).toHaveAttribute('aria-pressed', 'true');
-  await expect(level('Club')).toBeFocused();
-  await expect(level('Pro')).toBeEnabled();
-  await expect(level('Champion')).toContainText('Very hardExpect to lose.');
-  await page.keyboard.press('ArrowRight');
-  await expect(level('Competitive')).toHaveAttribute('aria-pressed', 'true');
+  const level = name => page.locator('.squash-keys').getByRole('button', { name }), lit = name => expect(level(name)).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#intro')).toHaveAttribute('data-arena', '');
+  await lit('Club');
+  await expect(level('Champion')).toContainText('Very hard');
+  // What is on the court, as a number: another arena is another picture.
+  const picture = () => page.evaluate(() => { const c = document.querySelector('canvas.hero-field'); return c.getContext('2d').getImageData(0, 0, c.width, c.height).data.reduce((a, v, i) => i % 97 ? a : (a * 31 + v) % 1e9, 7); });
+  const club = await picture();
+  await level('Competitive').click();
+  await lit('Competitive');
   await expect(level('Club')).toHaveAttribute('aria-pressed', 'false');
-  // Nothing of the popup hangs out of a small window.
-  for (const [width, height] of [[1440, 900], [1024, 600], [390, 667]]) {
+  await expect.poll(picture).not.toBe(club);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  // Everything is inside a small window, and nothing lies on anything else.
+  for (const [width, height] of [[1440, 900], [1366, 650], [1024, 600], [820, 600], [600, 700]]) {
     await page.setViewportSize({ width, height });
-    const box = await levels.boundingBox();
-    expect(box.x).toBeGreaterThanOrEqual(0);
-    expect(box.y).toBeGreaterThanOrEqual(0);
-    expect(box.x + box.width).toBeLessThanOrEqual(width);
-    expect(box.y + box.height).toBeLessThanOrEqual(height);
+    const rows = await page.locator('#intro > .hero-find__caption, .squash-keys, .squash-set, .squash-credit').evaluateAll(all => all.map(e => e.getBoundingClientRect().toJSON()));
+    rows.forEach((box, i) => { expect(box.left).toBeGreaterThanOrEqual(0); expect(box.right).toBeLessThanOrEqual(width); expect(box.bottom).toBeLessThanOrEqual(height); if (i && i < 3) expect(box.top).toBeGreaterThanOrEqual(rows[i - 1].bottom); });
   }
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog')).toHaveCount(0);
   await play.click();
-  await level('Competitive').click();
-  await expect(levels).toHaveCount(0);
+  await begin(page);
   await expect(field).toBeFocused();
   await expect(tag).toHaveAttribute('data-call', /Press J/);
   await expect(dialog.locator('.court-level')).toBeHidden();
   await page.keyboard.press('j');
   await expect(dialog.locator('.court-score')).toHaveText('You 0');
+  // The last level played is the one picked next time.
+  await page.reload();
+  await lit('Competitive');
 });
 
 test('C in the pause changes the level, and asks first when a game would be lost', async ({ page }) => {
@@ -318,6 +325,11 @@ test('C in the pause changes the level, and asks first when a game would be lost
   await page.clock.runFor(500);
   await page.keyboard.press('Enter');
   await expect(sure).toHaveCount(0);
+  // The new level's arena first, with Pro picked. Enter starts it.
+  await expect(levels.getByRole('button', { name: /^Pro/ })).toHaveAttribute('aria-pressed', 'true');
+  await page.clock.runFor(160);
+  await page.keyboard.press('Enter');
+  await expect(levels).toHaveCount(0);
   await expect(field).toBeFocused();
   await page.clock.runFor(160);
   await expect(tag).toHaveAttribute('data-call', /Press J/);
@@ -849,8 +861,8 @@ test('the Club coach lights a key without moving the keys, and Competitive has n
   await expect(dialog.locator('kbd.tip')).not.toHaveCount(0);
   expect(await keyU.boundingBox()).toEqual(before);
   await dialog.getByRole('button', { name: 'Exit game' }).click();
+  await page.locator('.squash-keys').getByRole('button', { name: 'Competitive' }).click();
   await play.click();
-  await page.getByRole('dialog', { name: 'Choose a level' }).getByRole('button', { name: 'Competitive' }).click();
   await expect(dialog.locator('kbd.tip')).toHaveCount(0);
   await expect(dialog.locator('.court-tip')).toHaveText('No coach at this level');
   await botHits(page, tag);
@@ -859,22 +871,13 @@ test('the Club coach lights a key without moving the keys, and Competitive has n
 });
 
 // Owner's list, 25 Dec 2026: How to play from inside the match. The match waits under it, paused, exactly as it was.
-test('H opens How to play from the level popup and from a pause, and closing it goes back to the same match', async ({ page }) => {
+test('H opens How to play from a pause, and closing it goes back to the same match', async ({ page }) => {
   test.setTimeout(90000);
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.goto('/squash');
   await page.getByRole('button', { name: 'Play game' }).click();
-  const popup = page.getByRole('dialog', { name: 'Choose a level' }), how = page.locator('dialog.how[open]'), tag = page.locator('.hero-find__caption').last(), dialog = page.locator('dialog.court-focus');
-  await popup.waitFor();
-  await popup.getByRole('button', { name: 'How to play' }).click();
-  await expect(how).toBeVisible();
-  // Close goes back, so it does not offer to play a game.
-  await expect(how.locator('.how-play')).toBeHidden();
-  await how.getByRole('button', { name: /^Close/ }).click();
-  await expect(how).toHaveCount(0);
-  await expect(popup.getByRole('button', { name: /^Club/ })).toBeFocused();
-  await page.keyboard.press('Enter');
+  const how = page.locator('dialog.how[open]'), tag = page.locator('.hero-find__caption').last(), dialog = page.locator('dialog.court-focus');
   await expect(tag).toHaveAttribute('data-call', /Press J/);
   await botHits(page, tag);
   await page.keyboard.press('h');
@@ -959,6 +962,37 @@ test('the laptop layout keeps the score and every key visible', async ({ page })
   })).toBe(true);
 });
 
+test('the warm-up: its music starts with the first key, Play carries it on, J counts it out, and Music turns it off for good', async ({ page }) => {
+  const loads = matchLoads(page), music = () => loads.filter(file => /\/audio\/music\//.test(file)).length;
+  const { dialog } = await court(page), tag = page.locator('.hero-find__caption'), button = dialog.getByRole('button', { name: 'Music' }), first = page.locator('.squash-music');
+  await expect(first).toHaveText('Music on');
+  expect(music()).toBe(0);
+  await page.keyboard.press('1');
+  await expect.poll(music).toBeGreaterThan(0);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  const asked = music();
+  await page.keyboard.press('Enter');
+  await expect(tag).toHaveAttribute('data-call', 'Warm-up');
+  await expect(dialog.locator('.court-cue')).toHaveText('J · Start the match');
+  expect(music()).toBe(asked);
+  await button.click();
+  await expect(button).toHaveAttribute('aria-pressed', 'false');
+  expect(await page.evaluate(() => localStorage.getItem('squash.music'))).toBe('0');
+  await dialog.locator('canvas').focus();
+  await page.keyboard.press('j');
+  await expect(tag).toHaveAttribute('data-call', /Press J to serve/, { timeout: 8000 });
+  await expect(dialog.locator('.court-score')).toHaveText(/0/);
+  // The next visit: the switch is as it was left, and nothing is fetched.
+  await page.reload();
+  await expect(first).toHaveText('Music off');
+  const before = music();
+  await page.keyboard.press('2');
+  await page.keyboard.press('Enter');
+  await expect(tag).toHaveAttribute('data-call', 'Warm-up');
+  await expect(button).toHaveAttribute('aria-pressed', 'false');
+  expect(music()).toBe(before);
+});
+
 test('the marker speaks from the site’s own clips, and Voice turns it off for good', async ({ page }) => {
   const clips = [], bad = [];
   page.on('response', r => { if (/\/assets\/audio\//.test(r.url())) (r.ok() ? clips : bad).push(new URL(r.url()).pathname); });
@@ -985,7 +1019,7 @@ test('the marker speaks from the site’s own clips, and Voice turns it off for 
   expect(clips.filter(file => !/\/audio\/crowd\//.test(file))).toEqual([]);
 });
 
-test('the first screen links to the voice credit, and Enter pressed with Play game leaves the popup standing', async ({ page }) => {
+test('the first screen links to the voice credit, and Enter pressed with Play game does no harm', async ({ page }) => {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.goto('/squash');
@@ -1000,11 +1034,8 @@ test('the first screen links to the voice credit, and Enter pressed with Play ga
     document.querySelector('.court-play').click();
     document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
   });
-  await expect(page.locator('.court-pick')).toBeVisible();
-  await expect(page.locator('.court-hint')).toHaveText(/Click a level, or press its number\s*Esc\s*Leave\s*How to play\s*H/);
-  await page.waitForTimeout(300);
-  await page.keyboard.press('Enter');
-  await expect(page.locator('.court-pick')).toHaveCount(0);
+  await begin(page);
+  await expect(page.locator('.hero-find__caption')).toHaveAttribute('data-call', /Press J/);
   expect(errors).toEqual([]);
 });
 
@@ -1050,16 +1081,15 @@ test('the first screen names the version of the match, and a click lists what ch
 });
 
 // The owner, 25 Dec 2026: "let players choose colour".
-test('your colour is a row in the level popup: one stop for Tab, the arrows along it, worn at once and kept', async ({ page }) => {
+test('your colour is a row on the first screen: one stop for Tab, the arrows along it, worn at once and kept', async ({ page }) => {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   const { tag, play, dialog } = await court(page);
-  await play.click();
-  const popup = dialog.getByRole('dialog', { name: 'Choose a level' }), row = popup.getByRole('radiogroup', { name: 'Your colour' }), hue = name => row.getByRole('radio', { name });
+  const row = page.getByRole('radiogroup', { name: 'Your colour' }), hue = name => row.getByRole('radio', { name });
   await expect(row.getByRole('radio')).toHaveCount(5);
   await expect(hue('Amber')).toBeChecked();
-  await expect(popup.getByRole('button', { name: /^Club/ })).toBeFocused();
-  await page.keyboard.press('Shift+Tab');
+  await page.getByRole('radio', { name: 'Best of 3' }).focus();
+  await page.keyboard.press('Tab');
   await expect(hue('Amber')).toBeFocused();
   // Round the end of the row and back again.
   for (const [key, name] of [['ArrowLeft', 'Pink'], ['ArrowRight', 'Amber'], ['ArrowRight', 'Lemon'], ['ArrowRight', 'Blue']]) {
@@ -1069,15 +1099,13 @@ test('your colour is a row in the level popup: one stop for Tab, the arrows alon
     await expect(row.getByRole('radio', { checked: true })).toHaveCount(1);
   }
   const score = dialog.locator('.court-score'), colour = value => expect(dialog).toHaveCSS('--you', value);
-  await colour('#5c98ff');
-  // A click picks too, and the level lit keeps the keyboard.
+  // A click picks too, and Enter plays from there.
   await hue('Lilac').click();
-  await colour('#d2b8ff');
-  await expect(popup.getByRole('button', { name: /^Club/ })).toBeFocused();
+  await expect(hue('Lilac')).toBeChecked();
   await page.keyboard.press('Enter');
+  await colour('#d2b8ff');
   await expect(tag).toHaveAttribute('data-call', /^You are lilac, on the right/);
   await page.reload();
-  await play.click();
   await expect(hue('Lilac')).toBeChecked();
   await page.keyboard.press('Enter');
   await expect(tag).toHaveAttribute('data-call', /^You are lilac/);
@@ -1085,18 +1113,19 @@ test('your colour is a row in the level popup: one stop for Tab, the arrows alon
   expect(errors).toEqual([]);
 });
 
-test('the first screen says how to start: Enter or P opens the levels, and 1 to 4 starts at that level', async ({ page }) => {
+test('the first screen says how to start: Enter or P plays, and 1 to 4 pick the level', async ({ page }) => {
   const bad = [];
   page.on('pageerror', e => bad.push(e.message));
   const { tag, play, dialog } = await court(page);
   const keys = page.locator('.squash-keys');
-  await expect(keys).toHaveText('Start a game by pressing 1ClubEasy2CompetitiveMedium3ProHard4ChampionVery hard');
+  await expect(keys).toHaveText('Choose a court 1ClubEasy2CompetitiveMedium3ProHard4ChampionVery hard');
   await expect(page.locator('.squash-how')).toHaveText('WASDMoveJIUOKLShotsSpaceDiveEscPause');
-  const popup = dialog.getByRole('dialog', { name: 'Choose a level' });
+  const popup = dialog.locator('.court-pick'), lit = name => expect(keys.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'true');
   for (const key of ['p', 'Enter']) {
     await page.locator('body').click({ position: { x: 5, y: 300 } });
     await page.keyboard.press(key);
-    await expect(popup).toBeVisible();
+    await begin(page);
+    await expect(tag).toHaveAttribute('data-call', /Press J/);
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
   }
@@ -1106,18 +1135,28 @@ test('the first screen says how to start: Enter or P opens the levels, and 1 to 
   await page.keyboard.press('p');
   await expect(dialog).toHaveCount(0);
   await page.keyboard.press('Escape');
-  // A digit goes straight to that level, with no popup in between. The Play button in focus does not stop it.
+  // A digit picks that level and starts nothing, and so do the arrows. Enter on Play plays it.
   await play.focus();
-  await page.keyboard.press('3');
-  await expect(dialog).toBeVisible();
-  await expect(popup).toHaveCount(0);
+  await page.keyboard.press('2');
+  await lit('Competitive');
+  await page.keyboard.press('ArrowRight');
+  await lit('Pro');
+  await page.keyboard.press('b');
+  await expect(page.getByRole('radio', { name: 'Best of 5' })).toBeChecked();
+  await expect(dialog).toHaveCount(0);
+  await page.keyboard.press('Enter');
+  await begin(page);
+  expect(await page.evaluate(() => window.heroPictures.bestOf)).toBe(5);
   await expect(tag).toHaveAttribute('data-call', /Press J/);
   await page.keyboard.press('j');
   await expect(dialog.locator('.court-key')).toContainText('Pro');
-  // A click on a level's key does the same.
+  // A click on a card picks it too, and Enter plays from there.
   await tag.getByRole('button', { name: 'Exit game' }).click();
   await expect(dialog).toHaveCount(0);
   await keys.getByRole('button', { name: 'Competitive' }).click();
+  await lit('Competitive');
+  await expect(dialog).toHaveCount(0);
+  await page.keyboard.press('Enter');
   await expect(tag).toHaveAttribute('data-call', /Press J/);
   await expect(popup).toHaveCount(0);
   await page.keyboard.press('j');
@@ -1125,6 +1164,8 @@ test('the first screen says how to start: Enter or P opens the levels, and 1 to 
   await tag.getByRole('button', { name: 'Exit game' }).click();
   await expect(dialog).toHaveCount(0);
   await page.keyboard.press('4');
+  await lit('Champion');
+  await page.keyboard.press('Enter');
   await expect(tag).toHaveAttribute('data-call', /Press J/);
   await page.keyboard.press('j');
   await expect(dialog.locator('.court-key')).toContainText('Champion');
@@ -1150,7 +1191,7 @@ test('the squash page shows no site bar, has a way home, and F or a button takes
   await expect.poll(on).toBe(false);
   // In a match the button is beside the sound, and F still works.
   await play.click();
-  await page.keyboard.press('1');
+  await begin(page);
   const big = dialog.getByRole('button', { name: 'Full screen' });
   await expect(big).toBeVisible();
   await big.click();
@@ -1295,7 +1336,7 @@ test('How to play opens on a grouped list beside one court, shows a step once an
   await page.reload();
   await expect(card.locator('li.seen')).toHaveCount(3);
   // A match still plays afterwards.
-  await page.keyboard.press('1');
+  await page.keyboard.press('Enter');
   await expect(page.locator('.hero-find__caption').last()).toHaveAttribute('data-call', /Press J/, { timeout: 15000 });
   expect(errors).toEqual([]);
 });

@@ -2316,6 +2316,75 @@ function voiced(seed, prep = () => {}, slow = 1) {
   } };
 }
 
+// The court as the page opens it, with the warm-up asked for. `until` stops it, and `at` is called on every frame.
+function warmed(level, { botFirst = false, until = () => false, at = () => {} } = {}) {
+  const s = Object.assign(scene(), { level, botFirst, seed: 1731, warmup: '', status: { textContent: '' } }), press = keys(s);
+  s.waiting = s.away = true;
+  let t = 0;
+  for (let i = 0; i < 4000; i++) {
+    const g = game(s, t = i * 1000 / 60);
+    if (!g.warmup || until(g, s)) break;
+    at(g, s, press);
+  }
+  return { s, t, press };
+}
+
+test('a match opens on a warm-up: three straight drives and a cross each, and from Pro once more from the other side', () => {
+  for (const level of [0, 1, 2, 3]) for (const botFirst of [false, true]) {
+    const shots = [], best = JSON.stringify(api.best || 0);
+    let last = null;
+    const { s, t } = warmed(level, { botFirst, at(g) {
+      assert.deepEqual([g.points, g.bot, g.games + '', g.rally, g.over || false], [0, 0, '0,0', 0, false]);
+      if (g.pause || g.shot === last || g.shot.name === 'Toss') return;
+      last = g.shot;
+      assert.ok(!g.shot.fault && !g.shot.nick, 'every ball is up');
+      const from = g.shot.path[0].p[0] < 3.2 ? 'L' : 'R', to = g.shot.floor.p[0] < 3.2 ? 'L' : 'R';
+      assert.equal(from === to, g.shot.name === 'Drive', 'straight stays on its side and a cross does not');
+      shots.push((g.yours ? 'you' : 'bot') + from + (g.shot.name === 'Drive' ? '' : 'x'));
+    } });
+    const one = botFirst ? 'bot' : 'you', two = botFirst ? 'you' : 'bot', side = { you: 'R', bot: 'L' }, turn = (who, side) => [who + side, who + side, who + side, who + side + 'x'];
+    const pair = turned => [one, two].flatMap(who => turn(who, turned ? (side[who] === 'R' ? 'L' : 'R') : side[who]));
+    assert.deepEqual(shots, level > 1 ? [...pair(false), ...pair(true)] : pair(false), 'level ' + level);
+    assert.ok(level > 1 ? t > 20000 && t < 30000 : t > 12000 && t < 17000, 'level ' + level + ' took ' + t);
+    assert.deepEqual([s.waiting, s.away, s.game.server, s.game.warmup], [true, true, !botFirst, undefined]);
+    assert.equal(JSON.stringify(api.best || 0), best);
+  }
+});
+
+test('after a warm-up, watched or skipped with J, the match is the one that would have been without it', () => {
+  const plain = Object.assign(scene(), { level: 2, botFirst: false, seed: 1731, waiting: true, away: true });
+  const opening = s => { const press = keys2(s), out = []; let last = null;
+    for (let i = 0; i < 1500; i++) { const g = game(s, 1e6 + i * 1000 / 60); if (i === 5 || g.serving && i % 40 === 0) { press('j'); press('j', 'keyup'); } if (g.shot !== last) { last = g.shot; if (last) out.push([last.name, last.kmh, last.end, g.w, g.you.p, g.foe.p]); } }
+    return JSON.stringify([out, s.game.points, s.game.bot]); };
+  const keys2 = s => { const warm = s.warmed, press = keys(s); s.warmed = warm; return press; };
+  const without = opening(plain);
+  assert.equal(opening(warmed(2).s), without);
+  let count = 0;
+  const skipped = warmed(2, { at(g, s, press) {
+    if (g.w > 3 && !g.warmup.count) press('j', 'keydown', { stopPropagation() {} });
+    if (s.game.warmup?.count) count++;
+  } });
+  assert.ok(count > 110 && count < 125, 'three, two, one takes about two seconds: ' + count + ' frames');
+  assert.equal(opening(skipped.s), without);
+});
+
+test('a warm-up is for a level newly chosen, stands still in a pause, and is not there unless the page asks', () => {
+  const { s } = warmed(1);
+  // Rematch and Restart: the same level, a new game.
+  s.game = null;
+  assert.equal(game(s, 1e6).warmup, undefined);
+  s.game = null; s.level = 2;
+  assert.ok(game(s, 2e6).warmup, 'another level');
+  const bare = Object.assign(scene(), { level: 1, waiting: true, away: true });
+  assert.equal(game(bare, 0).warmup, undefined);
+  const held = warmed(0, { until: g => g.w > 2 }), at = held.s.game.w;
+  held.s.away = true;
+  for (let i = 1; i < 30; i++) game(held.s, held.t + i * 17);
+  assert.equal(held.s.game.w, at);
+  held.press('j', 'keydown', { stopPropagation() {} });
+  assert.ok(held.s.game.warmup && !held.s.game.warmup.count && !held.s.away, 'the key that ends a pause does only that');
+});
+
 test('the marker calls the score from clips that exist, and a serve does not cut the call', async () => {
   const o = voiced(902), { s, log } = o;
   s.waiting = true;
@@ -3066,6 +3135,40 @@ test('Champion has a court of its own: its own board, no lamps, and the crowd on
   assert.deepEqual(look(2), [false, true, false, true, true], 'Pro');
   assert.deepEqual(look(3), [true, false, true, false, false], 'Champion in play');
   assert.deepEqual(look(3, point).slice(2), [true, false, true], 'Champion at the end of a point');
+});
+
+test('before a match the hall fills: they walk in and sit, and the stands are then as they are in play', () => {
+  const own = {}, plain = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
+  const sheet = () => new Proxy({ canvas: { width: 1440, height: 900 }, getTransform: () => plain }, { get: (o, n) => n in o ? o[n] : () => stop, set: (o, n, v) => (o[n] = v, true) });
+  const hall = (level, calm) => {
+    own.api = vm.runInNewContext(setup, { window: { heroPictures: {}, matchMedia: () => ({ matches: calm }) }, matchMedia: () => ({ matches: calm }), pen: sheet(), devicePixelRatio: 1, document: { createElement: () => ({ getContext: sheet }) }, clearTimeout() {}, setTimeout() {} });
+    const s = Object.assign(reviewScene(902), { level, x: 720, y: 450, r: 300, away: true, menu: {}, fill: { since: { [level]: 1000 } } }), g = own.api.game(s, 0);
+    g.shot = null;
+    // Not there yet, on the way, in a seat.
+    return { s, g, at(ms) { g.t = 1000 + ms; own.api.stands(s, g, 1); const all = own.api.arena.fans[Math.min(2, level)]; return [all.filter(o => o.walk === 0).length, all.filter(o => o.walk).length, all.filter(o => o.walk == null).length]; } };
+  };
+  for (const [level, all, come] of [[0, 11, 2], [1, 32, 12], [2, 58, 30], [3, 58, 30]]) {
+    const h = hall(level, false), [out, , there] = h.at(0);
+    assert.equal(out + there, all);
+    assert.ok(out >= come, 'level ' + level + ': ' + out + ' still to come');
+    let most = 0;
+    for (let ms = 100; ms < 7600; ms += 100) most = Math.max(most, h.at(ms)[1]);
+    assert.ok(most >= Math.min(come, 6), most + ' at once');
+    assert.deepEqual(h.at(7650), [0, 0, all], 'level ' + level + ': everybody sits');
+    assert.ok(h.s.fill, 'the light stays up until Start');
+    h.s.fill.out = 8700;
+    h.at(8700);
+    assert.equal(h.s.fill, null, 'then the match has its hall as it always was');
+    // Start at once, and the first ball struck: whoever is still on the way is in his seat within half a second.
+    const early = hall(level, false);
+    early.at(300);
+    early.s.fill.out = 1300;
+    early.g.shot = {};
+    early.at(1500);
+    assert.deepEqual(early.at(2050), [0, 0, all]);
+    assert.ok(early.at(2300) && !early.s.fill);
+    assert.deepEqual(hall(level, true).at(10), [0, 0, all], 'motion reduced: they are all there');
+  }
 });
 
 test('the crowd grows with the level: a handful, half a house, every seat', () => {

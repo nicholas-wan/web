@@ -1,0 +1,5 @@
+The music of the warm-up in the squash game.
+
+Signal Pursuit by vitalezzz, CC0 1.0 (public domain dedication): https://opengameart.org/content/signal-pursuit
+
+Changes: the first 64 seconds, set to one level, with a fade at the end, encoded as MP3 at 96 kbit/s.

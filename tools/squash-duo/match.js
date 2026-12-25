@@ -58,6 +58,8 @@
     const D = s.duo, I = D.rival, g = s.game, pick = shotsByKey[key], reel = s.reel;
     // After the last point V still works with the card up, on either screen: ask() takes both cards down.
     if (!g || g.card && key !== 'v') return;
+    // The warm-up: the guest can end a pause, and the host starts the match.
+    if (g.warmup) return down && s.away && D.on ? resume2(s) : undefined;
     // No key of the guest's ends a replay or a review. A court key takes the match out of a pause, as on the host.
     if (reel && down) return s.away ? resume2(s) : undefined;
     if (key === 'r' || key === 'v') {
@@ -121,6 +123,7 @@
     if (reel) reel.id ||= D.reels = (D.reels || 0) + 1;
     return { fast, also, slow: {
       id: D.id,
+      warm: g.warmup ? [+!g.warmup.mine, +!!g.warmup.end, +!!g.warmup.count] : 0,
       reel: reel ? [reel.id, reel.k ? 1 : 0, reel.best || 0, +!reel.bot, reel.k ? flipCase(reel.k, reel.turned) : 0, reel.parts.map(({ cam, a, b, rate, tail, near, hit }) => ({ cam, a: r3(a), b: r3(b), rate, tail, near: round3(near), hit: r3(hit || 0) }))] : 0,
       roll: reel && !(reel.beg > 0) ? reel.i : -1,
       shot: f && [g.duoShot, f.name, f.args, +!g.yours, g.rally, r3((g.yours ? g.you : g.foe).hit), r3(g.force), g.hold, g.swung && [g.swung[0], r3(g.swung[1])], f.scoop ? r2(f.scoop) : 0, +!!f.frame, +g.hard || 0, g.hug ? round3(g.hug) : 0, +!!g.late, r3(g.tee || 0), r3(g.low || 0), +!!f.limp],
@@ -196,6 +199,10 @@
       s.reel = null;
       if (!m.reel && r.k && !r.turned) marked = ['', true];
     }
+    if (m.warm !== undefined) {
+      g.warmup = m.warm ? { mine: !!m.warm[0], end: !!m.warm[1], count: !!m.warm[2] } : 0;
+      if (m.warm) g.called ||= 0;
+    }
     if (m.block !== undefined) g.blocked = m.block;
     if (m.ways) [g.you, g.foe].forEach((o, i) => { if (m.ways[i]) { if (o.way + '' !== m.ways[i] + '') o.fell = 0; o.way = m.ways[i]; } });
     if (m.shot && m.shot[0] !== g.duoShot) {
@@ -208,7 +215,7 @@
       g.from = [g.you, g.foe].map(o => [o.p, o.step]);
       hitter.hit = hit;
       hitter.contact = args[0];
-      if (!s.away) frame ? s.audio?.frame() : s.audio?.swing(name, shot.kmh, swung ? swung[1] : 0, name !== 'Serve' && old && g.previous?.time < old.floor?.t, name === 'Serve' ? 1 : rally);
+      if (!s.away && name !== 'Toss') frame ? s.audio?.frame() : s.audio?.swing(name, shot.kmh, swung ? swung[1] : 0, name !== 'Serve' && old && g.previous?.time < old.floor?.t, name === 'Serve' ? 1 : rally);
     }
     if (m.call && m.call.n !== g.duoCall && g.shot) {
       const c2 = m.call;
@@ -337,8 +344,16 @@
     const D = s.duo, { due, a, b, u, on } = D.take(t);
     for (const m of due) {
       if (m.id !== undefined && m.id !== D.id) {
+        // From the warm-up to the match the sound goes on, and the music goes down.
+        const { audio } = s, warm = s.game?.warmup;
+        if (warm) music(s, false, m.warm ? 3 * COUNT : .4);
         if (D.id !== undefined) s.restart();
         D.id = m.id;
+        if (warm) {
+          s.audio = null;
+          s.game = fresh(s, t);
+          s.audio = audio;
+        }
       }
       const g = s.game ||= fresh(s, t);
       try { reach2(s, g, m, t); } catch (e) { stumble(s, e); }
@@ -371,6 +386,11 @@
     }
     BEG.o = null;
     if (g.over) return;
+    if (g.warmup) {
+      // Nothing of it is kept for a replay.
+      s.film = [];
+      if (!g.warmup.count && !s.away) music(s, !g.warmup.end);
+    }
     const dt = limit((t - g.t) / 1000, 0, .08), ready = a?.also?.r || 0, still = s.away || ready || D.last.reel;
     if (!dt && g.spot) return g;
     g.t = t;

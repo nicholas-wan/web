@@ -1005,14 +1005,15 @@ $heroFindsJs = Get-Content -LiteralPath (Join-Path $dist 'assets\js\hero-finds.j
 # The squash match has its own page (25 Dec 2026). Only that page may name the match, and old links to it are sent on.
 $squashHtml = Read-PageMarkup 'squash.html'
 if (-not $squashHtml.Contains('data-game="' + (Get-DistAssetRef 'assets/js/hero-projects.js') + '"') -or -not $squashHtml.Contains('<script src="' + (Get-DistAssetRef 'assets/js/squash.js') + '">')) { throw 'Squash must load squash.js and name hero-projects.js for it.' }
-foreach ($page in $pages) { if ($page.Name -ne 'squash.html' -and (Read-PageMarkup $page.Name) -match 'hero-projects\.js|squash(?:-duo)?\.js|audio/(?:marker|crowd)') { throw "$($page.Name) must not name the squash match or its voice." } }
+foreach ($page in $pages) { if ($page.Name -ne 'squash.html' -and (Read-PageMarkup $page.Name) -match 'hero-projects\.js|squash(?:-duo)?\.js|audio/(?:marker|crowd|music)') { throw "$($page.Name) must not name the squash match or its voice." } }
 if ($homeHtml -notmatch "location\.hash==='#squash'" -or $homeHtml -notmatch "location\.replace\('squash'\)" -or $heroFindsJs -notmatch "s\.play\.href = 'squash'") { throw 'Home must link to /squash and send its old #squash links there.' }
 # 13 -> 14 (25 Dec 2026): the two-player row on the level popup, the match link and the way in to the second file.
 # 14 -> 15 (25 Dec 2026, afternoon): the version at the foot of the first screen and the list of changes it opens.
 # 15 -> 16 (25 Dec 2026, afternoon): the first screen's keys, Enter or P to play and a digit for a level.
 # 16 -> 17 (25 Dec 2026, afternoon): full screen, by F or a button on the first screen and in the match.
 # 17 -> 18 (25 Dec 2026, evening): How to play, its card's button, its ticks and the H key.
-Assert-FileSizeBudget 'assets\js\squash.js' 18
+# 18 -> 20 (26 Dec 2026): the first screen as the arena, and the music that starts on it. About 19.3 KB built.
+Assert-FileSizeBudget 'assets\js\squash.js' 20
 # How to play: fetched only when opened, with its lessons.
 # 18 -> 25 (25 Dec 2026, night): it opens on a grid of small replays to pick from, a step names its technique apart
 # from its keys, and a step has the court's own sounds. About 24 KB built.
@@ -1035,7 +1036,8 @@ if ($squashHtml -notmatch ' data-relay="(?:wss://[a-z0-9.-]+)?"') { throw 'data-
 # 11 -> 12 (25 Dec 2026, evening): the list of changes with the newest release as a card.
 # 12 -> 15 (25 Dec 2026, evening): the How to play card beside the court and its folded form.
 # 15 -> 16 (26 Dec 2026): the layout fixes of 2.16 for windows of 820 px and narrower.
-Assert-FileSizeBudget 'assets\css\squash.css' 16
+# 16 -> 18 (26 Dec 2026): the first screen as the arena, with its settings row. About 17.6 KB built.
+Assert-FileSizeBudget 'assets\css\squash.css' 18
 if (-not $homeHtml.Contains('data-finds="' + (Get-DistAssetRef 'assets/js/hero-finds.js') + '"') -or $canvasJs -notmatch "getAttribute\('data-finds'\)") { throw 'Home must fetch hero-finds.js after load from the canvas script''s data-finds.' }
 foreach ($find in [regex]::Matches($heroFindsJs, "sub: '[^']+', href: '([a-z]+)(?:#([a-z-]+))?'")) {
     $findPage = Join-Path $dist ($find.Groups[1].Value + '.html')
@@ -1877,6 +1879,10 @@ if ($markerClips.Count -lt 1 -or -not [IO.File]::Exists((Join-Path $dist 'assets
 foreach ($clip in $markerClips) {
     if (-not [IO.File]::Exists((Join-Path $dist "assets\audio\marker\$($clip.Name)"))) { throw "Missing marker clip $($clip.Name)" }
 }
+# The music of the warm-up (CC0), streamed when a match opens and never with the page. 751 KB: 64 s at 96 kbit/s.
+Assert-FileSizeBudget 'assets\audio\music\signal-pursuit.mp3' 760
+if (-not [IO.File]::Exists((Join-Path $dist 'assets\audio\music\LICENSE.txt'))) { throw 'The warm-up music needs its LICENSE.txt.' }
+if (-not $squashHtml.Contains('data-warmup="' + (Get-DistAssetRef 'assets/audio/music/signal-pursuit.mp3') + '"') -or $squashHtml -match '<(?:audio|source|link)[^>]*audio/music') { throw 'Squash must name the warm-up music for the match, and never load it by itself.' }
 foreach ($media in 'earth.svg','contours.svg','airport-lounge.mp3') {
     if (-not [IO.File]::Exists((Join-Path $dist "play\$media"))) { throw "Missing game asset $media" }
 }

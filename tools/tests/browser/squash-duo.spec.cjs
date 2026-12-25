@@ -25,6 +25,8 @@ async function prepare(page, address = 'ws://127.0.0.1:' + relay.port) {
     const intro = document.getElementById('intro');
     if (!intro) return;
     intro.dataset.relay = at;
+    // Straight to the first serve. The warm-up has a test of its own in hero-squash.
+    intro.removeAttribute('data-warmup');
     watch.disconnect();
   }).observe(document, { childList: true, subtree: true }), address);
   // The match itself, for the tests only: which side this is, the court it draws, and each phrase the marker says.
@@ -36,12 +38,12 @@ async function prepare(page, address = 'ws://127.0.0.1:' + relay.port) {
   return seen;
 }
 const lobby = page => page.locator('dialog.duo[open]');
-const popup = page => page.getByRole('dialog', { name: 'Choose a level' });
+// The levels, the length, the colour and the row for two are on the first screen.
+const popup = page => page.locator('#intro');
 const call = page => page.locator('.hero-find__caption').getAttribute('data-call');
 async function levels(page) {
   await page.goto('/squash');
-  await page.getByRole('button', { name: 'Play game' }).click();
-  await expect(popup(page)).toBeVisible();
+  await expect(popup(page)).toHaveAttribute('data-arena', '');
 }
 async function hosting(page) {
   await levels(page);
@@ -100,8 +102,6 @@ test('without a relay address the option is not on the page, and a match link do
   const seen = await prepare(page, '');
   await levels(page);
   await expect(popup(page)).not.toContainText('Two players');
-  // The four levels and How to play: no Host a match, no Join a match.
-  await expect(popup(page).getByRole('button')).toHaveCount(5);
   await expect(popup(page).getByRole('button', { name: /match/ })).toHaveCount(0);
   await page.goto('/404');
   await page.goto('/squash#BCDFGH');
@@ -119,21 +119,20 @@ test('a match against the bot fetches nothing for two, and the row keeps to its 
   for (const [width, height] of [[1440, 900], [1024, 600], [390, 667]]) {
     await page.setViewportSize({ width, height });
     for (const name of ['Host a match', 'Join a match']) await expect(button(name)).toBeInViewport({ ratio: 1 });
-    expect(await popup(page).evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight), width + ' by ' + height).toBe(true);
   }
-  await expect(button(/^Club/)).toBeFocused();
-  // The length of the match (best of 3 or 5) is one stop, after the row for two and How to play, and your colour is one more.
-  for (const name of [/^Competitive/, /^Pro/, /^Champion/, 'Host a match', 'Join a match', /^How to play/, 'Best of 3', 'Amber', /^Club/]) {
+  // Play game, the four levels, then one stop each for the length and the colour, and the row for two.
+  await button('Play game').focus();
+  for (const name of [/Club/, /Competitive/, /Pro/, /Champion/, 'Best of 3', 'Amber', 'Host a match', 'Join a match']) {
     await page.keyboard.press('Tab');
     await expect(button(name)).toBeFocused();
   }
-  for (const [key, name] of [['Shift+Tab', 'Amber'], ['Shift+Tab', 'Best of 3'], ['Shift+Tab', /^How to play/], ['Shift+Tab', 'Join a match'], ['ArrowLeft', 'Host a match'], ['ArrowUp', /^Club/]]) {
+  for (const [key, name] of [['Shift+Tab', 'Host a match'], ['Shift+Tab', 'Amber'], ['Shift+Tab', 'Best of 3']]) {
     await page.keyboard.press(key);
     await expect(button(name)).toBeFocused();
   }
-  // Enter still takes the level that is lit.
+  // Enter plays the level that is lit.
   await page.keyboard.press('Enter');
-  await expect(popup(page)).toHaveCount(0);
+  await expect(page.locator('dialog.court-focus')).toBeVisible();
   await page.keyboard.press('j');
   await expect.poll(() => call(page)).toMatch(/Your serve|Bot ·/);
   expect(seen.files.filter(file => /squash-duo|rival|marker\/[\w-]*p[12]/.test(file))).toEqual([]);
@@ -147,7 +146,7 @@ test('a phone is told about the keyboard, with or without a match link', async (
   await expect(page.getByText('The match is played on a keyboard.')).toBeVisible();
   await page.evaluate(() => new Promise(done => setTimeout(done, 300)));
   await expect(page.getByText('Two players')).toHaveCount(0);
-  expect(seen.files.filter(file => /squash-duo|hero-projects/.test(file))).toEqual([]);
+  expect(seen.files.filter(file => /squash-duo/.test(file))).toEqual([]);
   await context.close();
 });
 
@@ -329,8 +328,7 @@ test('the guest can leave and come back by the same link; when the host leaves t
   await expect(guest.getByRole('button', { name: 'Play game' })).toBeVisible();
   // Nothing of the match for two is left for the bot's.
   await guest.getByRole('button', { name: 'Play game' }).click();
-  await expect(popup(guest)).toBeVisible();
-  await guest.keyboard.press('Enter');
+  await expect(guest.locator('dialog.court-focus')).toBeVisible();
   await guest.keyboard.press('j');
   await expect.poll(() => call(guest)).toMatch(/Your serve|Bot ·/);
   await expect(guest.locator('.court-bot')).toHaveText(/^Bot/);
@@ -398,8 +396,8 @@ test('the lobby says when the two-player file cannot be fetched, and the bot is 
   await levels(page);
   await popup(page).getByRole('button', { name: 'Host a match' }).click();
   await expect(popup(page).getByRole('button', { name: 'Try again' })).toBeVisible();
-  await page.keyboard.press('1');
-  await expect(popup(page)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Play game' }).click();
+  await expect(page.locator('dialog.court-focus')).toBeVisible();
 });
 
 test('each player is in the colour they picked on both screens, and two of the same see the other in mint', async ({ browser }) => {

@@ -38,17 +38,11 @@ html:has(> body.page-squash), .page-squash #wrapper { background: #020912; }
 #intro .court-play:disabled { cursor: progress; background: #ffca8333; color: #ffca83 !important; }
 #intro .hero-find__caption :focus-visible, #intro .court-play:focus-visible { outline: 2px solid #9df4de; outline-offset: 2px; }
 .page-squash #intro .squash-note { margin: 12px 0 0; font: 500 16px/1.45 Display, Arial, sans-serif; text-align: center; color: #ffca83; }
-/* The two-player row that squash.js adds to the level popup. */
-#intro .court-two { display: flex; align-items: center; gap: 12px; margin-top: 20px; padding-top: 18px; border-top: 1px solid #9df4de26; }
-#intro .court-two b { margin-right: auto; font: 600 18px/24px Display, Arial, sans-serif; color: #9df4de; }
-#intro .court-two .court-play { padding: 6px 16px; background: none; outline: 1px solid #9df4de80; color: #9df4de !important; font: 600 15px/24px Display, Arial, sans-serif; text-align: center; }
-#intro .court-two .court-play:hover { background: #9df4de22; }
-#intro .court-two .court-play:focus-visible { outline: 2px solid #ffca83; outline-offset: 2px; }
-@media (max-width: 640px) { #intro .court-two { flex-wrap: wrap; margin-top: 14px; padding-top: 12px; gap: 10px; } #intro .court-two b { flex: 0 0 100%; } #intro .court-two .court-play { flex: 1; padding: 6px 0; } }
 /* How to play over a match that is waiting: Close goes back to it. */
 body:has(.court-focus) .how .how-play { display: none; }
 /* The credit the voice's licence asks for, out of the flow in the corner. */
 .page-squash #intro .squash-credit { position: absolute; right: 20px; bottom: 10px; z-index: 2; margin: 0; font: 500 13px/20px Display, Arial, sans-serif; }
+.page-squash #intro .squash-credit a + a { margin-left: 18px; }
 .page-squash #intro .squash-credit a { border: 0; color: #8da8ad !important; }
 .page-squash #intro .squash-credit a:is(:hover, :focus-visible) { color: #9df4de !important; text-decoration: underline; }
 /* The version beside it, and the list of changes it opens. */
@@ -92,12 +86,12 @@ body:has(.court-focus) .how .how-play { display: none; }
 /* The match has the whole window: the site's bar is not shown on this page, and one small link leads back
    (owner, 25 Dec 2026: "remove the header on my squash game. give an option to make it full screen also"). */
 .page-squash #header, .page-squash #nav, .page-squash #navPanel, .page-squash #navPanelToggle, .page-squash #return-to-top, .page-squash #footer { display: none !important; }
-.page-squash #intro :is(.squash-home, .squash-full) { all: unset; font: 500 13.5px/22px Display, Arial, sans-serif; color: #8da8ad !important; cursor: pointer; }
+.page-squash #intro :is(.squash-home, .squash-full, .squash-music) { all: unset; font: 500 13.5px/22px Display, Arial, sans-serif; color: #8da8ad !important; cursor: pointer; }
 .page-squash #intro .squash-home { position: absolute; top: 14px; left: 20px; z-index: 2; }
 @media (max-width: 699px) { .page-squash #intro .squash-full { display: none; } }
-.page-squash #intro .squash-full[hidden] { display: none; }
+.page-squash #intro :is(.squash-full, .squash-music)[hidden] { display: none; }
 .page-squash #intro .squash-full kbd { margin-left: 8px; padding: 0 6px; border: 1px solid #9df4de55; border-radius: 5px; font: 600 12px/18px Display, Arial, sans-serif; color: #cfe9e6; }
-.page-squash #intro :is(.squash-home, .squash-full):is(:hover, :focus-visible) { color: #9df4de !important; text-decoration: underline; }
+.page-squash #intro :is(.squash-home, .squash-full, .squash-music):is(:hover, :focus-visible) { color: #9df4de !important; text-decoration: underline; }
 /* On a phone held upright the court is as wide as the screen, with its words close under it. */
 @media (max-width: 736px) and (orientation: portrait) {
   .page-squash #intro { grid-template-rows: auto auto auto auto; align-content: center; }
@@ -130,32 +124,76 @@ body:has(.court-focus) .how .how-play { display: none; }
 .page-squash #intro .squash-how kbd:last-of-type { margin-right: 7px; }
 @media (max-width: 1199px) { .page-squash #intro .squash-how { margin-bottom: 28px; } }
 @media (prefers-reduced-motion: reduce) { .page-squash #intro .squash-keys button { transition: none; } }
+/* The first screen is the arena of the picked level (owner, 26 Dec 2026: "it should change arena"). The court fills the
+   window down to Play game, which stands on its front line; everything to choose is under it. --r is the court's radius
+   as squash.js reads it from the drawing, --foot what is under its floor. The drawing goes when the arena comes. */
+.page-squash #intro { --foot: 206px; --r: min(calc((100svh - var(--foot) - 8px) / 1.76), calc((100vw - 24px) / 2.1)); display: flex; flex-direction: column; align-items: center; min-height: 520px; padding: 0 20px 14px; overflow: hidden; }
+.page-squash #intro { justify-content: flex-end !important; } /* custom.css centres every #intro up to 600px, and insists */
+.page-squash .squash-court { position: absolute; left: calc(50% - 1.05 * var(--r)); bottom: calc(var(--foot) - .022 * var(--r)); width: calc(2.1 * var(--r)); height: calc(1.8 * var(--r)); margin: 0; }
+.squash-court svg { transition: opacity .35s; }
+.page-squash #intro .squash-note { position: relative; z-index: 2; }
+#intro > .hero-field { opacity: 0; transition: opacity .35s; }
+#intro[data-arena] > .hero-field { opacity: 1; }
+#intro[data-arena] .squash-court svg { opacity: 0; }
+.page-squash #intro h1 { position: absolute; z-index: 2; left: 50%; bottom: calc(var(--foot) + 1.36 * var(--r)); margin: 0; translate: -50% 0; font-size: calc(.23 * var(--r)); white-space: nowrap; text-shadow: 0 2px 22px #020912, 0 0 6px #020912; }
+#intro > .hero-find__caption small { display: none; }
+#intro > .hero-find__caption[data-said] small { display: block; }
+@media (hover: hover) and (pointer: fine) { #intro > .hero-find__caption .court-play:not(:disabled)::after { content: 'Enter'; content: 'Enter' / ''; margin-left: 12px; padding: 1px 8px; border: 1px solid #05192359; border-radius: 6px; font: 600 13px/20px Display, Arial, sans-serif; vertical-align: 2px; } }
+.page-squash #intro .squash-keys { position: relative; z-index: 2; margin: 8px 0 0; gap: 6px 10px; }
+.page-squash #intro .squash-keys button { background: #04121ecc; }
+.page-squash #intro .squash-keys button[aria-pressed=true] { border-color: #ffca83; background: #2b2415; box-shadow: inset 0 0 0 1px #ffca83; }
+.page-squash #intro .squash-keys button[aria-pressed=true] b { color: #fff4e0; }
+.page-squash #intro .squash-set { position: relative; z-index: 2; display: flex; justify-content: center; align-items: center; gap: 30px; min-height: 32px; margin-top: 10px; font: 500 14px/22px Display, Arial, sans-serif; color: #9cb8bd; white-space: nowrap; }
+.squash-set > div { display: flex; align-items: center; gap: 6px; }
+.squash-set > div:empty { display: none; }
+.page-squash #intro .squash-set :is(span, b) { margin-right: 4px; font-weight: 500; color: inherit; }
+.page-squash #intro .squash-set button { all: unset; box-sizing: border-box; padding: 2px 10px; border: 1px solid #0000; border-radius: 14px; font: 600 14px/22px Display, Arial, sans-serif; color: #cfe9e6 !important; cursor: pointer; }
+.page-squash #intro .squash-two button { border-color: #9df4de4d; }
+.page-squash #intro .squash-set button:hover { background: #9df4de1f; }
+.page-squash #intro .squash-set button:focus-visible { outline: 2px solid #9df4de; outline-offset: 2px; }
+.page-squash #intro .squash-best [aria-checked=true] { border-color: #ffca83; color: #fff4e0 !important; }
+.page-squash #intro .squash-set kbd { padding: 0 6px; border: 1px solid #9df4de55; border-radius: 5px; font: 600 12px/18px Display, Arial, sans-serif; color: #cfe9e6; }
+.page-squash #intro .squash-hues { gap: 0; }
+.page-squash #intro .squash-hues button { width: 26px; height: 26px; padding: 0; border: 2px solid #0000; border-radius: 50%; background: radial-gradient(circle, currentColor 7.5px, #0000 8.2px); }
+.page-squash #intro .squash-hues [aria-checked=true] { border-color: #fff4e0; }
+.page-squash #intro .squash-how { position: relative; z-index: 2; margin: 8px 0 0; }
+/* A low window keeps the court large: the keys of the match are in How to play and under the court in play. */
+@media (max-height: 639px) { .page-squash #intro { --foot: 176px; } .page-squash #intro .squash-how { display: none; } }
+/* The credit stands in the corner: under everything else where the rows reach it. And the name clears the buttons at the top. */
+@media (max-width: 1199px) { .page-squash #intro { --foot: 226px; padding-bottom: 34px; } .page-squash #intro .squash-how { margin-bottom: 0; } .page-squash #intro h1 { bottom: calc(var(--foot) + 1.29 * var(--r)); } }
+@media (max-width: 1199px) and (max-height: 639px) { .page-squash #intro { --foot: 196px; } }
+@media (max-width: 819px) {
+  .page-squash #intro { --foot: 234px; }
+  .page-squash #intro .squash-keys button { width: 126px; }
+  .page-squash #intro .squash-set { flex-wrap: wrap; gap: 6px 18px; }
+  .page-squash #intro .squash-how { display: none; }
+}
+@media (max-width: 659px) {
+  .page-squash #intro { --foot: 290px; }
+  .page-squash #intro .squash-keys { display: grid; grid-template-columns: 1fr 1fr; width: 100%; max-width: 420px; }
+  .page-squash #intro .squash-keys span { grid-column: 1 / 3; }
+  .page-squash #intro .squash-keys button { width: auto; }
+}
+@media not all and (hover: hover) and (pointer: fine) {
+  .page-squash #intro { --foot: max(256px, 34svh); }
+  .page-squash #intro { justify-content: flex-start !important; }
+  .page-squash #intro .squash-keys { margin-top: calc(100svh - var(--foot) + 16px); }
+  .page-squash #intro .squash-keys button { justify-content: center; text-align: center; }
+}
+/* A phone on its side. */
+@media (min-width: 660px) and (max-height: 519px) { @media not all and (hover: hover) and (pointer: fine) { .page-squash #intro { --foot: 150px; min-height: 340px; } .page-squash #intro .squash-keys span { display: none; } } }
+@media (prefers-reduced-motion: reduce) { .squash-court svg, #intro > .hero-field { transition: none; } }
 .squash-touch { display: none; }
 @media not all and (hover: hover) and (pointer: fine) {
-  .page-squash #intro :is(.squash-keys, .squash-how) { display: none; }
+  .page-squash #intro :is(.squash-set, .squash-how, .squash-keys kbd) { display: none; }
   .page-squash #intro .squash-touch { display: block; }
   #intro > .hero-find__caption .court-play, #intro > .hero-find__caption small { display: none; }
 }
-/* How to play: a card beside the court, with the three basics as ticks. Where there is no room beside the court
-   it is one button under Play game. Not for a finger: the lessons are keys. */
-.page-squash #intro .squash-learn { position: absolute; z-index: 3; top: 50%; left: max(28px, calc(50% - .57 * (100svh - 330px) - 262px)); box-sizing: border-box; width: 222px; padding: 18px 18px 16px; border: 1px solid #9df4de80; border-radius: 16px; background: #0b2c3a99; text-align: left; transform: translateY(-50%); }
-.page-squash #intro .squash-learn h2 { margin: 0; padding: 0; font: 600 22px/1.2 Display, Arial, sans-serif; letter-spacing: -.02em; text-transform: none; color: #eefbf7; }
-.page-squash #intro .squash-learn p { margin: 4px 0 12px; font: 500 14.5px/20px Display, Arial, sans-serif; letter-spacing: 0; text-align: left; color: #9cc9bf; }
-.page-squash #intro .squash-learn ol { display: grid; gap: 5px; margin: 0 0 15px; padding: 0; list-style: none; font: 500 14.5px/20px Display, Arial, sans-serif; color: #b9d5d9; }
-.page-squash #intro .squash-learn li { padding: 0; }
-.page-squash #intro .squash-learn li::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 10px; border: 1.5px solid #9df4de66; border-radius: 50%; }
-.page-squash #intro .squash-learn li.seen::before { border-color: #ffca83; background: #ffca83; }
-.page-squash #intro .squash-learn button { all: unset; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 8px 8px 8px 18px; border-radius: 21px; background: #9df4de; font: 600 16.5px/24px Display, Arial, sans-serif; color: #051923 !important; cursor: pointer; }
-.page-squash #intro .squash-learn button:hover { background: #c9fbee; }
-.page-squash #intro .squash-learn button:focus-visible { outline: 2px solid #ffca83; outline-offset: 2px; }
-.page-squash #intro .squash-learn kbd { min-width: 24px; border-radius: 12px; background: #051923; font: 700 14px/24px Display, Arial, sans-serif; text-align: center; color: #9df4de; }
-.page-squash #intro .squash-learn button span + span { display: none; }
-@media (max-width: 1099px), (max-aspect-ratio: 4/3) {
-  .page-squash #intro .squash-learn { position: static; width: auto; margin-top: 12px; padding: 0; border: 0; background: none; transform: none; }
-  .page-squash #intro .squash-learn :is(h2, p, ol, span:first-child) { display: none; }
-  .page-squash #intro .squash-learn button { gap: 10px; width: auto; padding: 5px 6px 5px 16px; background: none; outline: 1px solid #9df4de; font-size: 15.5px; color: #9df4de !important; }
-  .page-squash #intro .squash-learn button:hover { background: #9df4de22; }
-  .page-squash #intro .squash-learn button span + span { display: inline; }
-  .page-squash #intro .squash-learn kbd { background: #9df4de; color: #051923; }
-}
+/* How to play: one button at the top. Not for a finger: the lessons are keys. */
+.page-squash #intro .squash-learn { margin: 0; padding: 0; border: 0; background: none; }
+.page-squash #intro .squash-learn :is(h2, p, ol, span:first-child) { display: none; }
+.page-squash #intro .squash-learn button { all: unset; font: 500 13.5px/22px Display, Arial, sans-serif; color: #cfe9e6 !important; cursor: pointer; }
+.page-squash #intro .squash-learn button:hover { color: #9df4de !important; text-decoration: underline; }
+.page-squash #intro .squash-learn button:focus-visible { outline: 2px solid #9df4de; outline-offset: 3px; border-radius: 4px; }
+.page-squash #intro .squash-learn kbd { margin-left: 8px; padding: 0 6px; border: 1px solid #9df4de55; border-radius: 5px; font: 600 12px/18px Display, Arial, sans-serif; color: #cfe9e6; }
 @media not all and (hover: hover) and (pointer: fine) { .page-squash #intro .squash-learn { display: none; } }

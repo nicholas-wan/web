@@ -1057,6 +1057,8 @@ $runtimeJs += 'squash.js', 'hero-projects.js', 'squash-duo.js'
 $runtimeJs += 'squash-tutorial.js'
 $squashLessonsJson = (Read-SourceText (Join-Path $root 'assets\data\squash-lessons.json')).Trim()
 $assetVersions['assets/data/squash-lessons.json'] = Get-ContentVersion $squashLessonsJson
+# The warm-up's music (26 Dec 2026): versioned the way verify.ps1 reads it back from dist, as the file's text.
+$assetVersions['assets/audio/music/signal-pursuit.mp3'] = Get-ContentVersion (Get-Content -LiteralPath (Join-Path $root 'assets\audio\music\signal-pursuit.mp3') -Raw -Encoding UTF8)
 # Pre-wedding leans in to its book instead of opening the photo viewer (22 Dec 2026).
 $runtimeJs += 'prewed-lean.js'
 $runtimeJsText = @{}
@@ -1467,6 +1469,7 @@ foreach ($page in $pages) {
     if ($slug -eq 'squash') { $main = Replace-Marker $main 'data-game="assets/js/hero-projects.js"' ("data-game=`"$(Get-AssetRef 'assets/js/hero-projects.js')`"") $slug
         $main = Replace-Marker $main 'data-duo="assets/js/squash-duo.js"' ("data-duo=`"$(Get-AssetRef 'assets/js/squash-duo.js')`"") $slug
         $main = Replace-Marker $main 'data-how="assets/js/squash-tutorial.js"' ("data-how=`"$(Get-AssetRef 'assets/js/squash-tutorial.js')`"") $slug
+        $main = Replace-Marker $main 'data-warmup="assets/audio/music/signal-pursuit.mp3"' ("data-warmup=`"$(Get-AssetRef 'assets/audio/music/signal-pursuit.mp3')`"") $slug
         $main = Replace-Marker $main 'data-lessons="assets/data/squash-lessons.json"' ("data-lessons=`"$(Get-AssetRef 'assets/data/squash-lessons.json')`"") $slug }
     if ($slug -eq 'travel') {
         $main = Replace-Marker $main '<!-- TRAVEL_SHORTCUTS -->' ((Read-SourceText (Join-Path $root 'partials/travel-shortcuts.html')).Trim()) $slug
