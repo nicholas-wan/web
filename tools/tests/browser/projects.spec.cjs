@@ -37,34 +37,144 @@ test('Projects loads only the title cut and defers Packing code and styles until
   ]);
 });
 
-// Squash has a page of its own (25 Dec 2026): one band under the demos links to it. It is not a fifth tab or card.
-for (const width of [375, 1366]) test('the Squash band sits under the demos and opens the match page at ' + width, async ({ page }) => {
+// Mono Squash is the fifth project (26 Dec 2026): a tab and a card of its own, last in the row. It has no phone demo:
+// its stage is a silent rally and its button opens the match, which lives at its own address (tools/squash-pages).
+for (const width of [375, 1366]) test('Mono Squash is a project of its own, with a rally for a stage and one link to the match, at ' + width, async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
   await page.setViewportSize({ width, height: 768 });
   await page.goto('/projects');
-  const band = page.locator('.pj-game'), play = band.locator('a');
-  await expect(page.locator('.app-rail .pj-game, .app-grid .pj-game')).toHaveCount(0);
-  await expect(band.locator('h2')).toHaveText('Mono Squash');
+  const card = page.locator('#mono-squash'), play = card.locator('.pj-game__go');
+  await expect(page.locator('.pj-game')).toHaveCount(0);
+  await expect(page.locator('.app-grid > .app-card').last()).toHaveAttribute('id', 'mono-squash');
+  await expect(page.locator('.app-rail__tab').last()).toHaveText('Mono Squash');
+  if (width < 981) await page.locator('.pj-go [href="#mono-squash"]').click();
+  else {
+    await expect(card).toBeHidden();
+    await page.locator('#tab-mono-squash').click();
+    await expect(page).toHaveURL(/#mono-squash$/);
+  }
+  await expect(card).toBeVisible();
+  await expect(card.locator('h2')).toHaveText('Mono Squash');
   await expect(play).toHaveText('Play');
+  await expect(card.locator('.app-phone, .app-demo, .app-more')).toHaveCount(0);
   const places = await page.evaluate(() => {
     const box = selector => document.querySelector(selector).getBoundingClientRect();
-    const cards = [...document.querySelectorAll('.app-card')].filter(card => card.offsetParent);
-    return { card: cards.pop().getBoundingClientRect().bottom, band: box('.pj-game'), play: box('.pj-game a'), pager: box('.site-pager').top,
-      overflow: document.documentElement.scrollWidth - innerWidth };
+    const small = [...document.querySelectorAll('#mono-squash *')].filter(el => !el.childElementCount && el.textContent.trim() && parseFloat(getComputedStyle(el).fontSize) < 12);
+    return { card: box('#mono-squash'), play: box('#mono-squash .pj-game__go'), clip: box('.pj-game__clip'), line: box('#mono-squash .app-why'), title: box('#mono-squash h2'),
+      pager: box('.site-pager').top, small: small.length, overflow: document.documentElement.scrollWidth - innerWidth, height: innerHeight };
   });
-  expect(places.band.top).toBeGreaterThanOrEqual(places.card);
-  expect(places.band.bottom).toBeLessThanOrEqual(places.pager + 1);
   expect(places.play.height).toBeGreaterThanOrEqual(44);
   expect(places.overflow).toBeLessThanOrEqual(0);
-  // The match is at an address of its own (tools/squash-pages); the test does not leave the site.
+  expect(places.small).toBe(0);
+  expect(places.card.bottom).toBeLessThanOrEqual(places.pager + 1);
+  // The clip keeps the court's shape and is never drawn wider than its 640 pixels.
+  expect(Math.abs(places.clip.width / places.clip.height - 640 / 538)).toBeLessThan(0.02);
+  expect(places.clip.width).toBeLessThanOrEqual(640);
+  if (width < 981) {
+    // Phone: name, button, clip, then the words, each at the page's left edge and the clip at its full width.
+    expect(places.play.top).toBeGreaterThan(places.title.bottom);
+    expect(places.clip.top).toBeGreaterThan(places.play.bottom);
+    expect(places.line.top).toBeGreaterThan(places.clip.bottom);
+    expect(Math.abs(places.clip.left - places.card.left)).toBeLessThanOrEqual(1);
+    expect(Math.abs(places.clip.width - places.card.width)).toBeLessThanOrEqual(1);
+  } else {
+    // Laptop: the words on the left as on the other four, the whole clip beside them on the first screen.
+    expect(places.clip.left).toBeGreaterThan(Math.max(places.line.right, places.play.right));
+    expect(places.clip.width).toBeGreaterThanOrEqual(480);
+    expect(places.clip.bottom).toBeLessThanOrEqual(places.height);
+    expect(places.clip.right).toBeLessThanOrEqual(places.card.right + 1);
+  }
+  // The test does not leave the site.
   await expect(play).toHaveAttribute('href', 'https://mono-squash.pages.dev/');
+  await expect(card.locator('.pj-game__clip')).toHaveAttribute('href', 'https://mono-squash.pages.dev/');
+  expect(errors).toEqual([]);
+});
+
+// The rally costs nothing until its card shows: no file at the top of the page, one once the card is on screen, a
+// pause when it leaves, and with reduced motion the still alone. Chromium only: it is the script's choices that are
+// checked, and Playwright's WebKit on Windows cannot decode the file.
+test('Mono Squash fetches its rally when its card shows, pauses it off screen and keeps it still for reduced motion', CHROMIUM_ONLY, async ({ page }) => {
+  const watch = (tab, asked = new Set()) => {
+    tab.on('request', request => { const file = new URL(request.url()).pathname.split('/').pop(); if (file.startsWith('squash-rally')) asked.add(file); });
+    return asked;
+  };
+  const asked = watch(page), clip = page.locator('.pj-game__clip video');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/projects');
+  await expect(page.locator('#squashbot [data-initialized]')).toBeVisible();
+  expect([...asked]).toEqual([]);
+  await clip.scrollIntoViewIfNeeded();
+  await expect.poll(() => clip.evaluate(video => !video.paused && video.currentTime > .6)).toBe(true);
+  expect([...asked]).toEqual(['squash-rally-poster.webp', 'squash-rally.mp4']);
+  expect(await clip.evaluate(video => video.muted && video.loop && video.playsInline)).toBe(true);
+  await page.evaluate(() => scrollTo(0, 0));
+  await expect.poll(() => clip.evaluate(video => video.paused)).toBe(true);
+  // A re-recorded clip must stay a small file: 232 KB when it was added.
+  const file = await page.request.get('/images/projects/squash-rally.mp4');
+  expect((await file.body()).length).toBeLessThan(260 * 1024);
+
+  // A laptop holds the card one tab away: the still comes once the page has loaded, the file only with the tab,
+  // and the clip stops when another tab takes over.
+  const desk = await page.context().newPage(), deskAsked = watch(desk), tabbed = desk.locator('.pj-game__clip video');
+  await desk.setViewportSize({ width: 1366, height: 768 });
+  await desk.emulateMedia({ reducedMotion: 'no-preference' });
+  await desk.goto('/projects');
+  await expect(tabbed).toHaveAttribute('poster', /squash-rally-poster\.webp/);
+  expect([...deskAsked]).toEqual(['squash-rally-poster.webp']);
+  await desk.locator('#tab-mono-squash').click();
+  await expect.poll(() => tabbed.evaluate(video => !video.paused && video.currentTime > .6)).toBe(true);
+  await desk.locator('#tab-nag-bot').click();
+  await expect.poll(() => tabbed.evaluate(video => video.paused)).toBe(true);
+
+  const calm = await page.context().newPage(), calmAsked = watch(calm), still = calm.locator('.pj-game__clip video');
+  await calm.setViewportSize({ width: 390, height: 844 });
+  await calm.emulateMedia({ reducedMotion: 'reduce' });
+  await calm.goto('/projects');
+  await still.scrollIntoViewIfNeeded();
+  await expect(still).toHaveAttribute('poster', /squash-rally-poster\.webp/);
+  await calm.waitForTimeout(500);
+  expect(await still.evaluate(video => video.paused && !video.currentSrc)).toBe(true);
+  expect([...calmAsked]).toEqual(['squash-rally-poster.webp']);
+});
+
+// Five tabs: the arrows, Home and End wrap through all of them, the row turns itself on from the fifth to the first,
+// and the game's address in the bar opens its card, with no script error on the way (its card has no phone demo).
+test('Five tabs: keys wrap through Mono Squash, the row turns on from it, and its bookmark opens it', CHROMIUM_ONLY, async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  const chosen = () => page.locator('.app-rail [aria-selected=true]');
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/projects#mono-squash');
+  await expect(chosen()).toHaveAttribute('id', 'tab-mono-squash');
+  await expect(page.locator('.app-card:visible')).toHaveAttribute('id', 'mono-squash');
+  await chosen().focus();
+  for (const [key, id] of [['ArrowRight', 'tab-squashbot'], ['ArrowLeft', 'tab-mono-squash'], ['ArrowLeft', 'tab-travel-packing'], ['Home', 'tab-squashbot'], ['End', 'tab-mono-squash']]) {
+    await page.keyboard.press(key);
+    await expect(chosen()).toHaveAttribute('id', id);
+  }
+  await page.evaluate(() => { location.hash = '#nag-bot'; });
+  await expect(chosen()).toHaveAttribute('id', 'tab-nag-bot');
+  await page.evaluate(() => { location.hash = '#mono-squash'; });
+  await expect(chosen()).toHaveAttribute('id', 'tab-mono-squash');
+  // Set the row turning again, pointer clear of the rail and the clip: the fifth tab holds for one loop of the clip.
+  await page.mouse.move(700, 760);
+  await page.locator('.pj-play').click();
+  await page.mouse.move(700, 760);
+  expect(await page.locator('.app-rail').evaluate(rail => [rail.classList.contains('is-auto'), rail.classList.contains('is-hold'), rail.style.getPropertyValue('--dwell')])).toEqual([true, false, '10s']);
+  await page.locator('.app-rail').evaluate(rail => { const end = new Event('animationend', { bubbles: true }); end.animationName = 'pj-fill'; rail.querySelector('[aria-selected=true]').dispatchEvent(end); });
+  await expect(chosen()).toHaveAttribute('id', 'tab-squashbot');
+  expect(errors).toEqual([]);
 });
 
 test('Projects has four equal apps, sample labels and safe source links between Work and Personal', CHROMIUM_ONLY, async ({ page }) => {
   await page.goto('/projects');
   await expect(page.locator('#nav .links li.active a')).toHaveText('Projects');
   await expect(page.locator('#nav .links a')).toHaveText(['About', 'Work', 'Projects', 'Personal', 'Travel']);
-  await expect(page.locator('.app-card h2')).toHaveText(['SquashBot', 'Nag-bot', 'Finance tracker', 'Travel Packing']);
-  await expect(page.locator('.app-why')).toHaveCount(4);
+  await expect(page.locator('.app-card h2')).toHaveText(['SquashBot', 'Nag-bot', 'Finance tracker', 'Travel Packing', 'Mono Squash']);
+  await expect(page.locator('.app-why')).toHaveCount(5);
   await expect(page.locator('.app-demo__reset')).toHaveCount(4);
   await expect(page.locator('.app-demo__skip')).toHaveCount(4);
   await expect(page.locator('#finance-tracker .f-top')).not.toContainText('Sample');
@@ -82,7 +192,7 @@ test('Phone frames fit with reset, avoid overflow, and let scroll escape the lis
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   // Phones drop the floating return-to-top: it sat on the demos' buttons.
   await expect(page.locator('#return-to-top')).toBeHidden();
-  const frames = await page.locator('.app-card').evaluateAll(cards => cards.map(card => {
+  const frames = await page.locator('.app-card:has(.app-demo)').evaluateAll(cards => cards.map(card => {
     const rect = selector => card.querySelector(selector).getBoundingClientRect();
     return { id: card.id, intro: rect('.app-card__intro').bottom, foot: rect('.app-card__foot').bottom,
       phone: rect('.app-phone').top, height: rect('figure.app-card__demo').height };
@@ -558,7 +668,7 @@ test('Desktop shows one project at a time and the rail switches with clicks and 
   await expect(page.locator('.app-rail [aria-controls="travel-packing"]')).toBeFocused();
   await page.setViewportSize({ width: 393, height: 659 });
   await expect(page.locator('.app-rail')).toBeHidden();
-  await expect(page.locator('.app-card:visible')).toHaveCount(4);
+  await expect(page.locator('.app-card:visible')).toHaveCount(5);
 });
 
 test('Desktop opens with the whole phone beside the intro, and switching apps moves nothing', CHROMIUM_ONLY, async ({ page }) => {
@@ -605,7 +715,7 @@ test('Desktop tabs keep their positions and underline the chosen project', CHROM
     await page.goto('/projects');
     await page.mouse.move(width - 5, height - 5);
     await expect(page.locator('.app-rail video')).toHaveCount(0);
-    await expect(page.locator('.app-rail svg')).toHaveCount(4);
+    await expect(page.locator('.app-rail svg')).toHaveCount(5);
     expect(await page.locator('.app-rail svg').evaluateAll(icons => icons.every(i => i.getBBox().width > 0 && i.getBBox().height > 0))).toBe(true);
     // The page suppresses all animations while the initial styles settle.
     await expect(page.locator('body')).not.toHaveClass(/is-preload/);
@@ -688,7 +798,7 @@ test('A single app heading leads into the demo action and reset on phones and ta
     await expect(page.locator('.projects-picker')).toBeVisible();
     const seen = await page.evaluate(() => ({
       fits: document.documentElement.scrollWidth <= innerWidth, window: innerWidth,
-      cards: [...document.querySelectorAll('.app-card')].map(app => {
+      cards: [...document.querySelectorAll('.app-card:has(.app-demo)')].map(app => {
         const foot = app.querySelector('.app-card__foot'), resets = foot.querySelectorAll('.app-demo__reset'), hints = foot.querySelectorAll('.pj-try');
         const box = e => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; };
         return { id: app.id, headings: app.querySelectorAll('h2').length, pictures: foot.querySelectorAll('img').length,
@@ -1009,7 +1119,7 @@ test('Phones keep the kind line at 12px on one line, and a landscape phone still
     const kinds = await page.locator('.app-card__kind').evaluateAll(ks => ks.map(k => ({
       size: parseFloat(getComputedStyle(k).fontSize), width: k.clientWidth, over: k.scrollWidth - k.clientWidth
     })));
-    expect(kinds).toHaveLength(4);
+    expect(kinds).toHaveLength(5);
     for (const kind of kinds) {
       expect(kind.width).toBeGreaterThan(0);
       expect(kind.size).toBeGreaterThanOrEqual(12);
@@ -1047,7 +1157,7 @@ test('Tab icons move once on hover or keyboard focus and respect reduced motion'
   expect(await motion(tabs.nth(3))).toEqual([]);
 });
 
-test('Phone picker shows three shortcuts and the first demo before loading feature screenshots', async ({ page }) => {
+test('Phone picker shows four shortcuts and the first demo before loading feature screenshots', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const images = [];
   page.on('request', r => { if (r.resourceType() === 'image') images.push(new URL(r.url()).pathname); });
@@ -1058,10 +1168,11 @@ test('Phone picker shows three shortcuts and the first demo before loading featu
   await page.goto('/projects');
   await page.evaluate(() => document.fonts.ready);
   const actions = page.locator('.pj-go a');
-  await expect(actions).toHaveText(['Nag-bot', 'Finance', 'Packing']);
+  await expect(actions).toHaveText(['Nag-bot', 'Finance', 'Packing', 'Game']);
   // A short label keeps its project's full name for screen readers (from site-smoke, 22 Dec 2026).
   await expect(page.locator('.projects-picker').getByRole('link', { name: 'Finance tracker', exact: true })).toHaveAttribute('href', '#finance-tracker');
   await expect(page.locator('.projects-picker').getByRole('link', { name: 'Travel Packing', exact: true })).toHaveAttribute('href', '#travel-packing');
+  await expect(page.locator('.projects-picker').getByRole('link', { name: 'Mono Squash', exact: true })).toHaveAttribute('href', '#mono-squash');
   await expect(page.locator('#squashbot h2')).toBeInViewport({ ratio: 1 });
   await expect(page.locator('#squashbot .app-phone')).toBeInViewport({ ratio: 0.6 });
   expect((await page.locator('.pj-go').boundingBox()).height).toBeLessThanOrEqual(76);
@@ -1100,7 +1211,7 @@ test('Compact project links keep their artwork and text clear on smaller phones'
       return { top: card.top, height: card.height, room: card.width - label.width,
         artHeight: parseFloat(art.height), labelHeight: label.height };
     }));
-    expect(cards).toHaveLength(3);
+    expect(cards).toHaveLength(4);
     for (const card of cards) {
       expect(card.top).toBe(cards[0].top);
       expect(card.room).toBeGreaterThan(8);
@@ -1135,7 +1246,7 @@ test.describe('Phone project navigation', () => {
     await expect(page.locator('#nag-bot h2')).toBeInViewport();
     await expect(page.locator('.app-phone:visible')).toHaveCount(4);
     await expect(page.locator('.mf-toggle[aria-expanded=false]')).toHaveCount(4);
-    for (const card of await page.locator('.app-card').all()) {
+    for (const card of await page.locator('.app-card:has(.app-demo)').all()) {
       const indicators = card.locator('.demo-status[aria-hidden=true] use');
       await expect(indicators).toHaveAttribute('href', '#pj-status');
       expect(await indicators.evaluate(icon => icon.getBBox().width)).toBeGreaterThan(50);

@@ -1635,10 +1635,11 @@ if ($experience -match 'data-scramble|scramble-reveal\.js') { throw "Keep the Wo
 if ($experience -match 'og:image' -or $experience -match 'twitter:card') { throw "The experience page opts out of a share-preview image." }
 # 40 -> 46 (9 Nov 2026): a More features row of three cards on each app.
 # 46 -> 47 (17 Nov 2026): each demo's caption row names its app (icon, name, kind), owner-approved; static so nothing moves after load.
+# 47 -> 49 (26 Dec 2026): a fifth project, Mono Squash: its tab with an inline icon, its card and a fourth phone shortcut, 1.4 KB in all.
 # The markup's budget; its inline stylesheets keep their own per-file budgets (14 Dec 2026).
 $projectsMarkupBytes = [Text.Encoding]::UTF8.GetByteCount((Read-PageMarkup 'projects.html'))
-if ($projectsMarkupBytes -gt 47KB) { throw "projects.html exceeds its 47 KB markup budget ($([math]::Round($projectsMarkupBytes / 1KB, 1)) KB, inline CSS excluded)." }
-Warn-BudgetHeadroom 'projects.html markup' $projectsMarkupBytes 47KB
+if ($projectsMarkupBytes -gt 49KB) { throw "projects.html exceeds its 49 KB markup budget ($([math]::Round($projectsMarkupBytes / 1KB, 1)) KB, inline CSS excluded)." }
+Warn-BudgetHeadroom 'projects.html markup' $projectsMarkupBytes 49KB
 $projectsCss = Get-Content -LiteralPath (Join-Path $dist 'assets/css/projects.css') -Raw -Encoding UTF8
 $projectsCss += Get-Content -LiteralPath (Join-Path $dist 'assets/css/projects-packing.css') -Raw -Encoding UTF8
 $flatProjectsCss = [regex]::Replace($projectsCss, '(?s)@keyframes\s+[\w-]+\s*\{(?:[^{}]|\{[^{}]*\})*\}', '')
@@ -1655,12 +1656,13 @@ $projectPicker = [regex]::Match($projectsHtml, '(?s)<nav class="projects-picker"
 if ($projectPicker -match '<img\b') { throw 'Load phone shortcut artwork only on small screens.' }
 $projectTargets = @([regex]::Matches($projectPicker, 'href="#([^"]+)"') | ForEach-Object { $_.Groups[1].Value })
 $projectTabs = @([regex]::Matches($projectsHtml, 'class="app-rail__tab"[^>]*aria-controls="([^"]+)"') | ForEach-Object { $_.Groups[1].Value })
-if ($projectTabs.Count -ne 4 -or $projectTabs[0] -ne 'squashbot' -or ($projectTargets -join ' ') -ne ($projectTabs[1..3] -join ' ')) { throw 'Phone shortcuts should skip the first visible demo and match the other three tabs.' }
-# Squash has an address of its own (25 Dec 2026, evening: tools/squash-pages). Projects links to it from one band after the four demos, never from a tab or a card.
-$projectGame = [regex]::Match($projectsHtml, '(?s)<aside class="pj-game".*?</aside>').Value
-if ($projectGame -notmatch '<a class="pj-game__go" href="https://mono-squash\.pages\.dev/">' -or $projectsHtml.IndexOf('<aside class="pj-game"') -lt $projectsHtml.LastIndexOf('</article>')) { throw 'Projects should link to the squash page from one band after the four demos.' }
+if ($projectTabs.Count -ne 5 -or $projectTabs[0] -ne 'squashbot' -or $projectTabs[4] -ne 'mono-squash' -or ($projectTargets -join ' ') -ne ($projectTabs[1..4] -join ' ')) { throw 'Phone shortcuts should skip the first visible demo and match the other four tabs, with Mono Squash last.' }
+# Squash has an address of its own (25 Dec 2026, evening: tools/squash-pages). Since 26 Dec 2026 it is the fifth project (owner: "mono squash should be a new side project and not hidden under squash bot"):
+# the last card, with a clip for a stage and one link to that address. It has no phone demo, and the strip it had under the demos is gone.
+$projectGame = [regex]::Match($projectsHtml, '(?s)<article class="app-card app-card--game" id="mono-squash".*?</article>').Value
+if ($projectGame -notmatch '<a class="pj-game__go" href="https://mono-squash\.pages\.dev/">' -or $projectGame -match 'data-demo=|class="app-phone"|<video[^>]*\s(?:src|poster|autoplay)\b' -or $projectsHtml -match '<aside class="pj-game"' -or $projectsHtml.IndexOf('id="mono-squash"') -lt $projectsHtml.IndexOf('id="travel-packing"')) { throw 'Mono Squash should be the last project card: a clip that loads late, one link to the match and no phone demo.' }
 if ((Get-Content -LiteralPath (Join-Path $dist 'assets\js\nav-shortcuts.js') -Raw -Encoding UTF8) -notmatch "\['Mono Squash', 'Play a match', 'https://mono-squash\.pages\.dev/', 'images/projects/icon-squash\.svg'\]") { throw 'The Projects menu should end with Squash, a link to its own address.' }
-if ($projectsHtml -notmatch '<meta property="og:image" content="https://nicholaswan.me/images/projects/share.jpg" />' -or $projectsHtml -notmatch 'twitter:card" content="summary_large_image' -or $projectsHtml -notmatch '<body class="is-preload page-experience page-projects">' -or [regex]::Matches($projectsHtml, 'class="app-card"').Count -ne 4 -or [regex]::Matches($projectsHtml, 'data-demo="(?:squash|nag|finance|packing)"').Count -ne 4 -or $projectsHtml -notmatch [regex]::Escape((Get-DistAssetRef 'assets/js/projects.js')) -or $projectsHtml -match 'assets/js/(?:internship-peek|scramble-reveal).js') { throw "Projects must carry four interactive demos, its own script and its own share-preview image (images/projects/share.jpg)." }
+if ($projectsHtml -notmatch '<meta property="og:image" content="https://nicholaswan.me/images/projects/share.jpg" />' -or $projectsHtml -notmatch 'twitter:card" content="summary_large_image' -or $projectsHtml -notmatch '<body class="is-preload page-experience page-projects">' -or [regex]::Matches($projectsHtml, '<article class="app-card(?: app-card--game)?"').Count -ne 5 -or [regex]::Matches($projectsHtml, '<article class="app-card"').Count -ne 4 -or [regex]::Matches($projectsHtml, 'data-demo="(?:squash|nag|finance|packing)"').Count -ne 4 -or $projectsHtml -notmatch [regex]::Escape((Get-DistAssetRef 'assets/js/projects.js')) -or $projectsHtml -match 'assets/js/(?:internship-peek|scramble-reveal).js') { throw "Projects must carry four interactive demos and the game's card, its own script and its own share-preview image (images/projects/share.jpg)." }
 # Owner, 9 Nov 2026: no Sample label on Finance (its figures are invented and scaled down instead).
 if ($projectsHtml -match 'WeeYingxian/avery|lab/projects|This site|class="f-sample"') { throw "Projects must keep household repositories unlinked and Finance without a Sample label." }
 
