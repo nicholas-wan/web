@@ -315,8 +315,8 @@ for (const width of [390,1366]) test('the Projects menu lists Squash and opens i
   const links = page.locator('.nav-shortcuts:visible .nav-cards a');
   await expect(links.locator('strong')).toHaveText(['SquashBot','Nag-bot','Finance tracker','Travel Packing','Squash']);
   await expect.poll(() => links.last().locator('img').evaluate(image => image.naturalWidth)).toBeGreaterThan(0);
-  await links.last().click();
-  await expect(page).toHaveURL(/\/squash$/);
+  // The match is at an address of its own (tools/squash-pages); the test does not leave the site.
+  await expect(links.last()).toHaveAttribute('href', 'https://squash-match.pages.dev/');
 });
 
 test('a late album viewer cannot open behind the phone menu', async ({ page }) => {

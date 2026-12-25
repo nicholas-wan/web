@@ -33,3 +33,9 @@ tools/scenes/**/_work/
 
 # Impeccable critique snapshots (local design-review archive).
 .impeccable/
+
+# Wrangler cache from publishing the squash game to Cloudflare Pages
+.wrangler/
+
+# The squash match alone, made by tools/squash-pages/make.mjs for its own address.
+dist-squash/

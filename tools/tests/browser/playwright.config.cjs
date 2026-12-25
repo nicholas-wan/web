@@ -9,14 +9,18 @@ const port = process.env.PW_PORT || '4321';
 // against medians of 111 for a and 139 for b. With the new homepage
 // cases, b took 196 and 208 seconds versus 128 and 132 for a. Put the
 // shortcut file with a, keeping room for new specs in c.
+// 25 Dec 2026: the squash match has a runner of its own, d. Its tests play real points on two pages at once,
+// and in c they took the group to 5.1 minutes and timed out there (and took travel search's tests with them)
+// in two runs of four.
 const SPLITS = {
   a: ['site-smoke', 'travel', 'travel-navigation', 'travel-review', 'work-hunt', 'journal-covers', 'page-openings', 'navigation-shortcuts'],
-  b: ['projects', 'hero-finds', 'travel-loading', 'internship-peek']
+  b: ['projects', 'hero-finds', 'travel-loading', 'internship-peek'],
+  d: ['hero-squash', 'squash-duo']
 };
 const files = names => `[\\\\/](?:${names.map(n => n.replace(/[-.]/g, '\\$&')).join('|')})\\.spec\\.cjs$`;
 const split = process.env.PW_SPLIT;
-if (split && !['a', 'b', 'c'].includes(split)) throw new Error(`PW_SPLIT must be a, b or c, not "${split}"`);
-const testIgnore = !split ? [] : split === 'c' ? new RegExp(files([...SPLITS.a, ...SPLITS.b])) : new RegExp(`^(?!.*${files(SPLITS[split])})`);
+if (split && !['a', 'b', 'c', 'd'].includes(split)) throw new Error(`PW_SPLIT must be a, b, c or d, not "${split}"`);
+const testIgnore = !split ? [] : split === 'c' ? new RegExp(files(Object.values(SPLITS).flat())) : new RegExp(`^(?!.*${files(SPLITS[split])})`);
 module.exports = defineConfig({
   testDir: '.',
   testMatch: '*.spec.cjs',
