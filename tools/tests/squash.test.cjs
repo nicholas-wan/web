@@ -534,7 +534,7 @@ test('amber recovers to the T without overriding WASD or an assisted return', ()
     const s = focusedGame(), press = keys(s);
     if (key) press(key);
     if (pick) press(pick);
-    for (let i = 1; i <= 28; i++) game(s, i * 25);
+    for (let i = 1; i <= 34; i++) game(s, i * 25);
     return s.game.you.p;
   }
   const [x,,z] = waitForServe();
@@ -715,6 +715,7 @@ test('a focused let repeats the serve and the player must win by two after ten a
   checkScore(s, 10, 10);
   nextServe(s, true);
   const box = g.side;
+  g.appeals[0] = 0;
   interference(s, .58);
   checkScore(s, 11, 10);
   nextServe(s, true, -box);
@@ -759,12 +760,13 @@ test('you serve first, and J, L and I give a length, lob and hard serve', () => 
   }
   assert.ok(speeds.l < speeds.j && speeds.j < speeds.i);
   assert.equal(game({ ...scene(), botFirst: true }, 0).shot.name, 'Serve');
-  // About one hard or lob serve in ten misses. The length serve never does.
-  for (const [key, fault] of [['j', undefined], ['l', 'Out'], ['i', 'Fault']]) {
+  // The hard serve misses about one in twelve and the lob, the safe one, one in 25 to 50 by level: a roll that
+  // faults the hard serve leaves the lob in. The length serve never misses.
+  for (const [key, fault, roll] of [['j', undefined, .015], ['l', 'Out', .015], ['i', 'Fault', .015], ['l', undefined, .05], ['i', 'Fault', .05]]) {
     const s = scene();
     s.botFirst = false;
     const g = game(s, 0);
-    g.random = () => .05;
+    g.random = () => roll;
     keys(s)(key);
     game(s, g.t + 16);
     assert.equal(g.shot.fault, fault);
@@ -1088,7 +1090,7 @@ test('your feet wait a moment to read the shot, and a late choice sprints harder
   const feet = late => {
     const s = focusedGame(2), g = s.game, press = keys(s);
     let read;
-    for (let i = 0; i < 50; i++) {
+    for (let i = 0; i < 62; i++) {
       if (g.time >= late && !g.pick && !s.next) press('j');
       game(s, g.t + 16);
       if (g.time < .29) read = [...g.you.p];
@@ -1813,6 +1815,9 @@ test('the bot dives for a ball its run will not reach, saves some, and gets up a
       down = g.foe.dive > 0;
     }
     assert.ok(s.game.over);
+    // A match can end with the bot on the floor. On the squash page it gets up on the walk to the result card:
+    // the card is a stub here, the sound is off, and the last call is not put to a review.
+    Object.assign(s, { report() {}, wake() {}, silent: true, claim: null, finale: () => { s.game.card = 1; } });
     o.step(240);
     assert.ok(!(s.game.foe.dive > 0), 'still on the floor');
   }
@@ -2349,10 +2354,11 @@ test('a good lob from the front passes over a player on the T and dies in the co
 
 test('after a review the marker always says the ruling and the reviews left, and nothing in play cuts a call', async () => {
   // Who asks, held up for so long, this far from the ball, what comes of it, and how slowly the reviews
-  // left are read: at six times the length the line lasts through a serve, shots and the end of the next point.
+  // left are read: at eight times the length the line lasts through a serve, shots and the end of the next point
+  // (six until the receiver stood further back and rallies grew longer).
   const cases = [[false, false, 0, 3, false], [false, false, .5, 1.7, true], [true, false, .52, 1.9, false], [true, true, .22, 1.9, true]];
   let over = 0, late = 0;
-  for (const slow of [1, 6]) for (const [bot, yours, held, far, turned] of cases) {
+  for (const slow of [1, 8]) for (const [bot, yours, held, far, turned] of cases) {
     const name = (bot ? 'the bot' : 'you') + (turned ? ', overturned' : ', stands') + ', x' + slow;
     let o, s, reel;
     for (let seed = 901; !reel; seed++) {

@@ -292,7 +292,9 @@ window.heroPictures.duo = function (HERO) {
       // Caught late at full power, or off the frame, a drive loses its pace and
       // sails over the front line.
       const k = .55;
-      return Object.assign(flight(p, cap(err > .3 ? [vx * k, (4.9 - p[1]) / a * k + .5 * G * a / k, vz * k] : [vx, min(10, vy), vz])), { name });
+      // Your drive clears the tin when you reach the ball in time; at full stretch less of the lift is left.
+      const over = (tin + R + .08 - p[1] + .5 * G * a * a) / a, lift = dir && vy < over ? (1 - .7 * smooth(.6, 1, edge)) * (over - vy) : 0;
+      return Object.assign(flight(p, cap(err > .3 ? [vx * k, (4.9 - p[1]) / a * k + .5 * G * a / k, vz * k] : [vx, min(10, vy + lift), vz])), { name });
     }
     const [pace, height, cut] = shots[name](q);
     x = name === 'Lob' ? C + limit(x + drift - C, -2.9, 2.9) : x + drift;
@@ -1348,7 +1350,6 @@ window.heroPictures.duo = function (HERO) {
       g.card = performance.now();
       s.status.textContent += '. ' + card.querySelector('.court-story').textContent;
       label();
-      if (!g.calm) countUp(card);
     };
     // The level popup. It opens before the first serve, and from the pause with C.
     // `s.menu` is { panel, at: the choice lit, paused, ask: the level you are being asked about }.
@@ -1390,12 +1391,21 @@ window.heroPictures.duo = function (HERO) {
         s.away = s.idle = false;
         return s.wake?.();
       }
-      if (!lost) return begin(i);
+      lost ? sure(i, 'Switch to ' + levels[i], 'Switch', lost) : begin(i);
+    };
+    const sure = (i, what, word, lost) => {
+      const m = s.menu;
       m.ask = i;
       m.asked = performance.now();
-      m.panel.firstChild.innerHTML = '<strong id="court-pick">Switch to ' + levels[i] + '?</strong><p class="court-cost">T' + lost.slice(1).replace(' · ', ' ends · ') + ' is lost</p>'
-        + '<div class="court-go"><button type="button" class="court-play" data-go="1">Switch · Enter</button><button type="button" class="court-play" data-go="0">Keep playing · Esc</button></div>';
+      m.panel.firstChild.innerHTML = '<strong id="court-pick">' + what + '?</strong><p class="court-cost">T' + lost.slice(1).replace(' · ', ' ends · ') + ' is lost</p>'
+        + '<div class="court-go"><button type="button" class="court-play" data-go="1">' + word + ' · Enter</button><button type="button" class="court-play" data-go="0">Keep playing · Esc</button></div>';
       m.panel.querySelector('button').focus({ preventScroll: true });
+    };
+    // R in the pause: the same level again, as a new match.
+    const restart = () => {
+      const lost = stake(s.game);
+      open(true);
+      lost ? sure(s.level, 'Restart the match', 'Restart', lost) : begin(s.level);
     };
     // The second click of a double click is not an answer.
     const answer = yes => performance.now() - s.menu.asked < 400 || (yes ? begin(s.menu.ask) : close());
@@ -1419,7 +1429,7 @@ window.heroPictures.duo = function (HERO) {
     if (s.report && d.append && !s.duo) { s.waiting = false; open(); }
     d.onclick = e => {
       const hit = e.target.closest?.('.court-pick button, [data-menu]');
-      if (hit) return hit.dataset.level ? choose(+hit.dataset.level) : hit.dataset.go ? answer(+hit.dataset.go) : open(true);
+      if (hit) return hit.dataset.level ? choose(+hit.dataset.level) : hit.dataset.go ? answer(+hit.dataset.go) : hit.dataset.menu ? restart() : open(true);
       const g = s.game, up = e.target.closest?.('[data-up]');
       if (s.reel?.best && e.target === canvas) s.reel.t = 99;
       if (!g?.over) return;
@@ -1435,7 +1445,7 @@ window.heroPictures.duo = function (HERO) {
       if (down && (e.altKey || e.ctrlKey || e.metaKey)) return;
       const own = () => { e.preventDefault(); e.stopPropagation(); }, reel = s.reel;
       if (s.menu) return menuKey(e, key, own);
-      if (down && key === 'c' && choosing(s)) { own(); return open(true); }
+      if (down && (key === 'c' || key === 'r') && choosing(s)) { own(); return key === 'c' ? open(true) : restart(); }
       // Two at one court: a review or a replay cannot be skipped by a key that was already on its way.
       if (s.duo && down && reel && !s.away && !reel.best && performance.now() - reel.born < 800 && (key === 'escape' || key === 'r' || key === 'v' || shotsByKey[key] || key.length === 1)) return own();
       // The guest's keys during a replay go to the host, who runs it.
@@ -1594,7 +1604,7 @@ window.heroPictures.duo = function (HERO) {
     const rest = s.help.querySelector('.court-rest'), paused = s.away && !s.waiting && !g.over;
     const why = s.duo && !s.duo.on ? s.duo.why : '';
     if (rest && rest.dataset.why !== why) { rest.dataset.why = why; rest.replaceChildren(); }
-    if (rest && paused === !rest.firstChild) rest.innerHTML = paused ? '<b>Paused</b>' + (why ? '<span>' + why + '</span>' : '<kbd>J</kbd><span>Resume</span>') + (choosing(s) ? '<button type="button" data-menu><kbd>C</kbd><span>Change level</span></button>' : '') + '<kbd>Esc</kbd><span>Exit game</span>' : '';
+    if (rest && paused === !rest.firstChild) rest.innerHTML = paused ? '<b>Paused</b>' + (why ? '<span>' + why + '</span>' : '<kbd>J</kbd><span>Resume</span>') + (choosing(s) ? '<button type="button" data-menu><kbd>C</kbd><span>Change level</span></button><button type="button" data-menu="again"><kbd>R</kbd><span>Restart</span></button>' : '') + '<kbd>Esc</kbd><span>Exit game</span>' : '';
     if (paused) {
       // Low on the court, on the front wall or between: the first place that covers neither the ball nor its landing ring.
       // A small court may have none: then above it, or if that has no room, clear of the ball alone.
@@ -1648,7 +1658,7 @@ window.heroPictures.duo = function (HERO) {
 
   const snug = (f, t, p, feet, near = 1.12) => t > f.wall?.t && t < f.floor?.t && C - abs(p[0] - C) <= CLOSE && p[1] > .48 && p[1] < 2.2 && distance(feet, p) < near;
   const beside = p => [p[0] + .28 * (p[0] < C ? 1 : -1), p[1], p[2]];
-  const SPEED = [3.86, 3.73, 2.98], GIFT = [.6, .6, .3], TOES = .6;
+  const SPEED = [3.86, 3.73, 2.98], GIFT = [.46, .6, .3], TOES = .6;
   const HASTY = .2, holds = (g, f) => g.wait > 1 || g.wait && (g.at || 0) <= f.wall?.t;
   const volleyAt = (f, t, p, feet) => C - abs(p[0] - C) > CLOSE && t > f.wall?.t && t < f.floor.t
     && p[1] > .48 && p[1] < 2.2 && distance(feet, p) < 1.12;
@@ -1668,6 +1678,19 @@ window.heroPictures.duo = function (HERO) {
     return (g.rally > 2 || last) && short < HOPE && speed > 1.5 && g.foe.legs > .3 && g.random() < DARE[g.ease] * worth * (g.plunged ? .3 : 1);
   };
   const diving = g => g.armed || leaping(g.duo && g.yours ? g.foe : g.you);
+  // 0 a dive at a ball close by, 1 one at the very end of what a dive can do.
+  const strain = (g, a) => {
+    const d = distance(a.p, a.way[3]), rest = d - a.way[2] * max(0, g.leap.t - g.time);
+    return clamp(.55 * smooth(1.5, 3.8, d) + .45 * smooth(1.45, SPAN, rest) + .25 * (1 - spent(a)));
+  };
+  // Of the dives that get there at all, how many miss: from an easy one (NEARLY) to a hard one (BARELY). The same odds for you and the bot.
+  const NEARLY = .03, BARELY = .37;
+  // Off a hard dive the ball floats: slower, a little higher, and shorter. It keeps its line, so it does not come back to where he lies.
+  const buoy = (f, k) => {
+    const p = f.path[0].p, [x, y, z] = f.launch, u = (L - R - p[2]) / z, v = u / (1 - .3 * k);
+    const soft = !f.fault && flight(p, [x * u / v, y * u / v + .56 * G * (v - u * u / v) + .5 * k / v, z * u / v]);
+    return soft && !soft.fault ? Object.assign(soft, { name: f.name }) : f;
+  };
   function timing(g) {
     const f = g.shot, sim = { ...g, leap: { at: 99 } }, [a, b] = (g.yours ? [g.foe, g.you] : [g.you, g.foe]).map(o => ({ ...o })), run = [[g.time, a.p, hypot(a.vx, a.vz)]];
     const from = g.yours && !g.duo ? f.floor?.t ?? 9 : (g.target?.t ?? 0) + .055;
@@ -1705,7 +1728,7 @@ window.heroPictures.duo = function (HERO) {
       const to = place(f, g.leap.t), d = distance(a.p, to) || 1, left = max(.05, g.leap.t - g.time);
       const speed = limit((d - 1.5) / left, 2.5, hypot(a.vx, a.vz) + leap(a)), rest = d - speed * left;
       a.dive = .001;
-      a.fell = 0;
+      a.fell = a.fumble = a.met = 0;
       a.way = [(to[0] - a.p[0]) / d, (to[2] - a.p[2]) / d, speed, to, rest > SPAN || g.leap.t > f.dead ? max(-.7, min(.5, rest - 2.15)) : limit(rest - 1.6, -.7, .5), mix(SLOW, 1, spent(a))];
       a.legs = max(0, a.legs - TOLL);
       if (auto) { g.sprung = 0; g.plunged = (g.plunged || 0) + 1; }
@@ -1760,7 +1783,7 @@ window.heroPictures.duo = function (HERO) {
     tire(b, walked[1], step);
     const span = distance(a.p, p);
     // An armed ball waits for the dive, and nobody plays a shot off the floor.
-    if ((auto ? g.sprung : g.armed) || a.dive && (air ? g.time < (g.leap?.t ?? 0) - .006 : spring(a) < .6)) return;
+    if ((auto ? g.sprung : g.armed) || a.dive && (air ? a.fumble || g.time < (g.leap?.t ?? 0) - .006 : spring(a) < .6)) return;
     // The arm is still coming back from a swing that missed.
     const missed = g.whiff?.f === f;
     if (missed && g.time < g.whiff.back) return;
@@ -1901,19 +1924,6 @@ window.heroPictures.duo = function (HERO) {
 
   // Stable totals and a separate call. No layout reads during a rally.
   const levels = ['Club', 'Competitive', 'Pro'];
-
-  // The figures on the card run up to their values in half a second.
-  function countUp(card) {
-    const cells = [...card.querySelectorAll('.court-marks b')].map(e => [e.firstChild, +e.firstChild.data]).filter(([, n]) => n > 1);
-    const start = performance.now();
-    card.style.minWidth = card.offsetWidth + 'px';
-    (function step() {
-      const u = clamp((performance.now() - start) / 500);
-      for (const [text, n] of cells) text.data = Math.round(n * (1 - (1 - u) ** 3));
-      if (u < 1) requestAnimationFrame(step);
-      else card.style.minWidth = '';
-    })();
-  }
 
   // Personal bests: the longest rally, the fastest good shot, and the best
   // result at each level as [you, bot]. They are kept in this browser under
@@ -2123,7 +2133,7 @@ window.heroPictures.duo = function (HERO) {
   }
   const startBall = side => [C + (side > 0 ? 2.65 : -2.1), 1.15, 3.35];
   const serviceStance = side => [startBall(side)[0] - .64, 0, 3.12];
-  const waits = side => [C - side * 1.2, 0, 3.5];
+  const waits = side => [C - side * (C - COURT.box - .1), 0, short - COURT.box - .6];
   // You serve first, from the right box. The winner of a game serves first
   // in the next, so a rematch after a loss opens with the bot's serve.
   function fresh(s, t) {
@@ -2142,8 +2152,8 @@ window.heroPictures.duo = function (HERO) {
       server: !s.botFirst, choose: true, pause: -9, since: 0, best: 0, top: 0, fast: 0, up: 0, down: 0,
       games: m && m.level === s.level && max(...m.games) < 2 ? m.games : [0, 0], habit: 0, stat: [0, 0, 0, 0], lets: 0, breakdown: {},
       ease: s.level === 2 ? 0 : s.level === 1 ? 1 : 2,
-      you: s.botFirst ? player([C - side * .85, 0, 3.6]) : here, foe: s.botFirst ? here : player(waits(side)),
-      random: () => (seed = seed * 16807 % 2147483647) / 2147483647 };
+      you: s.botFirst ? player(waits(side)) : here, foe: s.botFirst ? here : player(waits(side)),
+      random: () => (seed = seed * 16807 % 2147483647) / 2147483647, peek: () => seed * 16807 % 2147483647 / 2147483647 };
   }
   // How far the picture is behind the game after a hit, in seconds. It stands
   // still for the hold, then leaves faster and eases back to the true time.
@@ -2172,7 +2182,7 @@ window.heroPictures.duo = function (HERO) {
     g.w -= l;
     g.ball = place(g.shot, g.time);
     // It leaves the hand and drops back to the strings meanwhile.
-    if (g.swing < 0) g.ball = g.ball.map((n, i) => n - (i === 1 ? .4 * g.swing * (tee + g.swing) / tee ** 2 : 0) - g.low * g.swing / tee * (KEEP[i] - STRIKE[i]));
+    if (g.swing < 0) g.ball = g.ball.map((n, i) => n - (i === 1 ? .4 * g.swing * (tee + g.swing) / tee ** 2 : 0) - g.low * g.swing / tee * (HELD[+(g.side > 0)][i] - STRIKE[i]));
     if (time < g.hold) g.dt = 0;
     [you, foe].forEach((o, i) => { o.p = between(g.from[i][0], o.p, u); o.step = mix(g.from[i][1], o.step, u); });
     draw(s, t);
@@ -2397,7 +2407,7 @@ window.heroPictures.duo = function (HERO) {
     const time = same ? mix(A.g.time, B.g.time, u) : min(f.end, A.g.time + w - A.g.w);
     const [you, foe] = ['you', 'foe'].map(k => {
       const o = first ? { ...A[k] } : r.g[k], { p, vx, vz, step, hit, contact, aim, next, legs, dive, way, glass } = A[k], n = B[k];
-      return Object.assign(o, { vx, vz, hit, contact, aim, legs, way: n.dive > dive ? n.way : way, glass, dive: n.dive > dive ? mix(dive, n.dive, u) : dive, p: between(p, n.p, u), step: mix(step, n.step, u), next: abs(n.next - next) < .1 ? mix(next, n.next, u) : next });
+      return Object.assign(o, { vx, vz, hit, contact, aim, legs, way: n.dive > dive ? n.way : way, fumble: n.fumble, met: n.met, glass, dive: n.dive > dive ? mix(dive, n.dive, u) : dive, p: between(p, n.p, u), step: mix(step, n.step, u), next: abs(n.next - next) < .1 ? mix(next, n.next, u) : next });
     });
     r.g = Object.assign(r.g || {}, A.g, { you, foe, w, time, dt: first ? 0 : dt * p.rate, ball: place(f, time), charge: same ? mix(A.g.charge, B.g.charge, u) : A.g.charge });
     // Where one player was held against the other on the last shot.
@@ -2888,7 +2898,7 @@ window.heroPictures.duo = function (HERO) {
       if (!g.away) {
         g.away = s.tag.dataset.call || ' ';
         g.stopped = t;
-        say(s, s.menu ? '' : !s.waiting ? (s.idle ? 'Paused, you were away' : 'Paused') + ' · Any play key resumes' + (s.reel || s.duo ? '' : ' · C changes level') + ' · Esc exits'
+        say(s, s.menu ? '' : !s.waiting ? (s.idle ? 'Paused, you were away' : 'Paused') + ' · Any play key resumes' + (s.reel || s.duo ? '' : ' · C changes level · R restarts') + ' · Esc exits'
           : g.server ? 'You are amber, on the right · Press J to serve' : s.duo ? 'You are amber · Bot serves first' : 'You are amber · Bot serves first · Press J to start');
       }
       g.dt = 0;
@@ -3045,6 +3055,7 @@ window.heroPictures.duo = function (HERO) {
       const [ex, , ez] = g.ball;
       if ((won || D) && reason === 'Two bounces' && /Drive|Cross|Lob/.test(g.shot.name) && ez < .3 && min(ex, W - ex) < .8) praise(won ? s : D.rival, g, 'Dying length', won ? g : D.rival);
       g.pause = g.w;
+      for (const o of [you, foe]) o.stay = reason === 'Two bounces' && o === (g.yours ? foe : you) && !o.dive ? .74 : limit(.55 - g.w + o.hit, .2, .5);
       // The call is also written on the front wall, over one plain line that says
       // why. At a stroke or a let the striker is the player who was about to hit,
       // and `near` is how far the other stood from the ball. It is false once the
@@ -3138,6 +3149,7 @@ window.heroPictures.duo = function (HERO) {
     const serve = kind => {
       gallery.stop?.();
       gallery.stop = null;
+      for (const o of [you, foe]) if (o.real) { Object.assign(o, o.real); o.real = o.walk = 0; }
       g.pause = g.gone = g.rung = 0;
       g.doubt = null;
       s.film = [];
@@ -3155,14 +3167,17 @@ window.heroPictures.duo = function (HERO) {
       const q = human ? kind === 'Lob' ? 0 : kind === 'Kill' ? 1 : .5 : first ? .3 : roll < [.6, .5, .35][g.ease] ? 0 : roll > .85 ? 1 : .5;
       // Where it is aimed, metres from the middle. Past about 2.5 the ball meets the side wall first.
       const width = first ? .64 : q ? q < 1 ? (human ? 2.35 : 2.35 - .4 * g.ease) + .5 * near() : human ? 2 + .3 * near() : 1.1 + .4 * near() : 2.85 + .3 * near();
-      // Your length serve is safe. The hard one can dip under the service
-      // line and the lob can drift over the out line, about one in ten.
-      const miss = q !== .5 && !first && (human || g.random() < [.3, .8, 1][g.ease]) && g.random() < .08 ? (q ? -1 : 1) * (.32 + .2 * g.random()) : 0;
+      // Your length serve is safe. The hard one can dip under the service line, about one in twelve.
+      // The lob is the safe serve: it drifts over the out line now and then, least often at Pro.
+      const miss = q !== .5 && !first && (human || g.random() < [.3, .8, 1][g.ease]) && g.random() < (q ? .08 : g.server ? [.02, .03, .04][g.ease] : .05) ? (q ? -1 : 1) * (.32 + .2 * g.random()) : 0;
       const wide = miss > .38;
       send(strike('Serve', g.ball, C - g.side * (wide ? 4 : width), first ? q : q + .08 * near(), 0, false, 0, first || wide ? 0 : miss || .1 * near()), g.server);
       g.tee = !BODY.serve || g.wound > .12 ? 0 : min(TEE, .34 * g.shot.hits[0].t);
       g.hold = max(g.hold, g.tee);
-      g.low = BODY.serve ? 1 - (g.cock || 0) : 0;
+      g.low = BODY.serve ? 1 - (g.was || 0) : 0;
+      g.pre = g.kind;
+      g.kind = q < .2 ? 0 : q > .8 ? 2 : 1;
+      g.pre = g.server ? g.kind : g.pre >= 0 ? g.pre : 1;
       g.wound = g.wind = g.cock = g.bob = 0;
     };
     // The server is told what to press, and the receiver whose serve it is.
@@ -3202,16 +3217,33 @@ window.heroPictures.duo = function (HERO) {
       S.swap = 0;
       // Two players in each other's way step past in the end, or the serve could be stuck for seconds.
       const free = beat > 1.5 && [99, 0, 99];
+      // The game's own players come back for the game's own steps.
+      const spot = o => ({ p: o.p, vx: o.vx, vz: o.vz, step: o.step }), walkers = [you, foe].map(o => o.real ? o.walk : spot(o));
+      for (const o of [you, foe]) if (o.real) Object.assign(o, o.real);
       getUp(you, foe.p, g.dt);
       getUp(foe, you.p, g.dt);
       run(a, serviceStance(g.side), free || b.p, 5.3 * spring(a), g.dt);
       run(b, waits(g.side), free || a.p, 5 * spring(b), g.dt);
+      // From here to the serve the walkers stand in for them. A diver gets up as the game has it.
+      [you, foe].forEach((o, i) => { o.real = spot(o); if (!o.dive) Object.assign(o, walkers[i]); });
+      // Still, then a walk that uses the time there is, not a rush and a wait.
+      const stroll = (o, goal, other, due) => {
+        if (!o.dive) run(o, beat < (o.stay || 0) ? o.p : goal, other, min(5.6 * spring(o), max(2.4, 1.3 * distance(o.p, goal) / max(.3, due - beat))) * smooth(-.05, .3, beat - (o.stay || 0)), g.dt);
+        // Both have arrived, a finger apart: he settles on the game's spot.
+        const off = distance(o.p, o.real.p);
+        if (!o.vx && !o.vz && !o.real.vx && !o.real.vz && off < .06) o.p = off < .001 ? o.real.p : between(o.p, o.real.p, 1 - exp(-g.dt / .08));
+        o.walk = spot(o);
+      };
+      stroll(a, serviceStance(g.side), free || b.p, 1.1);
+      stroll(b, waits(g.side), free || a.p, 1.4);
+      if (BODY.serve) g.kind = g.server ? s.next ? ['Lob', 'Drive', 'Kill'].indexOf(s.next) : -1 : !g.bot && !s.match ? 1 : g.peek ? (roll => roll < [.6, .5, .35][g.ease] ? 0 : roll > .85 ? 2 : 1)(g.peek()) : -1;
       if (wait > .48) {
         const [x, , z] = a.p;
         // What the server does with the wait: a bounce or two of the ball if there is time for
         // them, then the racket goes back, and once the moment of the strike is known the ball
         // is tossed up: `wound` is how long it is in the air.
         const at = 2.45 + ((D || !g.server) && brink(g) ? .35 : 0), off = distance(a.p, serviceStance(g.side)), due = min(beat - at, (.1 - off) / 2.5);
+        g.was = g.cock || 0;
         g.cock = BODY.serve && (!human || S.next) && off < .5 ? smooth(-.5, -.16, due) : 0;
         g.wind = BODY.serve && (!human || S.next) && off < .5 ? limit(due, -1, -.001) : 0;
         g.wound = g.wind > -TOSS && g.wind < 0 ? g.wound || -g.wind : 0;
@@ -3222,10 +3254,10 @@ window.heroPictures.duo = function (HERO) {
         if (n && g.tap[2] < n && u > .2 + .5 * g.tap[2]) { g.tap = [from, n, g.tap[2] + 1]; s.audio?.hit('floor', 2); }
         g.bob = down;
         const w = g.wound > .2 ? -g.wind / g.wound : 0;
-        const [kx, ky, kz] = BODY.serve ? between(KEEP, STRIKE, g.cock) : STRIKE;
+        const [kx, ky, kz] = BODY.serve ? between(HELD[+(g.side > 0)], STRIKE, g.cock) : STRIKE;
         g.ball = [x + kx, ky - .2 * down - (ky - .23) * (1 - fall) + 4.9 * g.wound ** 2 * w * (1 - w), z + kz];
       }
-      if (beat > 2.45 + ((D || !g.server) && brink(g) ? .35 : 0) && distance(a.p, serviceStance(g.side)) < .1) {
+      if (beat > 2.45 + ((D || !g.server) && brink(g) ? .35 : 0) && distance(a.real.p, serviceStance(g.side)) < .1) {
         if (!human) { if (s.waiting) g.pause = g.w - 1.5; else serve(); }
         else {
           if (S.next) {
@@ -3332,7 +3364,11 @@ window.heroPictures.duo = function (HERO) {
         if (D && distance(foe.p, T) < 1) g.centre2 += step;
         meets(s, g);
         g.ball = place(f, g.time);
-        const p = g.ball, hit = pursue(g, a, b, step, ...paths);
+        const p = g.ball, flat = a.dive, hit = pursue(g, a, b, step, ...paths);
+        if (a.dive && !flat) {
+          a.strain = strain(g, a);
+          a.fumble = +(g.random() < mix(NEARLY, BARELY, a.strain));
+        }
         if (hit) gauge(g, p, g.time, a);
         // A ball that clings to the side wall: he misses it clean, or the head clips the wall and the ball is
         // missed or only scraped. More often the tighter it is and the less time he had; a boast is safer.
@@ -3381,10 +3417,12 @@ window.heroPictures.duo = function (HERO) {
           : playerShot(get, p, auto ? -fore(p) : dir, edge, q, ...slip(g, get, p, edge, min(1, q), a.legs, dove ? SAFE : 1, q - .4));
         if (dove) {
           a.dive = AIR;
+          a.met = 1;
           if (auto) g.scraped = 1;
           // One that would go out or down is played clean, or scooped up as a lob if it cannot be.
           if (shot.fault) shot = [get, 'Lob'].map(n => playerShot(n, p, auto ? -fore(p) : dir, edge, q)).find(w => !w.fault) || shot;
         }
+        if (dove) shot = buoy(shot, a.strain);
         if (knock) shot = Object.assign(scrape({ ...shot, name: 'Drive' }, 1), { name: shot.name, scoop: 0 });
         // The server has had time to clear: no let on the return of serve.
         let stop = call(b.p, p, shot);
@@ -3442,7 +3480,7 @@ window.heroPictures.duo = function (HERO) {
 
   // The dark room round the glass court, in court metres. In play it is one still picture, faintly
   // lit. After a point the light comes up and those who clap are drawn again.
-  const ROWS = 4, AISLE = 7.1, DIM = .12, seat = n => [.95 + .85 * n, .1 + .48 * n], arena = {}, luck = n => (n = sin(n) * 43758.5) - Math.floor(n);
+  const ROWS = 4, AISLE = 7.1, LIT = [.7, .58, .5], seat = n => [.95 + .85 * n, .1 + .48 * n], arena = {}, luck = n => (n = sin(n) * 43758.5) - Math.floor(n);
   const shade = a => 'rgb(' + [4, 14, 27].map((n, i) => n + (PALE[i] - n) * a | 0) + ')';
   // The level from which each seat is taken: people come in twos and threes, first near the court.
   // By side and row, from the front row up, the far end first. Then the row behind the front wall.
@@ -3512,7 +3550,7 @@ window.heroPictures.duo = function (HERO) {
     };
     const mark = p => p.map((n, i) => Math.round(n * [12, 6, 1][i])).join();
     // The light on them: a hint in play, up for the applause, and up to stay at the end of a game.
-    const light = DIM * (1 - .6 * veil(g)) + (live && (g.over ? (.86 - DIM) * smooth(.2, 1.2, beat) : (.58 - DIM) * smooth(.05, .4, beat) * (1 - smooth(1, 1.5, beat))));
+    const DIM = LIT[tier], light = DIM * (1 - .6 * veil(g)) + (live && (g.over ? (.95 - DIM) * smooth(.2, 1.2, beat) : (.86 - DIM) * smooth(.05, .4, beat) * (1 - smooth(1, 1.5, beat))));
     const half = Math.ceil(width / 2), sheet = (name, x = 0, y = 0, w = width, h = height, from = 0, wide = width, tall = height) => {
       const to = arena[name] ||= document.createElement('canvas').getContext('2d');
       if (to.canvas.width !== wide || to.canvas.height !== tall) { to.canvas.width = wide; to.canvas.height = tall; }
@@ -3535,7 +3573,7 @@ window.heroPictures.duo = function (HERO) {
         for (const p of bench) {
           to.beginPath();
           p.forEach((q, i) => to[i ? 'lineTo' : 'moveTo'](...q));
-          to.fillStyle = 'rgb(1,5,12)';
+          to.fillStyle = 'rgb(6,20,29)';
           to.fill();
           to.beginPath();
           to.moveTo(...p[0]);
@@ -3584,7 +3622,7 @@ window.heroPictures.duo = function (HERO) {
       // The tops of the benches and the rail fade out towards the short line.
       const [, low] = put(-2, 1, near), [, tall] = put(-2, 1, L);
       arena.glow = c.createLinearGradient(0, tall, 0, max(low, tall + 1));
-      [.1, .1, 0].forEach((a, i) => arena.glow.addColorStop([0, .4, 1][i], shade(a)));
+      [.22, .2, 0].forEach((a, i) => arena.glow.addColorStop([0, .4, 1][i], shade(a)));
       // The stands end in the dark by the short line, along the slope of the tiers.
       arena.ends = [1, -1].map(way => {
         const at = (n, z) => put(way > 0 ? -seat(n)[0] : W + seat(n)[0], seat(n)[1], z), [ax, ay] = at(0, 4), [bx, by] = at(ROWS - 1, 4), [px, py] = at(0, 6.6);
@@ -3651,7 +3689,10 @@ window.heroPictures.duo = function (HERO) {
     c.globalAlpha = v * smooth(.9, 1, s.k);
     c.fillStyle = ink('1,5,12', .62);
     c.fill('evenodd');
+    // The court lights the people beside it, and the air between, less and less with the distance.
+    c.clip('evenodd');
     c.resetTransform();
+    for (const x of [-1.5, W + 1.5]) glow(put(x, 1.5, 7), P.scale(7) * m.a * 4.2, P.scale(7) * m.a * 2.6, '52,120,138', .12 * (1 - .8 * veil(g)));
     const seen = c.globalAlpha, high = max(0, arena.high), deep = min(height, arena.low);
     c.globalAlpha = seen * light;
     // Down to the floor line there is less and less of them, so they are laid on in steps.
@@ -3840,18 +3881,76 @@ window.heroPictures.duo = function (HERO) {
   const ALERT_RIGHT = [0, .36, -.36, .48, 0, .36, .93, .5, -.4, -.36, -.3, .4, 0, .18, 0, -.8];
   const HANG = [0, .46, -.5, .02, .2, -.96, -.12, .8, -.6, -.36, -.6, .12, 0, .12, .1, -1];
   const READY = [0, .52, -.28, .2, .42, .86, .28, .5, -.4, -.5, -.42, .1, 0, .2, 0, -.6];
-  // The server waits upright, half turned to the side wall: ball on the palm at the waist, racket held low, out behind the hip.
-  // KEEP and STRIKE are where the ball is from the server's feet, waiting and struck.
-  const LOOSE = [0, .46, -.4, -.2, .15, -.4, -.9, .8, -.7, -.36, -.6, .12, 0, .05, 0, -1.2], KEEP = [.44, 1.02, .28], STRIKE = [.64, 1.15, .23];
-  const COCKED = [0, .62, .26, 0, -.1, .6, -.8, 1.05, 0, -.3, -.36, .3, .9, .16, .3, -.85];
-  // The serve: a short swing round to a ball at chest height, that ends in front of the body.
-  const SERVE = [[-.16, ...COCKED.slice(1)],
-    [-.075, .68, -.2, 0, .3, -.3, -.9, 1, -.2, -.36, -.4, .22, .55, .18, .36, -.8],
-    [-.03, .56, -.38, .2, .9, -.35, .2, .5, -.5, -.44, -.42, .1, .15, .2, .42, -.75],
-    [0, .26, -.34, .52, -.1, .3, .95, .4, -.6, -.5, -.42, .06, -.05, .22, .45, -.7],
-    [.06, .14, -.3, .56, -.4, .4, .8, .5, -.6, -.42, -.48, -.24, -.2, .22, .45, -.7],
-    [.14, .1, -.26, .58, -.45, .45, .75, .5, -.5, -.4, -.48, -.38, -.3, .2, .4, -.75],
-    [.32, .2, -.36, .5, -.2, .4, .88, .6, -.4, -.38, -.5, -.3, -.15, .17, .25, -.85]];
+  // The serve. Both players are right-handed. From the left box it is a forehand; from the right box a backhand,
+  // but for the lob, which is a forehand there too (threes below: forehand, backhand, the lob from the right box).
+  // Either way the server faces into the court, and waits prepared (ADDRESS):
+  // ball on the palm at the waist, wrist cocked, racket head up behind the hip. DRAWN is the racket taken back
+  // for a serve that is known ahead. STRIKE is where the ball is struck from the game's place for the server,
+  // and HELD where it is held until the toss. For the backhand the body is drawn STEP away from that place,
+  // the other side of the ball, turned OPEN of the way to the side wall. The lob from the right box is played
+  // from the same feet, turned less (OPEN[1]): a serve picked at the last moment has no time to walk round the ball.
+  const STRIKE = [.64, 1.15, .23], HELD = [[.44, 1.02, .28], [.5, 1, .04]], STEP = [.78, -.29], OPEN = [.72, .4];
+  const ADDRESS = [[0, .36, -.4, -.1, .3, .7, -.62, .8, -.6, -.36, -.5, .2, .2, .08, .2, -.95],
+    [0, -.08, -.36, .3, -.2, .95, -.2, .4, .4, -.36, -.5, .2, .3, .1, .3, -.95],
+    [0, .36, -.4, -.1, .3, .7, -.62, .8, -.6, -.36, -.5, .2, .2, .08, .2, -.95]];
+  const DRAWN = [[0, .5, -.18, -.12, .15, .85, -.5, 1, -.3, -.3, -.4, .3, .7, .12, .3, -.85],
+    [0, -.14, -.34, .16, .2, .75, -.63, .4, .4, -.3, -.4, .3, .6, .12, .32, -.85],
+    [0, .5, -.18, -.12, .15, .85, -.5, 1, -.3, -.3, -.4, .3, .7, .12, .3, -.85]];
+  // The swings, by seconds from the strike: the lob, the length serve, the hard one. The lob goes under the
+  // ball and on up above the head. The hard one is flat and ends across the body.
+  const SERVES = [[[
+    [-.075, .46, -.5, -.06, .5, -.35, -.8, .9, -.4, -.4, -.36, .25, .45, .3, .4, .2],
+    [-.03, .3, -.56, .1, .5, -.5, .7, .6, -.5, -.46, -.4, .1, .15, .3, .45, .4],
+    [0, .08, -.45, .24, -.2, .6, .77, .4, -.6, -.5, -.42, 0, -.05, .22, .45, -.2],
+    [.05, .04, -.12, .44, -.15, .85, .5, .5, -.5, -.46, -.46, -.2, -.15, .1, .42, -.8],
+    [.12, .1, .3, .42, -.1, .98, .15, .6, -.3, -.42, -.5, -.3, -.25, 0, .38, -1.2],
+    [.24, .12, .32, .38, -.1, .99, -.05, .6, -.3, -.4, -.5, -.3, -.25, -.02, .32, -1.2],
+    [.36, .2, 0, .42, 0, .9, .4, .6, -.4, -.38, -.5, -.2, -.15, .08, .25, -1]
+  ], [
+    [-.075, .48, -.38, -.06, .6, .1, -.8, 1, -.2, -.36, -.4, .22, .5, .18, .36, -.8],
+    [-.03, .3, -.46, .12, .46, -.1, .88, .5, -.5, -.44, -.42, .1, .15, .2, .42, -.75],
+    [0, .08, -.45, .24, -.2, .6, .77, .4, -.6, -.5, -.42, .06, -.05, .22, .45, -.7],
+    [.06, 0, -.3, .42, -.4, .6, .7, .5, -.6, -.42, -.48, -.24, -.2, .22, .45, -.7],
+    [.14, -.04, -.14, .5, -.45, .7, .55, .5, -.5, -.4, -.48, -.38, -.3, .2, .4, -.75],
+    [.32, .15, -.3, .48, -.2, .5, .84, .6, -.4, -.38, -.5, -.3, -.15, .17, .25, -.85]
+  ], [
+    [-.075, .56, -.2, -.1, .5, .4, -.77, 1, -.1, -.34, -.36, .3, .7, .16, .4, -.7],
+    [-.03, .36, -.4, .1, .6, .1, .8, .5, -.5, -.42, -.4, .14, .2, .24, .5, -.6],
+    [0, .08, -.45, .24, -.2, .6, .77, .4, -.6, -.5, -.42, 0, -.15, .3, .55, -.5],
+    [.06, -.02, -.4, .44, -.35, .1, .93, .4, -.6, -.46, -.46, -.2, -.4, .34, .55, -.5],
+    [.14, -.1, -.4, .46, -.55, -.1, .83, .4, -.5, -.4, -.5, -.34, -.5, .34, .5, -.6],
+    [.32, .05, -.36, .44, -.3, .4, .87, .5, -.4, -.38, -.5, -.3, -.3, .2, .3, -.8]
+  ]], [[
+    [-.075, -.12, -.5, .16, -.2, -.75, .3, .4, .3, -.36, -.36, .24, .5, .3, .4, .2],
+    [-.03, -.02, -.52, .2, .5, -.6, .3, .4, .3, -.42, -.4, .1, .3, .3, .45, .4],
+    [0, .06, -.43, .27, .95, .3, 0, .4, .3, -.46, -.44, -.02, .2, .22, .45, -.2],
+    [.05, .16, -.14, .46, .6, .75, .2, .4, .3, -.46, -.44, -.1, 0, .1, .42, -.8],
+    [.12, .22, .28, .48, .2, .97, .15, .5, .2, -.44, -.46, -.14, -.15, 0, .38, -1.2],
+    [.24, .22, .3, .44, .1, .99, .05, .5, .2, -.42, -.48, -.14, -.15, -.02, .32, -1.2],
+    [.36, .28, 0, .42, .3, .85, .4, .5, .2, -.38, -.5, -.1, -.1, .08, .25, -1]
+  ], [
+    [-.075, -.12, -.4, .14, .45, .5, -.74, .4, .3, -.34, -.4, .24, .5, .16, .36, -.8],
+    [-.03, -.02, -.45, .2, .85, .35, -.4, .4, .3, -.4, -.42, .1, .3, .2, .42, -.75],
+    [0, .06, -.43, .27, .95, .3, 0, .4, .3, -.44, -.44, -.02, .2, .22, .45, -.7],
+    [.06, .2, -.28, .46, .8, .5, .33, .4, .3, -.44, -.44, -.1, 0, .2, .45, -.7],
+    [.14, .28, -.12, .56, .55, .7, .45, .5, .2, -.42, -.46, -.14, -.15, .16, .4, -.75],
+    [.32, .3, -.26, .42, .4, .65, .65, .5, .2, -.38, -.5, -.1, -.1, .14, .25, -.85]
+  ], [
+    [-.075, -.2, -.12, .14, .1, .8, -.6, .4, .3, -.34, -.4, .26, .85, .14, .4, -.7],
+    [-.03, -.06, -.36, .18, .75, .5, -.45, .4, .3, -.4, -.42, .1, .45, .22, .5, -.6],
+    [0, .06, -.43, .27, .95, .3, 0, .4, .3, -.46, -.44, -.04, .15, .28, .55, -.5],
+    [.06, .22, -.34, .5, .7, .2, .68, .5, .1, -.46, -.44, -.12, -.2, .3, .55, -.5],
+    [.14, .26, -.3, .58, .4, .1, .91, .6, 0, -.44, -.46, -.2, -.4, .3, .5, -.6],
+    [.32, .3, -.3, .44, .4, .5, .77, .5, .2, -.38, -.5, -.1, -.25, .18, .3, -.8]
+  ]], [0, 0, 0].map(() => [
+    [-.075, .5, -.5, -.12, .5, -.35, -.8, .9, -.4, -.4, -.36, .25, .45, .3, .4, .2],
+    [-.03, .38, -.6, -.03, .5, -.5, .7, .6, -.5, -.46, -.4, .1, .15, .3, .45, .4],
+    [0, .23, -.52, .09, .08, .65, .75, .4, -.6, -.5, -.42, 0, -.05, .22, .45, -.2],
+    [.05, .2, -.16, .36, .05, .85, .5, .5, -.5, -.46, -.46, -.2, -.15, .1, .42, -.8],
+    [.12, .2, .3, .4, 0, .98, .15, .6, -.3, -.42, -.5, -.3, -.25, 0, .38, -1.2],
+    [.24, .2, .32, .36, 0, .99, -.05, .6, -.3, -.4, -.5, -.3, -.25, -.02, .32, -1.2],
+    [.36, .24, 0, .42, .05, .9, .4, .6, -.4, -.38, -.5, -.2, -.15, .08, .25, -1]
+  ])].map((three, box) => three.map(keys => [[-.16, ...DRAWN[box].slice(1)], ...keys]));
   // The finish of a drive at chest height: hand up beside the far shoulder, elbow raised across the chest.
   const FINISH = [[.045, .1, -.3, .56, -.6, .2, .75, .5, -.2, -.5, -.44, 0, -.25], [.1, .06, -.16, .62, -.3, .6, .75, .4, -.2, -.42, -.48, -.3, -.4], [.17, 0, .02, .64, -.15, .8, .58, .4, 0, -.4, -.48, -.38, -.5], [.3, 0, .02, .62, -.15, .8, .58, .4, 0, -.4, -.48, -.38, -.5], [.42, .3, -.22, .52, .3, .55, .78, .5, -.2, -.38, -.5, -.1, -.3], [.6, .36, -.36, .46, .1, .4, .9, .5, -.4, -.36, -.4, .3, 0]];
   const EXIT = [.62, -.28, .2, .7, .5, .5, .5, -.3];
@@ -3957,12 +4056,48 @@ window.heroPictures.duo = function (HERO) {
     if (move === 'breath') m[13] += .06 * beat(1.5);
     return m;
   }
+  // Where a stroke ends, forehand then backhand: hand, racket, elbow, as STROKES. Reached at .2 s, held to .34 s.
+  const ENDS = {
+    Drive: [[-.04, .16, .58, -.32, .92, .22, .5, .1], [.5, .14, .4, .3, .94, .16, .75, -.2]],
+    Lob: [[.06, .24, .56, -.1, .97, .22, .6, .1], [.42, .3, .44, .14, .98, .14, .75, -.1]],
+    Boast: [[-.2, .02, .58, -.95, .5, .1, .5, .3], [.62, .04, .2, .8, .6, -.1, .8, -.4]],
+    Kill: [[-.04, -.2, .58, -.5, .5, .7, .5, 0], [.54, -.16, .4, .6, .55, .55, .7, -.2]],
+    Drop: [[.12, -.32, .58, -.1, .46, .88, .5, -.2], [.32, -.3, .56, .12, .46, .88, .5, -.2]]
+  };
+  // The feet of a walk between points. Each stays where it was put until the body has left it
+  // behind, or the `leg` from `hub` is at full length, then swings to where the body will be, one at a time unless he runs. `home` is under the hip.
+  function tread(g, o, j, home, on, hub, leg) {
+    const slip = o.slip ||= {}, was = (o.sole ||= {})[j] || home, away = a => hypot(a[0] - home[0], a[1] - home[1]);
+    if (!on) {
+      if (o.tread) { if (o.tread[j]) slip[j] = [was[0] - home[0], was[1] - home[1]]; if (j > 0) o.tread = 0; }
+      if (slip[j]) { slip[j] = slip[j].map(n => n * exp(-g.dt / .06)); home = home.map((n, i) => n + slip[j][i]); }
+      return o.sole[j] = home;
+    }
+    const all = o.tread ||= {}, f = all[j] ||= { at: was, u: 0, y: 0, w: g.w, far: 0 }, other = all[-j], dt = limit(g.w - f.w, 0, .05);
+    const rate = hypot(o.vx, o.vz), span = mix(.28, .15, clamp(rate / 4.6)), ahead = min(span * .55, .36 / (rate || 1)), goal = [home[0] + o.vx * ahead, home[1] + o.vz * ahead];
+    const long = hypot(goal[0] - hub[0], goal[1] - hub[1]);
+    if (long > leg - .02) goal.forEach((n, i) => { goal[i] = mix(hub[i], n, (leg - .02) / long); });
+    f.w = g.w;
+    f.far = away(f.at);
+    const back = [f.at[0] - hub[0], f.at[1] - hub[1]], spent = !f.u && f.far > .1 && back[0] * o.vx + back[1] * o.vz <= 0 && hypot(...back) > leg - .04;
+    // Both feet leave the floor only in a run. In a walk the one in the air comes down first.
+    if (spent && other?.u && rate < 3.4) other.u = min(1, other.u + dt / .12);
+    if (!f.u && (spent && !(other?.u && rate < 3.4) || f.far > .1 && !other?.u && (all.last !== j || (other?.far || 0) < .1))) { f.u = .001; f.from = f.at; all.last = j; }
+    if (f.u) {
+      f.u = min(1, f.u + dt / span);
+      const e = smooth(0, 1, f.u);
+      f.at = f.from.map((n, i) => mix(n, goal[i], e));
+      f.y = (.05 + .02 * rate) * sin(TAU / 2 * f.u);
+      if (f.u >= 1) f.u = f.y = 0;
+    }
+    return o.sole[j] = f.at;
+  }
   function figure(P, g, o, v) {
     const mine = showing(g, o);
     const gold = o === g.you, light = gold ? '255,197,111' : mint;
-    const age = g.w - o.hit, wait = g.pause && g.w - g.pause, swings = gold ? BODY.swing : BODY.swingfoe, chaser = g.time && gold !== g.yours, serves = BODY.serve && g.server === gold;
+    const age = g.w - o.hit, wait = g.pause && g.w - g.pause, swings = gold ? BODY.swing : BODY.swingfoe, chaser = g.time && gold !== g.yours, serves = BODY.serve && g.server === gold, box = +!!(serves && g.side > 0);
     const seen = (BODY.miss || BODY.dive) && chaser && foresee(g), fate = BODY.miss && !o.dive && seen, miss = fate && fate.miss && (!g.pause || g.mood?.[3]);
-    const receive = chaser && wait < (miss && !fate.far ? .64 : .2);
+    const receive = chaser && wait < (miss && !fate.far ? .96 : .2), stays = t => t - .32 * clamp((t - .16) / .36);
     // A dive that will not get there is drawn further back, so that the strings stop short (lead: o.way[4]).
     if (!o.dive) o.back = 0;
     else if (BODY.dive && seen && seen.miss) o.back = (o.back || o.way).map((n, i) => i === 4 ? mix(n, min(n, max(-.7, (seen.end[0] - seen.from[0]) * o.way[0] + (seen.end[2] - seen.from[2]) * o.way[1] - 1.65 - SHORT)), 1 - exp(-g.dt / .06)) : n);
@@ -3972,7 +4107,7 @@ window.heroPictures.duo = function (HERO) {
     // Between points: `beat` is seconds since the point ended, `mood` what this player does about it.
     const beat = g.pause ? wait + (g.lag || 0) : 0, receiver = BODY.receive && beat && !g.over && g.server !== gold, ended = beat && !o.dive && g.mood;
     const mood = !ended ? 0 : gold === ended[2] ? ended[0] : g.over ? 'droop' : ended[1];
-    const felt = mood === 'pump' ? smooth(.1, .24, beat) * smooth(.92, .74, beat) : mood ? smooth(.45, .68, beat) * (g.over ? 1 : smooth(1.3, 1.08, beat)) : 0;
+    const felt = mood === 'pump' ? smooth(.1, .24, beat) * smooth(.92, .74, beat) : mood ? smooth(.45, .68, beat - (miss ? .32 : 0)) * (g.over ? 1 : smooth(1.3, 1.08, beat - (miss ? .32 : 0))) : 0;
     // The server's eyes and head go down with the ball it bounces.
     const bow = mood === 'droop' ? felt : 0, watch = g.pause && BODY.between && g.server === gold && g.bob || 0, shift = clamp((beat - 1.1) / .8);
     const sway = receiver && g.mood && !g.still ? .13 * sin(TAU * shift) * sin(TAU / 2 * shift) : 0;
@@ -3984,10 +4119,10 @@ window.heroPictures.duo = function (HERO) {
     // and the next has caught up.
     const fresh = o.struck !== o.hit;
     const due = receive && o.aim && (age > .3 || o.next < .25);
-    const t = wind ? wind : due ? miss ? fate.far ? 9 : g.time - fate.t + wait : fate && g.yours ? min(0, g.time - fate.t) - wait : -o.next - wait : age < .7 ? fresh ? 0 : age : 9;
+    const t = wind ? wind : due ? miss ? fate.far ? 9 : stays(g.time - fate.t + wait) : fate && g.yours ? min(0, g.time - fate.t) - wait : -o.next - wait : age < .7 ? fresh ? 0 : age : 9;
     // The server holds the ball out here, before and after it is in the hand.
     const ready = !BODY.serve ? 1 : g.pause ? g.cock || 0 : g.swing < 0 ? 1 - (g.low || 0) * -g.swing / g.tee : 1;
-    const hold = between(KEEP, STRIKE, ready).map((n, i) => i === 1 ? n : n + o.p[i]);
+    const bh = box && (g.pause ? serve > 0 : g.shot?.name === 'Serve' && age < .7), fh = o.fh = BODY.serve && bh ? mix(o.fh ?? 0, g.kind === 0 ? 1 : 0, 1 - exp(-g.dt / (g.pause ? .15 : .03))) : 0, hold = between(HELD[box], STRIKE, ready).map((n, i) => i === 1 ? n : n + o.p[i]);
     // A ball too high to be struck is followed only as high as one that can be.
     const tend = n => 1 - exp(-g.dt / n), dive = o.dive || 0;
     const lie = dive && smooth(0, .15, dive) * smooth(1.14, .86, dive);
@@ -3997,6 +4132,10 @@ window.heroPictures.duo = function (HERO) {
     const into = t < 0 ? smooth(-.62, -.16, t) : t < 9 ? (BODY.lunge ? smooth(.66, .22, t) : smooth(.44, .24, t)) : serve;
     // The server holds the ball out from a planted stance.
     const plant = serve || (g.server === gold && g.shot?.name === 'Serve' ? smooth(.3, .05, age) : 0);
+    if (fresh && g.yours === gold && g.shot && age < .3) {
+      const name = g.shot.name === 'Crosscourt' ? 'Drive' : g.shot.name, soft = name === 'Drop';
+      o.finish = { name, by: soft ? .14 : .2, much: name === 'Drive' ? mix(.8, 1, clamp(((g.shot.kmh || 100) - 70) / 60)) : 1 };
+    }
     if (!due) o.struck = o.hit;
     // Step into a wide contact. Taper the step beyond reach, and unwind
     // after a miss before the players walk back to their service positions.
@@ -4005,11 +4144,15 @@ window.heroPictures.duo = function (HERO) {
     // The ball is met at arm's length to the side, not in front of the face: a body that would
     // stand on the ball's line is drawn beside it, feet and all.
     const way = aim && aim[0] < step[0] - .1 * (o.facing || 0) ? -1 : 1, aside = swings && aim && !plant && !o.dive ? into * max(0, .8 + .16 * clamp(1 - aim[1]) - way * (aim[0] - step[0])) : 0, near = aim ? aim[2] - step[2] : 0, beside = min(aside, max(0, abs(near) - .62));
-    const [x, , z] = plantFeet(o, aside ? [limit(step[0] - way * aside, .3, W - .3), 0, step[2] + limit(near, -beside, beside)] : step, g.dt);
+    // The backhand server stands the other side of the ball, and joins the game's own place again on the way to the T.
+    if (!BODY.serve) o.off = 0;
+    else if (g.pause) o.off = o.off0 = mix(o.off ?? +!!bh, bh ? 1 : 0, tend(.2));
+    else o.off = bh ? (o.off0 || 0) * smooth(.75, .1, age) : 0;
+    const [x, , z] = plantFeet(o, aside ? [limit(step[0] - way * aside, .3, W - .3), 0, step[2] + limit(near, -beside, beside)] : o.off ? [step[0] + o.off * STEP[0], 0, step[2] + o.off * STEP[1]] : step, g.dt);
     const k = P.scale(z), running = min(1, hypot(o.vx, o.vz) / 3.8) * (1 - sunk);
     // -1 is turned to the left wall, 1 to the right wall, 0 square on. A
     // ball in line with the body stays on the side already chosen.
-    const turn = aim ? ((BODY.lunge && t > .02 && t < 8 ? o.facing < 0 : aim[0] < x - .1 * (o.facing || 0)) ? -1 : 1) * (BODY.lunge && t > 0 && t < 8 && !plant ? smooth(.62, .24, t) : 1) * (BODY.serve && serve && g.pause ? .8 + .2 * ready : 1) : receiver && lifted ? .5 * lifted * (o.p[0] < C ? -1 : 1) : sunk > .3 ? o.facing < 0 ? -1 : 1 : 0;
+    const turn = aim ? (BODY.serve && serve && g.pause ? 1 - 2 * box : (BODY.lunge && t > .02 && t < 8 ? o.facing < 0 : aim[0] < x - .1 * (o.facing || 0)) ? -1 : 1) * (bh ? mix(OPEN[0], OPEN[1], fh) : 1) * (BODY.lunge && t > 0 && t < 8 && !plant ? smooth(.62, .24, t) : 1) * (BODY.serve && serve && g.pause ? .8 + .2 * ready : 1) : receiver && lifted ? .5 * lifted * (o.p[0] < C ? -1 : 1) : sunk > .3 ? o.facing < 0 ? -1 : 1 : 0;
     const face = o.facing = mix(o.facing ?? turn, turn, tend(.09));
     // Into the back wall the feet still face the side wall, a little more to the corner, and
     // the swing is the one for a body turned about: a forehand on the left, a backhand on the right.
@@ -4025,7 +4168,10 @@ window.heroPictures.duo = function (HERO) {
     // The pose at a moment of the stroke: the drive or the volley of the
     // side the body is turned to, coming out of waiting and going back to it.
     const served = wind || serves && !g.pause && g.shot?.name === 'Serve' && age < .7;
-    const rest = blend(BODY.ready ? blend(ALERT, side < 0 ? ALERT_LEFT : ALERT_RIGHT, t > 0 && t < 8 ? 0 : smooth(.3, .8, turned)) : WAITING, blend(HANG, READY, lifted), idle), stand = !BODY.serve ? SERVING : blend(LOOSE, COCKED, g.pause ? g.cock || 0 : 1);
+    const rest = blend(BODY.ready ? blend(ALERT, side < 0 ? ALERT_LEFT : ALERT_RIGHT, t > 0 && t < 8 ? 0 : smooth(.3, .8, turned)) : WAITING, blend(HANG, READY, lifted), idle), stand = !BODY.serve ? SERVING : (at => fh ? blend(at(box), at(2), fh) : at(box))(n => blend(ADDRESS[n], DRAWN[n], g.pause ? g.cock || 0 : 1));
+    // Where the serve was not known until it was struck, it was taken back as the length serve, and its own finish comes in after the ball.
+    const kind = g.pause ? g.kind >= 0 ? g.kind : 1 : g.kind ?? 1, pre = g.pause ? kind : g.pre ?? kind, sweeps = n => SERVES[box && !n ? 2 : box][n];
+    const swept = t => t < 0 || pre === kind ? pose(sweeps(t < 0 ? pre : kind), t) : blend(pose(sweeps(pre), t), pose(sweeps(kind), t), smooth(0, .05, t));
     // Turned halfway, the racket goes to the other side of the body level and in front, not up behind the cap.
     const midway = BODY.ready && side < 0 && (t < 0 || t > 8) ? 4 * smooth(.3, .8, turned) * smooth(.8, .3, turned) : 0;
     if (receiver && side < 0) [[1, .1], [3, -.12]].forEach(([i, m]) => { rest[i] += m * lifted * smooth(0, .4, turned); });
@@ -4037,9 +4183,9 @@ window.heroPictures.duo = function (HERO) {
     rest[5] -= .5 * midway;
     if (swings && side < 0 && !miss && !served && t > 0 && t < 8) LEVEL.forEach((m, i) => { rest[1 + i] = mix(mix(OVER[4][1 + i], m, smooth(.36, .42, t)), rest[1 + i], smooth(.55, .72, t)); });
     const at = t => {
-      const w = (served ? smooth(.62, .3, t) : t < 0 ? smooth(-.85, -.56, t) : smooth(.64, .34, t)) * turned, n = side > 0 ? 0 : 1;
+      const w = served ? smooth(.62, .3, t) : (t < 0 ? smooth(-.85, -.56, t) : smooth(.64, .34, t)) * turned, n = side > 0 ? 0 : 1;
       const drive = pose(STROKES[n], t), dug = n && dig ? blend(drive, pose(STROKES[4], t), dig) : drive;
-      const stroke = served ? t < 0 && !g.pause && g.low ? blend(pose(SERVE, t), LOOSE, g.low * smooth(-.05, -.16, t)) : pose(SERVE, t) : blend(dug, pose(STROKES[n + 2], t), up);
+      const stroke = served ? t < 0 && !g.pause && g.low ? blend(swept(t), ADDRESS[box], g.low * smooth(-.05, -.16, t)) : swept(t) : blend(dug, pose(STROKES[n + 2], t), up);
       const out = served || t > 8 || !miss && !BODY.lunge ? 0 : (miss ? 1 : smooth(.3, .6, low)) * (1 - up), after = miss ? smooth(-.03, .04, t) : n ? smooth(.004, .05, t) : smooth(.03, .11, t), early = n ? smooth(-.16, -.05, t) : smooth(.05, .16, t);
       if (out) pose(WAYOUT[n + (miss ? 2 : 0)], t).forEach((m, i) => { if (i) stroke[i] = mix(stroke[i], m, out * (i > 8 && i < 12 ? early : after)); });
       // A drive at chest height is not bent down to: the trunk stays up, and the racket ends over the shoulder.
@@ -4067,6 +4213,12 @@ window.heroPictures.duo = function (HERO) {
       if (swings && !n && !served && t < 0) [-.3, -.54, .2].forEach((m, i) => { stroke[9 + i] = mix(stroke[9 + i], m, up * smooth(.02, -.06, t)); });
       // Every stroke ends with the racket brought back to the player's right, clear of trunk and head.
       if (swings && !served && !miss && t > 0 && t < 8) (n ? LEVEL : EXIT).forEach((m, i) => { stroke[1 + i] = mix(stroke[1 + i], m, n ? smooth(.36, .42, t) : smooth(.28, .4, t)); });
+      // The finish belongs to the shot, and goes on while the player turns back to the front wall.
+      const end = o.finish, ends = end && t > 0 && t < 8 && !served && !miss && !o.dive && ENDS[end.name];
+      if (ends) {
+        const by = end.much * (1 - about) * (1 - up) * smooth(.03, end.by, t) * smooth(.62, .36, t);
+        ends[n].forEach((m, i) => { stroke[1 + i] = mix(stroke[1 + i], m, by); });
+      }
       // A swing that will fall short is taken back well clear of the cap.
       if (miss && n && t < 0) [[3, .12], [6, .35]].forEach(([i, m]) => { stroke[i] += m * smooth(-.08, -.2, t); });
       if (miss) {
@@ -4077,6 +4229,12 @@ window.heroPictures.duo = function (HERO) {
       const all = served ? blend(rest, stroke, w) : blend(blend(rest, stroke, w), stand, serve * (1 - w));
       // Out of a backhand the shoulders open to the front first, so the racket arm is never behind the trunk.
       if (swings && n && !served && !miss && t > 0 && t < 8) all[12] = min(all[12], -.95 * smooth(.33, .42, t));
+      // Out of a high backhand the shoulders open first, so the racket comes down beside the head, not behind it.
+      if (ends && n) {
+        const wide = end.much * (1 - about) * (1 - up) * smooth(.28, .4, t) * smooth(.66, .5, t);
+        all[12] = min(all[12], -.95 * wide);
+        [.62, -.1, .36, .75, .62, .2].forEach((m, i) => { all[1 + i] = mix(all[1 + i], m, .85 * wide); });
+      }
       // To the backswing the racket goes round low and wide, not past the face.
       const round = swings && !n && !served && !serve && t < 0 ? 4 * w * (1 - w) : 0;
       all[1] += .1 * round;
@@ -4089,14 +4247,16 @@ window.heroPictures.duo = function (HERO) {
       // The racket crosses from one side of the head to the other low in
       // front of the chest, not across the face.
       const dip = 4 * (BODY.serve && serve || served && t < 0 ? 0 : !BODY.serve && serve ? serve * (1 - serve) : t > 0 && t < 8 && swings && !served && !miss ? 0 : t > 0 && (side > 0 || BODY.ready && out) ? .55 * (side < 0 ? 1.4 * out : served || BODY.ready ? 1 : out) * w * (1 - w) : t * side < 0 === !BODY.ready ? (1 - out) * w * (1 - w) * (t < 0 ? smooth(-.52, -.7, t) : 1) : 0);
+      // After a full finish it comes down once, to the ready place, not below it and up again.
+      const eased = dip * (ends ? 1 - end.much * (1 - about) * (1 - up) : 1);
       const rise = BODY.lunge && t > 0 && t < 9 && !served ? smooth(.1, .5, t) * (1 - up) : 0;
       all[13] = mix(all[13], .1, .8 * rise);
       all[14] *= 1 - rise;
       all[15] = mix(all[15], -.7, rise);
       if (felt) pose(MOODS[mood], beat).forEach((n, i) => { all[i] = mix(all[i], n, felt); });
       if (g.over && bow) all[13] += .04 * sin(2.4 * beat);
-      all[2] -= .3 * dip;
-      all[5] -= 1.7 * dip;
+      all[2] -= .3 * eased;
+      all[5] -= 1.7 * eased;
       const lift = about * smooth(0, .1, t) * smooth(.62, .3, t);
       if (lift) [side < 0 ? .4 : .02, .3, side < 0 ? .54 : .42, side < 0 ? .3 : -.3, .93, .15].forEach((n, i) => { all[1 + i] = mix(all[1 + i], n, lift); });
       if (sunk) [.62, 1, 1].forEach((n, i) => { all[13 + i] = mix(all[13 + i], n, sunk); });
@@ -4110,12 +4270,15 @@ window.heroPictures.duo = function (HERO) {
     const q = o.pose = (o.pose || now).map((m, i) => mix(m, now[i], follow));
     if (BODY.dive && o.dive > AIR + .3 && abs(t) > .5 && turn > 0) [.62, -.45, .28, .95, -.3, .25].forEach((m, i) => { q[1 + i] = mix(q[1 + i], m, smooth(-1, -.3, side) * smooth(.4, -.2, side)); });
     // Knees a little bent while the ball is in play.
+    const crouch = o.crouch = BODY.receive ? mix(o.crouch ?? 0, receiver ? lifted : 0, tend(.12)) : 0;
     const set = o.set = mix(o.set ?? 0, g.pause && !(receiver && beat > 1.6) ? 0 : 1, tend(.15)), stride = sin(o.step) * running;
     // The hips turn with the feet, further round for a ball behind the
     // player. The shoulders coil past them for the backswing and open to
     // the front wall on the follow-through, and the hips give some of the way.
     const deep = aim ? clamp((z - aim[2] + .15) / .6) * into * (1 - about) : 0;
-    const yaw = (mine.v ? mine.v * mine.spin * mine.side : 0) + 3 * toRef(o) * begs(o) + -(1.45 + .35 * deep + .24 * about) * face;
+    const strolls = g.pause > 0 && !o.dive && !lie && (!(o.stay > .5) || g.w - g.pause + (g.lag || 0) > o.stay), rate = hypot(o.vx, o.vz);
+    o.bound = mix(o.bound || 0, strolls ? -1.1 * o.vx / (rate || 1) * smooth(.9, 2.2, rate) * (1 - mine.v) : 0, tend(.1));
+    const yaw = o.bound * (1 - turned) + (mine.v ? mine.v * mine.spin * mine.side : 0) + 3 * toRef(o) * begs(o) + -(1.45 + .35 * deep + .24 * about) * face;
     const frame = a => [[cos(a), 0, sin(a)], [-sin(a), 0, cos(a)]];
     const add = (a, b, n = 1) => a.map((m, i) => m + n * b[i]), unit = a => a.map(n => n / (hypot(...a) || 1));
     const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -4128,7 +4291,7 @@ window.heroPictures.duo = function (HERO) {
     // and in the backhand lunge the hips sit back between the feet.
     const trunkOf = q => {
       const lean = q[13], open = min(0, q[12] + .1) * .45, st = clamp(q[14]) * turned;
-      const h = .86 - .035 * set - .04 * plant - q[15] * (.08 + .2 * low) - .05 * abs(stride) + .014 * sin(g.t / 420 + gold * 2);
+      const h = .86 - .035 * set - .07 * crouch - .04 * plant - q[15] * (.08 + .2 * low) - .05 * abs(stride) + .014 * sin(g.t / 420 + gold * 2);
       const sat = .42 * sin(lean) * fore, sit = .12 * st * bdrive;
       const [hipsR] = frame(yaw - side * open), [R, F] = frame(yaw - side * q[12]);
       const hip = [x + sway - (sat + sit) * feetF[0], h - .3 * abs(sway), z - (sat + sit) * feetF[2]];
@@ -4180,7 +4343,7 @@ window.heroPictures.duo = function (HERO) {
         // high ball the arm is longer, and a high forehand's elbow is out to the side.
         const d = hypot(...to), want = hypot(...add(to, swing, -.46));
         const arm = limit(mix(want, d - .25, served ? 0 : up), max(free4 ? .52 : .34, d - .42), .67);
-        [met] = fold([.2, 0, 0], add(to, [.2, 0, 0]), arm, .46, blend(free4 ? [0, -1, -.3] : swing.map(n => -n), [.9, -.3, 0], served ? 0 : up * fore * fore));
+        [met] = fold([.2, 0, 0], add(to, [.2, 0, 0]), arm, .46, blend(free4 ? served && box && (t < 0 ? pre : kind) ? [-.8, -.5, .2] : [0, -1, -.3] : swing.map(n => -n), [.9, -.3, 0], served ? 0 : up * fore * fore));
         const kept = reach(met, 1);
         if (distance(kept, met) + abs(kept[1] - met[1]) < 1e-6) break;
         shift = add(shift, world(b, add(kept, met, -1)), -1);
@@ -4307,7 +4470,7 @@ window.heroPictures.duo = function (HERO) {
     // after landing. `flick`: the wrist brings the racket up off the ball.
     const laid = lie && (() => {
       const [wx, wz, , ball, lead] = BODY.dive && o.back || o.way, down = smooth(AIR - .02, AIR + .1, dive), air = 1 - down;
-      const press = smooth(.54, .82, dive), kick = smooth(AIR + .02, AIR + .14, dive) * smooth(.74, .52, dive), flick = smooth(AIR, AIR + .1, dive) * smooth(.72, .5, dive), palms = smooth(AIR - .1, AIR + .06, dive);
+      const press = smooth(.54, .82, dive), kick = smooth(AIR + .02, AIR + .14, dive) * smooth(.74, .52, dive), flick = smooth(AIR, AIR + .1, dive) * smooth(.72, .5, dive) * (o.met ?? 1), palms = smooth(AIR - .1, AIR + .06, dive);
       const y = mix(mix(mix(.72, .36, smooth(0, .26, dive)), .15, down), .42, press), rise = limit(Math.atan2(ball[1] - y, 1.5), -.06, .4) * air + mix(.1, .36, press) * down;
       const A = [wx * cos(rise), sin(rise), wz * cos(rise)], roll = -.45 * wx * (1 - press), R = [wz * cos(roll), sin(roll), -wx * cos(roll)];
       const hip = [o.p[0] + wx * lead, y, o.p[2] + wz * lead], chest = add(hip, A, .5), head = BODY.dive ? add(add(add(chest, A, .27), R, -.06), [0, .12, 0]) : add(add(chest, A, .24), [0, .1, 0]);
@@ -4339,17 +4502,19 @@ window.heroPictures.duo = function (HERO) {
     const room = aim ? max(.2, distance([x, 0, z], aim) - .4 + .1 * bdrive) : 9;
     const legs = [-1, 1].map(j => {
       // 1 is the leading leg, -1 the trailing one, 0 either leg square on.
-      const lead = 2 * clamp(.5 - j * side) - 1, held = BODY.lunge && t > .05 && t < 9 && !o.dive && (!g.over || miss) && o['nail' + j] ? lead > 0 ? smooth(.5, .28, t) : smooth(.38, .2, t) : 0, pace = stride * j * (1 - held), drop = min(hip[1] - .07, .91), lift = .16 * max(0, -pace) * (1 - .8 * st) + hip[1] - .07 - drop, drag = lead > 0 ? -.8 * lead : 0;
+      const lead = 2 * clamp(.5 - j * side) - 1, held = BODY.lunge && t > .05 && t < 9 && !o.dive && (!g.over || miss) && o['nail' + j] ? lead > 0 ? smooth(.5, .28, t) : smooth(.38, .2, t) : 0, pace = strolls ? 0 : stride * j * (1 - held), drop = min(hip[1] - .07, .91), lift = (strolls ? o.tread?.[j]?.y || 0 : .16 * max(0, -pace) * (1 - .8 * st)) + hip[1] - .07 - drop, drag = lead > 0 ? -.8 * lead : 0;
       // In a lunge the trailing leg is long behind the hips, up on its toes,
       // and the leading foot is far enough out that its knee stays below the hip.
       const back = sqrt(max(.01, .81 - (drop - .12) ** 2)), out = max(.42 + .14 * bdrive, sqrt(max(0, .44 - drop * drop)));
       // The backhand's leading foot reaches out early in the stride and the body follows it down.
       const along = lead > 0 ? min(lead * mix(.1, out, mix(st, smooth(0, .6, st), bdrive)), room) : lead * mix(.1, back, st), tip = .12 * st * max(0, -lead);
-      const wide = j * (mix(.3, .09, turned) + .09 * plant);
+      const wide = j * (mix(.3, .09, turned) + .09 * plant + .1 * crouch);
       let fx = limit(hip[0] - sway + drag * slid[0] + (along + sat * (1 - st) + sit) * feetF[0] + wide * feetR[0] + .08 * pace, .16, W - .16);
       let fz = max(.04, hip[2] + drag * slid[2] + (along + sat * (1 - st) + sit) * feetF[2] + wide * feetR[2] + .32 * pace);
       if (t <= .05) o['nail' + j] = [fx, fz];
       else if (held) [fx, fz] = [fx, fz].map((n, i) => mix(n, o['nail' + j][i], held));
+      const sole = tread(g, o, j, [fx, fz], strolls, [hip[0] + .09 * j * hipsR[0], hip[2] + .09 * j * hipsR[2]], sqrt(max(.05, .845 - (hip[1] - .07) ** 2)));
+      [fx, fz] = sole;
       const [, toes] = frame(yaw - .42 * j * (1 - turned)), socket = add(hip, hipsR, j * .09);
       // The trailing knee of the backhand lunge points down at the floor ahead of its foot, not out to the side.
       const trail = st * max(0, -lead) * bdrive, splay = j * (.03 + .19 * turned) * (1 - trail);
@@ -4616,6 +4781,24 @@ window.heroPictures.duo = function (HERO) {
         const floor = hit.axis === 1;
         const spot = P(...hit.p), k = P.scale(hit.p[2]), wide = hit.axis ? 1 : .45, tall = floor ? .35 : 1;
         const age = since / .35, full = hit === f.wall && hot;
+        // `hard` is 0 for a drop and 1 for a full drive. All of it is over in .1 to .3 s.
+        if (hit === f.wall && since < .45) {
+          const hard = smooth(45, 125, f.kmh), u = since / (.08 + .08 * hard), r = k * (.16 + .42 * hard), unit = min(2, devicePixelRatio || 1) / c.getTransform().a, mark = 1 - since / .45;
+          oval(spot, k * (.05 + .05 * hard), k * (.05 + .05 * hard), ink('255,244,224', (.25 + .45 * hard) * mark * mark));
+          if (u < 1) {
+            glow(spot, r * 2.2, r * 1.7, AMBER, (.25 + .37 * hard) * (1 - u));
+            glow(spot, r * .8, r * .65, '255,244,224', (.2 + .25 * hard) * (1 - u));
+          }
+          if (hard > .4 && since < .2 && !still) {
+            const e = 1 - (1 - since / .2) ** 2, a = .7 * (hard - .2) * (1 - e);
+            for (let i = 0; i < 7; i++) {
+              const [dx, dy] = [cos(i * TAU / 7 + .3), sin(i * TAU / 7 + .3)], from = r * (.6 + .6 * e), to = from + r * (.35 + .15 * (i % 2)) * (1 - e);
+              line([[spot[0] + dx * from, spot[1] + dy * from], [spot[0] + dx * to, spot[1] + dy * to]], ink('255,244,224', a), 1.6 * unit);
+            }
+            const [x, y] = hit.p, near = y > (service + front) / 2 ? front : y > (tin + service) / 2 ? service : tin, run = 1.9 * hard * e;
+            line([P(max(0, x - run), near, L), P(min(W, x + run), near, L)], ink(AMBER, a), 2.4 * unit);
+          }
+        }
         if (age < 1) {
           const size = max(2.8, k * R) * (3 - 2 * (1 - age) ** 2);
           oval(spot, size * wide, size * tall, ink(full ? RED : AMBER, (full ? .8 : .6) * (1 - age)), 2 * min(2, devicePixelRatio || 1) / c.getTransform().a);
@@ -4777,7 +4960,8 @@ window.heroPictures.duo = function (HERO) {
       }
     }
     if (sheet) {
-      const [x, y, u, w] = sheet, [far, close] = sheets, gap = min(3 * min(2, devicePixelRatio || 1), .032 * nk * m0.a);
+      const [x, y, u, w] = sheet, [far, close] = sheets, HALO = .055, DIM = .22, gap = min(5 * min(2, devicePixelRatio || 1), HALO * nk * m0.a);
+      let behind = 0;
       // Only where the two can meet.
       const [one, two] = seen, l = max(x, one[0], two[0]) | 0, t = max(y, one[1], two[1]) | 0, a = (min(u, one[2], two[2]) | 0) - l, b = (min(w, one[3], two[3]) | 0) - t;
       if (a > 0 && b > 0) {
@@ -4790,11 +4974,22 @@ window.heroPictures.duo = function (HERO) {
         far.globalAlpha = 1;
         far.globalCompositeOperation = 'destination-out';
         for (let i = 0; i < 8; i++) far.drawImage(cut.canvas, 0, 0, a, b, l - x + gap * cos(i * TAU / 8), t - y + gap * sin(i * TAU / 8), a, b);
+        // A soft shade beyond the gap, so the body behind sinks back where it meets the one in front.
+        for (const [r, shade] of [[1.7, .24], [2.4, .12]]) {
+          far.globalAlpha = shade;
+          for (let i = 0; i < 8; i++) far.drawImage(cut.canvas, 0, 0, a, b, l - x + r * gap * cos((i + .5) * TAU / 8), t - y + r * gap * sin((i + .5) * TAU / 8), a, b);
+        }
+        far.globalAlpha = 1;
+        // How far the two boxes run into each other, in metres at the nearer player's depth: 0 apart, 1 one behind the other.
+        behind = smooth(.55, 1.15, min(a, b) / (nk * m0.a));
       }
       c.save();
       c.resetTransform();
       c.globalAlpha = 1;
-      for (const from of [far, close]) c.drawImage(from.canvas, 0, 0, u - x, w - y, x, y, u - x, w - y);
+      for (const from of [far, close]) {
+        c.globalAlpha = from === far ? 1 - DIM * behind : 1;
+        c.drawImage(from.canvas, 0, 0, u - x, w - y, x, y, u - x, w - y);
+      }
       c.restore();
     }
     // The match is the small court enlarged, so sizes here are in its units. `px`
@@ -5159,7 +5354,7 @@ window.heroPictures.duo = function (HERO) {
     '#intro .court-rest:empty{display:none}#intro .court-rest{position:fixed;left:50%;top:calc(50% + (var(--y)*var(--s) - 7px)/var(--z,1));transform:translate(-50%,-50%);display:flex;align-items:center;gap:12px;box-sizing:border-box;height:96px;padding:0 28px;border:1px solid #9df4de55;border-radius:12px;background:#04121e;white-space:nowrap}',
     '#intro .court-rest b{margin-right:16px;font:600 30px/1 Display,Arial,sans-serif;color:#fff4e0}#intro .court-rest kbd{margin:0}#intro .court-rest b+kbd{background:#ffca83;border-color:#ffca83;color:#051923}#intro .court-rest span+kbd{margin-left:8px}',
     '#intro .court-rest [data-menu]{height:auto;min-width:0;text-transform:none;letter-spacing:0;box-shadow:none;display:flex;align-items:center;gap:12px;margin:0 0 0 8px;padding:0;border:0;background:none;color:inherit!important;font:inherit;letter-spacing:0;cursor:pointer;pointer-events:auto}#intro .court-rest button+kbd{margin-left:8px}#intro .court-rest [data-menu]:is(:hover,:focus-visible){color:#ffca83!important}',
-    '@media(max-width:640px){#intro .court-rest:not(:empty){flex-wrap:wrap;justify-content:center;align-content:center;gap:12px 6px;width:94vw;height:116px;padding:0 6px;font-size:14px}#intro .court-rest b{flex:0 0 100%;margin:0;text-align:center;font-size:26px}#intro .court-rest [data-menu]{gap:6px;margin-left:4px}#intro .court-rest button+kbd{margin-left:4px}}',
+    '@media(max-width:640px){#intro .court-rest:not(:empty){flex-wrap:wrap;justify-content:center;align-content:center;gap:12px 6px;width:94vw;height:auto;min-height:116px;padding:12px 6px;font-size:14px}#intro .court-rest b{flex:0 0 100%;margin:0;text-align:center;font-size:26px}#intro .court-rest [data-menu]{gap:6px;margin-left:4px}#intro .court-rest button+kbd{margin-left:4px}}',
     // The level popup. The buttons above the court are left for the result card.
     '#intro .court-focus:not(:has(.court-sum)) .court-level{display:none}',
     '#intro .court-focus:has(.court-pick) .hero-field{opacity:.16}#intro .court-focus:has(.court-pick) :is(.court-help,.court-key,.is-playing small){visibility:hidden}#intro .court-focus:has(.court-pick) .is-playing::after{content:none!important}',
@@ -5204,8 +5399,8 @@ window.heroPictures.duo = function (HERO) {
     '#intro .court-help kbd.tip{border-color:#ffca83;color:#ffca83}',
     '#intro .court-help kbd:is(.armed,.down){background:#ffca83;border-color:#ffca83;color:#051923}#intro .court-help kbd.down{transform:translateY(2px)}',
     '#intro .court-help:has(.court-sum){inset:50% auto auto 50%;transform:translate(-50%,-50%);display:block;width:max-content;max-width:94vw;max-height:calc(100% - 148px);overflow:auto;padding:24px 28px;border:1px solid #9df4de55;border-radius:12px;background:#04121e;font-size:15px;line-height:1.4;text-align:left;pointer-events:auto}@media(max-height:700px){#intro .court-help:has(.court-sum){padding:14px 28px;max-height:calc(100% - 128px)}}',
-    '@keyframes court-card{from{opacity:0;translate:0 40px}}@keyframes court-stamp{from{opacity:0;scale:.85}}',
-    '@media (prefers-reduced-motion:no-preference){#intro .court-help:has(.court-sum){animation:court-card .42s cubic-bezier(.2,.8,.2,1)}#intro .court-marks .best{animation:court-stamp .16s .5s ease-out backwards}}',
+    '@keyframes court-card{from{translate:0 14px}}@keyframes court-stamp{from{opacity:0;scale:.85}}',
+    '@media (prefers-reduced-motion:no-preference){#intro .court-help:has(.court-sum){animation:court-card .3s cubic-bezier(.2,.8,.2,1)}#intro .court-marks .best{animation:court-stamp .16s .3s ease-out backwards}}',
     '#intro .court-sum .court-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 32px;margin:0}',
     '#intro .court-sum strong{font:600 36px/1.1 Display,Arial,sans-serif;letter-spacing:-.01em;color:#ffca83}',
     '#intro .court-sum strong.lost{font-size:30px;color:#9df4de}',

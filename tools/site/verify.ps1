@@ -978,7 +978,9 @@ Assert-FileSizeBudget 'assets\js\hero-finds.js' 65
 # projects 167 -> 232 (25 Dec 2026, night): 164.2 KB built before, 229.3 KB now (about 77 KB gzipped). The marker's voice
 # (its clips are separate files), the level popup, the back wall boast, tight balls, a bot that dives and asks for
 # reviews, doubtful pick-ups, and new poses. Limits are the built size plus 2 KB, set by the lab's ship.py.
-$pictureBudget = @{ work = 37; travel = 30; personal = 30; projects = 232 }
+# projects 232 -> 244 (25 Dec 2026, afternoon): 241.9 KB built (about 81 KB gzipped). A restart in the pause, serve poses, a
+# follow-through, the receiver further back, held shots, a dive that costs, safer lobs, a lit crowd and the result card.
+$pictureBudget = @{ work = 37; travel = 30; personal = 30; projects = 244 }
 foreach ($picture in @('work', 'travel', 'personal', 'projects')) {
     Assert-FileSizeBudget "assets\js\hero-$picture.js" $pictureBudget[$picture]
     if ($picture -ne 'projects' -and -not $homeHtml.Contains("data-$picture=`"" + (Get-DistAssetRef "assets/js/hero-$picture.js") + '"')) { throw "Home must name hero-$picture.js for hero-finds.js to fetch at the first hover." }
@@ -992,7 +994,7 @@ if ($homeHtml -notmatch "location\.hash==='#squash'" -or $homeHtml -notmatch "lo
 # 13 -> 14 (25 Dec 2026): the two-player row on the level popup, the match link and the way in to the second file.
 Assert-FileSizeBudget 'assets\js\squash.js' 14
 # The match for two (25 Dec 2026): the released game with a second player in place of the bot, the lobby and the
-# connection. Nobody fetches it before hosting, joining or opening a match link. 289 KB built, about 92 KB gzipped.
+# connection. Nobody fetches it before hosting, joining or opening a match link. 303 KB built, about 95 KB gzipped.
 # It follows hero-projects.js, so its limit is that file's plus 65.
 Assert-FileSizeBudget 'assets\js\squash-duo.js' ($pictureBudget.projects + 65)
 if (-not $squashHtml.Contains('data-duo="' + (Get-DistAssetRef 'assets/js/squash-duo.js') + '"') -or $squashHtml -match '<(?:script|link)[^>]*squash-duo') { throw 'Squash must name squash-duo.js for squash.js, and never load it by itself.' }

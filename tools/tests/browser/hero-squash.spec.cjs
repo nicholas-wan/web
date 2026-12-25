@@ -279,7 +279,7 @@ test('C in the pause changes the level, and asks first when a game would be lost
   await page.clock.runFor(700);
   await page.keyboard.press('Escape');
   await page.clock.runFor(160);
-  await expect(tag).toHaveAttribute('data-call', /^Paused · .* · C changes level · Esc exits$/);
+  await expect(tag).toHaveAttribute('data-call', /^Paused · .* · C changes level · R restarts · Esc exits$/);
   await page.keyboard.press('c');
   const levels = page.getByRole('dialog', { name: 'Choose a level' });
   await expect(levels.getByRole('button', { name: 'Club' })).toHaveAttribute('aria-pressed', 'true');
@@ -302,6 +302,55 @@ test('C in the pause changes the level, and asks first when a game would be lost
   await expect(tag).toHaveAttribute('data-call', /Press J/);
   await expect(dialog.locator('.court-bot')).toHaveText('Bot 0');
   expect(await page.evaluate(() => localStorage.getItem('squash.best'))).toBeNull();
+});
+
+test('R in the pause restarts the match at the same level, and asks first when a game would be lost', async ({ page }) => {
+  await page.clock.install();
+  const { tag, dialog, field } = await match(page);
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  await page.keyboard.press('j');
+  await page.clock.runFor(48);
+  await advanceToCall(page, tag, 'Two bounces · Bot +1');
+  await advanceToCall(page, tag, 'Bot serves');
+  await page.clock.runFor(700);
+  await page.keyboard.press('Escape');
+  await page.clock.runFor(160);
+  await expect(tag).toHaveAttribute('data-call', /^Paused · .* · C changes level · R restarts · Esc exits$/);
+  const again = dialog.getByRole('button', { name: 'Restart' });
+  await expect(again).toBeVisible();
+  expect(await dialog.locator('.court-rest').evaluate(box => {
+    const r = box.getBoundingClientRect();
+    return r.left >= 0 && r.right <= innerWidth && [...box.children].every(e => e.getBoundingClientRect().right <= r.right);
+  })).toBe(true);
+  await page.keyboard.press('r');
+  const sure = page.getByRole('dialog', { name: 'Restart the match?' });
+  await expect(sure).toContainText('This game ends · 0–1 is lost');
+  // Keep playing: the game is as it was, still paused.
+  await page.keyboard.press('Escape');
+  await expect(sure).toHaveCount(0);
+  await expect(dialog.locator('.court-bot')).toHaveText('Bot 1');
+  await expect(tag).toHaveAttribute('data-call', /^Paused/);
+  await again.click();
+  await expect(sure).toBeVisible();
+  // The second half of a double press is not an answer, so wait a moment.
+  await page.clock.runFor(500);
+  await page.keyboard.press('Enter');
+  await expect(sure).toHaveCount(0);
+  await expect(field).toBeFocused();
+  await page.clock.runFor(160);
+  await expect(tag).toHaveAttribute('data-call', /Press J/);
+  await expect(dialog.locator('.court-bot')).toHaveText('Bot 0');
+  expect(await page.evaluate(() => localStorage.getItem('squash.best'))).toBeNull();
+  // With nothing on the board there is nothing to ask.
+  await page.keyboard.press('j');
+  await page.clock.runFor(700);
+  await expect(dialog.locator('.court-key')).toContainText('Club');
+  await page.keyboard.press('Escape');
+  await page.clock.runFor(160);
+  await page.keyboard.press('r');
+  await expect(sure).toHaveCount(0);
+  await page.clock.runFor(160);
+  await expect(tag).toHaveAttribute('data-call', /Press J/);
 });
 
 test('the drawn front wall clears the top of the window after the zoom', async ({ page }) => {
@@ -404,7 +453,7 @@ test('a missed return awards one point, the bot serves, and a second miss pauses
   await advanceToCall(page, tag, 'Bot serves');
   await expect(dialog.locator('.court-score')).toHaveText('You 0');
   await expect(dialog.locator('.court-bot')).toHaveText('Bot 1');
-  const paused = 'Paused, you were away · Any play key resumes · C changes level · Esc exits';
+  const paused = 'Paused, you were away · Any play key resumes · C changes level · R restarts · Esc exits';
   await advanceToCall(page, tag, paused);
   await expect(dialog.locator('.court-bot')).toHaveText('Bot 2');
   // Outlast a full restart and another missed return (1.5 s did neither).
@@ -704,7 +753,7 @@ test('Space dives, the arrows move, and Escape pauses before it exits', async ({
   await page.keyboard.press('Space');
   await expect(dialog.locator('kbd.armed[data-shot]')).toHaveText('L');
   await page.keyboard.press('Escape');
-  await expect(tag).toHaveAttribute('data-call', 'Paused · Any play key resumes · C changes level · Esc exits');
+  await expect(tag).toHaveAttribute('data-call', 'Paused · Any play key resumes · C changes level · R restarts · Esc exits');
   await expect(field).toBeFocused();
   await page.keyboard.press('j');
   await expect(tag).not.toHaveAttribute('data-call', /Paused/);

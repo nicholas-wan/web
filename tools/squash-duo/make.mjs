@@ -153,7 +153,8 @@ const PATCHES = [
   ["name = reel.bot ? 'Bot reviews'", "name = reel.bot ? rival(s, 'Bot reviews')"],
   // The base's own fault: the first dive of a match, seen again in a replay, had no direction in its first frame.
   { either: [["legs, way, glass, dive: n.dive > dive ?", "legs, way: n.dive > dive ? n.way : way, glass, dive: n.dive > dive ?"],
-    ["legs, way: n.dive > dive ? n.way : way, glass, dive: n.dive > dive ?", "legs, way: n.dive > dive ? n.way : way, glass, dive: n.dive > dive ?"]] },
+    ["legs, way: n.dive > dive ? n.way : way, glass, dive: n.dive > dive ?", "legs, way: n.dive > dive ? n.way : way, glass, dive: n.dive > dive ?"],
+    ["legs, way: n.dive > dive ? n.way : way, fumble: n.fumble, met: n.met, glass, dive: n.dive > dive ?", "legs, way: n.dive > dive ? n.way : way, fumble: n.fumble, met: n.met, glass, dive: n.dive > dive ?"]] },
   ["s.status.textContent = 'Resumed. ' + stats[0] + ', ' + stats[2];", "s.status.textContent = rival(s, 'Resumed. ' + stats[0] + ', ' + stats[2]);"],
   // ---------- a swing that misses a ball glued to the wall ----------
   ['g.whiff', [
@@ -182,7 +183,7 @@ const PATCHES = [
   ['court-pick', [
   ["if (s.report && d.append) { s.waiting = false; open(); }", "if (s.report && d.append && !s.duo) { s.waiting = false; open(); }"],
   ["const choosing = s => s.away", "const choosing = s => !s.duo && s.away"],
-  ["(s.reel ? '' : ' · C changes level')", "(s.reel || s.duo ? '' : ' · C changes level')"],
+  ["(s.reel ? '' : ' · C changes level · R restarts')", "(s.reel || s.duo ? '' : ' · C changes level · R restarts')"],
   ]],
   // The pause box: when somebody is missing it says so, and does not offer to resume.
   ["    if (rest && paused === !rest.firstChild) rest.innerHTML = paused ? '<b>Paused</b><kbd>J</kbd><span>Resume</span>' +", "    const why = s.duo && !s.duo.on ? s.duo.why : '';\n    if (rest && rest.dataset.why !== why) { rest.dataset.why = why; rest.replaceChildren(); }\n    if (rest && paused === !rest.firstChild) rest.innerHTML = paused ? '<b>Paused</b>' + (why ? '<span>' + why + '</span>' : '<kbd>J</kbd><span>Resume</span>') +"],
@@ -214,7 +215,7 @@ export function build(base = read(GAME)) {
     parts[key] = text.slice(i, j);
     text = text.slice(0, i) + by + text.slice(j);
   };
-  lift('MEETS', '        while (f.hits[g.impact]?.t <= g.time) {', '        g.ball = place(f, g.time);\n        const p = g.ball, hit', '        meets(s, g);\n');
+  lift('MEETS', '        while (f.hits[g.impact]?.t <= g.time) {', '        g.ball = place(f, g.time);\n        const p = g.ball, ', '        meets(s, g);\n');
   lift('AFTER', '    if (g.previous && g.time > .22) g.previous = null;', '    if (g.shot && !g.pause) film(s, g);', '    after(s, g, dt);\n');
   const gone = text.match(/\n      g\.gone = smooth\(\.12, \.38, wait\).*;/g);
   if (gone?.length === 1) parts.GONE = gone[0].trim(); else moved.push('g.gone between points');
