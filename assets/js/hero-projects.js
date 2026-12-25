@@ -1,7 +1,7 @@
 /* The hidden squash game. The field supplies its lines, its amber ball and the clock.
    Court coordinates: x across, y up, z from the glass towards the front wall.
    See docs/contracts/home.md for sources, approximations and controls. */
-window.heroPictures.version = '1.7';
+window.heroPictures.version = '1.8';
 window.heroPictures.projects = function (HERO) {
   'use strict';
   const { AMBER, COURT, PALE, SCENES, TAU, clamp, court: lens, ease, mix, rgba: ink, smooth } = HERO;
@@ -1374,7 +1374,7 @@ window.heroPictures.projects = function (HERO) {
       panel.innerHTML = '<div role="dialog" aria-modal="true" aria-labelledby="court-pick"><strong id="court-pick">Choose a level</strong><div class="court-three">'
         + levels.map((name, i) => '<button type="button" data-level="' + i + '"><b>' + name + '</b><kbd>' + (i + 1) + '</kbd><span>' + ABOUT[i] + '</span><small>'
           + [paused && i === s.level && 'Playing', old[i] && (margin(old[i]) > 0 ? 'Best ' : 'Closest ') + old[i].join('–')].filter(Boolean).join(' · ') + '</small></button>').join('')
-        + '</div>' + (paused ? '<p class="court-cost" role="status"></p>' : '') + '<p class="court-hint"><kbd>←</kbd><kbd>→</kbd> Choose <kbd>Enter</kbd> ' + (paused ? 'Select <kbd>Esc</kbd> Back' : 'Play <kbd>Esc</kbd> Leave') + '</p></div>';
+        + '</div>' + (paused ? '<p class="court-cost" role="status"></p>' : '') + '<p class="court-hint">' + (paused ? '<kbd>←</kbd><kbd>→</kbd> Choose <kbd>Enter</kbd> Select <kbd>Esc</kbd> Back' : 'Click a level, or press its number <kbd>Esc</kbd> Leave') + '</p></div>';
       s.menu = { panel, paused };
       d.append(panel);
       light(s.level || 0);

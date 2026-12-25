@@ -1,6 +1,6 @@
 # The relay for the squash match for two
 
-Passes messages between the two players of a match, and knows nothing of the game. `worker.js` and `wrangler.toml` are what is deployed (25 Dec 2026): change them only together with a deploy. The page finds it through `data-relay` in `squash.html`.
+Passes messages between the two players of a match, and knows nothing of the game. `worker.js` and `wrangler.toml` are what is deployed (25 Dec 2026, afternoon: four-letter codes): change them only together with a deploy. The page finds it through `data-relay` in `squash.html`.
 
 - `worker.js`: a Cloudflare Worker with two Durable Objects. `Door` hands out codes and counts the open rooms. `Room` is one match.
 - `wrangler.toml`: names, the pages that may use it (`ORIGINS`), limits per address.

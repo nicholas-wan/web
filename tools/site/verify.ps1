@@ -995,7 +995,8 @@ foreach ($page in $pages) { if ($page.Name -ne 'squash.html' -and (Read-PageMark
 if ($homeHtml -notmatch "location\.hash==='#squash'" -or $homeHtml -notmatch "location\.replace\('squash'\)" -or $heroFindsJs -notmatch "s\.play\.href = 'squash'") { throw 'Home must link to /squash and send its old #squash links there.' }
 # 13 -> 14 (25 Dec 2026): the two-player row on the level popup, the match link and the way in to the second file.
 # 14 -> 15 (25 Dec 2026, afternoon): the version at the foot of the first screen and the list of changes it opens.
-Assert-FileSizeBudget 'assets\js\squash.js' 15
+# 15 -> 16 (25 Dec 2026, afternoon): the first screen's keys, Enter or P to play and a digit for a level.
+Assert-FileSizeBudget 'assets\js\squash.js' 16
 # The match for two (25 Dec 2026): the released game with a second player in place of the bot, the lobby and the
 # connection. Nobody fetches it before hosting, joining or opening a match link. 303 KB built, about 95 KB gzipped.
 # It follows hero-projects.js, so its limit is that file's plus 65.
@@ -1003,7 +1004,8 @@ Assert-FileSizeBudget 'assets\js\squash-duo.js' ($pictureBudget.projects + 65)
 if (-not $squashHtml.Contains('data-duo="' + (Get-DistAssetRef 'assets/js/squash-duo.js') + '"') -or $squashHtml -match '<(?:script|link)[^>]*squash-duo') { throw 'Squash must name squash-duo.js for squash.js, and never load it by itself.' }
 if ($squashHtml -notmatch ' data-relay="(?:wss://[a-z0-9.-]+)?"') { throw 'data-relay in squash.html is empty (no two-player option) or the wss:// address of the relay, with nothing after the host.' }
 # 6 -> 7 (25 Dec 2026, afternoon): the same list's box.
-Assert-FileSizeBudget 'assets\css\squash.css' 7
+# 7 -> 8 (25 Dec 2026, afternoon): the three levels by their keys under the Play button.
+Assert-FileSizeBudget 'assets\css\squash.css' 8
 if (-not $homeHtml.Contains('data-finds="' + (Get-DistAssetRef 'assets/js/hero-finds.js') + '"') -or $canvasJs -notmatch "getAttribute\('data-finds'\)") { throw 'Home must fetch hero-finds.js after load from the canvas script''s data-finds.' }
 foreach ($find in [regex]::Matches($heroFindsJs, "sub: '[^']+', href: '([a-z]+)(?:#([a-z-]+))?'")) {
     $findPage = Join-Path $dist ($find.Groups[1].Value + '.html')

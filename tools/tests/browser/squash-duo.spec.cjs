@@ -188,17 +188,24 @@ test('a replay and a review stop both screens and start both again', async ({ br
   await guest.keyboard.press('r');
   await reels(true);
   await expect.poll(() => call(host)).toMatch(/^Replay/);
-  // Keys that were already on their way do not end it. After that, a key from either does, on both.
+  // No key from either player ends it (the owner, 25 Dec 2026: "replays and reviews shouldnt be able to be skipped
+  // by either player"). It runs to its end and both screens go on together.
+  await expect.poll(() => call(guest)).toBe('Replay');
   await host.waitForTimeout(1000);
-  await host.keyboard.press('j');
+  for (const [page, keys] of [[host, ['j', 'Escape', 'Enter']], [guest, ['l', 'Escape', ' ']]]) for (const key of keys) await page.keyboard.press(key);
+  await host.waitForTimeout(400);
+  expect([(await state(host)).reel, (await state(guest)).reel]).toEqual([true, true]);
   await reels(false);
   await point(host, guest, false);
   await until(guest, () => window.duoTest().s.case && window.duoTest().s.game.reviews[0]);
   const { score } = await state(host);
   await guest.keyboard.press('v');
   await reels(true);
-  await expect.poll(() => call(guest)).toBe('Player review · You are Player 2 · Any key skips');
-  await expect.poll(() => call(host)).toBe('Rival review · Player 2 · Any key skips');
+  await expect.poll(() => call(guest)).toBe('Player review · You are Player 2');
+  await expect.poll(() => call(host)).toBe('Rival review · Player 2');
+  // Nor a review: it goes on to the decision by itself.
+  await guest.keyboard.press('j');
+  await host.keyboard.press('k');
   for (const page of [host, guest]) await expect.poll(() => call(page), { timeout: 20000 }).toMatch(/^(Decision stands|Overturned) · /);
   expect(await Promise.all([host, guest].map(told))).toEqual([true, true]);
   await reels(false);
@@ -229,8 +236,8 @@ test('a review is seen on both screens when one was covered during the rally, or
   const seen = async (asker, other) => {
     for (const page of [asker, other]) await expect.poll(async () => (await state(page)).reel, { timeout: 20000 }).toBe(true);
     const n = asker === host ? 1 : 2;
-    await expect.poll(() => call(asker)).toBe('Player review · You are Player ' + n + ' · Any key skips');
-    await expect.poll(() => call(other)).toBe('Rival review · Player ' + n + ' · Any key skips');
+    await expect.poll(() => call(asker)).toBe('Player review · You are Player ' + n);
+    await expect.poll(() => call(other)).toBe('Rival review · Player ' + n);
     for (const page of [asker, other]) await expect.poll(() => told(page), { timeout: 20000 }).toBe(true);
     for (const page of [asker, other]) expect(await call(page)).toMatch(/^(Decision stands|Overturned) · /);
     for (const page of [asker, other]) await expect.poll(async () => (await state(page)).reel, { timeout: 20000 }).toBe(false);

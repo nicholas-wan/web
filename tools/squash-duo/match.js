@@ -43,16 +43,8 @@
   function rivalKey(s, key, down) {
     const D = s.duo, I = D.rival, g = s.game, pick = shotsByKey[key], reel = s.reel;
     if (!g || g.card) return;
-    if (reel && down) {
-      if (s.away) return key !== 'skip' && resume2(s);
-      // A key that was already on its way when the replay began does not end it.
-      if (!reel.best && performance.now() - reel.born < 800) return;
-      if (reel.beg > 0) reel.beg = 0;
-      const last = reel.parts.length - 1;
-      reel.t = reel.k && reel.i < last ? 0 : 99;
-      if (!reel.best) { reel.i = last; return; }
-    }
-    if (key === 'skip') return;
+    // No key of the guest's ends a replay or a review. A court key takes the match out of a pause, as on the host.
+    if (reel && down) return s.away ? resume2(s) : undefined;
     if (key === 'r' || key === 'v') {
       if (!down || reel || !(g.pause > 0) || s.away) return;
       if (key === 'v' && !(D.claim && g.appeals[0])) {

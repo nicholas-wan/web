@@ -73,8 +73,16 @@ html:has(> body.page-squash), .page-squash #wrapper { background: #020912; }
   .squash-court { aspect-ratio: 2.1 / 1.8; }
 }
 /* A finger has no keys to play with: the court, one line, and the way to SquashBot. */
+/* How to start, for a keyboard: the three levels by their keys, as plain as the button above them. */
+.page-squash #intro .squash-keys { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin: 12px 0 0; font: 500 16px/28px Display, Arial, sans-serif; color: #b9d5d9; }
+.page-squash #intro .squash-keys button { all: unset; display: inline-flex; align-items: center; gap: 8px; padding: 3px 14px 3px 4px; border: 1px solid #9df4de66; border-radius: 18px; font-weight: 600; color: #9df4de !important; cursor: pointer; }
+.page-squash #intro .squash-keys button:hover { border-color: #9df4de; background: #9df4de22; }
+.page-squash #intro .squash-keys button:focus-visible { outline: 2px solid #9df4de; outline-offset: 2px; }
+@media (max-width: 1199px) { .page-squash #intro .squash-keys { margin-bottom: 28px; } }
+.page-squash #intro .squash-keys kbd { min-width: 26px; border-radius: 14px; background: #ffca83; font: 700 15px/26px Display, Arial, sans-serif; text-align: center; color: #051923; }
 .squash-touch { display: none; }
 @media not all and (hover: hover) and (pointer: fine) {
+  .page-squash #intro .squash-keys { display: none; }
   .page-squash #intro .squash-touch { display: block; }
   #intro > .hero-find__caption .court-play, #intro > .hero-find__caption small { display: none; }
 }

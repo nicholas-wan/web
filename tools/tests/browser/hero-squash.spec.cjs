@@ -844,7 +844,7 @@ test('the first screen links to the voice credit, and Enter pressed with Play ga
     document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
   });
   await expect(page.locator('.court-pick')).toBeVisible();
-  await expect(page.locator('.court-hint')).toHaveText(/Play\s*Esc\s*Leave/);
+  await expect(page.locator('.court-hint')).toHaveText(/Click a level, or press its number\s*Esc\s*Leave/);
   await page.waitForTimeout(300);
   await page.keyboard.press('Enter');
   await expect(page.locator('.court-pick')).toHaveCount(0);
@@ -877,5 +877,44 @@ test('the first screen names the version of the match, and a click lists what ch
   await version.click();
   await news.getByRole('button', { name: 'Close' }).click();
   await expect(news).toBeHidden();
+  expect(bad).toEqual([]);
+});
+
+test('the first screen says how to start: Enter or P opens the levels, and 1, 2 or 3 starts at that level', async ({ page }) => {
+  const bad = [];
+  page.on('pageerror', e => bad.push(e.message));
+  const { tag, play, dialog } = await court(page);
+  const keys = page.locator('.squash-keys');
+  await expect(keys).toHaveText('Start a game by pressing 1Club2Competitive3Pro');
+  const popup = dialog.getByRole('dialog', { name: 'Choose a level' });
+  for (const key of ['p', 'Enter']) {
+    await page.locator('body').click({ position: { x: 5, y: 300 } });
+    await page.keyboard.press(key);
+    await expect(popup).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+  }
+  // Enter on a link in focus is the link's, and a key typed in the list of changes is not for the match.
+  await page.locator('.squash-version').click();
+  await page.keyboard.press('2');
+  await page.keyboard.press('p');
+  await expect(dialog).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  // A digit goes straight to that level, with no popup in between. The Play button in focus does not stop it.
+  await play.focus();
+  await page.keyboard.press('3');
+  await expect(dialog).toBeVisible();
+  await expect(popup).toHaveCount(0);
+  await expect(tag).toHaveAttribute('data-call', /Press J/);
+  await page.keyboard.press('j');
+  await expect(dialog.locator('.court-key')).toContainText('Pro');
+  // A click on a level's key does the same.
+  await tag.getByRole('button', { name: 'Exit game' }).click();
+  await expect(dialog).toHaveCount(0);
+  await keys.getByRole('button', { name: 'Competitive' }).click();
+  await expect(tag).toHaveAttribute('data-call', /Press J/);
+  await expect(popup).toHaveCount(0);
+  await page.keyboard.press('j');
+  await expect(dialog.locator('.court-key')).toContainText('Competitive');
   expect(bad).toEqual([]);
 });

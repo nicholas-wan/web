@@ -164,7 +164,8 @@
       document.body.append(script);
     });
   }
-  s.play.onclick = () => {
+  // level: straight to that level, from the 1, 2 and 3 keys of the first screen.
+  s.play.onclick = (e, level) => {
     if (full) return exitCourt();
     if (wanted) return;
     wanted = true;
@@ -175,8 +176,25 @@
       wanted = false;
       s.play.textContent = ok ? 'Play game' : 'Retry game';
       if (ok) play();
+      if (ok && level >= 0) pick(level, 90);
     });
   };
+  intro.querySelector('.squash-keys').onclick = e => { const b = e.target.closest('button'); if (b) s.play.onclick(e, +b.dataset.level); };
+  // The popup comes a frame or two after the court and takes a choice once the match is set up: asked until it has gone.
+  function pick(level, tries) {
+    const b = intro.querySelector('.court-pick [data-level="' + level + '"]');
+    b?.click();
+    if (tries && full && (b || tries > 80)) requestAnimationFrame(() => pick(level, tries - 1));
+  }
+  // The first screen's keys (owner, 25 Dec 2026): Enter or P plays, a digit plays at that level. Not while
+  // something else has the key: a box that is open, the menu, a field, or for Enter a button or a link in focus.
+  document.addEventListener('keydown', e => {
+    const key = e.key.toLowerCase(), level = ['1', '2', '3'].indexOf(key), enter = key === 'enter';
+    if (full || !fine || e.repeat || e.altKey || e.ctrlKey || e.metaKey || document.querySelector('dialog[open]')) return;
+    if (!enter && key !== 'p' && level < 0 || e.target.closest?.('input, select, textarea, #navPanel' + (enter ? ', a, button' : ''))) return;
+    e.preventDefault();
+    s.play.onclick(e, level);
+  });
 
   /* ---------- two players ---------- */
 
