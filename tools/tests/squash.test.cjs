@@ -572,6 +572,34 @@ test('a pause does not advance the rally', () => {
   assert.equal(s.tag.dataset.call, 'Bot serves');
 });
 
+// The owner, 25 Dec 2026: "resume should have a countdown too".
+test('a rally picked up after a pause is held for a count of three, and a pause between points is not', () => {
+  const { s, tap, step, rally } = match(901), g = rally(3, false), at = () => JSON.stringify([g.time, g.ball, g.you.p, g.foe.p]);
+  s.report = () => {};
+  const resume = () => { s.away = true; step(2); assert.equal(g.ready, 0); tap('j'); step(); };
+  resume();
+  const was = at();
+  step(60);
+  tap('k');
+  tap(' ');
+  assert.deepEqual([at(), s.next, !!s.dive], [was, null, false], 'nothing moves and no key plays a shot');
+  // Paused again in the count, it starts over.
+  resume();
+  let n = 1;
+  while (at() === was && n < 300) { step(); n++; }
+  assert.ok(Math.abs(n / 60 - 1.95) < .05, 'held for ' + n / 60 + ' s');
+  // The marker, who speaks at the end of a point, needs a page.
+  s.report = null;
+  while (!(g.pause > 0)) step();
+  s.report = () => {};
+  s.away = true;
+  step(2);
+  tap('w');
+  const w = g.w;
+  step(2);
+  assert.ok(!(g.ready > 0) && g.w > w, 'no count between points');
+});
+
 test('a missed return ends only on the second bounce and the decision stays readable', () => {
   for (const hz of [30, 60, 120]) {
     const s = scene(), g = game(s, 0);
@@ -1342,6 +1370,31 @@ function stage(o, yours, held, far, prep, own = 0) {
   a.vx = a.vz = 0;
   o.before = tally(g);
 }
+
+// On a broadcast the score goes for a replay. The page hides its panels while the tag carries data-reel.
+test('the score and the keys are away while a replay runs, both wipes included, and back in a pause', () => {
+  const o = twoBounces(901, false, 0, 3), { s } = o;
+  let away = false, t;
+  s.k = 1;
+  s.tag.toggleAttribute = (name, on) => { if (name === 'data-reel') away = on; };
+  const draw = n => { while (n--) api.paint(s, t += 1000 / 60); };
+  o.step(20);
+  t = s.game.t;
+  draw(1);
+  assert.equal(away, false);
+  o.tap('r');
+  draw(1);
+  assert.ok(s.reel.t < 0 && away, 'away from the first frame of the badge');
+  s.away = true;
+  draw(2);
+  assert.equal(away, false, 'a pause shows its keys');
+  s.away = false;
+  draw(1);
+  for (let n = 0; s.reel && n < 900; n++) { assert.ok(away); draw(1); }
+  assert.ok(!s.reel && away, 'still away as the badge opens on the match');
+  draw(18);
+  assert.equal(away, false);
+});
 
 // The owner, 25 Dec 2026: "reviews and replays cannot skip even in solo". No key ends one or hurries it along.
 test('R shows the point again, no key ends it, and it leaves the match exactly as it was', () => {

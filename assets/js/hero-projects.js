@@ -1,7 +1,7 @@
 /* The hidden squash game. The field supplies its lines, its amber ball and the clock.
    Court coordinates: x across, y up, z from the glass towards the front wall.
    See docs/contracts/home.md for sources, approximations and controls. */
-window.heroPictures.version = '2.10';
+window.heroPictures.version = '2.11';
 window.heroPictures.projects = function (HERO) {
   'use strict';
   const { AMBER, COURT, PALE, SCENES, TAU, clamp, court: lens, ease, mix, rgba: ink, smooth } = HERO;
@@ -1568,8 +1568,8 @@ window.heroPictures.projects = function (HERO) {
       }
       if (!down) return;
       s.keyed = true;
-      // The key that ends a pause in a rally does only that. It picks no shot.
-      const back = s.away && !s.waiting && !g.pause;
+      // The key that ends a pause in a rally does only that. It picks no shot, nor does one pressed in the count.
+      const back = (s.away || g.ready > 0) && !s.waiting && !g.pause;
       if (s.away) full.resume?.();
       else if (g.serving) full.wake?.();
       if (s.away) {
@@ -1606,6 +1606,8 @@ window.heroPictures.projects = function (HERO) {
   const soon = g => g.pause && !g.server && !g.over && (!g.shot || g.w - g.pause > .55);
   // How the levels differ: the bot's first step, speed and accuracy, and the coach.
   const ABOUT = ['A slower bot, and a coach to help you', 'A quicker, steadier bot and no coach', 'The fastest bot, with the fewest mistakes'];
+  // One beat of the count back into a rally, in seconds. There are three.
+  const COUNT = .65;
   const choosing = s => s.away && !s.waiting && !s.reel && s.game?.away && !s.game.over;
   // What a change of level would throw away.
   const stake = g => (g.games[0] + g.games[1] ? ['this match · ' + g.games.join('–')] : []).concat(g.points + g.bot ? [(g.games[0] + g.games[1] ? '' : 'this game · ') + g.points + '–' + g.bot] : []).join(', ');
@@ -1667,7 +1669,7 @@ window.heroPictures.projects = function (HERO) {
   // next action separately, even when the player picks it before the bot hits.
   function cue(s, serving) {
     const g = s.game;
-    if (s.away && !s.waiting || g.over || s.reel) return '';
+    if (s.away && !s.waiting || g.over || s.reel || g.ready > 0) return '';
     if (s.next && soon(g)) return s.next + ' queued';
     if (s.next && (g.yours || serving)) return (serving ? serves[s.next] : s.next) + ' queued';
     if (serving) return s.waiting ? 'A or D to choose your box' : g.crossing
@@ -2354,9 +2356,11 @@ window.heroPictures.projects = function (HERO) {
     // The page draws the ball itself, over everything: not on the card, nor on the old picture.
     const part = rolling(s) && s.reel.parts[s.reel.i], { spot: at, size: r = 3 } = s.reel?.g || {};
     s.veil = +!!(part && (part.board || part.near[1] > 1 && at && (abs(at[0] - s.x) > 1.03 * s.r - r || abs(at[1] - s.y + .1 * s.r) > .82 * s.r - r)));
-    if (s.reel && !rolling(s)) return s.reel.beg > 0 && !s.away ? keep(s) : undefined;
     const reel = rolling(s) && s.reel;
-    if (!reel && s.cam) s.swept = t;
+    if (!s.reel && s.cam) s.swept = t;
+    // The score and the keys are away while it runs, both wipes included.
+    s.tag?.toggleAttribute?.('data-reel', !!reel || !s.reel && t - s.swept < 1e3 * OPENS);
+    if (s.reel && !reel) return s.reel.beg > 0 && !s.away ? keep(s) : undefined;
     s.cam = !!reel;
     // From -1, the badge appears, through 0, the screen is covered, to 1, it is gone.
     const left = reel && (part.b - part.a) / part.rate + part.tail - reel.t, q = !reel ? (t - s.swept) / 1e3 / OPENS : reel.t < 0 ? reel.t / GROW : left < GROW ? -left / GROW : reel.t / OPENS;
@@ -2628,6 +2632,7 @@ window.heroPictures.projects = function (HERO) {
       if (!g.away) {
         g.away = s.tag.dataset.call || ' ';
         g.stopped = t;
+        g.ready = 0;
         say(s, s.menu ? '' : !s.waiting ? (s.idle ? 'Paused, you were away' : 'Paused') + ' · Any play key resumes' + (s.reel ? '' : ' · C changes level · R restarts') + ' · Esc exits'
           : g.server ? 'You are amber, on the right · Press J to serve' : 'You are amber · Bot serves first · Press J to start');
       }
@@ -2635,13 +2640,13 @@ window.heroPictures.projects = function (HERO) {
       return g;
     }
     if (g.away) {
+      g.ready = s.report && g.shot && !g.pause ? 3 * COUNT : 0;
       if (g.shot || g.server) say(s, g.away, !!g.pause);
       else say(s, 'Bot serves');
       g.away = '';
-      g.ready = s.report && g.shot && !g.pause ? .7 : 0;
     }
-    // Back in a rally: a ring closes on the ball, and then it moves again.
-    if (g.ready > 0) { g.ready -= dt; g.dt = 0; return g; }
+    // Back in a rally: three, two, one, a ring closes on the ball, and then it moves again.
+    if (g.ready > 0) { if (!((g.ready -= dt) > 0)) highlight(s); g.dt = 0; return g; }
     const score = word => say(s, word, !!g.pause);
     const send = (shot, yours) => {
       const hitter = yours ? you : foe, receiver = yours ? foe : you, name = shot.name;
@@ -4536,7 +4541,15 @@ window.heroPictures.projects = function (HERO) {
     }
     // From the eighth shot the rally counts itself on the front wall, larger
     // and clearer with each one, in the colour of whoever just played.
-    if (g.rally > 7 && !g.pause && !s.reel && !(g.time >= f?.dead)) {
+    // The count back from a pause. Each number comes in a little large and settles; with reduced motion it only changes.
+    const left = g.ready > 0 && !s.away ? g.ready / COUNT : 0;
+    if (left) {
+      const n = Math.ceil(left), u = n - left, [mx, my] = P(C, (service + front) / 2, L), size = (P(W, 0, L)[0] - P(0, 0, L)[0]) * .32 * (still ? 1 : 1.16 - .16 * smooth(0, .3, u));
+      c.globalAlpha = v * (still ? 1 : smooth(0, .12, u) * smooth(1, .82, u));
+      write(n, mx, my + size * .34, size, ink(AMBER));
+      c.globalAlpha = v;
+    }
+    if (g.rally > 7 && !g.pause && !s.reel && !left && !(g.time >= f?.dead)) {
       const n = g.rally, [mx, my] = P(C, (service + front) / 2, L), wide = P(W, 0, L)[0] - P(0, 0, L)[0];
       const size = wide * .23 * min(1.6, 1.055 ** (n - 8)) * (still ? 1 : 1 + .2 * (1 - smooth(0, .2, g.time)));
       const [bx, by] = P(...g.ball), near = max(abs(bx - mx) / (size * .33 * (n + '').length), abs(by - my) / (size * .5));
@@ -4848,7 +4861,7 @@ window.heroPictures.projects = function (HERO) {
     // Its glow waits until the ball is off the strings.
     glow(g.spot, halo, halo, AMBER, .68 * (f && !g.pause ? smooth(.02, .14, g.now) : 1));
     c.restore();
-    if (g.ready > 0) oval(g.spot, px(10 + 60 * g.ready), px(10 + 60 * g.ready), ink(AMBER, .9), px(2));
+    if (g.ready > 0) oval(g.spot, px(10 + 60 * min(.7, g.ready)), px(10 + 60 * min(.7, g.ready)), ink(AMBER, .9), px(2));
     const rap = g.knock && g.w - g.knock.w;
     if (rap >= 0 && rap < .9) {
       const [x, y, z] = g.knock.p, own = ink(g.knock.own ? AMBER : mint), way = x ? -1 : 1, out = smooth(0, .12, rap), [a, b] = P(x, y, z), edge = max(px(66), P(0, 0, 0)[0] - px(34));
@@ -5098,7 +5111,7 @@ window.heroPictures.projects = function (HERO) {
   // carries none of them until Play game is pressed.
   const css = [
     '#intro .is-playing:is([data-call^="Decision "],[data-call^="Overturned "])::after{content:none!important}',
-    '#intro .court-focus:has([data-call^="Decision "],[data-call^="Overturned "]) :is(.court-help,.court-move,.court-again,.court-key,.court-level,.is-playing small){opacity:0;transition:opacity .2s}',
+    '#intro :is(.court-help,.court-key,.is-playing small){transition:opacity .2s}#intro .court-focus:has([data-reel]) :is(.court-help,.court-key,.court-level,.is-playing small){opacity:0}',
     '#intro .is-playing small{position:fixed;inset:48px auto auto 3%;display:grid;grid-template-columns:auto 1fr auto;width:clamp(184px,14vw,220px);margin:0;text-align:left;font:600 20px/44px Display,Arial,sans-serif;font-variant-numeric:tabular-nums}',
     '#intro .court-level:not([hidden]){position:absolute;left:50%;top:12px;transform:translateX(-50%);display:flex;border-radius:18px;outline:1px solid #9df4de55;font:500 15px Display,Arial,sans-serif;color:#b9d5d9}',
     '#intro .court-level .court-play{padding:5px 14px;background:none;color:inherit!important}',

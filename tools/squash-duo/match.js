@@ -72,7 +72,7 @@
     }
     if (!down) return;
     I.keyed = true;
-    const back = s.away && !s.waiting && !g.pause;
+    const back = (s.away || g.ready > 0) && !s.waiting && !g.pause;
     if (s.away) resume2(s);
     if (key === ' ' && !serving) I.dive = !back && !g.pause && g.yours;
     else if (pick === BACK && !back && !g.pause && !(g.yours && g.glass?.on)) I.nope = g.w;
