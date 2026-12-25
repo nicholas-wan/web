@@ -25,7 +25,7 @@ export const away = dist => {
 <body><p>The squash game has moved to <a href="${HOME}/">${HOME.replace('https://', '')}</a>.</p></body>
 </html>
 `);
-  for (const gone of ['assets/js/hero-projects.js', 'assets/js/squash.js', 'assets/js/squash-duo.js', 'assets/js/squash-tutorial.js', 'assets/data/squash-lessons.json', 'assets/css/squash.css', 'assets/audio/marker', 'assets/audio/crowd', 'images/squash'])
+  for (const gone of ['assets/js/hero-projects.js', 'assets/js/squash.js', 'assets/js/squash-duo.js', 'assets/js/squash-touch.js', 'assets/js/squash-tutorial.js', 'assets/data/squash-lessons.json', 'assets/css/squash.css', 'assets/audio/marker', 'assets/audio/crowd', 'images/squash'])
     fs.rmSync(path.join(dist, gone), { recursive: true, force: true });
   const map = path.join(dist, 'sitemap.xml');
   if (fs.existsSync(map)) fs.writeFileSync(map, fs.readFileSync(map, 'utf8').replace(/^\s*<url><loc>[^<]*\/squash<\/loc><\/url>\r?\n/m, ''));

@@ -58,8 +58,8 @@
     const D = s.duo, I = D.rival, g = s.game, pick = shotsByKey[key], reel = s.reel;
     // After the last point V still works with the card up, on either screen: ask() takes both cards down.
     if (!g || g.card && key !== 'v') return;
-    // The warm-up: the guest can end a pause, and the host starts the match.
-    if (g.warmup) return down && s.away && D.on ? resume2(s) : undefined;
+    // Once the warm-up is over the guest can end a pause, and the host starts the match. Until then the keys are the match's.
+    if (g.warmup?.end) return down && s.away && D.on ? resume2(s) : undefined;
     // No key of the guest's ends a replay or a review. A court key takes the match out of a pause, as on the host.
     if (reel && down) return s.away ? resume2(s) : undefined;
     if (key === 'r' || key === 'v') {
@@ -123,11 +123,11 @@
     if (reel) reel.id ||= D.reels = (D.reels || 0) + 1;
     return { fast, also, slow: {
       id: D.id,
-      warm: g.warmup ? [+!g.warmup.mine, +!!g.warmup.end, +!!g.warmup.count] : 0,
+      warm: g.warmup ? [-(g.warmup.way || 1), +!!g.warmup.end, +!!g.warmup.count, Math.ceil(g.warmup.left || 0)] : 0,
       reel: reel ? [reel.id, reel.k ? 1 : 0, reel.best || 0, +!reel.bot, reel.k ? flipCase(reel.k, reel.turned) : 0, reel.parts.map(({ cam, a, b, rate, tail, near, hit }) => ({ cam, a: r3(a), b: r3(b), rate, tail, near: round3(near), hit: r3(hit || 0) }))] : 0,
       roll: reel && !(reel.beg > 0) ? reel.i : -1,
       shot: f && [g.duoShot, f.name, f.args, +!g.yours, g.rally, r3((g.yours ? g.you : g.foe).hit), r3(g.force), g.hold, g.swung && [g.swung[0], r3(g.swung[1])], f.scoop ? r2(f.scoop) : 0, +!!f.frame, +g.hard || 0, g.hug ? round3(g.hug) : 0, +!!g.late, r3(g.tee || 0), r3(g.low || 0), +!!f.limp],
-      knock: g.knock && !g.pause ? [round3(g.knock.p), r3(g.knock.w), +!g.knock.own] : 0,
+      knock: g.knock && !g.pause ? [round3(g.knock.p), r3(g.knock.w), +!g.knock.own, +!!g.knock.early] : 0,
       call: D.call,
       score: [g.bot, g.points, [g.games[1], g.games[0]], +!g.server, g.side, +!!g.choose, +(!g.server && !!g.serving), +(!g.server && !!g.crossing), g.pause < 0 ? -9 : r3(g.pause), g.to],
       log: g.log.map(e => [e.bot, e.you, e.secs]),
@@ -200,7 +200,9 @@
       if (!m.reel && r.k && !r.turned) marked = ['', true];
     }
     if (m.warm !== undefined) {
-      g.warmup = m.warm ? { mine: !!m.warm[0], end: !!m.warm[1], count: !!m.warm[2] } : 0;
+      const was = g.warmup;
+      g.warmup = m.warm ? { way: -m.warm[0], end: !!m.warm[1], count: !!m.warm[2], left: m.warm[3], at: was?.way === -m.warm[0] ? was.at : g.w } : 0;
+      plate(g, s.tag.querySelector('small'));
       if (m.warm) g.called ||= 0;
     }
     if (m.block !== undefined) g.blocked = m.block;
@@ -267,7 +269,7 @@
       Object.assign(g, { armed: !!armed, glass: on ? { on: true, only: !!only } : null, snug, wait, dying, again, nope: nope ? g.nope || g.w : 0 });
     }
     if (m.knock) {
-      g.knock = { p: m.knock[0], w: m.knock[1], own: !!m.knock[2] };
+      g.knock = { p: m.knock[0], w: m.knock[1], own: !!m.knock[2], early: !!m.knock[3] };
       if (!s.away) s.audio?.knock?.();
     }
     if (m.whiff) {

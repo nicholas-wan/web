@@ -31,7 +31,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   fs.rmSync(out, { recursive: true, force: true });
   const copy = name => fs.cpSync(path.join(dist, name), path.join(out, name), { recursive: true });
   for (const name of ['assets/css/main.css', 'assets/css/custom.css', 'assets/css/icons.css', 'assets/css/squash.css', 'assets/css/noscript.css',
-    'assets/js/main.js', 'assets/js/squash.js', 'assets/js/hero-projects.js', 'assets/js/squash-duo.js', 'assets/js/squash-tutorial.js', 'assets/data/squash-lessons.json',
+    'assets/js/main.js', 'assets/js/squash.js', 'assets/js/hero-projects.js', 'assets/js/squash-duo.js', 'assets/js/squash-touch.js', 'assets/js/squash-tutorial.js', 'assets/data/squash-lessons.json',
     'assets/fonts', 'assets/audio', 'assets/icons/fontawesome', 'images/squash']) copy(name);
   fs.cpSync(path.join(dist, 'images/projects/icon-squash.svg'), path.join(out, 'images/icon.svg'));
   fs.writeFileSync(path.join(out, 'index.html'), html);

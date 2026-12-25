@@ -1055,6 +1055,8 @@ $runtimeJs += 'hero-work.js', 'hero-travel.js', 'hero-personal.js'
 $runtimeJs += 'squash.js', 'hero-projects.js', 'squash-duo.js'
 # How to play (25 Dec 2026): squash-tutorial.js and its lessons are fetched only when the tutorial is opened.
 $runtimeJs += 'squash-tutorial.js'
+# The match by touch (26 Dec 2026): squash-touch.js is fetched on a touch screen only.
+$runtimeJs += 'squash-touch.js'
 $squashLessonsJson = (Read-SourceText (Join-Path $root 'assets\data\squash-lessons.json')).Trim()
 $assetVersions['assets/data/squash-lessons.json'] = Get-ContentVersion $squashLessonsJson
 # The warm-up's music (26 Dec 2026): versioned the way verify.ps1 reads it back from dist, as the file's text.
@@ -1468,6 +1470,7 @@ foreach ($page in $pages) {
     }
     if ($slug -eq 'squash') { $main = Replace-Marker $main 'data-game="assets/js/hero-projects.js"' ("data-game=`"$(Get-AssetRef 'assets/js/hero-projects.js')`"") $slug
         $main = Replace-Marker $main 'data-duo="assets/js/squash-duo.js"' ("data-duo=`"$(Get-AssetRef 'assets/js/squash-duo.js')`"") $slug
+        $main = Replace-Marker $main 'data-touch="assets/js/squash-touch.js"' ("data-touch=`"$(Get-AssetRef 'assets/js/squash-touch.js')`"") $slug
         $main = Replace-Marker $main 'data-how="assets/js/squash-tutorial.js"' ("data-how=`"$(Get-AssetRef 'assets/js/squash-tutorial.js')`"") $slug
         $main = Replace-Marker $main 'data-warmup="assets/audio/music/signal-pursuit.mp3"' ("data-warmup=`"$(Get-AssetRef 'assets/audio/music/signal-pursuit.mp3')`"") $slug
         $main = Replace-Marker $main 'data-lessons="assets/data/squash-lessons.json"' ("data-lessons=`"$(Get-AssetRef 'assets/data/squash-lessons.json')`"") $slug }
@@ -1700,6 +1703,8 @@ foreach ($page in $pages) {
     if ($slug -eq 'prewed') { $themeColor = '#e7e3dc' }
     # Squash (25 Dec 2026): the near-black of its page.
     if ($slug -eq 'squash') { $themeColor = '#020912' }
+    # Played on a phone, it uses the whole screen and keeps clear of the notch itself (squash.css, squash-touch.js).
+    $viewportFit = if ($slug -eq 'squash') { ', viewport-fit=cover' } else { '' }
     if ($page.IsJournalFragment) {
         $theme = $page.Journal.theme
         if ($theme.scene -cnotmatch '^[a-z][a-z0-9-]+$' -or $theme.tone -cnotin @('light','dark') -or $theme.lettering -cnotin @('serif','book','italic','sans')) {
@@ -1733,7 +1738,7 @@ foreach ($page in $pages) {
 <head>
     <title>$title</title>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0$viewportFit" />
 $travelLayoutBootstrap
 $earlyScript
     <meta name="description" content="$description" />

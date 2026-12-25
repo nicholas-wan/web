@@ -587,7 +587,7 @@ $prewed = Read-PageMarkup 'prewed.html'
 # Byte-copied runtime assets must match their sources, or dist predates the
 # working tree and every self-consistent hash check below would tell us nothing.
 foreach ($copiedAsset in @('assets/css/icons.css', 'assets/css/main.css', 'assets/css/noscript.css',
-        'assets/js/game.js', 'assets/js/hero-finds.js', 'assets/js/hero-work.js', 'assets/js/hero-travel.js', 'assets/js/hero-personal.js', 'assets/js/hero-projects.js', 'assets/js/squash.js', 'assets/js/squash-duo.js', 'assets/css/squash.css', 'assets/js/listing-effects.js', 'assets/js/journal-progress.js',
+        'assets/js/game.js', 'assets/js/hero-finds.js', 'assets/js/hero-work.js', 'assets/js/hero-travel.js', 'assets/js/hero-personal.js', 'assets/js/hero-projects.js', 'assets/js/squash.js', 'assets/js/squash-duo.js', 'assets/js/squash-touch.js', 'assets/css/squash.css', 'assets/js/listing-effects.js', 'assets/js/journal-progress.js',
         'assets/js/gallery.js', 'assets/js/gallery-viewer.js', 'assets/js/prewed-lean.js', 'assets/js/travel-nav.js', 'assets/js/travel-map.js',
         'assets/js/personal-timeline.js', 'assets/icons/phosphor.svg', 'assets/js/scramble-reveal.js',
         'assets/js/travel-discovery.js', 'assets/js/photo-search.js',
@@ -996,7 +996,11 @@ Assert-FileSizeBudget 'assets\js\hero-finds.js' 65
 # projects 288 -> 320 (26 Dec 2026): 2.20 left 3 KB. What the owner asked for next and its measured lab cost: a missed
 # swing that says why and a review that judges interference (4.3 KB), the first screen as an arena preview (16 KB), a
 # warm-up with music (12 KB), the show-court dressing (10 KB) and the break between games (10.6 KB), before minifying.
-$pictureBudget = @{ work = 37; travel = 30; personal = 30; projects = 320 }
+# projects 320 -> 352 (26 Dec 2026, 2.23): the break as a cut, the warm-up played on the match's own engine, tight
+# walls with the choice of volley or bounce and the wall knock, and the mishit drive came to 7.4 KB built and left 1.3 KB.
+# The room is for the court's look the owner is choosing in the lab (dressing, back glass wall, clothes, sponsor marks,
+# event names and halls: about 22 KB before minifying). The match is fetched on its own page only, after Play.
+$pictureBudget = @{ work = 37; travel = 30; personal = 30; projects = 352 }
 foreach ($picture in @('work', 'travel', 'personal', 'projects')) {
     Assert-FileSizeBudget "assets\js\hero-$picture.js" $pictureBudget[$picture]
     if ($picture -ne 'projects' -and -not $homeHtml.Contains("data-$picture=`"" + (Get-DistAssetRef "assets/js/hero-$picture.js") + '"')) { throw "Home must name hero-$picture.js for hero-finds.js to fetch at the first hover." }
@@ -1005,7 +1009,7 @@ $heroFindsJs = Get-Content -LiteralPath (Join-Path $dist 'assets\js\hero-finds.j
 # The squash match has its own page (25 Dec 2026). Only that page may name the match, and old links to it are sent on.
 $squashHtml = Read-PageMarkup 'squash.html'
 if (-not $squashHtml.Contains('data-game="' + (Get-DistAssetRef 'assets/js/hero-projects.js') + '"') -or -not $squashHtml.Contains('<script src="' + (Get-DistAssetRef 'assets/js/squash.js') + '">')) { throw 'Squash must load squash.js and name hero-projects.js for it.' }
-foreach ($page in $pages) { if ($page.Name -ne 'squash.html' -and (Read-PageMarkup $page.Name) -match 'hero-projects\.js|squash(?:-duo)?\.js|audio/(?:marker|crowd|music)') { throw "$($page.Name) must not name the squash match or its voice." } }
+foreach ($page in $pages) { if ($page.Name -ne 'squash.html' -and (Read-PageMarkup $page.Name) -match 'hero-projects\.js|squash(?:-duo|-touch)?\.js|audio/(?:marker|crowd|music)') { throw "$($page.Name) must not name the squash match or its voice." } }
 if ($homeHtml -notmatch "location\.hash==='#squash'" -or $homeHtml -notmatch "location\.replace\('squash'\)" -or $heroFindsJs -notmatch "s\.play\.href = 'squash'") { throw 'Home must link to /squash and send its old #squash links there.' }
 # 13 -> 14 (25 Dec 2026): the two-player row on the level popup, the match link and the way in to the second file.
 # 14 -> 15 (25 Dec 2026, afternoon): the version at the foot of the first screen and the list of changes it opens.
@@ -1014,6 +1018,10 @@ if ($homeHtml -notmatch "location\.hash==='#squash'" -or $homeHtml -notmatch "lo
 # 17 -> 18 (25 Dec 2026, evening): How to play, its card's button, its ticks and the H key.
 # 18 -> 20 (26 Dec 2026): the first screen as the arena, and the music that starts on it. About 19.3 KB built.
 Assert-FileSizeBudget 'assets\js\squash.js' 20
+# The match by touch (26 Dec 2026): the stick, the buttons and their styles, for a touch screen only, so that a
+# keyboard never pays for them. 24.2 KB built, about 8.2 KB gzipped.
+Assert-FileSizeBudget 'assets\js\squash-touch.js' 25
+if (-not $squashHtml.Contains('data-touch="' + (Get-DistAssetRef 'assets/js/squash-touch.js') + '"') -or $squashHtml -match '<(?:script|link)[^>]*squash-touch') { throw 'Squash must name squash-touch.js for squash.js, and never load it by itself.' }
 # How to play: fetched only when opened, with its lessons.
 # 18 -> 25 (25 Dec 2026, night): it opens on a grid of small replays to pick from, a step names its technique apart
 # from its keys, and a step has the court's own sounds. About 24 KB built.
@@ -1025,7 +1033,8 @@ if (-not $squashHtml.Contains('data-how="' + (Get-DistAssetRef 'assets/js/squash
 # The match for two (25 Dec 2026): the released game with a second player in place of the bot, the lobby and the
 # connection. Nobody fetches it before hosting, joining or opening a match link. 303 KB built, about 95 KB gzipped.
 # It follows hero-projects.js, so its limit is that file's plus 65.
-Assert-FileSizeBudget 'assets\js\squash-duo.js' ($pictureBudget.projects + 65)
+# + 65 -> + 75 (26 Dec 2026, 2.23): the second player's warm-up strokes and the break for two.
+Assert-FileSizeBudget 'assets\js\squash-duo.js' ($pictureBudget.projects + 75)
 if (-not $squashHtml.Contains('data-duo="' + (Get-DistAssetRef 'assets/js/squash-duo.js') + '"') -or $squashHtml -match '<(?:script|link)[^>]*squash-duo') { throw 'Squash must name squash-duo.js for squash.js, and never load it by itself.' }
 if ($squashHtml -notmatch ' data-relay="(?:wss://[a-z0-9.-]+)?"') { throw 'data-relay in squash.html is empty (no two-player option) or the wss:// address of the relay, with nothing after the host.' }
 # 6 -> 7 (25 Dec 2026, afternoon): the same list's box.

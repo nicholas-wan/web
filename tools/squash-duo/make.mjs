@@ -186,16 +186,23 @@ const PATCHES = [
   ['g.flub', [
   ["won ? 'The bot did not reach|your ' + what", "won ? 'The bot ' + (slipped(g) ? 'missed' : 'did not reach') + '|your ' + what"],
   ["hand: (a.hand || 0) * (g.yours ?", "hand: (a.hand || 0) * (g.yours && !g.duo ?"],
+  // Both people keep a straight shot on the wall as you do.
+  ["(g.yours ? 1.4 : 1)", "(g.yours && !g.duo ? 1.4 : 1)"],
+  ["HUGS[g.yours ? 1 : 0]", "HUGS[g.yours && !g.duo ? 1 : 0]"],
   ]],
   // ---------- the warm-up ----------
-  // The host runs it as any other court and the guest draws it. Its end is the host's to choose.
-  ['function knockUp(', [
-  ["        if (!down || e.repeat) return;\n        if (e.target !== canvas) canvas.focus({ preventScroll: true });\n        if (s.away) {\n", "        if (!down || e.repeat) return;\n        if (e.target !== canvas) canvas.focus({ preventScroll: true });\n        if (s.duo?.guest) return key === 'enter' ? undefined : s.duo.key(key, true);\n        if (s.away) {\n"],
-  ["if (g.warmup) return s.away || g.warmup.count ? '' : 'J · Start the match';", "if (g.warmup) return s.away || g.warmup.count ? '' : s.duo?.guest ? 'The host can start the match' : 'J · Start the match';"],
+  // The host runs it as any other court, both players hit with their own keys, and each feeds in turn. Its end is the host's to choose.
+  ['function feeding(', [
+  ["        if (e.repeat) return;\n        if (e.target !== canvas) canvas.focus({ preventScroll: true });\n        if (s.away) {\n", "        if (e.repeat) return;\n        if (e.target !== canvas) canvas.focus({ preventScroll: true });\n        if (s.duo?.guest) return key === 'y' ? undefined : s.duo.key(key, true);\n        if (s.away) {\n"],
+  ["g.warmup && !g.warmup.end ? 'Y · Start the match'", "g.warmup && !g.warmup.end ? s.duo?.guest ? 'The host starts it' : 'Y · Start the match'"],
+  ["'Your shots: J K L I', 'Y starts the match'", "'Your shots: J K L I', s.duo?.guest ? 'The host starts the match' : 'Y starts the match'"],
+  ["Y starts the match';\n    return g;\n", "Y starts the match';\n    if (s.duo) s.duo.said = ['Warm-up', false];\n    return g;\n"],
+  ["    say(s, '');\n    if (s.status)", "    say(s, '');\n    if (s.duo) s.duo.said = ['', false];\n    if (s.status)"],
   ["g.dt = dt;\n    if (s.away && g.spot) {\n      if (!g.away) {\n", "g.dt = dt;\n    const D = g.duo;\n    if (D && !D.on) s.away = true;\n    if (s.away && g.spot) {\n      if (D) D.said = ['Paused · ' + (D.on ? 'Any play key resumes · Esc exits' : D.why), false];\n      if (!g.away) {\n"],
-  ["      say(s, k.count ? '' : 'Warm-up');\n", "      say(s, k.count ? '' : 'Warm-up');\n      if (D) D.said = [k.count ? '' : 'Warm-up', false];\n"],
-  ["Object.assign(g, { shot, yours: k.mine, time: 0, impact: 0 });\n", "Object.assign(g, { shot, yours: k.mine, time: 0, impact: 0 });\n    g.duoShot++;\n"],
-  ["    k.n = 0;\n    meet(g, o, .5);\n", "    k.n = 0;\n    g.duoShot++;\n    meet(g, o, .5);\n"],
+  ["      g.away = '';\n      say(s, '');\n", "      g.away = '';\n      say(s, '');\n      if (D) D.said = ['', false];\n"],
+  ["  function lost(s, g) {\n", "  function lost(s, g) {\n    if (g.duo) {\n      g.warmup.mine = !g.warmup.mine;\n      Object.assign(g.duo.rival, { next: null, held: '', aim: 0, dive: false });\n    }\n"],
+  ["        k.end = true;\n        s.next = null;\n        say(s, '');\n", "        k.end = true;\n        s.next = null;\n        say(s, '');\n        if (s.duo) s.duo.said = ['', false];\n"],
+  ["        o.aim = k.p = p;\n", "        g.duoShot++;\n        o.aim = k.p = p;\n"],
   ["(2 * g.to - 1), levels[s.level], g.server", "(2 * g.to - 1), s.duo ? 'Two players' : levels[s.level], g.server"],
   ]],
   // ---------- the marker says "Player 1" and "Player 2" ----------

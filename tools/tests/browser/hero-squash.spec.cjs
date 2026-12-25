@@ -183,22 +183,6 @@ test('the first screen survives a start with no size, and draws the arena once i
   expect(errors).toEqual([]);
 });
 
-test('a touch screen gets the four arenas and a line about the keyboard', async ({ browser }) => {
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
-  const page = await context.newPage(), loads = matchLoads(page);
-  await page.goto('/squash', { waitUntil: 'networkidle' });
-  await expect(page.getByText('The match is played on a keyboard. Open this page on a laptop.')).toBeVisible();
-  await expect(page.locator('.court-play')).toBeHidden();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
-  // The match is fetched to draw the arena, and no sound of it.
-  expect(loads).toEqual(['/assets/js/squash.js', '/assets/js/hero-projects.js']);
-  await expect(page.locator('#intro')).toHaveAttribute('data-arena', '');
-  await page.locator('.squash-keys').getByRole('button', { name: /Pro/ }).tap();
-  await expect(page.locator('.squash-keys').getByRole('button', { name: /Pro/ })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('dialog[open]')).toHaveCount(0);
-  await context.close();
-});
-
 test('a paused match stops drawing and resumes on demand', async ({ page }) => {
   await page.addInitScript(() => {
     const clear = CanvasRenderingContext2D.prototype.clearRect;
@@ -962,7 +946,7 @@ test('the laptop layout keeps the score and every key visible', async ({ page })
   })).toBe(true);
 });
 
-test('the warm-up: its music starts with the first key, Play carries it on, J counts it out, and Music turns it off for good', async ({ page }) => {
+test('the warm-up: its music starts with the first key, Play carries it on, J is a drive, Y counts it out, and Music turns it off for good', async ({ page }) => {
   const loads = matchLoads(page), music = () => loads.filter(file => /\/audio\/music\//.test(file)).length;
   const { dialog } = await court(page), tag = page.locator('.hero-find__caption'), button = dialog.getByRole('button', { name: 'Music' }), first = page.locator('.squash-music');
   await expect(first).toHaveText('Music on');
@@ -973,13 +957,17 @@ test('the warm-up: its music starts with the first key, Play carries it on, J co
   const asked = music();
   await page.keyboard.press('Enter');
   await expect(tag).toHaveAttribute('data-call', 'Warm-up');
-  await expect(dialog.locator('.court-cue')).toHaveText('J · Start the match');
+  await expect(dialog.locator('.court-key')).toHaveText('Y · Start the match');
+  await expect(dialog.locator('.is-playing small')).toHaveClass(/warm/);
+  await expect(dialog.locator('.is-playing small')).toHaveAttribute('data-clock', /^Match in (1:00|0:5\d)$/);
   expect(music()).toBe(asked);
   await button.click();
   await expect(button).toHaveAttribute('aria-pressed', 'false');
   expect(await page.evaluate(() => localStorage.getItem('squash.music'))).toBe('0');
   await dialog.locator('canvas').focus();
   await page.keyboard.press('j');
+  await expect(dialog.locator('.is-playing small')).toHaveClass(/warm/);
+  await page.keyboard.press('y');
   await expect(tag).toHaveAttribute('data-call', /Press J to serve/, { timeout: 8000 });
   await expect(dialog.locator('.court-score')).toHaveText(/0/);
   // The next visit: the switch is as it was left, and nothing is fetched.

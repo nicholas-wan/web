@@ -14,7 +14,7 @@
   const court = intro.querySelector('.squash-court'), poster = court.querySelector('svg');
   const canvas = intro.querySelector('canvas'), cx = canvas.getContext('2d');
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
-  // The match is played on a keyboard. A finger gets the court and a line that says so (squash.css).
+  // Not fine: a touch screen. The match is the same, played through squash-touch.js, which only this kind of screen fetches.
   const fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
 
   // World Squash singles dimensions, in metres. The glass back is z = 0.
@@ -209,7 +209,7 @@
     wanted = true;
     // Said only when there is a wait: once the match is here, Play opens it at once.
     const slow = setTimeout(() => { s.play.textContent = 'Loading…'; }, 60);
-    load('game').then(ok => {
+    load('game').then(ok => ok && !fine ? load('touch') : ok).then(ok => {
       clearTimeout(slow);
       wanted = false;
       s.play.textContent = ok ? 'Play game' : 'Retry game';
@@ -282,7 +282,8 @@
   /* ---------- two players ---------- */
 
   // The one place for the relay's address is data-relay in squash.html. Empty: nothing below is ever used.
-  const relay = intro.dataset.relay;
+  // Not on a touch screen: a guest's stick and aim are not sent yet.
+  const relay = fine && intro.dataset.relay;
   let lobby, busy = false;
   // what: 'host', 'ask' (for a code) or 'join' (with one).
   async function two(what, button, code) {
@@ -329,6 +330,8 @@
     s.learn = !duo && learning;
     // A match opens on a warm-up, with this file as its music ('' for none).
     s.warmup = intro.dataset.warmup;
+    // The lessons are keys: no How to play by touch.
+    if (!fine) { s.learn = null; s.touch = window.heroPictures.touch.make(); }
     s.caption = s.tag.querySelector('small').textContent;
     if (duo) s.tag.querySelector('small').textContent = '';
     const d = el('dialog'), scene = SCENES[duo ? 'duo' : 'game'].projects;
@@ -460,6 +463,7 @@
     scene.keyboard(full, canvas);
     canvas.onblur = pauseCourt;
     s.rest = () => { pauseCourt(); wake(); };
+    s.touch?.mount(s, full, canvas);
   }
   function sizeCourt() {
     const { s, d } = full, w = d.clientWidth, h = d.clientHeight;
@@ -468,6 +472,7 @@
     // Leave room above the front wall for difficulty and below the glass for calls.
     full.y = (h - 14) / 2;
     full.scale = Math.max(35, Math.min(Math.max(w * .54, w - 426) / 2.1, (h - 154) / 1.8, 570)) / s.r;
+    s.touch?.fit(full, w, h);
     canvas.width = w * DPR;
     canvas.height = h * DPR;
     wake();
@@ -505,6 +510,8 @@
     full = null;
     s.duo = null;
     duo?.leave();
+    s.touch?.close();
+    s.touch = null;
     s.audio?.close();
     s.audio = null;
     s.mute.remove();
@@ -569,7 +576,10 @@
   s.play.textContent = 'Play game';
   // The match draws the arena, so it is fetched straight away, on a phone too once the page is there. A failure waits for the next press.
   if (fine) load('game');
-  else document.readyState === 'complete' ? load('game') : window.addEventListener('load', () => load('game'));
+  else {
+    const both = () => load('game').then(ok => ok && load('touch'));
+    document.readyState === 'complete' ? both() : window.addEventListener('load', both);
+  }
   if (fine && relay) {
     offer();
     invited();

@@ -15,7 +15,7 @@ const port = process.env.PW_PORT || '4321';
 const SPLITS = {
   a: ['site-smoke', 'travel', 'travel-navigation', 'travel-review', 'work-hunt', 'journal-covers', 'page-openings', 'navigation-shortcuts'],
   b: ['projects', 'hero-finds', 'travel-loading', 'internship-peek'],
-  d: ['hero-squash', 'squash-duo']
+  d: ['hero-squash', 'squash-duo', 'squash-touch']
 };
 const files = names => `[\\\\/](?:${names.map(n => n.replace(/[-.]/g, '\\$&')).join('|')})\\.spec\\.cjs$`;
 const split = process.env.PW_SPLIT;

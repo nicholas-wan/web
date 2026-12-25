@@ -140,10 +140,10 @@ test('a match against the bot fetches nothing for two, and the row keeps to its 
   expect(seen.errors).toEqual([]);
 });
 
-test('a phone is told about the keyboard, with or without a match link', async ({ browser }) => {
+test('a phone has no match for two, with or without a match link', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }), page = await context.newPage(), seen = await prepare(page);
   await page.goto('/squash#BCDFGH');
-  await expect(page.getByText('The match is played on a keyboard.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Play game' })).toBeVisible();
   await page.evaluate(() => new Promise(done => setTimeout(done, 300)));
   await expect(page.getByText('Two players')).toHaveCount(0);
   expect(seen.files.filter(file => /squash-duo/.test(file))).toEqual([]);
