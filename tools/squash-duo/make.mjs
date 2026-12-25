@@ -143,7 +143,7 @@ const PATCHES = [
   // ---------- replays and reviews on both screens ----------
   ["if (reason === 'Stroke' && !k.back.g.own)", "if (reason === 'Stroke' && !(k.back.g.duo ? k.back.you.own : k.back.g.own))"],
   ["turned = reel.turned = k.get ? upheld(k) : bot ? appeal(k) : ruling(k),", "turned = reel.turned = 'turned' in k ? k.turned : k.get ? upheld(k) : bot ? appeal(k) : held2(k, ruling(k)),"],
-  ["    if (s.film.length < 9) return;\n    hush();\n", "    if (s.film.length < 9) return;\n    if (s.duo && !review && !best) {\n      if (!s.duo.guest && g.replayed === g.pause) return;\n      g.replayed = g.pause;\n    }\n    hush();\n"],
+  ["    if (s.film.length < 9) return;\n    if (review) speak(", "    if (s.film.length < 9) return;\n    if (s.duo && !review && !best) {\n      if (!s.duo.guest && g.replayed === g.pause) return;\n      g.replayed = g.pause;\n    }\n    if (review) speak("],
   ["const reel = s.reel = { i: 0, t: 0,", "const reel = s.reel = { born: s.duo && performance.now(), i: 0, t: 0,"],
   ["    const pick = s.star && !s.next && !s.away && !s.reel;", "    const pick = s.star && !s.next && !s.duo?.rival?.next && !s.away && !s.reel;"],
   ["      if (k) {\n        s.case = null;\n", "      if (k) {\n        s.case = null;\n        if (D) D.claim = null;\n"],
@@ -171,14 +171,11 @@ const PATCHES = [
   ]],
   // ---------- the marker says "your rival" ----------
   ['const voice = {', [
-  // Both hear the same choice of words, and a game ball has time to be called whoever serves.
-  ["(!g.server && crit ? .35 : 0)", "((s.duo || !g.server) && crit ? .35 : 0)"],
-  ["voice.lasts(way) < room - busy);\n", "span2(s, way) < room - busy);\n    if (s.duo?.call && s.duo.call.way === undefined) s.duo.call.way = ways.findIndex(way => names2(s, way.flat().filter(Boolean)) + '' === keys + '');\n"],
-  ["if (keys) voice.say(s, keys, busy);", "if (keys?.length) voice.say(s, keys, busy);"],
-  ["    speak(s, [keys, [keys[0]]], r.parts", "    speak(s, [keys, [keys[0]]], (s.duo ? .5 : 0) + r.parts"],
+  // Both hear the same choice of words. A call is never cut and nothing waits for one, so there is no time to leave for it.
+  ["way.every(k => voice.clips[k]));\n    if (keys) voice.say(s, keys);", "way.every(k => voice.clips[k])));\n    if (keys && s.duo?.call && s.duo.call.way === undefined) s.duo.call.way = ways.findIndex(way => names2(s, way.flat().filter(Boolean)) + '' === keys + '');\n    if (keys?.length) voice.say(s, keys);"],
   ["voice.get(s, WORDS)", "voice.get(s, s.duo ? WORDS.concat('ask-bot-yes', 'ask-bot-no', 'ask-bot-stroke') : WORDS)", 2],
   ["get: (s, keys) => Promise.all(keys.map(", "get: (s, keys) => Promise.all(both2(s, names2(s, keys)).map("],
-  ["const keys = ways.map(way => way.flat().filter(Boolean)).find(", "const keys = same2(s, ways) || ways.map(way => names2(s, way.flat().filter(Boolean))).find("],
+  ["const keys = heard(s) && s.audio && ways.map(way => way.flat().filter(Boolean)).find(", "const keys = heard(s) && s.audio && (same2(s, ways) || ways.map(way => names2(s, way.flat().filter(Boolean))).find("],
   ["if (!keys.every(k => voice.clips[k])) return;", "if (!names2(s, keys).every(k => voice.clips[k])) return;"],
   ]],
   // ---------- no levels, so no popup for them, and C in the pause does nothing ----------

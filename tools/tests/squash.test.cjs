@@ -1301,6 +1301,11 @@ function match(seed) {
 function twoBounces(seed, yours, held, far, prep, own = 0) {
   const o = match(seed);
   o.rally(3, yours);
+  stage(o, yours, held, far, prep, own);
+  o.step();
+  return o;
+}
+function stage(o, yours, held, far, prep, own = 0) {
   const g = o.s.game, f = g.shot, e = f.path[f.path.length - 1], a = yours ? g.foe : g.you, b = yours ? g.you : g.foe;
   prep?.(g);
   Object.assign(g, { pick: null, own, time: f.end - .001, blocked: held, target: null });
@@ -1310,8 +1315,6 @@ function twoBounces(seed, yours, held, far, prep, own = 0) {
   b.p = [a.p[0], 0, a.p[2] < 5 ? 9 : 1];
   a.vx = a.vz = 0;
   o.before = tally(g);
-  o.step();
-  return o;
 }
 
 test('R shows the point again and leaves the match exactly as it was', () => {
@@ -1897,21 +1900,29 @@ test('a ball picked up right at its second bounce can be called wrongly, and a r
 });
 
 // The marker's voice: the game again, with a sound that only takes notes, and a network that answers at once.
-function voiced(seed, prep = () => {}) {
-  const log = { fetched: [], said: [], cut: 0 }, clock = { now: 0 }, saved = {};
+// Seconds, measured: the clips of a review. The rest are given .8.
+const LASTS = { 'yes-upheld': 1.886, 'no-upheld': 1.886, 'you-upheld': 2.095, 'bot-upheld': 2.255, 'yes-overruled': 2.205, 'no-overruled': 2.205, 'you-overruled': 2.405, 'bot-overruled': 2.554,
+  'left-you-0': 1.357, 'left-you-1': 1.287, 'left-you-2': 1.357, 'left-bot-0': 1.796, 'left-bot-1': 1.656, 'left-bot-2': 1.816, 'ask-you-yes': 2.415, 'ask-you-no': 2.305, 'ask-you-stroke': 2.295, 'ask-bot-yes': 2.983, 'ask-bot-no': 2.933, 'ask-bot-stroke': 2.814 };
+function voiced(seed, prep = () => {}, slow = 1) {
+  const log = { fetched: [], said: [], heard: [], cut: 0 }, timers = [], clock = { now: 0 }, saved = {};
   const lone = vm.runInNewContext(setup, { window: { heroPictures: {} }, pen, matchMedia: () => ({ matches: false }), performance: { now: () => clock.now },
-    document: { hidden: false, addEventListener() {} }, localStorage: { getItem: () => null, setItem: (k, v) => (saved[k] = v) }, setTimeout: () => 0, clearTimeout() {},
+    document: { hidden: false, addEventListener() {} }, localStorage: { getItem: () => null, setItem: (k, v) => (saved[k] = v) }, setTimeout: (run, ms) => timers.push({ run, at: clock.now + ms }), clearTimeout: id => { if (timers[id - 1]) timers[id - 1].run = null; },
     fetch: url => { log.fetched.push(url); return Promise.resolve({ ok: true, arrayBuffer: () => url }); } });
   const s = reviewScene(seed), d = { querySelectorAll: () => [] }, target = {};
   Object.assign(s, { report() {}, status: { textContent: '' }, wake() {}, rest() {}, finale: () => { s.game.card = 1; } });
-  s.audio = new Proxy({ decode: file => Promise.resolve({ duration: .5, file }), speak: (clips, rest, wait) => { log.said.push(clips.map(c => c.file)); return () => log.cut++; } }, { get: (own, k) => k in own ? own[k] : () => {} });
+  s.audio = new Proxy({ decode: file => Promise.resolve({ duration: (/left-/.test(file) ? slow : 1) * (LASTS[path.basename(file, '.mp3')] || .8), file }), speak: (clips, rest, wait) => {
+    const from = clock.now + 1000 * wait, call = { score: [s.game.points, s.game.bot], keys: clips.map(c => path.basename(c.file, '.mp3')), from, to: from + 1000 * clips.reduce((sum, c) => sum + c.duration + rest, -rest) };
+    log.said.push(clips.map(c => c.file));
+    log.heard.push(call);
+    return () => { log.cut++; call.cut = clock.now < call.to; };
+  } }, { get: (own, k) => k in own ? own[k] : () => {} });
   prep(s, lone.sound);
   lone.keyboard({ s, d, keys: new Set() }, target);
   const tap = key => { for (const type of ['keydown', 'keyup']) d['on' + type]({ key, target, type, preventDefault() {}, stopPropagation() {} }); };
   let i = 0;
   lone.game(s, 0);
-  return { s, log, tap, async step(n = 1) {
-    while (n--) { clock.now = ++i * 1000 / 60; lone.game(s, clock.now); await new Promise(setImmediate); }
+  return { s, log, tap, now: () => clock.now, async step(n = 1) {
+    while (n--) { clock.now = ++i * 1000 / 60; for (const q of timers) if (q.run && q.at <= clock.now) { const { run } = q; q.run = null; run(); } lone.game(s, clock.now); await new Promise(setImmediate); }
     return s.game;
   } };
 }
@@ -2130,6 +2141,49 @@ test('a second dive, shown again, goes its own way from its first frame, not tha
   }
 });
 
+
+test('a late dive after O and another shot can be shown again without stopping the match', () => {
+  let shown = 0;
+  for (let seed = 901; shown < 1; seed++) {
+    assert.ok(seed < 960, 'no seed with such a dive');
+    const o = match(seed), { s } = o;
+    // Dive for a ball. Later O while it is lit, then a drive, then Space too late to wait for the leap.
+    let ball, dived = false, back = 0, late = false;
+    for (let i = 0; i < 3000 && !(late && s.game.pause) && !s.game.over; i++) {
+      const g = s.game;
+      if (g.serving) o.tap('j');
+      else if (!g.pause && !g.yours && g.shot) {
+        if (g.shot !== ball) { ball = g.shot; back = 0; }
+        const left = g.shot.end - g.time;
+        if (!dived) { if (g.time > .1) { o.tap('j'); o.tap(' '); dived = true; } }
+        else if (g.you.dive === 0 && !back && g.glass?.on) { o.tap('o'); back = i; }
+        else if (back && i === back + 3) o.tap('j');
+        else if (back && i > back + 3 && !late && left < .28 && left > .05) { o.tap(' '); late = true; }
+        else if (!back && g.time > .5 && !g.pick) o.tap('j');
+      }
+      o.step();
+    }
+    const start = s.film.findIndex((q, i) => i && q.you.dive > 0 && s.film[i - 1].you.dive === 0 && s.film[i - 1].g.leap === null && s.film[i - 1].g.pick);
+    if (!late || !s.game.pause || start < 0) continue;
+    o.step(40);
+    if (!s.reel) o.tap('r');
+    if (!s.reel) continue;
+    // Slowly, across the take-off. Drawing amber then, with no look ahead still in hand, asks how his chase will end.
+    const w = s.film[start - 1].g.w;
+    Object.assign(s.reel.parts[0], { a: w - .02, b: w + .05, rate: .1 });
+    let air = 0;
+    while (s.reel) {
+      const g = o.step();
+      if (!s.reel) break;
+      if (!(g.you.dive > 0) || g.leap) continue;
+      air++;
+      api.figure(api.court({ x: 0, y: 0, r: 100 }), g, g.you, 1);
+    }
+    assert.ok(air, 'the take-off was shown, seed ' + seed);
+    shown++;
+  }
+});
+
 test('the bot runs a little slower against a player who steers, and never slower than that', () => {
   const run = (level, steer) => {
     const speeds = [];
@@ -2237,4 +2291,60 @@ test('a good lob from the front passes over a player on the T and dies in the co
     assert.ok(f.path[f.path.length - 1].p[2] < .5, 'second bounce ' + f.path[f.path.length - 1].p[2] + ' m out');
     assert.ok(over(lob(1)) < over(f) - .3);
   }
+});
+
+test('after a review the marker always says the ruling and the reviews left, and nothing in play cuts a call', async () => {
+  // Who asks, held up for so long, this far from the ball, what comes of it, and how slowly the reviews
+  // left are read: at six times the length the line lasts through a serve, shots and the end of the next point.
+  const cases = [[false, false, 0, 3, false], [false, false, .5, 1.7, true], [true, false, .52, 1.9, false], [true, true, .22, 1.9, true]];
+  let over = 0, late = 0;
+  for (const slow of [1, 6]) for (const [bot, yours, held, far, turned] of cases) {
+    const name = (bot ? 'the bot' : 'you') + (turned ? ', overturned' : ', stands') + ', x' + slow;
+    let o, s, reel;
+    for (let seed = 901; !reel; seed++) {
+      assert.ok(seed < 941, name + ': no such review');
+      o = voiced(seed, () => {}, slow);
+      s = o.s;
+      s.waiting = true;
+      await o.step(3);
+      s.waiting = false;
+      for (let k = 0; k < 9000 && !(!s.game.pause && s.game.rally >= 3 && !!s.game.yours === yours && s.game.time > .3 && !s.game.shot.fault); k++) {
+        const g = s.game;
+        if (g.serving || !g.pause && !g.yours && g.time > .4 && !g.pick) o.tap('j');
+        await o.step();
+      }
+      stage(o, yours, held, far);
+      // As a person would: the call is read first.
+      await o.step(90);
+      if (!bot) o.tap('v');
+      for (let k = 0; k < 200 && !s.reel && s.game.pause; k++) await o.step();
+      if (s.reel?.k && !!s.reel.bot === bot && !!s.reel.turned === turned) reel = s.reel;
+    }
+    while (s.reel) await o.step();
+    // Play on at once, for three points more.
+    const { log } = o, ruling = h => /-(upheld|overruled)$/.test(h.keys[0]);
+    let points = 0, paused = true;
+    for (let k = 0; k < 9000 && points < 3; k++) {
+      const g = s.game;
+      if (g.server && g.pause ? k % 9 === 0 : !g.pause && !g.yours && g.time > .4 && !g.pick) o.tap('j');
+      await o.step();
+      if (s.game.pause > 0 && !paused) { points++; if (log.heard.some(h => ruling(h) && o.now() < h.to)) late++; }
+      if (paused && !s.game.pause && log.heard.some(h => o.now() < h.to)) over++;
+      paused = s.game.pause > 0;
+    }
+    await o.step(60 * 12);
+    const said = log.heard.find(ruling);
+    assert.ok(said, name + ': no ruling');
+    assert.deepEqual([/overruled$/.test(said.keys[0]), said.keys[1], said.keys.length], [turned, 'left-' + (bot ? 'bot' : 'you') + '-' + +turned, 2], name);
+    assert.equal(log.cut, 0, name + ': a call was cut');
+    log.heard.forEach((h, i) => {
+      if (i) assert.ok(h.from >= log.heard[i - 1].to, name + ': ' + h.keys + ' over ' + log.heard[i - 1].keys);
+      const score = h.keys.map(k => /^f?(\d+)-(\d+)/.exec(k)).find(Boolean);
+      if (score) assert.deepEqual([+score[1], +score[2]].sort(), [...h.score].sort(), name + ': an old score, ' + h.keys);
+    });
+    // The score was waiting behind it, and comes after the usual rest.
+    const next = log.heard[log.heard.indexOf(said) + 1];
+    assert.ok(next && next.from - said.to < 200, name + ': the next call did not follow');
+  }
+  assert.ok(over > 3 && late > 1, over + ' serves and ' + late + ' ends of a point during a call');
 });

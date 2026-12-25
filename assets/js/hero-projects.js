@@ -405,19 +405,23 @@ window.heroPictures.projects = function (HERO) {
   // fetched just ahead of need, in a match with the sound on. One that is not here in time is not said.
   const REST = .11, COUNTED = 15, WORDS = 'down out notup fault yes no you bot hand ask-you-yes ask-you-no ask-you-stroke'.split(' ');
   const voice = {
-    now: null, until: 0, clips: {}, coming: {},
+    now: null, until: 0, queue: [], clips: {}, coming: {},
     where: key => ("assets/audio/marker/" + key + '.mp3'),
     get: (s, keys) => Promise.all(keys.map(key => voice.clips[key] || (voice.coming[key] ||= fetch(voice.where(key))
       .then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(file => s.audio.decode(file)).then(clip => { voice.clips[key] = clip; })
       .catch(() => { delete voice.coming[key]; })))),
     lasts: keys => keys.reduce((sum, k) => sum + voice.clips[k].duration + REST, -REST),
-    say(s, keys, wait) {
-      const id = voice.now = { stop: s.audio.speak(keys.map(k => voice.clips[k]), REST, wait, 0.6) }, long = 1000 * (wait + voice.lasts(keys));
+    // Still speaking, or in the short rest after it.
+    busy: () => voice.now && performance.now() < voice.until,
+    say(s, keys) {
+      const id = voice.now = { stop: s.audio.speak(keys.map(k => voice.clips[k]), REST, 0, 0.6) }, long = 1000 * (voice.lasts(keys) + REST);
       voice.until = performance.now() + long;
-      id.wait = setTimeout(() => { if (voice.now === id) voice.now = null; }, long);
+      id.wait = setTimeout(() => { if (voice.now === id) { voice.now = null; while (voice.queue.length && !tell(voice.queue.shift())); } }, long);
     }
   };
+  // Only for the sound or the voice turned off, a hidden page and leaving the match. Nothing in play stops a call.
   const hush = sound.hush = () => {
+    voice.queue = [];
     if (!voice.now) return;
     clearTimeout(voice.now.wait);
     voice.now.stop();
@@ -425,14 +429,19 @@ window.heroPictures.projects = function (HERO) {
   };
   try { sound.voice = localStorage.getItem('squash.voice') !== '0'; } catch { sound.voice = true; }
   const heard = s => s.report && sound.voice && sound.vol !== 0 && !s.silent && !document.hidden;
-  // `room` is how long there is. The first of the `ways` to say it that fits is said, or nothing.
-  // `after`: it follows the call being said, if there is time for both.
-  function speak(s, ways, room = 99, after) {
-    const busy = after && voice.now ? max(0, (voice.until - performance.now()) / 1000 + REST) : 0;
-    if (!busy) hush();
+  // The first of the `ways` to say it whose clips are here.
+  function tell({ s, ways }) {
+    const keys = heard(s) && s.audio && ways.map(way => way.flat().filter(Boolean)).find(way => way.length && way.every(k => voice.clips[k]));
+    if (keys) voice.say(s, keys);
+    return keys;
+  }
+  // A call waits for the one being said, which is never cut. One still waiting is out of date once
+  // there is a newer one, unless that comes `after` it: so the marker is never far behind play.
+  function speak(s, ways, after) {
     if (!heard(s) || !s.audio || s.away && !s.waiting) return;
-    const keys = ways.map(way => way.flat().filter(Boolean)).find(way => way.length && way.every(k => voice.clips[k]) && voice.lasts(way) < room - busy);
-    if (keys) voice.say(s, keys, busy);
+    if (!after) voice.queue = [];
+    if (voice.busy()) voice.queue.push({ s, ways });
+    else tell({ s, ways });
   }
   const whose = you => you ? 'you' : 'bot', standing = ([x, y]) => x === y ? 'level' : 'lead' + whose(x > y);
   // The score, or the end of the game, as phrases. `games` counts this one if it is over.
@@ -450,7 +459,7 @@ window.heroPictures.projects = function (HERO) {
       const p = g.points + won, b = g.bot + !won, over = max(p, b) > 10 && abs(p - b) > 1;
       next.push(tally(p, b, won, g.games.map((n, i) => n + (over && i === +!won))));
     }
-    // Ten all also in its short form, for when the long one does not fit.
+    // Ten all also in its short form, for when another call is waiting.
     if (g.points + g.bot === 19) next.push('10-10');
     voice.get(s, next.flat().filter(Boolean));
   }
@@ -468,17 +477,22 @@ window.heroPictures.projects = function (HERO) {
     }
     if (!keys.every(k => voice.clips[k])) return;
     g.hailed = true;
-    speak(s, [keys]);
+    speak(s, [keys], true);
   }
-  // Seconds from now to the next serve, or to an automatic replay or the bot's review, with a little to spare.
-  const spell = (s, g, crit) => (s.claim ? s.case && g.reviews[0] ? 2.3 : 1.3 : s.star ? crit ? 1.45 : 2.05 : 2.45 + (!g.server && crit ? .35 : 0)) - (g.w - g.pause + (g.lag || 0)) - .05;
   // The end of a rally. `first` is what decided it. After a review the ruling has been said, and this follows it.
   function mark(s, g, first, after) {
     const score = tally(g.points, g.bot, g.server, g.games, g.let), hand = score.length && g.choose && 'hand';
-    if (g.over) return speak(s, [[first, score], [first]], s.claim ? 1.15 : 99, after);
-    // Short of time, a let or a stroke loses "hand out", and any other call its first word.
-    speak(s, /^(yes|no|you|bot)$/.test(first) ? [[first, hand, score], [first, score], [first]] : [[first, hand, score], [hand, score], [score], [score[0] === '10-10w' && '10-10'], [first]], spell(s, g, brink(g)), after);
-    ahead(s, g);
+    // The bot is about to have the last point looked at: no result yet.
+    if (g.over) speak(s, [!s.claim && [first, score], [first]].filter(Boolean), after);
+    else {
+      // Behind play, or with the bot's review to come, "hand out" is left out, and ten all is short.
+      const short = s.claim || voice.busy() && !after;
+      speak(s, [short ? [first, score[0] === '10-10w' ? '10-10' : score] : [first, hand, score], [first, score], [score], [first]], after);
+      ahead(s, g);
+    }
+    // What a review of this call could need, so that even one skipped through has its line.
+    const may = [s.case && g.reviews, s.claim && g.appeals].flatMap((has, i) => has && has[0] ? [0, 1].map(n => 'left-' + whose(!i) + '-' + min(2, has[0] - n)) : []);
+    if (may.length && heard(s) && s.audio) voice.get(s, [...may, ...['yes', 'no', 'you', 'bot'].flatMap(k => [k + '-upheld', k + '-overruled'])]);
     if (s.claim && heard(s)) voice.get(s, [asked(s.claim, true)]);
   }
   // Appendix 3.1.5: who asks, and about which call.
@@ -488,10 +502,10 @@ window.heroPictures.projects = function (HERO) {
     const [call, yours] = r.parts[r.parts.length - 1].board;
     return [(/^Stroke/.test(call) ? whose(yours) : /^No/.test(call) ? 'no' : 'yes') + (r.turned ? '-overruled' : '-upheld'), 'left-' + whose(!r.bot) + '-' + min(2, (r.bot ? g.appeals : g.reviews)[0] - !r.turned)];
   };
-  // It starts with the card and may run on into the gap before the next serve.
+  // It starts with the card and is always said whole, over the next serve if need be.
   function rule(s, g, r) {
     const keys = ruled(g, r);
-    speak(s, [keys, [keys[0]]], r.parts[r.i].tail + (g.over ? 9 : r.turned ? 2.4 : 2.4 - (g.w - g.pause + (g.lag || 0))));
+    speak(s, [keys, [keys[0]]]);
   }
   // One word for how the rally ended. A clean winner needs none: "not up" is for a ball just missed (the wall's SO CLOSE).
   function ended(g, won, reason) {
@@ -967,7 +981,6 @@ window.heroPictures.projects = function (HERO) {
       mute(value) {
         if (!out) return;
         off = value;
-        if (value) sound.hush?.();
         gate.gain.setTargetAtTime(0, c.currentTime, .01);
         for (const key in loops) loops[key][0].stop(c.currentTime + .1);
         loops = {};
@@ -983,7 +996,7 @@ window.heroPictures.projects = function (HERO) {
         const v = c.createGain();
         let t = c.currentTime + wait;
         v.gain.value = gain;
-        v.connect(gate);
+        v.connect(out);
         const all = clips.map(clip => {
           const s = c.createBufferSource();
           s.buffer = clip;
@@ -1330,6 +1343,7 @@ window.heroPictures.projects = function (HERO) {
     // A game left for another level is abandoned, not lost: no card, and nothing is written to the best scores.
     const begin = i => {
       close();
+      hush();
       s.match = null;
       s.botFirst = s.idle = s.dive = false;
       s.waiting = true;
@@ -1701,7 +1715,7 @@ window.heroPictures.projects = function (HERO) {
     tire(b, walked[1], step);
     const span = distance(a.p, p);
     // An armed ball waits for the dive, and nobody plays a shot off the floor.
-    if ((auto ? g.sprung : g.armed) || a.dive && (air ? g.time < g.leap.t - .006 : spring(a) < .6)) return;
+    if ((auto ? g.sprung : g.armed) || a.dive && (air ? g.time < (g.leap?.t ?? 0) - .006 : spring(a) < .6)) return;
     // The arm is still coming back from a swing that missed.
     const missed = g.whiff?.f === f;
     if (missed && g.time < g.whiff.back) return;
@@ -2266,7 +2280,6 @@ window.heroPictures.projects = function (HERO) {
     if (review && (bot || (k && left))) s.claim = null;
     if (review && !(k && left)) return say(s, k ? 'No review left this game' : 'Nothing to review · ' + (g.called?.[0] === 'Stroke' ? 'The call is yours' : 'Line calls stand'), true);
     if (s.film.length < 9) return;
-    hush();
     if (review) speak(s, [[asked(k, arguments[3])]]);
     const reel = s.reel = { i: 0, t: 0, was: s.tag.dataset.call, parts: [decisive(s, .3)] };
     if (best) { reel.best = best; if (g.got) reel.parts = [decisive(s, .9)]; }
