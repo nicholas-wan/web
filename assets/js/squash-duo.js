@@ -517,6 +517,40 @@ window.heroPictures.duo = function (HERO) {
     if (reason === 'Two bounces') return distance((won ? g.foe : g.you).p, g.ball) < REACH + .3 && 'notup';
     return g.shot.name === 'Serve' || reason === 'Fault' ? 'fault' : reason === 'Out' ? 'out' : 'down';
   }
+  // Applause is a recording, one for each level's gallery (about 10, 25 and 50 people): after a long rally,
+  // whoever wins it, and a longer one at the end of a game. Never for a let, and a review does not bring it
+  // back. The clips come as the marker's do, in a match with the sound on: the rally's with the first shot,
+  // the game's once a player has 9. One that is not here in time is not played.
+  const EARNED = [14, 18, 18], HANDS = [.108, .152, .191], ENCORE = 1.41, TRAIL = .32;
+  const gallery = {
+    clips: {}, coming: {},
+    where: key => ("assets/audio/crowd/" + key + '.mp3'),
+    get: (s, key) => gallery.clips[key] || (gallery.coming[key] ||= fetch(gallery.where(key))
+      .then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(file => s.audio.decode(file)).then(clip => { gallery.clips[key] = clip; })
+      .catch(() => { delete gallery.coming[key]; })),
+    key: (s, end) => ['club', 'comp', 'pro'][s.level || 0] + (end ? '-end' : '')
+  };
+  const aloud = s => s.report && s.audio && sound.vol !== 0 && !s.silent && !document.hidden;
+  // With every shot: what the end of this rally may need.
+  function warm(s, g) {
+    if (!aloud(s) || s.away) return;
+    gallery.get(s, gallery.key(s));
+    if (max(g.points, g.bot) > 8) gallery.get(s, gallery.key(s, true));
+  }
+  // The hands start just after the call does, and are held down until the marker has finished.
+  function applaud(s, g) {
+    const tier = s.level || 0, clip = gallery.clips[gallery.key(s, g.over)];
+    if (!clip || !aloud(s) || s.away || s.ruled || !g.over && g.rally < EARNED[tier] && !(g.shot?.dead && g.rally > 1)) return;
+    gallery.stop?.();
+    gallery.stop = s.audio.clap(clip, TRAIL, HANDS[tier] * (g.over ? ENCORE : 1), voice.now ? (voice.until - performance.now()) / 1000 : 0);
+  }
+  // Pause, Exit, the mute button and a hidden tab stop them as they stop the marker. So does the next serve.
+  const quiet = sound.hush;
+  sound.hush = () => {
+    quiet();
+    gallery.stop?.();
+    gallery.stop = null;
+  };
   function dial(s) {
     if (!s.mute || s.vol?.isConnected) return;
     const v = s.vol = document.createElement('input');
@@ -699,7 +733,7 @@ window.heroPictures.duo = function (HERO) {
     });
     // What is struck is heard in the court: at the front wall, or near where it is played. What is already
     // air, or a note, goes past it. This opens new ways in; the old ones are shut, and their echo with them.
-    const past = 'room murmur pulse wind won lost crowd0 crowd1 crowd2 match beaten thump call let stroke';
+    const past = 'room murmur pulse wind won lost match beaten thump call let stroke';
     const open = () => {
       gate = c.createGain();
       gate.connect(out);
@@ -807,27 +841,9 @@ window.heroPictures.duo = function (HERO) {
       // Only the end of a game has notes: a short phrase, and never the same one twice running.
       for (const [a, b] of [[523, 784], [587, 880], [440, 659]]) tune('match', 1000, [[0, a, .8, 90], [130, b, 1, 200], [130, a, .5, 200]]);
       for (const [a, b] of [[349, 262], [330, 220]]) tune('beaten', 800, [[0, a, .9, 90], [190, b, 1, 170]]);
-      // A gallery, as a ripple, a round of applause and an ovation. Each pair of
-      // hands has its own pitch, pace and distance, joins in when it reacts and
-      // tires in its own time. The rumble under the claps is taken out. Then the
-      // hall answers: six echoes, each of everything before it, so a clap comes
-      // back sixty-three times, later, fainter and duller, and fills the gaps
-      // between claps. The last third dies away.
-      // The round of applause has two takes, so that two long rallies do not end alike.
-      [[9, 1000, 0], [18, 1400, 1], [18, 1300, 1], [36, 1700, 2]].forEach(([hands, ms, size]) => clip('crowd' + size, ms, x => {
-        for (let hand = 0; hand < hands; hand++) {
-          const hz = 900 + 2300 * Math.random(), pace = 180 + 110 * Math.random(), far = .45 + .55 * Math.random();
-          for (let t = 350 * Math.random(), end = ms * (.45 + .33 * Math.random()); t < end; t += pace * (.9 + .2 * Math.random())) {
-            ring(x, t, hz * (.96 + .08 * Math.random()), far * (1 - .6 * t / end), .35, 7 + 4 * Math.random());
-          }
-        }
-        for (let i = 0, low = 0; i < x.length; i++) x[i] -= low += .1 * (x[i] - low);
-        [19, 31, 47, 73, 109, 157].forEach((ms, n) => {
-          const late = 24 * ms * (.9 + .2 * Math.random()) | 0, level = (n % 2 ? .28 : -.28) * exp(-ms / 200);
-          for (let i = x.length - 1; i > late; i--) x[i] += level * (x[i - late] + x[i - late - 1]);
-        });
-        for (let i = 0; i < x.length; i++) x[i] *= min(1, 3 - 3 * i / x.length);
-      }));
+      // The applause is a recording (see `gallery`). The four clips that were built here are still counted, so
+      // that every clip after them keeps the noise it had.
+      made += 4;
       // The wind-up: a low breath of air that opens a little over the .45 s the power
       // takes to build, and a dull tap when it is full. It stays under every hit and
       // below the band where a rising note grates (it was a whistle up to 2.8 kHz with
@@ -934,7 +950,7 @@ window.heroPictures.duo = function (HERO) {
       // play, so it is called at once, and a line call (out, down or a fault)
       // once the last bounce has been heard. The tin and a second bounce speak
       // for themselves. Then the point is won or lost: a breath in the hall, well under
-      // the hits of the rally. Only a long rally or the end of a game brings more.
+      // the hits of the rally. Only a long rally or the end of a game brings more: recorded applause (`applaud`).
       point(won, reason, g, s = {}) {
         wind(0);
         // Everything that was humming stops with the ball. That short hush is what
@@ -956,12 +972,8 @@ window.heroPictures.duo = function (HERO) {
             t += call === 'stroke' ? .42 : .24;
           }
           if (reason === 'Let') return;
-          const some = .95 + .1 * Math.random(), rally = g.shot?.dead && g.rally < 12 && g.rally > 1 ? 12 : g.rally;
+          const some = .95 + .1 * Math.random();
           play(g.over ? won ? 'match' : 'beaten' : won ? 'won' : 'lost', g.over ? won ? .045 : .036 : won ? .034 : .02, some, t);
-          // Applause sits behind it and has to be earned: a few hands from the eighth shot,
-          // a round from the twelfth, the hall from the twentieth or when the game is won.
-          const tier = s.level || 0, size = !won ? -1 : g.over || rally > 19 ? min(2, tier + 1) : rally > 11 ? 1 : rally > 7 ? 0 : -1;
-          if (size >= 0) play('crowd' + size, [.6, .8, 1][tier] * (g.over ? .07 : [.022, .042, .05][size]), some, t + .1);
         });
       },
       // The +1 landing on the score, and the low drum at game ball.
@@ -1010,6 +1022,22 @@ window.heroPictures.duo = function (HERO) {
         return () => {
           v.gain.setTargetAtTime(0, c.currentTime, .01);
           all.forEach(s => s.stop(c.currentTime + .06));
+        };
+      },
+      // A recording behind everything else, `wait` seconds from now, held down for the `under` seconds the marker
+      // still has to speak. The answer is how to stop it: the hands die away, they are not cut.
+      clap(clip, wait, gain, under) {
+        if (!out) return () => {};
+        const s = c.createBufferSource(), v = c.createGain(), t = c.currentTime;
+        s.buffer = clip;
+        v.gain.value = under > wait ? gain * .5 : gain;
+        if (under > wait) v.gain.setTargetAtTime(gain, t + under + .1, .15);
+        s.connect(v).connect(gate);
+        s.start(t + wait);
+        return () => {
+          v.gain.cancelScheduledValues(c.currentTime);
+          v.gain.setTargetAtTime(0, c.currentTime, .12);
+          s.stop(c.currentTime + .7);
         };
       },
       close() {
@@ -2886,6 +2914,7 @@ window.heroPictures.duo = function (HERO) {
       hitter.vx *= .25;
       hitter.vz *= .25;
       hitter.contact = g.ball;
+      warm(s, g);
       if (!s.away) shot.frame ? s.audio?.frame() : s.audio?.swing(name, shot.kmh, yours || D ? g.charge : 0, name !== 'Serve' && g.time < g.shot.floor?.t, name === 'Serve' ? 1 : g.rally + 1);
       g.impact = 0;
       // How hard this hit looks, 0 to 1: your hold, or half as much at most for
@@ -3083,10 +3112,12 @@ window.heroPictures.duo = function (HERO) {
         g.over = true;
         settle(s, g);
         mark(s, g, first, s.ruled);
+        applaud(s, g);
         score(reason + (won ? ' · You win' : ' · Bot wins'), reason + (won ? ' · Bot wins' : ' · You win'));
         return;
       }
       mark(s, g, first, s.ruled);
+      applaud(s, g);
       score(reason + (won ? ' · You +1' : ' · Bot +1'), reason + (won ? ' · Bot +1' : ' · You +1'));
       if (D) {
         if (s.ruled) return;
@@ -3105,6 +3136,8 @@ window.heroPictures.duo = function (HERO) {
     };
     // J serves to a length, L lobs it high and soft, I hits it hard and low.
     const serve = kind => {
+      gallery.stop?.();
+      gallery.stop = null;
       g.pause = g.gone = g.rung = 0;
       g.doubt = null;
       s.film = [];

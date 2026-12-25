@@ -748,7 +748,7 @@ test('the marker speaks from the site’s own clips, and Voice turns it off for 
   const voice = dialog.getByRole('button', { name: 'Voice' });
   await expect(voice).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(() => clips.length).toBeGreaterThan(10);
-  expect(clips.every(file => /^\/assets\/audio\/marker\/[\w-]+\.mp3$/.test(file))).toBe(true);
+  expect(clips.every(file => /^\/assets\/audio\/(marker|crowd)\/[\w-]+\.mp3$/.test(file))).toBe(true);
   expect(bad).toEqual([]);
   await voice.click();
   await expect(voice).toHaveAttribute('aria-pressed', 'false');
@@ -761,7 +761,8 @@ test('the marker speaks from the site’s own clips, and Voice turns it off for 
   await page.keyboard.press('j');
   await expect(tag).toHaveAttribute('data-call', 'Your serve');
   await page.waitForTimeout(1500);
-  expect(clips).toEqual([]);
+  // The applause is not the marker's: it is still fetched with only the Voice off.
+  expect(clips.filter(file => !/\/audio\/crowd\//.test(file))).toEqual([]);
 });
 
 test('the first screen links to the voice credit, and Enter pressed with Play game leaves the popup standing', async ({ page }) => {

@@ -1948,7 +1948,7 @@ test('the marker calls the score from clips that exist, and a serve does not cut
   }
   assert.ok(points > 2 && served && log.said.length >= points, [points, served, log.said.length].join());
   for (const url of log.fetched) {
-    assert.match(url, /^assets\/audio\/marker\/[\w-]+\.mp3$/);
+    assert.match(url, /^assets\/audio\/(marker|crowd)\/[\w-]+\.mp3$/);
     assert.ok(fs.existsSync(path.join(__dirname, '../..', url)), 'no clip ' + url);
   }
   // Only what the next rally can call for, never the whole set, and each once.
@@ -1966,7 +1966,61 @@ test('with the voice off, the sound at nothing, the game muted or no match on, t
       await step();
     }
     assert.ok(s.game.points + s.game.bot > 1, name + ': points were played');
-    assert.deepEqual([log.fetched.length, log.said.length], [0, 0], name);
+    // The applause is not the marker's: with only the voice off, its clips are still fetched.
+    assert.deepEqual([log.fetched.filter(url => name !== 'voice off' || !/crowd/.test(url)).length, log.said.length], [0, 0], name);
+  }
+});
+
+
+test('recorded applause follows a long rally and the end of a game, and nothing else', async () => {
+  // A rally said to be `shots` long ends on two bounces with you `far` from the ball, held up for `held` s (a let from .3).
+  const rally = async (shots, { held = 0, far = 3, prep, bot = 0, replay } = {}) => {
+    const o = voiced(902, prep), { s, log } = o, claps = [];
+    s.audio.clap = (clip, wait, gain, under) => { claps.push([clip.file, gain, under > wait]); return () => {}; };
+    s.wake = () => {};
+    s.waiting = true;
+    await o.step(3);
+    s.waiting = false;
+    s.game.bot = bot;
+    for (let i = 0; i < 9000; i++) {
+      const g = s.game;
+      if (g.serving || !g.pause && !g.yours && g.time > .4 && !g.pick) o.tap('j');
+      await o.step();
+      if (!s.game.pause && s.game.rally >= 3 && !s.game.yours && s.game.time > .3 && !s.game.shot.fault) break;
+    }
+    const g = s.game, f = g.shot, e = f.path[f.path.length - 1];
+    assert.ok(g.rally >= 3 && !g.pause, 'a rally is on');
+    Object.assign(g, { rally: shots, pick: null, own: 0, time: f.end - .001, blocked: held, target: null });
+    s.next = null;
+    f.dead = undefined;
+    g.you.p = [e.p[0] + (e.p[0] < 3.2 ? far : -far), 0, e.p[2]];
+    g.foe.p = [g.you.p[0], 0, g.you.p[2] < 5 ? 9 : 1];
+    g.you.vx = g.you.vz = 0;
+    await o.step(20);
+    assert.ok(s.game.pause > 0, 'the point is over');
+    if (replay) { o.tap('r'); assert.ok(s.reel, 'the replay runs'); await o.step(240); }
+    return { call: s.game.called[0], claps, files: log.fetched.filter(url => /crowd/.test(url)) };
+  };
+  const club = 'assets/audio/crowd/club.mp3', end = 'assets/audio/crowd/club-end.mp3';
+  // 14 shots at Club: one clap, at half under the call, and a replay does not start it again.
+  const long = await rally(14, { replay: true });
+  assert.deepEqual([long.call, long.claps.map(c => c[0]), long.claps[0]?.[2]], ['Two bounces', [club], true]);
+  assert.deepEqual(long.files, [club], 'only the clip the rally can need');
+  for (const url of long.files.concat(end)) assert.ok(fs.existsSync(path.join(__dirname, '../..', url)), 'no clip ' + url);
+  // One shot fewer: none.
+  assert.deepEqual((await rally(13)).claps, []);
+  // A let, however long the rally.
+  const again = await rally(30, { held: .35, far: 1.7 });
+  assert.deepEqual([again.call, again.claps], ['Let', []]);
+  // The end of a game has its own, louder, after any rally.
+  const over = await rally(4, { bot: 10 });
+  assert.deepEqual([over.claps.map(c => c[0]), over.files], [[end], [club, end]]);
+  assert.ok(over.claps[0][1] > long.claps[0][1], 'the end of a game is louder');
+  // The marker's voice off: still applause. The slider at nothing, the game muted or no match on: none, and nothing fetched.
+  assert.equal((await rally(14, { prep: (s, sound) => { sound.voice = false; } })).claps.length, 1);
+  for (const prep of [(s, sound) => { sound.vol = 0; }, s => { s.silent = true; }, s => { s.report = undefined; }]) {
+    const quiet = await rally(14, { prep });
+    assert.deepEqual([quiet.claps, quiet.files], [[], []]);
   }
 });
 
