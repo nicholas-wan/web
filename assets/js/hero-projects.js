@@ -1,7 +1,7 @@
 /* The hidden squash game. The field supplies its lines, its amber ball and the clock.
    Court coordinates: x across, y up, z from the glass towards the front wall.
    See docs/contracts/home.md for sources, approximations and controls. */
-window.heroPictures.version = '2.0.1';
+window.heroPictures.version = '2.1';
 window.heroPictures.projects = function (HERO) {
   'use strict';
   const { AMBER, COURT, PALE, SCENES, TAU, clamp, court: lens, ease, mix, rgba: ink, smooth } = HERO;
@@ -1708,6 +1708,12 @@ window.heroPictures.projects = function (HERO) {
   const footed = (mine, wrong) => (mine ? 'W' : 'Bot w') + 'rong-footed ·|' + (wrong > 1 ? 'no let' : 'let only');
   // Advance both players one step. The landing guide uses this same chase,
   // including clearance, tiring legs, volleys and the last step for a drop.
+  // A stroke for a blocked way is deserved by effort as well as by time lost: when the ball died the chaser had
+  // got to within WITHIN m of reaching it. That is what the half second he lost covers at a run (3 m/s), so the
+  // ball was his but for the other player. Held up as long but farther off, pinned where he started or still on
+  // his way, he has a let (`afar` is its line on the wall). `far` is the chaser's distance from the ball.
+  const WITHIN = 1.5, deserved = far => far < REACH + WITHIN;
+  const afar = mine => (mine ? 'F' : 'Bot f') + 'ar from the ball ·|let only';
   function pursue(g, a, b, step, steer) {
     const f = g.shot, auto = g.yours, walked = [a.step, b.step];
     const deep = (auto ? g.scrape : g.pick === BACK) && rescue(f);
@@ -2145,7 +2151,7 @@ window.heroPictures.projects = function (HERO) {
     return !(g.time < end) ? 0 : u < 0 ? g.time : g.time - end * u * (1 + (1 - u) * h / end);
   };
   // Draw the court as it was that long ago: ball, players and their clocks.
-  const TEE = .09, TOSS = .46;
+  const TEE = .09, TOSS = .46, WINDUP = .4;
   const held = draw => (s, t) => {
     const g = game(s, t), { time, w, dt, ball, you, foe } = g, l = late(g);
     // A serve is struck on the key. The picture of it waits TEE seconds for the racket to come round.
@@ -2300,8 +2306,8 @@ window.heroPictures.projects = function (HERO) {
   // What the video referee makes of a call: nothing if it stands, or who
   // takes the point and why. The referee on court only calls what is clear.
   function ruling({ won, reason, mine, held, near, far, dead, swing, wrong }) {
-    if (reason === 'Two bounces') return !dead && held > .15 && far < REACH + 5.5 * held && !(wrong > 1) && (held > .4 && !wrong ? [true, 'Stroke'] : [false, 'Let']);
-    if (reason === 'Let' && !swing) return mine ? held > .4 && !wrong && [true, 'Stroke'] : held < .36 && [true, 'Two bounces'];
+    if (reason === 'Two bounces') return !dead && held > .15 && far < REACH + 5.5 * held && !(wrong > 1) && (held > .4 && !wrong && deserved(far) ? [true, 'Stroke'] : [false, 'Let']);
+    if (reason === 'Let' && !swing) return mine ? held > .4 && !wrong && deserved(far) && [true, 'Stroke'] : held < .36 && [true, 'Two bounces'];
     return reason === 'Stroke' && !won && swing && near > .66 && near < .72 && [false, 'Let'];
   }
   // A point worth seeing again: a rally of LONG shots, a full nick, a point won off a dive
@@ -2713,11 +2719,11 @@ window.heroPictures.projects = function (HERO) {
       g.gone = smooth(.12, .38, wait) * (1 - (BODY.between ? a.got || 0 : g.mood?.[0] === 'pump' ? smooth(.85, 1.05, wait) : smooth(.55, .85, wait)));
       // Leave the call alone. Once the old ball fades, a fresh tap can
       // prepare the next serve. A direction held over from play cannot.
-      if (g.shot && wait > .55 && g.server && !g.serving && !g.crossing) {
+      if (g.shot && wait > .55 && g.server && !g.serving && !g.crossing && !g.asked) {
         g.crossing = true;
         highlight(s);
       }
-      if (s.swap && s.swap !== g.side) {
+      if (s.swap && s.swap !== g.side && !(g.server && g.wind < 0 && g.wind > -WINDUP - .01)) {
         g.side = s.swap;
         g.serving = false;
         g.crossing = true;
@@ -2751,9 +2757,10 @@ window.heroPictures.projects = function (HERO) {
         // What the server does with the wait: a bounce or two of the ball if there is time for
         // them, then the racket goes back, and once the moment of the strike is known the ball
         // is tossed up: `wound` is how long it is in the air.
-        const at = 2.45 + (!g.server && brink(g) ? .35 : 0), off = distance(a.p, serviceStance(g.side)), due = min(beat - at, (.1 - off) / 2.5);
+        if (!g.server || !s.next) g.asked = 0; else if (!g.asked) { g.asked = beat; g.picked = s.next; g.serving = false; } else if (g.wind < 0 && g.wind > -WINDUP - .01) s.next = g.picked; else g.picked = s.next;
+        const at = max(2.45 + (!g.server && brink(g) ? .35 : 0), g.asked ? g.asked + WINDUP : 0), off = distance(a.p, serviceStance(g.side)), due = min(beat - at, (.1 - off) / 2.5);
         g.was = g.cock || 0;
-        g.cock = BODY.serve && (!g.server || s.next) && off < .5 ? smooth(-.5, -.16, due) : 0;
+        g.cock = BODY.serve && (!g.server || s.next) && off < .5 ? smooth(-WINDUP, -.16, due) : 0;
         g.wind = BODY.serve && (!g.server || s.next) && off < .5 ? limit(due, -1, -.001) : 0;
         g.wound = g.wind > -TOSS && g.wind < 0 ? g.wound || -g.wind : 0;
         if (beat < (g.mood?.[0] === 'pump' ? 1.15 : .9)) g.tap = 0;
@@ -2769,9 +2776,11 @@ window.heroPictures.projects = function (HERO) {
       if (beat > 2.45 + (!g.server && brink(g) ? .35 : 0) && distance(a.real.p, serviceStance(g.side)) < .1) {
         if (!g.server) { if (s.waiting) g.pause = g.w - 1.5; else serve(); }
         else {
-          if (s.next) {
+          if (s.next && beat < (g.asked || beat) + WINDUP);
+          else if (s.next) {
             const pick = s.next;
             s.next = null;
+            g.asked = 0;
             g.crossing = false;
             serve(pick);
           } else if (!g.serving) {
@@ -2911,8 +2920,9 @@ window.heroPictures.projects = function (HERO) {
             // second, the other player never got clear: a stroke to the one who was chasing.
             // Amber is only held to that when you were steering it yourself (g.own):
             // a hold-up while the guide had amber is the guide's doing, and stays a let.
-            const wrong = misread(g), stroke = g.blocked > .5 && (!auto || g.own);
-            if (wrong > 1 || wrong && stroke) g.note = footed(!auto, wrong);
+            const wrong = misread(g), long = g.blocked > .5 && (!auto || g.own), stroke = long && deserved(distance(a.p, p));
+            if (wrong > 1 || wrong && long) g.note = footed(!auto, wrong);
+            else if (long && !stroke) g.note = afar(!auto);
             if (wrong > 1) finish(auto, 'Two bounces');
             else if (stroke && !wrong) finish(!auto, 'Stroke');
             else finish(false, 'Let');
@@ -3305,9 +3315,9 @@ window.heroPictures.projects = function (HERO) {
   }
 
   // A last-second change of contact must not move both feet in one frame.
-  function plantFeet(o, step, dt) {
+  function plantFeet(o, step, dt, cap = 9) {
     const from = o.feet || o.p, d = distance(from, step);
-    return o.feet = d > 9 * dt ? between(from, step, 9 * dt / d) : step;
+    return o.feet = d > cap * dt ? between(from, step, cap * dt / d) : step;
   }
 
   // Both players are right-handed, and each is a jointed body standing in
@@ -3408,22 +3418,27 @@ window.heroPictures.projects = function (HERO) {
   const HANG = [0, .46, -.5, .02, .2, -.96, -.12, .8, -.6, -.36, -.6, .12, 0, .12, .1, -1];
   const READY = [0, .52, -.28, .2, .42, .86, .28, .5, -.4, -.5, -.42, .1, 0, .2, 0, -.6];
   // The serve. Both players are right-handed. From the left box it is a forehand; from the right box a backhand,
-  // but for the lob, which is a forehand there too (threes below: forehand, backhand, the lob from the right box).
+  // the lob too (threes below: forehand, backhand, the lob from the right box).
   // Either way the server faces into the court, and waits prepared (ADDRESS):
-  // ball on the palm at the waist, wrist cocked, racket head up behind the hip. DRAWN is the racket taken back
+  // ball on the palm at the waist, the racket ready. DRAWN is the racket taken back
   // for a serve that is known ahead. STRIKE is where the ball is struck from the game's place for the server,
-  // and HELD where it is held until the toss. For the backhand the body is drawn STEP away from that place,
-  // the other side of the ball, turned OPEN of the way to the side wall. The lob from the right box is played
-  // from the same feet, turned less (OPEN[1]): a serve picked at the last moment has no time to walk round the ball.
-  const STRIKE = [.64, 1.15, .23], HELD = [[.44, 1.02, .28], [.5, 1, .04]], STEP = [.78, -.29], OPEN = [.72, .4];
+  // and HELD where it is held until the toss. For the backhand the body is drawn STEP2 away from that place,
+  // the other side of the ball, his feet turned SHUT past the side wall so that with the shoulders coiled the chest
+  // faces the back of the court at the address and through the backswing. The lob from the right box is played
+  // from the same feet and the same turn (OPEN[1]): a serve picked at the last moment has no time to walk round the ball.
+  // STEP2 is level with the held ball, a little behind the strike and as far to the right of it as the wall
+  // allows, so that the ball is met low and in front. The front foot steps GAIT towards the T (TOT) as the racket comes
+  // through, the back foot staying in the box until the ball has gone, and from the strike he walks on to the game's own
+  // place by the T, at TREK metres a second at most. (STEP was round one's place; it is not used.)
+  const STRIKE = [.64, 1.15, .23], HELD = [[.44, 1.02, .28], [.5, 1, .1]], STEP = [.78, -.29], OPEN = [1, 1], STEP2 = [.93, .16], GAIT = .42, TOT = [-.94, .33], SHUT = .4, TREK = 3.2;
   const ADDRESS = [[0, .36, -.4, -.1, .3, .7, -.62, .8, -.6, -.36, -.5, .2, .2, .08, .2, -.95],
-    [0, -.08, -.36, .3, -.2, .95, -.2, .4, .4, -.36, -.5, .2, .3, .1, .3, -.95],
-    [0, .36, -.4, -.1, .3, .7, -.62, .8, -.6, -.36, -.5, .2, .2, .08, .2, -.95]];
+    [0, .14, -.42, .3, .8, .3, .5, .3, .3, -.3, -.45, .3, .75, .04, .08, -1],
+    [0, .14, -.42, .3, .8, .3, .5, .3, .3, -.3, -.45, .3, .75, .04, .08, -1]];
   const DRAWN = [[0, .5, -.18, -.12, .15, .85, -.5, 1, -.3, -.3, -.4, .3, .7, .12, .3, -.85],
-    [0, -.14, -.34, .16, .2, .75, -.63, .4, .4, -.3, -.4, .3, .6, .12, .32, -.85],
-    [0, .5, -.18, -.12, .15, .85, -.5, 1, -.3, -.3, -.4, .3, .7, .12, .3, -.85]];
+    [0, -.2, .2, .2, -.05, 1, 0, .3, .3, -.3, -.45, .3, 1, .02, .08, -1],
+    [0, -.15, -.45, .25, -.3, -.9, .3, .3, .3, -.3, -.45, .3, .95, .04, .08, -.9]];
   // The swings, by seconds from the strike: the lob, the length serve, the hard one. The lob goes under the
-  // ball and on up above the head. The hard one is flat and ends across the body.
+  // ball and on up, high. The hard one is flatter. From the right box all three end out in front, clear of the head.
   const SERVES = [[[
     [-.075, .46, -.5, -.06, .5, -.35, -.8, .9, -.4, -.4, -.36, .25, .45, .3, .4, .2],
     [-.03, .3, -.56, .1, .5, -.5, .7, .6, -.5, -.46, -.4, .1, .15, .3, .45, .4],
@@ -3455,27 +3470,27 @@ window.heroPictures.projects = function (HERO) {
     [.24, .22, .3, .44, .1, .99, .05, .5, .2, -.42, -.48, -.14, -.15, -.02, .32, -1.2],
     [.36, .28, 0, .42, .3, .85, .4, .5, .2, -.38, -.5, -.1, -.1, .08, .25, -1]
   ], [
-    [-.075, -.12, -.4, .14, .45, .5, -.74, .4, .3, -.34, -.4, .24, .5, .16, .36, -.8],
-    [-.03, -.02, -.45, .2, .85, .35, -.4, .4, .3, -.4, -.42, .1, .3, .2, .42, -.75],
-    [0, .06, -.43, .27, .95, .3, 0, .4, .3, -.44, -.44, -.02, .2, .22, .45, -.7],
-    [.06, .2, -.28, .46, .8, .5, .33, .4, .3, -.44, -.44, -.1, 0, .2, .45, -.7],
-    [.14, .28, -.12, .56, .55, .7, .45, .5, .2, -.42, -.46, -.14, -.15, .16, .4, -.75],
-    [.32, .3, -.26, .42, .4, .65, .65, .5, .2, -.38, -.5, -.1, -.1, .14, .25, -.85]
+    [-.075, -.15, -.2, .3, -.5, .6, .5, .3, .3, -.3, -.4, .3, .7, .05, .1, -1],
+    [-.03, .1, -.5, .28, -.5, .05, .85, .4, .1, -.32, -.42, .25, .2, .08, .1, -.95],
+    [0, .42, -.5, 0, -.37, .51, .78, .5, -.2, -.34, -.45, .2, -.15, .1, .1, -.9],
+    [.06, .4, -.5, .35, .6, .45, .55, .5, -.1, -.34, -.46, .18, -.4, .14, .12, -.85],
+    [.14, .45, -.3, .4, .45, .75, .45, .5, 0, -.34, -.46, .15, -.45, .18, .14, -.8],
+    [.32, .2, -.4, .45, -.2, .85, .4, .5, .1, -.36, -.5, .12, -.3, .12, .12, -.85]
   ], [
-    [-.075, -.2, -.12, .14, .1, .8, -.6, .4, .3, -.34, -.4, .26, .85, .14, .4, -.7],
-    [-.03, -.06, -.36, .18, .75, .5, -.45, .4, .3, -.4, -.42, .1, .45, .22, .5, -.6],
-    [0, .06, -.43, .27, .95, .3, 0, .4, .3, -.46, -.44, -.04, .15, .28, .55, -.5],
-    [.06, .22, -.34, .5, .7, .2, .68, .5, .1, -.46, -.44, -.12, -.2, .3, .55, -.5],
-    [.14, .26, -.3, .58, .4, .1, .91, .6, 0, -.44, -.46, -.2, -.4, .3, .5, -.6],
-    [.32, .3, -.3, .44, .4, .5, .77, .5, .2, -.38, -.5, -.1, -.25, .18, .3, -.8]
+    [-.075, -.18, -.05, .3, -.4, .85, .3, .3, .3, -.3, -.4, .3, .8, .03, .1, -1],
+    [-.03, .08, -.42, .3, -.6, .25, .75, .4, .1, -.32, -.42, .25, .25, .08, .1, -.95],
+    [0, .42, -.5, 0, -.37, .51, .78, .5, -.2, -.34, -.45, .2, -.18, .12, .1, -.9],
+    [.06, .42, -.55, .33, .55, .1, .75, .5, -.1, -.34, -.46, .18, -.5, .16, .12, -.8],
+    [.14, .45, -.5, .4, .6, .3, .6, .5, 0, -.34, -.46, .15, -.6, .2, .14, -.75],
+    [.32, .2, -.42, .45, -.2, .8, .45, .5, .1, -.36, -.5, .12, -.3, .12, .12, -.85]
   ]], [0, 0, 0].map(() => [
-    [-.075, .5, -.5, -.12, .5, -.35, -.8, .9, -.4, -.4, -.36, .25, .45, .3, .4, .2],
-    [-.03, .38, -.6, -.03, .5, -.5, .7, .6, -.5, -.46, -.4, .1, .15, .3, .45, .4],
-    [0, .23, -.52, .09, .08, .65, .75, .4, -.6, -.5, -.42, 0, -.05, .22, .45, -.2],
-    [.05, .2, -.16, .36, .05, .85, .5, .5, -.5, -.46, -.46, -.2, -.15, .1, .42, -.8],
-    [.12, .2, .3, .4, 0, .98, .15, .6, -.3, -.42, -.5, -.3, -.25, 0, .38, -1.2],
-    [.24, .2, .32, .36, 0, .99, -.05, .6, -.3, -.4, -.5, -.3, -.25, -.02, .32, -1.2],
-    [.36, .24, 0, .42, .05, .9, .4, .6, -.4, -.38, -.5, -.2, -.15, .08, .25, -1]
+    [-.075, -.1, -.5, .28, -.5, -.6, .6, .3, .3, -.3, -.4, .3, .65, .06, .1, -.7],
+    [-.03, .12, -.58, .26, -.5, -.3, .8, .4, .1, -.32, -.42, .25, .2, .1, .1, -.5],
+    [0, .42, -.55, 0, -.37, .45, .8, .5, -.2, -.34, -.45, .2, -.15, .1, .1, -.7],
+    [.05, .4, -.42, .35, .5, .6, .6, .5, -.1, -.34, -.46, .18, -.4, .12, .12, -.9],
+    [.12, .32, -.22, .45, .3, .85, .45, .5, 0, -.34, -.46, .15, -.4, .12, .12, -1.1],
+    [.24, .2, -.12, .5, 0, 1, .2, .5, .1, -.34, -.48, .14, -.35, .1, .12, -1.2],
+    [.36, .2, -.3, .45, -.15, .9, .4, .5, .1, -.36, -.5, .12, -.3, .1, .1, -1]
   ])].map((three, box) => three.map(keys => [[-.16, ...DRAWN[box].slice(1)], ...keys]));
   // The finish of a drive at chest height: hand up beside the far shoulder, elbow raised across the chest.
   const FINISH = [[.045, .1, -.3, .56, -.6, .2, .75, .5, -.2, -.5, -.44, 0, -.25], [.1, .06, -.16, .62, -.3, .6, .75, .4, -.2, -.42, -.48, -.3, -.4], [.17, 0, .02, .64, -.15, .8, .58, .4, 0, -.4, -.48, -.38, -.5], [.3, 0, .02, .62, -.15, .8, .58, .4, 0, -.4, -.48, -.38, -.5], [.42, .3, -.22, .52, .3, .55, .78, .5, -.2, -.38, -.5, -.1, -.3], [.6, .36, -.36, .46, .1, .4, .9, .5, -.4, -.36, -.4, .3, 0]];
@@ -3590,19 +3605,19 @@ window.heroPictures.projects = function (HERO) {
   // The feet of a walk between points. Each stays where it was put until the body has left it
   // behind, or the `leg` from `hub` is at full length, then swings to where the body will be, one at a time unless he runs. `home` is under the hip.
   function tread(g, o, j, home, on, hub, leg) {
-    const slip = o.slip ||= {}, was = (o.sole ||= {})[j] || home, away = a => hypot(a[0] - home[0], a[1] - home[1]);
+    const slip = o.slip ||= {}, sole = o.sole ||= {}, was = o.trek && o.shoe?.[j] || sole[j] || home, away = a => hypot(a[0] - home[0], a[1] - home[1]);
     if (!on) {
       if (o.tread) { if (o.tread[j]) slip[j] = [was[0] - home[0], was[1] - home[1]]; if (j > 0) o.tread = 0; }
       if (slip[j]) { slip[j] = slip[j].map(n => n * exp(-g.dt / .06)); home = home.map((n, i) => n + slip[j][i]); }
       return o.sole[j] = home;
     }
     const all = o.tread ||= {}, f = all[j] ||= { at: was, u: 0, y: 0, w: g.w, far: 0 }, other = all[-j], dt = limit(g.w - f.w, 0, .05);
-    const rate = hypot(o.vx, o.vz), span = mix(.28, .15, clamp(rate / 4.6)), ahead = min(span * .55, .36 / (rate || 1)), goal = [home[0] + o.vx * ahead, home[1] + o.vz * ahead];
+    const [vx, vz] = o.trekv || [o.vx, o.vz], rate = hypot(vx, vz), span = mix(.28, .15, clamp(rate / 4.6)), ahead = min(span * .55, .36 / (rate || 1)), goal = [home[0] + vx * ahead, home[1] + vz * ahead];
     const long = hypot(goal[0] - hub[0], goal[1] - hub[1]);
     if (long > leg - .02) goal.forEach((n, i) => { goal[i] = mix(hub[i], n, (leg - .02) / long); });
     f.w = g.w;
     f.far = away(f.at);
-    const back = [f.at[0] - hub[0], f.at[1] - hub[1]], spent = !f.u && f.far > .1 && back[0] * o.vx + back[1] * o.vz <= 0 && hypot(...back) > leg - .04;
+    const back = [f.at[0] - hub[0], f.at[1] - hub[1]], spent = !f.u && f.far > .1 && back[0] * vx + back[1] * vz <= 0 && hypot(...back) > leg - .04;
     // Both feet leave the floor only in a run. In a walk the one in the air comes down first.
     if (spent && other?.u && rate < 3.4) other.u = min(1, other.u + dt / .12);
     if (!f.u && (spent && !(other?.u && rate < 3.4) || f.far > .1 && !other?.u && (all.last !== j || (other?.far || 0) < .1))) { f.u = .001; f.from = f.at; all.last = j; }
@@ -3663,19 +3678,30 @@ window.heroPictures.projects = function (HERO) {
     // Step into a wide contact. Taper the step beyond reach, and unwind
     // after a miss before the players walk back to their service positions.
     const d = aim && distance(o.p, aim);
-    const step = d > .85 && !plant ? between(o.p, aim, into * min(1, d - .85, 4 / d ** 3) / d) : o.p;
+    const step = d > .85 && !plant && !o.trek ? between(o.p, aim, into * min(1, d - .85, 4 / d ** 3) / d) : o.p;
     // The ball is met at arm's length to the side, not in front of the face: a body that would
     // stand on the ball's line is drawn beside it, feet and all.
     const way = aim && aim[0] < step[0] - .1 * (o.facing || 0) ? -1 : 1, aside = swings && aim && !plant && !o.dive ? into * max(0, .8 + .16 * clamp(1 - aim[1]) - way * (aim[0] - step[0])) : 0, near = aim ? aim[2] - step[2] : 0, beside = min(aside, max(0, abs(near) - .62));
     // The backhand server stands the other side of the ball, and joins the game's own place again on the way to the T.
     if (!BODY.serve) o.off = 0;
-    else if (g.pause) o.off = o.off0 = mix(o.off ?? +!!bh, bh ? 1 : 0, tend(.2));
-    else o.off = bh ? (o.off0 || 0) * smooth(.75, .1, age) : 0;
-    const [x, , z] = plantFeet(o, aside ? [limit(step[0] - way * aside, .3, W - .3), 0, step[2] + limit(near, -beside, beside)] : o.off ? [step[0] + o.off * STEP[0], 0, step[2] + o.off * STEP[1]] : step, g.dt);
+    else o.off = g.pause ? mix(o.off ?? +!!bh, bh ? 1 : 0, tend(.2)) : 0;
+    // From the strike he walks on to the game's own place by the T: `trek` is the seconds of it, -1 once he is there.
+    if (g.pause || !BODY.serve) o.trek = 0;
+    else if (!o.trek && bh && age < .1) o.trek = .001;
+    else if (o.trek > 0) o.trek += g.dt;
+    // The front foot steps towards the T as the racket comes through (gait, with a small lift, hop). The lob from the right box
+    // is played from the same feet, with the same step.
+    const paced = bh ? g.pause ? wind || -1 : t > 8 ? -1 : t : -1, going = smooth(-.14, .02, paced), gait = GAIT * going * smooth(.5, .3, paced), hop = .28 * going * (1 - going) * smooth(.5, .3, paced);
+    const goal = aside ? [limit(step[0] - way * aside, .3, W - .3), 0, step[2] + limit(near, -beside, beside)] : o.off ? [step[0] + o.off * STEP2[0], 0, step[2] + o.off * STEP2[1]] : step;
+    const togo = distance(o.feet || o.p, goal), stood = o.feet;
+    if (o.trek > .25 && togo < .03) o.trek = -1;
+    // He sets off as the ball leaves, at a walk that is brisk and no more: the game has him at the T sooner, and he is drawn catching up.
+    const [x, , z] = plantFeet(o, goal, g.dt, o.trek > 0 ? min(TREK * smooth(-.04, .3, o.trek) * (g.shot?.name === 'Serve' ? 1 : 1.8), sqrt(26 * togo)) : 9);
+    o.trekv = o.trek > 0 && stood && g.dt ? [(x - stood[0]) / g.dt, (z - stood[2]) / g.dt] : null;
     const k = P.scale(z), running = min(1, hypot(o.vx, o.vz) / 3.8) * (1 - sunk);
     // -1 is turned to the left wall, 1 to the right wall, 0 square on. A
     // ball in line with the body stays on the side already chosen.
-    const turn = aim ? (BODY.serve && serve && g.pause ? 1 - 2 * box : (BODY.lunge && t > .02 && t < 8 ? o.facing < 0 : aim[0] < x - .1 * (o.facing || 0)) ? -1 : 1) * (bh ? mix(OPEN[0], OPEN[1], fh) : 1) * (BODY.lunge && t > 0 && t < 8 && !plant ? smooth(.62, .24, t) : 1) * (BODY.serve && serve && g.pause ? .8 + .2 * ready : 1) : receiver && lifted ? .5 * lifted * (o.p[0] < C ? -1 : 1) : sunk > .3 ? o.facing < 0 ? -1 : 1 : 0;
+    const turn = o.trek > 0 ? -(1 - .25 * smooth(.1, .4, o.trek)) * smooth(.15, .8, togo) : aim ? (BODY.serve && serve && g.pause ? 1 - 2 * box : (BODY.lunge && t > .02 && t < 8 ? o.facing < 0 : aim[0] < x - .1 * (o.facing || 0)) ? -1 : 1) * (bh ? mix(OPEN[0], OPEN[1], fh) : 1) * (BODY.lunge && t > 0 && t < 8 && !plant ? smooth(.62, .24, t) : 1) * (BODY.serve && serve && g.pause && !bh ? .8 + .2 * ready : 1) : receiver && lifted ? .5 * lifted * (o.p[0] < C ? -1 : 1) : sunk > .3 ? o.facing < 0 ? -1 : 1 : 0;
     const face = o.facing = mix(o.facing ?? turn, turn, tend(.09));
     // Into the back wall the feet still face the side wall, a little more to the corner, and
     // the swing is the one for a body turned about: a forehand on the left, a backhand on the right.
@@ -3758,6 +3784,10 @@ window.heroPictures.projects = function (HERO) {
         all[12] = min(all[12], -.95 * wide);
         [.62, -.1, .36, .75, .62, .2].forEach((m, i) => { all[1 + i] = mix(all[1 + i], m, .85 * wide); });
       }
+      // On the backhand the chest turns to the back of the court as the racket is taken back, and unwinds into the ball:
+      // it is where it was again at the hit. Less for a volley and a ball at full stretch, none into the back wall.
+      // The turn is added up to three quarters of a radian past the feet, and no further: a body already turned that far is left alone.
+      if (n && !served && !o.dive && !miss && t < 0) all[12] = min(all[12] + .45 * smooth(-.6, -.32, t) * smooth(0, -.13, t) * (1 - up) * (1 - about) * (1 - .7 * smooth(1.5, 2.1, d || 0)) * turned, max(all[12], .75));
       // To the backswing the racket goes round low and wide, not past the face.
       const round = swings && !n && !served && !serve && t < 0 ? 4 * w * (1 - w) : 0;
       all[1] += .1 * round;
@@ -3801,7 +3831,7 @@ window.heroPictures.projects = function (HERO) {
     const deep = aim ? clamp((z - aim[2] + .15) / .6) * into * (1 - about) : 0;
     const strolls = g.pause > 0 && !o.dive && !lie && (!(o.stay > .5) || g.w - g.pause + (g.lag || 0) > o.stay), rate = hypot(o.vx, o.vz);
     o.bound = mix(o.bound || 0, strolls ? -1.1 * o.vx / (rate || 1) * smooth(.9, 2.2, rate) * (1 - mine.v) : 0, tend(.1));
-    const yaw = o.bound * (1 - turned) + (mine.v ? mine.v * mine.spin * mine.side : 0) + 3 * toRef(o) * begs(o) + -(1.45 + .35 * deep + .24 * about) * face;
+    const yaw = o.bound * (1 - turned) + (mine.v ? mine.v * mine.spin * mine.side : 0) + 3 * toRef(o) * begs(o) + -(1.45 + .35 * deep + .24 * about + (bh ? SHUT * (g.pause ? 1 : smooth(.3, .02, age)) : 0)) * face;
     const frame = a => [[cos(a), 0, sin(a)], [-sin(a), 0, cos(a)]];
     const add = (a, b, n = 1) => a.map((m, i) => m + n * b[i]), unit = a => a.map(n => n / (hypot(...a) || 1));
     const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -3866,7 +3896,7 @@ window.heroPictures.projects = function (HERO) {
         // high ball the arm is longer, and a high forehand's elbow is out to the side.
         const d = hypot(...to), want = hypot(...add(to, swing, -.46));
         const arm = limit(mix(want, d - .25, served ? 0 : up), max(free4 ? .52 : .34, d - .42), .67);
-        [met] = fold([.2, 0, 0], add(to, [.2, 0, 0]), arm, .46, blend(free4 ? served && box && (t < 0 ? pre : kind) ? [-.8, -.5, .2] : [0, -1, -.3] : swing.map(n => -n), [.9, -.3, 0], served ? 0 : up * fore * fore));
+        [met] = fold([.2, 0, 0], add(to, [.2, 0, 0]), arm, .46, blend(free4 ? served && box ? [.45, -.7, -.55] : [0, -1, -.3] : swing.map(n => -n), [.9, -.3, 0], served ? 0 : up * fore * fore));
         const kept = reach(met, 1);
         if (distance(kept, met) + abs(kept[1] - met[1]) < 1e-6) break;
         shift = add(shift, world(b, add(kept, met, -1)), -1);
@@ -4025,19 +4055,20 @@ window.heroPictures.projects = function (HERO) {
     const room = aim ? max(.2, distance([x, 0, z], aim) - .4 + .1 * bdrive) : 9;
     const legs = [-1, 1].map(j => {
       // 1 is the leading leg, -1 the trailing one, 0 either leg square on.
-      const lead = 2 * clamp(.5 - j * side) - 1, held = BODY.lunge && t > .05 && t < 9 && !o.dive && (!g.over || miss) && o['nail' + j] ? lead > 0 ? smooth(.5, .28, t) : smooth(.38, .2, t) : 0, pace = strolls ? 0 : stride * j * (1 - held), drop = min(hip[1] - .07, .91), lift = (strolls ? o.tread?.[j]?.y || 0 : .16 * max(0, -pace) * (1 - .8 * st)) + hip[1] - .07 - drop, drag = lead > 0 ? -.8 * lead : 0;
+      const lead = 2 * clamp(.5 - j * side) - 1, held = BODY.lunge && t > .05 && t < 9 && !o.dive && (!g.over || miss) && o['nail' + j] && !o.trek ? lead > 0 ? smooth(.5, .28, t) : smooth(.38, .2, t) : 0, walks = strolls || o.trek > 0, pace = walks ? 0 : stride * j * (1 - held), drop = min(hip[1] - .07, .91), lift = (lead > 0 ? hop : 0) + (walks ? o.tread?.[j]?.y || 0 : .16 * max(0, -pace) * (1 - .8 * st)) + hip[1] - .07 - drop, drag = lead > 0 ? -.8 * lead : 0;
       // In a lunge the trailing leg is long behind the hips, up on its toes,
       // and the leading foot is far enough out that its knee stays below the hip.
       const back = sqrt(max(.01, .81 - (drop - .12) ** 2)), out = max(.42 + .14 * bdrive, sqrt(max(0, .44 - drop * drop)));
       // The backhand's leading foot reaches out early in the stride and the body follows it down.
       const along = lead > 0 ? min(lead * mix(.1, out, mix(st, smooth(0, .6, st), bdrive)), room) : lead * mix(.1, back, st), tip = .12 * st * max(0, -lead);
       const wide = j * (mix(.3, .09, turned) + .09 * plant + .1 * crouch);
-      let fx = limit(hip[0] - sway + drag * slid[0] + (along + sat * (1 - st) + sit) * feetF[0] + wide * feetR[0] + .08 * pace, .16, W - .16);
-      let fz = max(.04, hip[2] + drag * slid[2] + (along + sat * (1 - st) + sit) * feetF[2] + wide * feetR[2] + .32 * pace);
+      let fx = limit(hip[0] - sway + drag * slid[0] + (along + sat * (1 - st) + sit) * feetF[0] + wide * feetR[0] + .08 * pace + (lead > 0 ? gait * TOT[0] : 0), .16, W - .16);
+      let fz = max(.04, hip[2] + drag * slid[2] + (along + sat * (1 - st) + sit) * feetF[2] + wide * feetR[2] + .32 * pace + (lead > 0 ? gait * TOT[1] : 0));
       if (t <= .05) o['nail' + j] = [fx, fz];
       else if (held) [fx, fz] = [fx, fz].map((n, i) => mix(n, o['nail' + j][i], held));
-      const sole = tread(g, o, j, [fx, fz], strolls, [hip[0] + .09 * j * hipsR[0], hip[2] + .09 * j * hipsR[2]], sqrt(max(.05, .845 - (hip[1] - .07) ** 2)));
+      const sole = tread(g, o, j, [fx, fz], walks, [hip[0] + .09 * j * hipsR[0], hip[2] + .09 * j * hipsR[2]], sqrt(max(.05, .845 - (hip[1] - .07) ** 2)));
       [fx, fz] = sole;
+      (Object.hasOwn(o, 'shoe') ? o.shoe : o.shoe = {})[j] = sole;
       const [, toes] = frame(yaw - .42 * j * (1 - turned)), socket = add(hip, hipsR, j * .09);
       // The trailing knee of the backhand lunge points down at the floor ahead of its foot, not out to the side.
       const trail = st * max(0, -lead) * bdrive, splay = j * (.03 + .19 * turned) * (1 - trail);
@@ -4147,7 +4178,7 @@ window.heroPictures.projects = function (HERO) {
       // A head with hair above a headband, and a cap's peak that shows
       // which way the player is looking.
       // The head follows the ball, as far as the neck turns.
-      const ahead = BODY.serve && serve && g.pause ? serve * (1 - watch) * (1 - ready) * (1 - felt) : 0, ball = felt > .02 && mood === 'strings' ? centre : g.ball || aim, seen = bow > .02 ? yaw * .9 + mix(o.gaze ?? 0, (o.gaze ?? 0) < 0 ? -1 : 1, bow) : ball ? limit(Math.atan2(head[0] - ball[0], ball[2] - head[2]), yaw - 1.3, yaw + 1.3) : yaw * .9;
+      const ahead = BODY.serve && serve && g.pause && !bh ? serve * (1 - watch) * (1 - ready) * (1 - felt) : 0, ball = felt > .02 && mood === 'strings' ? centre : g.ball || aim, seen = bow > .02 ? yaw * .9 + mix(o.gaze ?? 0, (o.gaze ?? 0) < 0 ? -1 : 1, bow) : ball ? limit(Math.atan2(head[0] - ball[0], ball[2] - head[2]), yaw - (bh ? side * q[12] : 0) - 1.3, yaw - (bh ? side * q[12] : 0) + 1.3) : yaw * .9;
       const gaze = o.gaze = mine.v ? mix(o.gaze ?? 0, yaw + mine.side * (mine.look || 0), 1 - exp(-g.dt / .08)) : begs(o) ? mix(o.gaze ?? 0, 3 * toRef(o), begs(o)) : mix(o.gaze ?? seen, seen * (1 - ahead), 1 - exp(-g.dt / .08));
       const drop = ball ? limit(Math.atan2(ball[1] - head[1], hypot(ball[0] - head[0], ball[2] - head[2])), -.45, .2) : 0;
       const nod = o.nod = mine.v ? mix(o.nod ?? 0, mine.move === 'nod' ? -.5 * abs(sin(5 * mine.t)) : mine.nod, 1 - exp(-g.dt / .08)) : mix(o.nod ?? drop, mix(mix(drop * (1 - ahead), -1, bow), -.8, .7 * watch), 1 - exp(-g.dt / .08));

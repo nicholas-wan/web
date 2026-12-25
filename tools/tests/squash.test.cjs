@@ -609,7 +609,7 @@ test('a let replays the same serve while a stroke awards one point and the next 
     if (points) {
       assert.match(s.tag.dataset.call, /^Your serve · (A\/D picks the box · )?J serve/);
       keys(s)('j');
-      game(s, g.t + 16);
+      for (let i = 0; i < 30; i++) game(s, g.t + 16);
     }
     assert.equal(g.points, points);
     assert.equal(g.shot.name, 'Serve');
@@ -750,7 +750,7 @@ test('you serve first, and J, L and I give a length, lob and hard serve', () => 
     assert.ok(g.serving && !g.shot && !s.next);
     g.random = () => .5;
     press(key);
-    game(s, g.t + 16);
+    for (let i = 0; i < 30; i++) game(s, g.t + 16);
     assert.ok(g.yours && g.shot.name === 'Serve' && !g.serving);
     assert.equal(g.shot.fault, undefined);
     assert.equal(g.shot.wall.p[1] > 4, high);
@@ -768,7 +768,7 @@ test('you serve first, and J, L and I give a length, lob and hard serve', () => 
     const g = game(s, 0);
     g.random = () => roll;
     keys(s)(key);
-    game(s, g.t + 16);
+    for (let i = 0; i < 30; i++) game(s, g.t + 16);
     assert.equal(g.shot.fault, fault);
   }
 });
@@ -794,7 +794,7 @@ test('a key pressed while the bot is still swinging is kept for the reply', () =
   s.level = 2;
   const g = game(s, 0), press = keys(s);
   press('j');
-  game(s, g.t + 16);
+  for (let i = 0; i < 30; i++) game(s, g.t + 16);
   assert.ok(g.yours);
   press('k');
   press('a');
@@ -924,7 +924,7 @@ test('a new server picks the box with A or D, and a server who holds serve must 
   for (let i = 0; !g.serving && i < 200; i++) game(s, g.t + 16);
   assert.ok(g.serving && g.you.p[0] < 3.2 && g.foe.p[0] > 3.2);
   press('j');
-  game(s, g.t + 16);
+  for (let i = 0; i < 30; i++) game(s, g.t + 16);
   assert.equal(g.shot.fault, undefined);
   assert.ok(g.shot.floor.p[0] > 3.225 && g.shot.floor.p[2] < 4.26);
   // Win the rally on serve: the next serve is from the other box, with no choice.
@@ -1008,7 +1008,7 @@ test('the shot table separates winners, errors and strokes, and Club explains a 
     const g = game(s, 0);
     g.random = () => .05;
     keys(s)(fault ? 'i' : 'j');
-    game(s, 16);
+    for (let i = 0; i < 30; i++) game(s, g.t + 16);
     if (!fault) g.shot.end = .03;
     for (let i = 0; !g.pause && i < 200; i++) game(s, g.t + 16);
     assert.deepEqual([...g.breakdown.Serve], fault ? [1, 0, 1] : [1, 1, 0]);
@@ -1150,7 +1150,7 @@ test('the bot returns a serve to length instead of punching it into mid-court', 
   s.level = 2;
   const g = game(s, 0);
   keys(s)('j');
-  game(s, g.t + 16);
+  for (let i = 0; i < 30; i++) game(s, g.t + 16);
   assert.ok(g.yours && g.shot.name === 'Serve');
   g.foe.p = [1.6, 0, 2.6];
   g.time = g.shot.floor.t - .05;
@@ -1222,7 +1222,7 @@ test('a mis-hit never posts a silly speed, and the end card counts only shots th
     const g = game(s, 0);
     g.random = () => roll;
     keys(s)(key);
-    game(s, g.t + 16);
+    for (let i = 0; i < 30; i++) game(s, g.t + 16);
     return g;
   };
   const missed = serve('i', .05), good = serve('i', .5);
@@ -1456,7 +1456,7 @@ test('Space dives only for a ball of the bot\'s in play: it still serves, and do
   s.botFirst = false;
   const g = game(s, 0), press = keys(s);
   press(' ');
-  game(s, 16);
+  for (let i = 0; i < 30; i++) game(s, g.t + 16);
   assert.ok(g.shot?.name === 'Serve' && g.yours && !g.armed);
   press(' ');
   game(s, 32);

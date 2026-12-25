@@ -99,12 +99,15 @@ const PATCHES = [
   // Between points the server's own keys count, whoever serves.
   ["      const wait = g.w - g.pause, beat = wait + g.lag, a = g.server", "      const S = D && !g.server ? D.rival : s, human = g.server || !!D;\n      const wait = g.w - g.pause, beat = wait + g.lag, a = g.server"],
   ["if (g.shot && wait > .55 && g.server && !g.serving", "if (g.shot && wait > .55 && human && !g.serving"],
-  ["      if (s.swap && s.swap !== g.side) {\n        g.side = s.swap;", "      if (S.swap && S.swap !== g.side) {\n        g.side = S.swap;"],
+  ["      if (s.swap && s.swap !== g.side && !(g.server && g.wind", "      if (S.swap && S.swap !== g.side && !(human && g.wind"],
+  ["        g.side = s.swap;\n        g.serving = false;", "        g.side = S.swap;\n        g.serving = false;"],
+  // The serve is struck a moment after its key, whoever's key it was.
+  ["if (!g.server || !s.next) g.asked = 0; else if (!g.asked) { g.asked = beat; g.picked = s.next; g.serving = false; } else if (g.wind < 0 && g.wind > -WINDUP - .01) s.next = g.picked; else g.picked = s.next;", "if (!human || !S.next) g.asked = 0; else if (!g.asked) { g.asked = beat; g.picked = S.next; g.serving = false; } else if (g.wind < 0 && g.wind > -WINDUP - .01) S.next = g.picked; else g.picked = S.next;"],
   ["score('Your serve · ' + (g.side < 0 ? 'Left' : 'Right') + ' box');", "score(...turns('Your serve · ' + (g.side < 0 ? 'Left' : 'Right') + ' box'));"],
   ["      s.swap = 0;\n      // Two", "      S.swap = 0;\n      // Two"],
   ["        if (!g.server) { if (s.waiting)", "        if (!human) { if (s.waiting)"],
   ["      s.case = s.claim = null;\n      for (const o", "      s.case = s.claim = null;\n      if (D) D.claim = null;\n      for (const o"],
-  ["          if (s.next) {\n            const pick = s.next;\n            s.next = null;", "          if (S.next) {\n            const pick = S.next;\n            S.next = null;"],
+  ["          if (s.next && beat < (g.asked || beat) + WINDUP);\n          else if (s.next) {\n            const pick = s.next;\n            s.next = null;", "          if (S.next && beat < (g.asked || beat) + WINDUP);\n          else if (S.next) {\n            const pick = S.next;\n            S.next = null;"],
   ["score('Your serve · ' + (g.choose ? 'A/D picks the box · ' : '') + 'J serve · L lob · I hard');", "score(...turns('Your serve · ' + (g.choose ? 'A/D picks the box · ' : '') + 'J serve · L lob · I hard'));"],
   ["    // A call overturned on review: the same", "    // The server is told what to press, and the receiver whose serve it is.\n    const turns = text => !D ? [text] : g.server ? [text, 'Bot serves'] : ['Bot serves', text];\n    // A call overturned on review: the same"],
   // The rally. I: the keys of the player the ball is coming to.
@@ -122,7 +125,7 @@ const PATCHES = [
   ["const steer = [you.p[0] + dx, 0, you.p[2] + dz];\n", "const steer = [you.p[0] + dx, 0, you.p[2] + dz], paths = D ? [steer2(I, a, !g.pick), steer2(J, b, true)] : [manual && steer];\n"],
   ["        if (distance(you.p, T) < 1) g.centre += step;\n", "        if (distance(you.p, T) < 1) g.centre += step;\n        if (D && distance(foe.p, T) < 1) g.centre2 += step;\n"],
   ["hit = pursue(g, a, b, step, manual && steer);", "hit = pursue(g, a, b, step, ...paths);"],
-  ["const wrong = misread(g), stroke = g.blocked > .5 && (!auto || g.own);\n            if (wrong > 1 || wrong && stroke) g.note = footed(!auto, wrong);\n            if (wrong > 1) finish(auto, 'Two bounces');\n            else if (stroke && !wrong) finish(!auto, 'Stroke');", "const wrong = misread(g), stroke = g.blocked > .5 && (D ? b.own : !auto || g.own);\n            if (wrong > 1 || wrong && stroke) g.note = footed(!g.yours, wrong);\n            if (wrong > 1) finish(g.yours, 'Two bounces');\n            else if (stroke && !wrong) finish(!g.yours, 'Stroke');"],
+  ["const wrong = misread(g), long = g.blocked > .5 && (!auto || g.own), stroke = long && deserved(distance(a.p, p));\n            if (wrong > 1 || wrong && long) g.note = footed(!auto, wrong);\n            else if (long && !stroke) g.note = afar(!auto);\n            if (wrong > 1) finish(auto, 'Two bounces');\n            else if (stroke && !wrong) finish(!auto, 'Stroke');", "const wrong = misread(g), long = g.blocked > .5 && (D ? b.own : !auto || g.own), stroke = long && deserved(distance(a.p, p));\n            if (wrong > 1 || wrong && long) g.note = footed(!g.yours, wrong);\n            else if (long && !stroke) g.note = afar(!g.yours);\n            if (wrong > 1) finish(g.yours, 'Two bounces');\n            else if (stroke && !wrong) finish(!g.yours, 'Stroke');"],
   ["else finish(f.fault ? !auto : auto, f.fault || (close", "else finish(f.fault ? !g.yours : g.yours, f.fault || (close"],
   ["if (close?.called) { finish(auto, 'Not up'); break; }", "if (close?.called) { finish(g.yours, 'Not up'); break; }"],
   ["{ stop = 'Let'; g.note = footed(!auto, 1); }", "{ stop = 'Let'; g.note = footed(!g.yours, 1); }"],
@@ -191,7 +194,7 @@ const PATCHES = [
   ['let BODY = {', [
   ["    const f = g.shot, was = g.fate;\n", "    // The guest is told how a chase ends. The host looks it up with the choice it does not show.\n    if (g.sent) return g.fate;\n    if (g.hid) { const real = { ...g, ...g.hid, hid: 0 }, fate = foresee(real); g.fate = real.fate; return fate; }\n    const f = g.shot, was = g.fate;\n"],
   ["if (!f?.path || f.fault || !g.yours && !g.pick) return g.fate = 0;", "if (!f?.path || f.fault || (!g.yours || g.duo) && !g.pick) return g.fate = 0;"],
-  ["const at = 2.45 + (!g.server && brink(g) ? .35 : 0)", "const at = 2.45 + ((D || !g.server) && brink(g) ? .35 : 0)"],
+  ["const at = max(2.45 + (!g.server && brink(g) ? .35 : 0)", "const at = max(2.45 + ((D || !g.server) && brink(g) ? .35 : 0)"],
   ["BODY.serve && (!g.server || s.next) && off", "BODY.serve && (!human || S.next) && off", 2],
   ]],
   ["if (beat > 2.45 + (!g.server && brink(g) ? .35 : 0) &&", "if (beat > 2.45 + ((D || !g.server) && brink(g) ? .35 : 0) &&"],

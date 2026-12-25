@@ -1008,7 +1008,9 @@ if ($squashHtml -notmatch ' data-relay="(?:wss://[a-z0-9.-]+)?"') { throw 'data-
 # 7 -> 8 (25 Dec 2026, afternoon): the three levels by their keys under the Play button.
 # 8 -> 9 (25 Dec 2026, evening): no site bar on the page, the way home, full screen and the version at the top.
 # 9 -> 10 (25 Dec 2026, evening): the list of changes laid out as release notes.
-Assert-FileSizeBudget 'assets\css\squash.css' 10
+# 10 -> 11 (25 Dec 2026, evening): the first screen as a game's menu (level cards, the keys of the match).
+# 11 -> 12 (25 Dec 2026, evening): the list of changes with the newest release as a card.
+Assert-FileSizeBudget 'assets\css\squash.css' 12
 if (-not $homeHtml.Contains('data-finds="' + (Get-DistAssetRef 'assets/js/hero-finds.js') + '"') -or $canvasJs -notmatch "getAttribute\('data-finds'\)") { throw 'Home must fetch hero-finds.js after load from the canvas script''s data-finds.' }
 foreach ($find in [regex]::Matches($heroFindsJs, "sub: '[^']+', href: '([a-z]+)(?:#([a-z-]+))?'")) {
     $findPage = Join-Path $dist ($find.Groups[1].Value + '.html')

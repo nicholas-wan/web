@@ -449,8 +449,8 @@ test('Tab pauses play, a shot key resumes and project navigation is separate', a
   await page.keyboard.press('j');
   await expect(field).toBeFocused();
   await expect(tag).toHaveAttribute('data-call', 'Your serve');
-  await dialog.locator('a[href$="#squashbot"]').click();
-  await expect(page).toHaveURL(/\/projects#squashbot$/);
+  // The owner, 25 Dec 2026: "hide squashbot on this page".
+  await expect(page.locator('a[href*="squashbot"]')).toHaveCount(0);
 });
 
 test('a missed return awards one point, the bot serves, and a second miss pauses the match', async ({ page }) => {
@@ -459,7 +459,10 @@ test('a missed return awards one point, the bot serves, and a second miss pauses
   await expect(tag).toHaveAttribute('data-call', /Press J/);
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
   await page.keyboard.press('j');
+  // The serve is struck 0.4 s after its key (version 2.1), not on it.
   await page.clock.runFor(48);
+  await expect(tag).not.toHaveAttribute('data-call', 'Your serve');
+  await page.clock.runFor(480);
   await expect(tag).toHaveAttribute('data-call', 'Your serve');
   await advanceToCall(page, tag, 'Two bounces · Bot +1');
   await expect(dialog.locator('.court-tip')).toContainText('Tap J once');
@@ -894,7 +897,8 @@ test('the first screen says how to start: Enter or P opens the levels, and 1, 2 
   page.on('pageerror', e => bad.push(e.message));
   const { tag, play, dialog } = await court(page);
   const keys = page.locator('.squash-keys');
-  await expect(keys).toHaveText('Start a game by pressing 1Club2Competitive3Pro');
+  await expect(keys).toHaveText('Start a game by pressing 1ClubEasy2CompetitiveMedium3ProHard');
+  await expect(page.locator('.squash-how')).toHaveText('WASDMoveJIUOKLShotsSpaceDiveEscPause');
   const popup = dialog.getByRole('dialog', { name: 'Choose a level' });
   for (const key of ['p', 'Enter']) {
     await page.locator('body').click({ position: { x: 5, y: 300 } });
