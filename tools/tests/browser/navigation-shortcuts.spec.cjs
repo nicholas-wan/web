@@ -148,7 +148,7 @@ test.describe('Slow shortcut import', () => {
       });
       if (fail) await expect(page).toHaveURL(/\/projects$/);
       else {
-        await expect(page.locator('#navPanel .nav-cards a')).toHaveCount(4);
+        await expect(page.locator('#navPanel .nav-cards a')).toHaveCount(5);
         await page.locator('#navPanel .links a[href="personal"]').press('Space');
         await expect(page.locator('#navPanel .nav-cards a')).toHaveCount(2);
       }
@@ -185,7 +185,7 @@ test('phone sections preview in place before choosing a page or a demo', async (
   await page.locator('#navPanelToggle').tap();
   const panel = page.locator('#navPanel');
   await expect(panel.locator('.nav-cards a')).toHaveCount(3);
-  for (const [key,count] of [['projects',4],['personal',2],['travel',3],['work',3]]) {
+  for (const [key,count] of [['projects',5],['personal',2],['travel',3],['work',3]]) {
     await panel.locator('.links a[href="'+key+'"]').tap();
     await expect(panel.locator('.nav-topic a')).toHaveAttribute('href',new RegExp('/'+key+'$'));
     const shortcuts = panel.locator('.nav-cards a');
@@ -208,7 +208,7 @@ test('phone sections preview in place before choosing a page or a demo', async (
 test('phone shortcuts open demos and chapter lists on demand', async ({browser}) => {
   const page = await browser.newPage({viewport:{width:320,height:568},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
   const panel = page.locator('#navPanel');
-  for (const [path,count] of [['work',3],['projects',4],['personal',2],['travel',3]]) {
+  for (const [path,count] of [['work',3],['projects',5],['personal',2],['travel',3]]) {
     await page.goto('/'+path);
     await page.locator('#navPanelToggle').tap();
     await expect(panel.locator('.links a')).toHaveCount(5);
@@ -302,6 +302,21 @@ test('short windows keep the menu inside the viewport and the last shortcut reac
   const last = menu.locator('.nav-cards a').last();
   expect(await menu.evaluate(el => el.scrollHeight <= el.clientHeight)).toBe(true);
   await expect(last).toBeInViewport({ratio:1});
+});
+
+// Squash is a page of its own, not a fifth demo (25 Dec 2026): the menu lists it last and opens that page.
+for (const width of [390,1366]) test('the Projects menu lists Squash and opens its page at '+width, async ({page}) => {
+  await page.setViewportSize({width,height:844});
+  await page.goto('/work');
+  if (width < 981) {
+    await page.locator('#navPanelToggle').click();
+    await page.locator('#navPanel .links a[href="projects"]').click();
+  } else await page.locator('#nav a[href="projects"]').hover();
+  const links = page.locator('.nav-shortcuts:visible .nav-cards a');
+  await expect(links.locator('strong')).toHaveText(['SquashBot','Nag-bot','Finance tracker','Travel Packing','Squash']);
+  await expect.poll(() => links.last().locator('img').evaluate(image => image.naturalWidth)).toBeGreaterThan(0);
+  await links.last().click();
+  await expect(page).toHaveURL(/\/squash$/);
 });
 
 test('a late album viewer cannot open behind the phone menu', async ({ page }) => {

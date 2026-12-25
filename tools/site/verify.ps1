@@ -987,7 +987,7 @@ $heroFindsJs = Get-Content -LiteralPath (Join-Path $dist 'assets\js\hero-finds.j
 # The squash match has its own page (25 Dec 2026). Only that page may name the match, and old links to it are sent on.
 $squashHtml = Read-PageMarkup 'squash.html'
 if (-not $squashHtml.Contains('data-game="' + (Get-DistAssetRef 'assets/js/hero-projects.js') + '"') -or -not $squashHtml.Contains('<script src="' + (Get-DistAssetRef 'assets/js/squash.js') + '">')) { throw 'Squash must load squash.js and name hero-projects.js for it.' }
-foreach ($page in $pages) { if ($page.Name -ne 'squash.html' -and (Read-PageMarkup $page.Name) -match 'hero-projects\.js|squash(?:-duo)?\.js|audio/marker') { throw "$($page.Name) must not name the squash match or its voice." } }
+foreach ($page in $pages) { if ($page.Name -ne 'squash.html' -and (Read-PageMarkup $page.Name) -match 'hero-projects\.js|squash(?:-duo)?\.js|audio/(?:marker|crowd)') { throw "$($page.Name) must not name the squash match or its voice." } }
 if ($homeHtml -notmatch "location\.hash==='#squash'" -or $homeHtml -notmatch "location\.replace\('squash'\)" -or $heroFindsJs -notmatch "s\.play\.href = 'squash'") { throw 'Home must link to /squash and send its old #squash links there.' }
 # 13 -> 14 (25 Dec 2026): the two-player row on the level popup, the match link and the way in to the second file.
 Assert-FileSizeBudget 'assets\js\squash.js' 14
@@ -1607,6 +1607,10 @@ if ($projectPicker -match '<img\b') { throw 'Load phone shortcut artwork only on
 $projectTargets = @([regex]::Matches($projectPicker, 'href="#([^"]+)"') | ForEach-Object { $_.Groups[1].Value })
 $projectTabs = @([regex]::Matches($projectsHtml, 'class="app-rail__tab"[^>]*aria-controls="([^"]+)"') | ForEach-Object { $_.Groups[1].Value })
 if ($projectTabs.Count -ne 4 -or $projectTabs[0] -ne 'squashbot' -or ($projectTargets -join ' ') -ne ($projectTabs[1..3] -join ' ')) { throw 'Phone shortcuts should skip the first visible demo and match the other three tabs.' }
+# Squash has a page of its own (25 Dec 2026). Projects links to it from one band after the four demos, never from a tab or a card.
+$projectGame = [regex]::Match($projectsHtml, '(?s)<aside class="pj-game".*?</aside>').Value
+if ($projectGame -notmatch '<a class="pj-game__go" href="squash">' -or $projectsHtml.IndexOf('<aside class="pj-game"') -lt $projectsHtml.LastIndexOf('</article>')) { throw 'Projects should link to the squash page from one band after the four demos.' }
+if ((Get-Content -LiteralPath (Join-Path $dist 'assets\js\nav-shortcuts.js') -Raw -Encoding UTF8) -notmatch "\['Squash', 'Play a match', 'squash', 'images/projects/icon-squash\.svg'\]") { throw 'The Projects menu should end with Squash, a link to its own page.' }
 if ($projectsHtml -notmatch '<meta property="og:image" content="https://nicholaswan.me/images/projects/share.jpg" />' -or $projectsHtml -notmatch 'twitter:card" content="summary_large_image' -or $projectsHtml -notmatch '<body class="is-preload page-experience page-projects">' -or [regex]::Matches($projectsHtml, 'class="app-card"').Count -ne 4 -or [regex]::Matches($projectsHtml, 'data-demo="(?:squash|nag|finance|packing)"').Count -ne 4 -or $projectsHtml -notmatch [regex]::Escape((Get-DistAssetRef 'assets/js/projects.js')) -or $projectsHtml -match 'assets/js/(?:internship-peek|scramble-reveal).js') { throw "Projects must carry four interactive demos, its own script and its own share-preview image (images/projects/share.jpg)." }
 # Owner, 9 Nov 2026: no Sample label on Finance (its figures are invented and scaled down instead).
 if ($projectsHtml -match 'WeeYingxian/avery|lab/projects|This site|class="f-sample"') { throw "Projects must keep household repositories unlinked and Finance without a Sample label." }

@@ -5502,6 +5502,15 @@ body:not(.page-home) #wrapper.fade-in::before {
 #navPanel .nav-photo-jump::after { color: white; }
 #navPanel .nav-list a { min-height: 52px; padding-block: 5px; }
 #navPanel [data-section="personal"] .nav-cards { grid-template-columns: 1fr; }
+/* Projects lists the four demos and Squash, a page of its own (25 Dec 2026). The
+   fifth card takes a row. On the phone sheet the three rows share the height
+   two had, so the page tiles above them still do not move. */
+[data-section="projects"] .nav-cards a:nth-child(5) { grid-column: 1 / -1; }
+#navPanel [data-section="projects"] .nav-cards { grid-auto-rows: 1fr; gap: 6px; }
+#navPanel [data-section="projects"] .nav-cards a { min-height: 44px; padding: 4px 8px; gap: 7px; }
+/* A name that wrapped would grow all three rows, so each keeps to one line. */
+#navPanel [data-section="projects"] .nav-cards span { min-width: 0; }
+#navPanel [data-section="projects"] .nav-cards :is(strong, small) { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .nav-cards { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
 .nav-shortcuts a {
   display: flex;

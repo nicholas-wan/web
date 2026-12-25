@@ -37,6 +37,28 @@ test('Projects loads only the title cut and defers Packing code and styles until
   ]);
 });
 
+// Squash has a page of its own (25 Dec 2026): one band under the demos links to it. It is not a fifth tab or card.
+for (const width of [375, 1366]) test('the Squash band sits under the demos and opens the match page at ' + width, async ({ page }) => {
+  await page.setViewportSize({ width, height: 768 });
+  await page.goto('/projects');
+  const band = page.locator('.pj-game'), play = band.locator('a');
+  await expect(page.locator('.app-rail .pj-game, .app-grid .pj-game')).toHaveCount(0);
+  await expect(band.locator('h2')).toHaveText('Squash');
+  await expect(play).toHaveText('Play');
+  const places = await page.evaluate(() => {
+    const box = selector => document.querySelector(selector).getBoundingClientRect();
+    const cards = [...document.querySelectorAll('.app-card')].filter(card => card.offsetParent);
+    return { card: cards.pop().getBoundingClientRect().bottom, band: box('.pj-game'), play: box('.pj-game a'), pager: box('.site-pager').top,
+      overflow: document.documentElement.scrollWidth - innerWidth };
+  });
+  expect(places.band.top).toBeGreaterThanOrEqual(places.card);
+  expect(places.band.bottom).toBeLessThanOrEqual(places.pager + 1);
+  expect(places.play.height).toBeGreaterThanOrEqual(44);
+  expect(places.overflow).toBeLessThanOrEqual(0);
+  await play.click();
+  await expect(page).toHaveURL(/\/squash$/);
+});
+
 test('Projects has four equal apps, sample labels and safe source links between Work and Personal', CHROMIUM_ONLY, async ({ page }) => {
   await page.goto('/projects');
   await expect(page.locator('#nav .links li.active a')).toHaveText('Projects');

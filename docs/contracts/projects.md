@@ -2,6 +2,11 @@
 
 The Projects page: the dark showcase, the four live demos and their companion devices.
 
+- 25 Dec 2026. **Squash is listed, as a link to its own page** (owner: "make a new logo for the squash game, and add it to projects - but as a separate page on its own"). Still four demos, in the order below. The match is played on a keyboard over the whole window, so it is not a fifth tab or phone: it has `/squash` ([squash.md](squash.md)).
+  - **The band.** One row under the demos, on every width: the logo, "Squash", one line and a Play link to `squash`. It sits after `.app-grid` and outside `.app-rail`: `projects.js` reads every child of the rail as a tab, and scripts and tests count four `.app-card`s. On desktop it is the third row of `#main`, under More features and above the pager, so the first screen at 1366x768 is as it was. The link is the demos' outlined button in the ball's amber, `#ffb854`. The line says keyboard because a phone that follows the link is told to open the page on a laptop.
+  - **The logo.** `images/projects/icon-squash.svg`: the game's first screen made small. A rounded tile in its navy, the court in mint lines and the amber ball with its arc. No racket, so it is not mistaken for SquashBot's. No text. Two other drawings (the front wall alone, the T from above) lost: at 24px one read as a window and the other as a table.
+  - **The menu.** Squash is the fifth entry under Projects, "Play a match", across the row under the four demos ([site-wide.md](site-wide.md)).
+
 - 21 Dec 2026. The five Finance tabs keep a 12px rendered minimum through 736px after both phone scale factors. Allow extra space for Overview and Insurance. Check the active label as well as inactive tabs at 320px. Keep the 11.5px desktop design.
 
 - 19 Dec 2026. The SquashBot heading and compact menu brighten the racket. The sample chat keeps the original exposure. Leave 3px of black space inside the menu and chat circles and 6px in the larger heading so the rim and grip both fit. Round the outer edge only. A radius on the padded image cuts the top of the racket off again. Keep the animated tab artwork independent.
