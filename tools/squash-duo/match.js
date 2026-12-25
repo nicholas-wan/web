@@ -378,6 +378,6 @@
     const dots = (n, side) => '<i class="' + side + '" data-n="' + n + '"></i>';
     return '<div class="court-top"><strong' + (won ? '>You win ' : ' class="lost">Bot wins ') + (max(mine, its) >= g.to ? 'the match ' + pair(mine, its) : pair(g.points, g.bot)) + '<span> · Two players</span></strong>'
       + '<span class="court-match" data-to="' + g.to + '">Best of ' + (g.to > 2 ? 'five' : 'three') + dots(mine, '') + dots(its, 'bot') + '<span class="sr-only">' + mine + ' to ' + its + '</span></span></div>'
-      + '<p class="court-story">' + story(g) + '</p>'
+      + victor(g) + '<p class="court-story">' + story(g) + '</p>'
       + '<div class="court-marks">' + mark('Longest rally', g.best, '', 'shots') + mark('Fastest shot', g.top, ' km/h', 'Rival ' + g.fast) + mark(won ? 'Won by' : 'Lost by', abs(g.points - g.bot), '', 'points') + '</div><div class="court-go"></div>';
   }

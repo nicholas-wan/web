@@ -990,7 +990,10 @@ Assert-FileSizeBudget 'assets\js\hero-finds.js' 65
 # with room for the between-games score bar that follows (about 2.5 KB). Owner: "maybe have an option for 3 or 5 games".
 # projects 264 -> 268 (25 Dec 2026, night): versions 2.14 and 2.15. The Champion level (1.5 KB), How to play opened from
 # the pause card and the level popup (1.4 KB) and two more Rule 8 rulings (0.9 KB).
-$pictureBudget = @{ work = 37; travel = 30; personal = 30; projects = 268 }
+# projects 268 -> 288 (26 Dec 2026): the polish pass the owner asked for ("review for polish and visual impressiveness").
+# 2.16's fixes (1.5 KB) and 2.17's end-of-match sequence (3.9 KB), with room for the rest of the pass that follows:
+# the replay camera and wipe, the live score's plate, the front wall and the light pools, a choice of colour.
+$pictureBudget = @{ work = 37; travel = 30; personal = 30; projects = 288 }
 foreach ($picture in @('work', 'travel', 'personal', 'projects')) {
     Assert-FileSizeBudget "assets\js\hero-$picture.js" $pictureBudget[$picture]
     if ($picture -ne 'projects' -and -not $homeHtml.Contains("data-$picture=`"" + (Get-DistAssetRef "assets/js/hero-$picture.js") + '"')) { throw "Home must name hero-$picture.js for hero-finds.js to fetch at the first hover." }

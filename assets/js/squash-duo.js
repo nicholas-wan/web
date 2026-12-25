@@ -2,7 +2,7 @@
 /* The hidden squash game. The field supplies its lines, its amber ball and the clock.
    Court coordinates: x across, y up, z from the glass towards the front wall.
    See docs/contracts/home.md for sources, approximations and controls. */
-window.heroPictures.version = '2.16';
+window.heroPictures.version = '2.17';
 window.heroPictures.duo = function (HERO) {
   'use strict';
   const { AMBER, COURT, PALE, SCENES, TAU, clamp, court: lens, ease, mix, rgba: ink, smooth } = HERO;
@@ -2036,6 +2036,11 @@ window.heroPictures.duo = function (HERO) {
   // One point from the game: 1 for you, -1 for the bot, 2 when level at ten or more.
   const brink = g => g.over || max(g.points, g.bot) < 10 ? 0 : g.points > g.bot ? 1 : g.points < g.bot ? -1 : 2;
   const calm = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  // The end of a match, in seconds from its last point (`g.done`: how long the bot's own review of that point is waited for).
+  // finalCue() is a change of the light between two of its moments. With reduced motion it is a cut.
+  const finalBeat = g => g.w - g.pause + (g.lag || 0) - g.done;
+  const finalCue = (g, a, b) => g.calm ? +(finalBeat(g) >= a) : smooth(a, b, finalBeat(g));
+  const isFinal = g => g.over && g.done !== undefined;
   // How a point ended, for the wall: the shot by name, what was special about
   // it, and `thrill`, 0 to 1: a long rally, a game ball and a good shot are
   // each worth more. The hold, the pulse and the lettering all follow it.
@@ -2117,8 +2122,10 @@ window.heroPictures.duo = function (HERO) {
     g.called = false;
     g.server = null;
     g.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    g.done = max(...g.games) < g.to ? undefined : s.claim ? 1.25 : 0;
+    if (isFinal(g) && !g.calm) g.freeze = .25;
     // The hold on the last point (g.freeze) comes out of the wait for the card.
-    g.stay = (won ? 2.8 : 2.3) - .86 * (g.freeze || 0);
+    g.stay = (isFinal(g) ? (won || s.duo ? 4.6 : 4) + g.done : won ? 2.8 : 2.3) - .86 * (g.freeze || 0);
     // A game lost on a call you can still have reviewed: the card gives you time to ask.
     if (!won && s.case && g.reviews[0]) g.stay += s.case.wait = .5;
     if (won && s.duo?.claim && g.appeals[0]) g.stay += s.duo.claim.wait = .5;
@@ -2131,7 +2138,7 @@ window.heroPictures.duo = function (HERO) {
   // the ball beat them. Then the card.
   function ending(s, g, dt) {
     const t = g.w - g.pause, won = g.points > g.bot, [a, b] = won ? [g.you, g.foe] : [g.foe, g.you];
-    if (t >= .4 && !s.bar) {
+    if ((isFinal(g) ? finalBeat(g) >= 2.4 : t >= .4) && !s.bar) {
       s.help?.insertAdjacentHTML?.('afterend', scoreBar(g));
       s.bar = s.help?.nextSibling;
     }
@@ -2147,21 +2154,23 @@ window.heroPictures.duo = function (HERO) {
   }
 
   // The wall says GAME and the score in the winner's colour, and why the last
-  // ball was won. The game that settles the match says MATCH and the games.
+  // ball was won. The game that settles the match says MATCH alone, then the games.
   // A win sends light out along the court lines, twice. A loss dims them.
   function verdict(P, g, v, walls) {
-    const t = g.w - g.pause, won = g.points > g.bot, colour = won ? AMBER : mint, done = max(...g.games) >= g.to;
-    const out = 1 - smooth(g.stay - .25, g.stay, t), [x, top] = P(C, front, L), foot = P(C, service, L)[1], wide = 2 * (P(W, 0, L)[0] - x);
+    const done = isFinal(g), t = done ? finalBeat(g) : g.w - g.pause, won = g.points > g.bot, colour = won ? AMBER : mint;
+    const out = 1 - smooth(g.stay - .25, g.stay, g.w - g.pause), [x, top] = P(C, front, L), foot = P(C, service, L)[1], wide = 2 * (P(W, 0, L)[0] - x);
     const zoom = c.getTransform().a / min(2, devicePixelRatio || 1);
     c.save();
     c.globalAlpha = 1;
-    if (!won) {
-      const dim = ink(navy, .45 * v * smooth(.1, .9, t));
+    if (done || !won) {
+      const dim = ink(navy, v * (done ? .55 * finalCue(g, 0, .2) * (1 - (won ? 1 : .6) * finalCue(g, .9, 1.6)) : .45 * smooth(.1, .9, t)));
       fill(walls, dim);
       line([...walls, walls[0]], dim, 5 / zoom);
     }
-    const [mx, my] = P(C, service, L), reach = hypot(P(0, 0, 0)[0] - mx, P(0, 0, 0)[1] - my);
-    for (const at of won && !g.calm ? [.25, .8] : []) {
+    // From the front wall, or at the end of a match from the winner's feet, in a pool of light.
+    const feet = (won ? g.you : g.foe).p, [mx, my] = done ? P(feet[0], 0, feet[2]) : P(C, service, L), reach = max(...[P(0, 0, 0), P(W, 0, 0), P(0, front, L)].map(p => hypot(p[0] - mx, p[1] - my)));
+    if (done) glow([mx, my], 1.5 * P.scale(feet[2]), .5 * P.scale(feet[2]), HOT, .3 * v * finalCue(g, .9, 1.6));
+    for (const at of won && !g.calm ? done ? [.9, 1.45] : [.25, .8] : []) {
       const u = (t - at) / .85;
       if (u <= 0 || u >= 1) continue;
       const r = reach * 1.15 * u, w = reach * .3, light = c.createRadialGradient(mx, my, max(0, r - w), mx, my, r + w * .4);
@@ -2178,12 +2187,12 @@ window.heroPictures.duo = function (HERO) {
     }
     // One line of lettering: it lands a little large and settles.
     const say = (text, y, size, at, a = 1, col = colour) => {
-      const u = g.calm ? +(t > at) : smooth(at, at + .16, t);
+      const u = g.calm ? +(t > at) : done ? 1 - (1 - clamp((t - at) / .22)) ** 3 : smooth(at, at + .16, t), more = done ? .12 : .16;
       if (!u) return;
       c.save();
       c.globalAlpha = v * u * out * a;
       c.translate(x, y);
-      c.scale(1.16 - .16 * u, 1.16 - .16 * u);
+      c.scale(1 + more - more * u, 1 + more - more * u);
       c.font = '600 ' + size + 'px Display,Arial,sans-serif';
       c.textAlign = 'center';
       c.lineJoin = 'round';
@@ -2195,13 +2204,13 @@ window.heroPictures.duo = function (HERO) {
       c.restore();
     };
     const pair = (a, b) => max(a, b) + '–' + min(a, b), score = pair(g.points, g.bot), k = (won ? 1 : .84) * min(1, (foot - top) / (.43 * wide));
-    const big = .27 * wide * k, small = .115 * wide * k, y = top + small * 1.35;
-    if (won) glow([x, y + big * .4], wide * .62, big * 1.5, AMBER, .2 * v * out * smooth(.2, .6, t));
-    say((done ? 'MATCH' : 'GAME') + (won ? ' TO YOU' : g.duo || g.sent ? ' TO RIVAL' : ' TO BOT'), y, small, .12);
-    say(done ? pair(...g.games) : score, y + big * .93, big, won ? .42 : .3);
+    const big = (done ? .25 : .27) * wide * k, small = (done ? .15 : .115) * wide * k, y = top + small * (done ? 1.15 : 1.35);
+    if (won) glow([x, y + big * .4], wide * .62, big * 1.5, AMBER, .2 * v * out * (done ? finalCue(g, 1.3, 1.7) : smooth(.2, .6, t)));
+    say(done ? 'MATCH' : 'GAME' + (won ? ' TO YOU' : g.duo || g.sent ? ' TO RIVAL' : ' TO BOT'), y, small, done ? .45 : .12, 1, done ? HOT : colour);
+    say(done ? pair(...g.games) : score, y + big * .93, big, done ? 1.3 : won ? .42 : .3);
     // Too small to read in a narrow window, where the line below the court has it.
     const plain = max(12.5 / zoom, .046 * wide);
-    const why = done ? 'Last game ' + score : g.why.replace('|', ' ');
+    const why = done ? '' : g.why.replace('|', ' ');
     c.font = '600 ' + plain + 'px Display,Arial,sans-serif';
     if (why && c.measureText(why).width < wide * .97) say(why, max(y + big * .93, foot) + plain * 1.5, plain, .7, .95, '255,244,224');
     c.restore();
@@ -2235,6 +2244,8 @@ window.heroPictures.duo = function (HERO) {
       + (max(mine, its) < g.to ? 'Game ' + (mine + its) : 'Match') + '</em>' + [mins.reduce((a, b) => a + b, 0), ...mins].map(n => '<em>' + n + '′</em>').join('').replace('</em>', '</em><i></i>')
       + row('You', mine, its, 'you', 'bot') + row(g.duo || g.sent ? 'Rival' : 'Bot <small>[' + levels[g.level] + ']</small>', its, mine, 'bot', 'you') + '</div></div>';
   }
+  // The first line of the card of a match that is over: who won it. The headline that is only read out says the same.
+  const victor = g => max(...g.games) < g.to ? '' : '<p class="court-won' + (g.points > g.bot ? '" aria-hidden="true">You' : ' lost" aria-hidden="true">Bot') + ' won ' + max(...g.games) + '–' + min(...g.games) + '</p>';
   // Everything above the tables.
   function hook1(g) {
     const won = g.points > g.bot, { past: was, bests: now, level } = g, name = levels[level], [mine, its] = g.games, gap = abs(g.points - g.bot);
@@ -2250,7 +2261,7 @@ window.heroPictures.duo = function (HERO) {
     const aim = levels.findIndex((_, i) => i >= level && !(now.score[i]?.[0] > now.score[i]?.[1])), goal = !up && aim >= 0;
     return '<div class="court-top"><strong' + (won ? '>You win ' : ' class="lost">Bot wins ') + (max(mine, its) >= g.to ? 'the match ' + score(mine, its) : score(g.points, g.bot)) + '</strong>'
       + '<span class="court-match">Best of ' + (g.to > 2 ? 'five' : 'three')  + '<span class="sr-only">' + mine + ' to ' + its + '</span></span></div>'
-      + '<p class="court-story">' + story(g) + '</p>'
+      + victor(g) + '<p class="court-story">' + story(g) + '</p>'
       + '<div class="court-marks">' + mark('Longest rally', g.best, '', was.rally) + mark('Fastest shot', g.top, ' km/h', was.speed) + result + '</div>'
       + '<div class="court-go">' + (up ? '<button type="button" class="court-play" data-up="' + up + '">Step up to ' + levels[up] + '</button>' : '') + (goal || up > 2 ? '<span class="court-goal">' + (goal ? 'Next: win at ' + levels[aim] : 'Champion is very hard: expect to lose') + '</span>' : '') + '</div>';
   }
@@ -3060,7 +3071,7 @@ window.heroPictures.duo = function (HERO) {
     const dots = (n, side) => '<i class="' + side + '" data-n="' + n + '"></i>';
     return '<div class="court-top"><strong' + (won ? '>You win ' : ' class="lost">Bot wins ') + (max(mine, its) >= g.to ? 'the match ' + pair(mine, its) : pair(g.points, g.bot)) + '<span> · Two players</span></strong>'
       + '<span class="court-match" data-to="' + g.to + '">Best of ' + (g.to > 2 ? 'five' : 'three') + dots(mine, '') + dots(its, 'bot') + '<span class="sr-only">' + mine + ' to ' + its + '</span></span></div>'
-      + '<p class="court-story">' + story(g) + '</p>'
+      + victor(g) + '<p class="court-story">' + story(g) + '</p>'
       + '<div class="court-marks">' + mark('Longest rally', g.best, '', 'shots') + mark('Fastest shot', g.top, ' km/h', 'Rival ' + g.fast) + mark(won ? 'Won by' : 'Lost by', abs(g.points - g.bot), '', 'points') + '</div><div class="court-go"></div>';
   }
   function game(s, t) {
@@ -3778,7 +3789,7 @@ window.heroPictures.duo = function (HERO) {
     if (a < .12) path(.03, hair, [x + (u - x) * .6, y + (w - y) * .6 - .04 * k], [x + (u - x) * 1.8, y + (w - y) * 1.8 - .03 * k]);
   };
   // Before a game ball, and until it is over, the light goes off everything but the court.
-  const veil = g => g.over ? 1 - smooth(.1, .9, g.w - g.pause) : brink(g) && (g.pause ? smooth(1.4, 2, g.w - g.pause + (g.lag || 0)) : 1);
+  const veil = g => g.over ? 1 - (isFinal(g) ? (g.points > g.bot ? 1 : .4) * finalCue(g, .9, 1.6) : smooth(.1, .9, g.w - g.pause)) : brink(g) && (g.pause ? smooth(1.4, 2, g.w - g.pause + (g.lag || 0)) : 1);
   function stands(s, g, v) {
     const { width, height } = c.canvas || {}, m = c.getTransform(), beat = g.pause > 0 ? g.w - g.pause + (g.lag || 0) : -1, still = calm();
     if (!width || s.k < .9) return;
@@ -3790,12 +3801,15 @@ window.heroPictures.duo = function (HERO) {
     const live = !still && !rolling(s) && beat >= 0 && (g.over || g.prize && g.called && g.called[0] !== 'Let');
     const pose = o => {
       if (!live || !o.way) return [0, 0, 0];
-      const late = .45 * o.b, arms = o.b < (g.over ? yours ? .5 : .2 : say) ? smooth(.1 + late, .5 + late, beat) * (1 - (g.over ? smooth(5, 6, beat - o.a) : smooth(1, 1.4, beat))) : 0;
-      return [g.over && o.a < .86 ? smooth(late, late + 1.1, beat) : 0, arms, arms > .9 && o.d >= .6 ? +(sin(7 * beat + 9 * o.a) > 0) : 0];
+      // At the end of a match they rise in a wave, from the front wall back. If you lost it they stay in their seats.
+      const last = isFinal(g), late = last ? 1.2 + g.done + .11 * (L - o.z) + .12 * o.b : .45 * o.b, arms = o.b < (g.over ? yours ? .5 : .2 : say) ? smooth(.1 + late, .5 + late, beat) * (1 - (g.over ? smooth(5, 6, beat - o.a - (last && 1.3)) : smooth(1, 1.4, beat))) : 0;
+      return [g.over && o.a < .86 && (yours || !last) ? smooth(late, late + (last ? .4 : 1.1), beat) : 0, arms, arms > .9 && o.d >= .6 ? +(sin(7 * beat + 9 * o.a) > 0) : 0];
     };
     const mark = p => p.map((n, i) => Math.round(n * [12, 6, 1][i])).join();
     // The light on them: a hint in play, up for the applause, and up to stay at the end of a game.
-    const DIM = LIT[tier], light = DIM * (1 - .6 * veil(g)) + (live && (g.over ? (.95 - DIM) * smooth(.2, 1.2, beat) : (.86 - DIM) * smooth(.05, .4, beat) * (1 - smooth(1, 1.5, beat))));
+    // At the end of a match it all goes, then comes up again behind the wave, but not for a match you lost.
+    const last = isFinal(g), lamps = last ? 1 - .8 * finalCue(g, 0, .2) * (yours ? 1 - finalCue(g, .9, 1.25) : 1) : 1, turn = last ? finalCue(g, .9, 1.6) : 0;
+    const DIM = LIT[tier], light = last ? mix(DIM * (.4 - .2 * finalCue(g, 0, .2)), .95, yours ? finalCue(g, 1.3, 2.2) : 0) : DIM * (1 - .6 * veil(g)) + (live && (g.over ? (.95 - DIM) * smooth(.2, 1.2, beat) : (.86 - DIM) * smooth(.05, .4, beat) * (1 - smooth(1, 1.5, beat))));
     const half = Math.ceil(width / 2), sheet = (name, x = 0, y = 0, w = width, h = height, from = 0, wide = width, tall = height) => {
       const to = arena[name] ||= document.createElement('canvas').getContext('2d');
       if (to.canvas.width !== wide || to.canvas.height !== tall) { to.canvas.width = wide; to.canvas.height = tall; }
@@ -3991,7 +4005,9 @@ window.heroPictures.duo = function (HERO) {
     // sways a little when a game is won, and the tin carries names. The names are made up.
     const x0 = max(0, put(-1.1, 0, 2)[0] | 0), span = min(width, put(W + 1.1, 0, 2)[0] | 0) - x0, drop = min(height, put(C, 0, 2.5)[1] | 0);
     if (!tier || span < 1 || drop < 1) return;
-    const sway = live && g.over ? smooth(.5, 2.5, beat) * sin(.8 * beat) : 0, tag = [tier, sway, put(-.5, 4.8, 3), put(W, 0, L)].join();
+    // At the end of a match the cones swing on to the winner and stop there: all of them for you, one for the bot.
+    // It is a lamp on the side where the bot stands.
+    const { p: on } = yours ? g.you : g.foe, right = g.foe.p[0] > g.you.p[0], sway = live && g.over && !last ? smooth(.5, 2.5, beat) * sin(.8 * beat) : 0, tag = [tier, sway, turn && [turn, yours, right, on[0].toFixed(2), on[2].toFixed(2)], put(-.5, 4.8, 3), put(W, 0, L)].join();
     // One picture, drawn again only when the view changes or the cones sway.
     if (arena.lit !== tag) {
       arena.lit = tag;
@@ -4001,10 +4017,12 @@ window.heroPictures.duo = function (HERO) {
       for (const i of [-.5, W + .5]) {
         line([P(i, 4.95, 2), P(i, 4.95, L)], ink(mint, .22), dpr / m.a);
         for (const z of [3, 7]) {
-          const lamp = P(i, 4.8, z), r = P.scale(z), x = C + .3 * (i - C) + (z - 5) * sway / 4;
-          if (tier > 1) fill([lamp, P(x - 1.6, 0, z), P(x + 1.6, 0, z)], fade(lamp, P(x, 0, z), ink(mint, .1), ink(mint, .01)));
-          glow(lamp, .55 * r, .55 * r, mint, .16 * tier);
-          oval(lamp, .11 * r, .08 * r, ink(mint, .35 + .2 * tier));
+          // The one for the bot is drawn stronger, by as much as the rest of the picture is laid on fainter.
+          const u = yours || i > 0 === right && z < 5 ? turn : 0, more = yours ? 1 : 1 + 4 * u;
+          const lamp = P(i, 4.8, z), r = P.scale(z), x = mix(C + .3 * (i - C) + (z - 5) * sway / 4, on[0], u), far = mix(z, on[2], u), wide = mix(1.6, .8, u);
+          if (tier > 1 || u) fill([lamp, P(x - wide, 0, far), P(x + wide, 0, far)], fade(lamp, P(x, 0, far), ink(mint, min(1, (.1 + .1 * u) * more)), ink(mint, min(1, (.01 + .07 * u) * more * (more > 1 ? 1.5 : 1)))));
+          glow(lamp, .55 * r, .55 * r, mint, min(1, .16 * tier * more));
+          oval(lamp, .11 * r, .08 * r, ink(mint, min(1, (.35 + .2 * tier) * more)));
         }
       }
       if (tier > 1) {
@@ -4019,7 +4037,7 @@ window.heroPictures.duo = function (HERO) {
     }
     c.save();
     c.resetTransform();
-    c.globalAlpha = v * smooth(.9, 1, s.k);
+    c.globalAlpha = v * smooth(.9, 1, s.k) * lamps;
     c.drawImage(arena.lamps.canvas, x0, 0);
     c.restore();
   }
@@ -4356,7 +4374,7 @@ window.heroPictures.duo = function (HERO) {
     if (g.mood && wait) g.mood = 0;
   }
   // At the end of a game: the poses `settle` asks for by name.
-  const act = (o, name, g) => feel(g, o, name === 'cheer' || name === 'pump', 'end', .35, 1e9);
+  const act = (o, name, g) => feel(g, o, name === 'cheer' || name === 'pump', 'end', isFinal(g) ? .7 + g.done : .35, 1e9);
   // The pose of this player now: how much of it shows, and its parts.
   function showing(g, o) {
     const f = felt2.get(o);
@@ -5776,6 +5794,7 @@ window.heroPictures.duo = function (HERO) {
     '#intro .court-sum{display:grid;grid-template-columns:1fr auto auto;gap:0 12px;align-items:center}#intro .court-sum>*{grid-column:1/-1}#intro .court-sum .court-top{position:absolute;opacity:0}',
     '#intro .court-sum .court-story{grid-area:1/1;margin:0;text-align:left;font:600 20px/1.3 Display,Arial,sans-serif;text-wrap:balance;color:#fff4e0}',
     '#intro .court-story span{display:inline-block}',
+    '#intro .court-sum .court-won{grid-area:1/1;margin:0;text-align:left;font:600 34px/1.08 Display,Arial,sans-serif;letter-spacing:-.01em;color:#ffca83}#intro .court-won.lost{color:#fff4e0}#intro .court-won~.court-story{grid-row:2;font-size:17px}',
     '#intro .court-sum .court-marks{display:grid;grid-template-columns:repeat(3,1fr);gap:28px;margin:12px 0 0;padding:9px 0;border-top:1px solid #9df4de33}',
     '#intro .court-sum .court-marks div{margin:0}',
     '#intro .court-marks b{margin-left:8px;font:600 22px/1.1 Display,Arial,sans-serif;font-variant-numeric:tabular-nums;color:#d8ecee}',
@@ -5784,6 +5803,9 @@ window.heroPictures.duo = function (HERO) {
     '#intro .court-marks .best{width:max-content;padding:1px 8px;margin-left:-8px;border-radius:9px;background:#ffca83;color:#051923;font-weight:600}',
     '#intro .court-goal{grid-area:2/1}',
     '#intro .court-sum .court-go{display:contents}#intro .court-go .court-play{grid-area:1/2/3;padding:6px 18px}#intro .court-go [data-up]{grid-column:3}',
+    '@media(min-width:661px){#intro .court-won~.court-go .court-goal{grid-row:3}#intro .court-won~.court-go .court-play{grid-row:1/4}}@media(max-width:660px){#intro .court-sum :is(.court-won,.court-won~.court-story){grid-area:auto/1/auto/-1}}',
+    // The extra line is won back in a low window.
+    '@media(min-width:661px) and (max-height:640px){#intro .court-sum .court-won{font-size:28px}#intro .court-sum .court-won~.court-story{line-height:1.2}#intro .court-sum .court-won~.court-marks{margin-top:5px;padding:4px 0}#intro .court-sum .court-won~section{padding-top:5px}#intro .court-sum .court-won~div:last-child{margin-top:4px}}',
     '#intro .court-sum [data-up]{background:none;outline:1px solid #9df4de80;color:#9df4de!important}',
     '#intro .court-sum table{flex:auto}',
     '#intro .court-sum section{border-top:1px solid #9df4de33;padding-top:10px}',

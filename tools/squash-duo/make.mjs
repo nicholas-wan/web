@@ -59,6 +59,8 @@ const PATCHES = [
   ["row('Bot <small>[' + levels[g.level] + ']</small>',", "row(g.duo || g.sent ? 'Rival' : 'Bot <small>[' + levels[g.level] + ']</small>',"],
   // The length of a match is the host's choice in the popup, which is the other game's. The guest is told it with the score.
   ["to: on && m.to || (bestOf + 1) / 2,", "to: on && m.to || (s.duo && !s.duo.guest && window.heroPictures.bestOf === 5 ? 3 : 2),"],
+  // The end of a match lasts as long for the loser as for the winner: the guest waits as long as the host.
+  ["(won ? 4.6 : 4)", "(won || s.duo ? 4.6 : 4)"],
   // settle: the games count, the personal bests do not.
   ["    best = { rally: max(old.rally, g.best), speed", "    if (!s.duo) best = { rally: max(old.rally, g.best), speed"],
   ["    g.past = old;\n", "    g.past = s.duo ? {} : old;\n"],

@@ -2386,6 +2386,69 @@ test('Champion strays less than Pro from the same swing, and is the step up from
   assert.doesNotMatch(card(3), /data-up/);
 });
 
+// The end of a match: what the wall says and when, when the bar and the card come, and how far the lamps are down.
+function finish(yours, games, press) {
+  const o = match(901), said = {}, { s } = o;
+  o.rally(3, yours);
+  let card = 0, bar = 0, frames = 0;
+  page(s);
+  Object.assign(s, { k: 1, finale() { card ||= clock(); s.game.card = 1; }, claim: null });
+  s.help.insertAdjacentHTML = function () { bar ||= clock(); this.nextSibling = { remove() {} }; };
+  stage(o, yours, 0, 3, g => Object.assign(g, yours ? { points: 10, bot: 6 } : { points: 6, bot: 10 }, { games, to: 2 }));
+  o.step();
+  const g = s.game, clock = () => g.w - g.pause + (g.lag || 0);
+  assert.ok(g.over, 'the game is over');
+  pen.fillText = text => { if (pen.globalAlpha > .05) said[text] ||= clock(); };
+  for (; frames < 400 && !card; frames++) {
+    if (press && clock() > press) { o.tap('k'); press = 0; }
+    api.paint(s, g.t + 1000 / 60);
+  }
+  delete pen.fillText;
+  const first = api.hook(g).match(/<p class="court-(won|story)[^>]*>([^<]*)/)[2];
+  return { said, bar, card, frames, first, hidden: api.hook(g).match(/<strong[^>]*>([^<]*)/)[1] };
+}
+
+test('a match won has its own ending, a game in mid-match does not, and a play key goes straight to the card', () => {
+  const about = (n, want, what) => assert.ok(Math.abs(n - want) < .1, what + ' at ' + n);
+  const won = finish(true, [1, 0]);
+  assert.ok(won.said.MATCH && !won.said['MATCH TO YOU'], Object.keys(won.said).join());
+  about(won.said.MATCH, .45, 'MATCH');
+  about(won.said['2–0'], 1.3, 'the games');
+  about(won.bar, 2.4, 'the bar');
+  about(won.card, 4.6, 'the card');
+  assert.deepEqual([won.first, won.hidden], ['You won 2–0', 'You win the match 2–0']);
+  // Lost: the same words, and the card a little sooner.
+  const lost = finish(false, [1, 1]);
+  about(lost.said.MATCH, .45, 'MATCH');
+  about(lost.said['2–1'], 1.3, 'the games');
+  assert.ok(lost.card > 3.9 && lost.card < 4.7, 'the card at ' + lost.card);
+  assert.deepEqual([lost.first, lost.hidden], ['Bot won 2–1', 'Bot wins the match 2–1']);
+  const mid = finish(true, [0, 0]);
+  assert.ok(mid.said['GAME TO YOU'] < .3 && mid.said['11–6'] < .7 && !mid.said.MATCH, JSON.stringify(mid.said));
+  assert.ok(mid.bar < .7 && mid.card < 3, 'the bar at ' + mid.bar + ', the card at ' + mid.card);
+  assert.doesNotMatch(mid.first, /won \d/);
+  const quick = finish(true, [1, 0], .6);
+  assert.ok(quick.frames < 45 && !quick.said['2–0'], 'the card after ' + quick.frames + ' pictures');
+});
+
+test('MATCH waits for the review the bot asks for', () => {
+  let o, seed = 901;
+  do o = twoBounces(seed++, true, .22, 1.9, g => Object.assign(g, { points: 10, bot: 6, games: [1, 0], to: 2 })); while (!(o.s.claim && o.s.game.over) && seed < 961);
+  const { s } = o, g = s.game, said = [];
+  // As settled on the page, and a claim that will not be upheld.
+  page(s).k = 1;
+  s.claim.could = 0;
+  Object.assign(g, { done: 1.25, stay: 5.85 });
+  pen.fillText = text => said.push(text);
+  const draw = until => { for (let i = 0; i < 3000 && !until(); i++) api.paint(s, g.t + 1000 / 60); };
+  draw(() => s.reel);
+  assert.ok(s.reel?.bot && !s.reel.turned && !said.includes('MATCH'), 'the bot asks before the word');
+  draw(() => !s.reel);
+  draw(() => said.includes('2–0') || g.w - g.pause > 5);
+  delete pen.fillText;
+  assert.ok(g.over && said.includes('MATCH') && said.includes('2–0'), 'said once the call stands');
+});
+
 test('the bar between games has a column for each finished game, and an overturned last point takes its own away', () => {
   const bar = g => api.scoreBar(g).replace(/<svg.*<\/svg>/, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
   const o = twoBounces(901, true, 0, 3, g => Object.assign(g, { points: 10, bot: 6, games: [1, 1], log: [{ you: 11, bot: 8, secs: 200 }, { you: 9, bot: 11, secs: 290 }] })), { s } = o;
