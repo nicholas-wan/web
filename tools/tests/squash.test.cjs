@@ -506,6 +506,12 @@ test('T recovery yields when the receiver needs the centre', () => {
   const step = api.recover(g, g.you, g.foe, aim);
   assert.ok(Math.abs(step[0] - 3.2) < .5);
   g.you.p = api.T;
+  // Straight length from a back corner: out to the half-court line first, not up the wall.
+  for (const side of [-1, 1]) {
+    const out = api.recover(g, g.you, { p: [3.2 + 1.4 * side,0,1.5] }, [3.2 + 2.9 * side,.3,1.2]);
+    assert.ok(out[0] === 3.2 && Math.abs(out[2] - 1.5) < .5, 'side ' + side + ' ' + out);
+  }
+  g.time = 1.1;
   assert.equal(api.recover(g, g.you, g.foe, aim), g.clear);
 });
 
@@ -537,8 +543,9 @@ test('amber recovers to the T without overriding WASD or an assisted return', ()
     for (let i = 1; i <= 34; i++) game(s, i * 25);
     return s.game.you.p;
   }
-  const [x,,z] = waitForServe();
-  assert.ok(Math.hypot(x - 3.2, z - 4.26) < .1);
+  // While the bot's serve is in the air the T is the server's: amber waits where he stood to receive.
+  const from = focusedGame().game.you.p, [x,,z] = waitForServe();
+  assert.ok(Math.hypot(x - from[0], z - from[2]) < .1);
   assert.ok(waitForServe('a')[0] < 2 && waitForServe('d')[0] > 5);
   assert.deepEqual(waitForServe('a','j'), waitForServe('d','j'));
 
@@ -636,8 +643,7 @@ function checkScore(s, you, bot) {
 function checkStance(g) {
   // The server's outside shoe extends from .24 to .37 m out from the hips.
   const [x, , z] = (g.yours ? g.you : g.foe).p;
-  // From the right box he is drawn 1.05 m to the right of the game's place, the far side of the ball.
-  const wall = g.side > 0 ? 6.4 - x - 1.05 : x;
+  const wall = g.side > 0 ? 6.4 - x : x;
   assert.ok(wall > .9 && wall + .24 < 1.55);
   assert.ok(z > 2.71 && z < 4.21);
 }

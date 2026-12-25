@@ -2,7 +2,7 @@
 /* The hidden squash game. The field supplies its lines, its amber ball and the clock.
    Court coordinates: x across, y up, z from the glass towards the front wall.
    See docs/contracts/home.md for sources, approximations and controls. */
-window.heroPictures.version = '2.7';
+window.heroPictures.version = '2.8';
 window.heroPictures.duo = function (HERO) {
   'use strict';
   const { AMBER, COURT, PALE, SCENES, TAU, clamp, court: lens, ease, mix, rgba: ink, smooth } = HERO;
@@ -1216,8 +1216,11 @@ window.heroPictures.duo = function (HERO) {
   // Move around the incoming player before closing back to the T.
   function recover(g, a, b, ball) {
     const p = b.p, other = a.p, yours = g.yours || g.duo;
+    // Straight length from a back corner: to the half-court line first, then up to the T. The wall side is the other player's.
+    if (g.time < 1 && ball[2] < short && fore(p) === fore(ball) && abs(p[0] - C) > .4 && p[2] < other[2] - .8) return [C, 0, p[2] + (p[2] > ball[2] ? -.4 : .3)];
+    // After a serve the server walks to the T and waits there for the return.
+    if (g.shot?.name === 'Serve' && gap(T, other, ball) > 1 && !blocks(T, ball, .52)) return T;
     if (abs(p[0] - C) > .8 && fore(p) === fore(ball) && abs(other[0] - C) < abs(p[0] - C)) {
-      if (!yours && g.time < .71 && ball[2] < short && p[2] < short) return [p[0], 0, p[2] + 1.9];
       if (g.time < .45 && gap(p, other, ball) < 1.24) {
         return [p[0] - .36 * fore(p), 0, p[2] + (ball[2] < short + .8 ? 1.9 : -1.9)];
       }
@@ -1687,7 +1690,7 @@ window.heroPictures.duo = function (HERO) {
 
   const snug = (f, t, p, feet, near = 1.12) => t > f.wall?.t && t < f.floor?.t && C - abs(p[0] - C) <= CLOSE && p[1] > .48 && p[1] < 2.2 && distance(feet, p) < near;
   const beside = p => [p[0] + .28 * (p[0] < C ? 1 : -1), p[1], p[2]];
-  const SPEED = [3.86, 3.73, 2.98], GIFT = [.56, .67, .3], TOES = .6, STEERED = .1, OWNED = .08;
+  const SPEED = [3.86, 3.73, 2.98], GIFT = [.56, .67, .3], STEERED = .1, OWNED = .08;
   const HASTY = .2, holds = (g, f) => g.wait > 1 || g.wait && (g.at || 0) <= f.wall?.t;
   const volleyAt = (f, t, p, feet) => C - abs(p[0] - C) > CLOSE && t > f.wall?.t && t < f.floor.t
     && p[1] > .48 && p[1] < 2.2 && distance(feet, p) < 1.12;
@@ -1830,7 +1833,7 @@ window.heroPictures.duo = function (HERO) {
     // yours. A key pressed early, or before the bot swings, gains nothing
     // on one pressed in that moment.
     const chase = auto || g.pick && g.time > (g.react || REACT);
-    const goal = g.time > f.dead ? a.p : chase ? stance(aim, fore(aim), deep) : steer || (!own(g, a) && gap(b.p, a.p, T) > .85 ? T : a.p);
+    const goal = g.time > f.dead ? a.p : chase ? stance(aim, fore(aim), deep) : steer || (!own(g, a) && gap(b.p, a.p, T) > .85 && f.name !== 'Serve' ? T : a.p);
     const contact = g.preview?.contact;
     a.next = ready ? max(0, (contact?.t ?? at) - g.time) : 9;
     // A racket that cannot reach the ball is seen to stop short of it.
@@ -1842,6 +1845,7 @@ window.heroPictures.duo = function (HERO) {
       const meeting = you && g.time > at ? place(f, g.time + .32) : target.p;
       if (you && g.time > at && g.time - step <= at) g.clear = clearSpot(b.p, a.p, place(f, at + .55));
       let recovery = recover(g, a, b, meeting);
+      const calm = recovery;
       // Your own steering comes first wherever it leaves the bot its way to the ball: the whole
       // step, else the part of it along one wall, else the spot amber stands on. Only when
       // standing still is itself in the way does the guide move amber clear.
@@ -1850,7 +1854,7 @@ window.heroPictures.duo = function (HERO) {
         recovery = [lead, lead && [lead[0], 0, p[2]], lead && [p[0], 0, lead[2]], p].find(clear) || recovery;
       }
       else if (!b.dive) recovery = giveway(g, b, a, recovery, g.time > f.dead ? a.p : stance(aim, fore(aim), deep));
-      run(b, recovery, a.p, (you ? 5.7 : 4.9) * spring(b) * (f.name === BACK ? mix(.3, 1, smooth(.5, 1.4, g.time)) : 1), step);
+      run(b, recovery, a.p, (you ? 5.7 : 4.9) * spring(b) * (f.name === BACK ? mix(.3, 1, smooth(.5, 1.4, g.time)) : f.name === 'Serve' && recovery === calm ? TREK / 5.3 : 1), step);
     }
     if (!auto || g.time > g.delay) {
       const from = distance(a.p, target.p), leg = (auto ? g.speed : chase ? dash(g, a) * (deep ? HASTE : 1) : 5.7) * pace(a), quick = leg * spring(a);
@@ -3134,10 +3138,6 @@ window.heroPictures.duo = function (HERO) {
         // on the ball early, with the whole court behind you to hit into.
         g.fed = (name === 'Drop' || name === 'Boast') && foe.p[2] > short + .5;
         g.got = you.dive === AIR;
-        if (name === 'Drop' || name === 'Boast') {
-          g.speed += TOES;
-          g.delay -= .1 * TOES;
-        }
         if (g.got) g.speed += HUNT;
         if (g.fed || g.got) g.delay *= .5;
         if (g.floored) g.speed = min(g.speed, HEAVY);
@@ -3319,7 +3319,11 @@ window.heroPictures.duo = function (HERO) {
       // The lob is the safe serve: it drifts over the out line now and then, least often at Pro.
       const miss = q !== .5 && !first && (human || g.random() < [.3, .8, 1][g.ease]) && g.random() < (q ? .08 : g.server ? [.02, .03, .04][g.ease] : .05) ? (q ? -1 : 1) * (.32 + .2 * g.random()) : 0;
       const wide = miss > .38;
+      // He is struck from where he is drawn, already on his way to the T.
+      const a = g.server ? you : foe, [ax, , az] = serviceStance(g.side), off = +(g.side > 0);
+      a.p = [ax + off * STEP2[0] - g.side * SWAY[0], 0, az + off * STEP2[1] + SWAY[1]];
       send(strike('Serve', g.ball, C - g.side * (wide ? 4 : width), first ? q : q + .08 * near(), 0, false, 0, first || wide ? 0 : miss || .1 * near()), g.server);
+      [a.vx, a.vz] = [-g.side * SWAY[0] * 7, SWAY[1] * 7];
       g.tee = !BODY.serve || g.wound > .12 ? 0 : min(TEE, .34 * g.shot.hits[0].t);
       g.hold = max(g.hold, g.tee);
       g.low = BODY.serve ? 1 - (g.was || 0) : 0;
@@ -4110,8 +4114,8 @@ window.heroPictures.duo = function (HERO) {
   // from the same feet and the same turn (OPEN[1]): a serve picked at the last moment has no time to walk round the ball.
   // STEP2 is level with the held ball, a little behind the strike and an arm's length to the right of it, so that the ball is met low and in front. The front foot steps GAIT towards the T (TOT) as the racket comes
   // through, the back foot staying in the box until the ball has gone, and from the strike he walks on to the game's own
-  // place by the T, at TREK metres a second at most. (STEP was round one's place; it is not used.)
-  const STRIKE = [.64, 1.15, .23], HELD = [[.44, 1.02, .28], [.5, 1, .1]], STEP = [.78, -.29], OPEN = [1, 1], STEP2 = [1.05, .16], GAIT = .42, TOT = [-.94, .33], SHUT = .4, TREK = 3.2;
+  // place by the T, at TREK metres a second. SWAY is how far the body has gone that way at the strike.
+  const STRIKE = [.64, 1.15, .23], HELD = [[.44, 1.02, .28], [.5, 1, .1]], OPEN = [1, 1], STEP2 = [1.17, .16], SWAY = [.13, .05], GAIT = .42, TOT = [.94, .33], SHUT = .4, TREK = 2.8;
   const ADDRESS = [[0, .36, -.4, -.1, .3, .7, -.62, .8, -.6, -.36, -.5, .2, .2, .08, .2, -.95],
     [0, .14, -.42, .3, .8, .3, .5, .3, .3, -.3, -.45, .3, .75, .04, .08, -1],
     [0, .14, -.42, .3, .8, .3, .5, .3, .3, -.3, -.45, .3, .75, .04, .08, -1]];
@@ -4296,7 +4300,7 @@ window.heroPictures.duo = function (HERO) {
       return o.sole[j] = home;
     }
     const all = o.tread ||= {}, f = all[j] ||= { at: was, u: 0, y: 0, w: g.w, far: 0 }, other = all[-j], dt = limit(g.w - f.w, 0, .05);
-    const [vx, vz] = o.trekv || [o.vx, o.vz], rate = hypot(vx, vz), span = mix(.28, .15, clamp(rate / 4.6)), ahead = min(span * .55, .36 / (rate || 1)), goal = [home[0] + vx * ahead, home[1] + vz * ahead];
+    const { vx, vz } = o, rate = hypot(vx, vz), span = mix(.28, .15, clamp(rate / 4.6)), ahead = min(span * .55, .36 / (rate || 1)), goal = [home[0] + vx * ahead, home[1] + vz * ahead];
     const long = hypot(goal[0] - hub[0], goal[1] - hub[1]);
     if (long > leg - .02) goal.forEach((n, i) => { goal[i] = mix(hub[i], n, (leg - .02) / long); });
     f.w = g.w;
@@ -4365,27 +4369,27 @@ window.heroPictures.duo = function (HERO) {
     const step = d > .85 && !plant && !o.trek ? between(o.p, aim, into * min(1, d - .85, 4 / d ** 3) / d) : o.p;
     // The ball is met at arm's length to the side, not in front of the face: a body that would
     // stand on the ball's line is drawn beside it, feet and all.
-    const way = aim && aim[0] < step[0] - .1 * (o.facing || 0) ? -1 : 1, aside = swings && aim && !plant && !o.dive ? into * max(0, .8 + .16 * clamp(1 - aim[1]) - way * (aim[0] - step[0])) : 0, near = aim ? aim[2] - step[2] : 0, beside = min(aside, max(0, abs(near) - .62));
+    const way = aim && aim[0] < step[0] - .1 * (o.facing || 0) ? -1 : 1, aside = swings && aim && !plant && !o.dive && !(o.trek > 0) ? into * max(0, .8 + .16 * clamp(1 - aim[1]) - way * (aim[0] - step[0])) : 0, near = aim ? aim[2] - step[2] : 0, beside = min(aside, max(0, abs(near) - .62));
     // The backhand server stands the other side of the ball, and joins the game's own place again on the way to the T.
     if (!BODY.serve) o.off = 0;
     else o.off = g.pause ? mix(o.off ?? +!!bh, bh ? 1 : 0, tend(.2)) : 0;
-    // From the strike he walks on to the game's own place by the T: `trek` is the seconds of it, -1 once he is there.
+    // From the strike he walks to the T: `trek` is the seconds of it, -1 once he is there, runs, or has a ball to play.
     if (g.pause || !BODY.serve) o.trek = 0;
-    else if (!o.trek && bh && age < .1) o.trek = .001;
+    else if (g.shot?.name !== 'Serve') o.trek = 0;
+    else if (!o.trek && serves && age < .1) o.trek = .001;
     else if (o.trek > 0) o.trek += g.dt;
     // The front foot steps towards the T as the racket comes through (gait, with a small lift, hop). The lob from the right box
     // is played from the same feet, with the same step.
-    const paced = bh ? g.pause ? wind || -1 : t > 8 ? -1 : t : -1, going = smooth(-.14, .02, paced), gait = GAIT * going * smooth(.5, .3, paced), hop = .28 * going * (1 - going) * smooth(.5, .3, paced);
-    const goal = aside ? [limit(step[0] - way * aside, .3, W - .3), 0, step[2] + limit(near, -beside, beside)] : o.off ? [step[0] + o.off * STEP2[0], 0, step[2] + o.off * STEP2[1]] : step;
-    const togo = distance(o.feet || o.p, goal), stood = o.feet;
-    if (o.trek > .25 && togo < .03) o.trek = -1;
-    // He sets off as the ball leaves, at a walk that is brisk and no more: the game has him at the T sooner, and he is drawn catching up.
-    const [x, , z] = plantFeet(o, goal, g.dt, o.trek > 0 ? min(TREK * smooth(-.04, .3, o.trek) * (g.shot?.name === 'Serve' ? 1 : 1.8), sqrt(26 * togo)) : 9);
-    o.trekv = o.trek > 0 && stood && g.dt ? [(x - stood[0]) / g.dt, (z - stood[2]) / g.dt] : null;
+    const paced = serves ? g.pause ? wind || -1 : t > 8 ? -1 : t : -1, going = smooth(-.14, .02, paced), gait = GAIT * going * smooth(.5, .3, paced), hop = .28 * going * (1 - going) * smooth(.5, .3, paced);
+    const lean = clamp(1 + (g.wind || -1) / .3) ** 2;
+    const goal = aside ? [limit(step[0] - way * aside, .3, W - .3), 0, step[2] + limit(near, -beside, beside)] : g.pause && serves ? [step[0] + o.off * STEP2[0] - g.side * lean * SWAY[0], 0, step[2] + o.off * STEP2[1] + lean * SWAY[1]] : step;
+    const togo = distance(o.p, T), pace2 = hypot(o.vx, o.vz);
+    if (o.trek > .25 && (pace2 < .1 || pace2 > 1.3 * TREK)) o.trek = -1;
+    const [x, , z] = plantFeet(o, goal, g.dt);
     const k = P.scale(z), running = min(1, hypot(o.vx, o.vz) / 3.8) * (1 - sunk);
     // -1 is turned to the left wall, 1 to the right wall, 0 square on. A
     // ball in line with the body stays on the side already chosen.
-    const turn = o.trek > 0 ? -(1 - .25 * smooth(.1, .4, o.trek)) * smooth(.15, .8, togo) : aim ? (BODY.serve && serve && g.pause ? 1 - 2 * box : (BODY.lunge && t > .02 && t < 8 ? o.facing < 0 : aim[0] < x - .1 * (o.facing || 0)) ? -1 : 1) * (bh ? mix(OPEN[0], OPEN[1], fh) : 1) * (BODY.lunge && t > 0 && t < 8 && !plant ? smooth(.62, .24, t) : 1) * (BODY.serve && serve && g.pause && !bh ? .8 + .2 * ready : 1) : receiver && lifted ? .5 * lifted * (o.p[0] < C ? -1 : 1) : sunk > .3 ? o.facing < 0 ? -1 : 1 : 0;
+    const turn = o.trek > 0 ? (o.facing < 0 ? -1 : 1) * (1 - .25 * smooth(.1, .4, o.trek)) * smooth(.15, .8, togo) : aim ? (BODY.serve && serve && g.pause ? 1 - 2 * box : (BODY.lunge && t > .02 && t < 8 ? o.facing < 0 : aim[0] < x - .1 * (o.facing || 0)) ? -1 : 1) * (bh ? mix(OPEN[0], OPEN[1], fh) : 1) * (BODY.lunge && t > 0 && t < 8 && !plant ? smooth(.62, .24, t) : 1) * (BODY.serve && serve && g.pause && !bh ? .8 + .2 * ready : 1) : receiver && lifted ? .5 * lifted * (o.p[0] < C ? -1 : 1) : sunk > .3 ? o.facing < 0 ? -1 : 1 : 0;
     const face = o.facing = mix(o.facing ?? turn, turn, tend(.09));
     // Into the back wall the feet still face the side wall, a little more to the corner, and
     // the swing is the one for a body turned about: a forehand on the left, a backhand on the right.
@@ -4746,7 +4750,7 @@ window.heroPictures.duo = function (HERO) {
       // The backhand's leading foot reaches out early in the stride and the body follows it down.
       const along = lead > 0 ? min(lead * mix(.1, out, mix(st, smooth(0, .6, st), bdrive)), room) : lead * mix(.1, back, st), tip = .12 * st * max(0, -lead);
       const wide = j * (mix(.3, .09, turned) + .09 * plant + .1 * crouch);
-      let fx = limit(hip[0] - sway + drag * slid[0] + (along + sat * (1 - st) + sit) * feetF[0] + wide * feetR[0] + .08 * pace + (lead > 0 ? gait * TOT[0] : 0), .16, W - .16);
+      let fx = limit(hip[0] - sway + drag * slid[0] + (along + sat * (1 - st) + sit) * feetF[0] + wide * feetR[0] + .08 * pace + (lead > 0 ? -g.side * gait * TOT[0] : 0), .16, W - .16);
       let fz = max(.04, hip[2] + drag * slid[2] + (along + sat * (1 - st) + sit) * feetF[2] + wide * feetR[2] + .32 * pace + (lead > 0 ? gait * TOT[1] : 0));
       if (t <= .05) o['nail' + j] = [fx, fz];
       else if (held) [fx, fz] = [fx, fz].map((n, i) => mix(n, o['nail' + j][i], held));

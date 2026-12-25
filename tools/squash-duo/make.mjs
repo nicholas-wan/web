@@ -19,7 +19,6 @@ const PATCHES = [
   ["return { path, hits, wall, floor, fault, nick, dead, end: t, launch, kmh:", "return { args: [origin, launch, slice, serve], path, hits, wall, floor, fault, nick, dead, end: t, launch, kmh:"],
   // Movement: both players are chased and cleared by the human rules.
   ['const p = b.p, other = a.p;\n', 'const p = b.p, other = a.p, yours = g.yours || g.duo;\n'],
-  ['if (!g.yours && g.time < .71', 'if (!yours && g.time < .71'],
   ['const home = g.yours ? open', 'const home = yours ? open'],
   ['if ((g.yours || g.time > .48)', 'if ((yours || g.time > .48)'],
   ['return g.yours ? home : between', 'return yours ? home : between'],
