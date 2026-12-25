@@ -74,8 +74,10 @@ const cover = (page, on) => page.evaluate(on => {
   Object.defineProperty(document, 'visibilityState', { get: () => on ? 'hidden' : 'visible', configurable: true });
   document.dispatchEvent(new Event('visibilitychange'));
 }, on);
-// Whoever serves, serves. The one who receives leaves the ball or plays it.
-async function point(host, guest, answer) {
+// Whoever serves, serves. The one who receives leaves the ball or plays it. `held` leaves behind what a hold-up
+// leaves, on the ball that will be lost: so many seconds lost to the other player on the way to it. A ball that is
+// simply missed cannot be reviewed (2.6); a tenth of a second is a question for the referee and too little for a let.
+async function point(host, guest, answer, held) {
   const before = await state(host), server = await host.evaluate(() => window.duoTest().s.game.server) ? host : guest, other = server === host ? guest : host;
   await until(server, () => { const { s } = window.duoTest(); return s.waiting || s.game.serving && s.game.server; });
   await server.keyboard.press('j');
@@ -84,6 +86,8 @@ async function point(host, guest, answer) {
   // A key of any kind, or two lost points without one would pause the match.
   await other.keyboard.press(answer ? 'j' : 'w');
   if (answer) await until(other, n => window.duoTest().s.game.duoShot > n + 1, before.shot);
+  // The host keeps the match: the ball in the air there is the one nobody will play.
+  if (held) await host.evaluate(held => { window.duoTest().s.game.blocked = held; }, held);
   await until(host, () => { const g = window.duoTest().s.game; return g.pause > 0 && g.w - g.pause > .3; });
 }
 
@@ -196,7 +200,12 @@ test('a replay and a review stop both screens and start both again', async ({ br
   await host.waitForTimeout(400);
   expect([(await state(host)).reel, (await state(guest)).reel]).toEqual([true, true]);
   await reels(false);
-  await point(host, guest, false);
+  // That ball was simply missed: neither screen has a case to review.
+  expect(await Promise.all([host, guest].map(page => page.evaluate(() => !!window.duoTest().s.case)))).toEqual([false, false]);
+  await guest.keyboard.press('v');
+  await expect.poll(() => call(guest)).toBe('Nothing to review · You were not held up');
+  expect([(await state(host)).reel, (await state(guest)).reel]).toEqual([false, false]);
+  await point(host, guest, false, .1);
   await until(guest, () => window.duoTest().s.case && window.duoTest().s.game.reviews[0]);
   const { score } = await state(host);
   await guest.keyboard.press('v');
@@ -246,6 +255,9 @@ test('a review is seen on both screens when one was covered during the rally, or
   await cover(guest, true);
   await until(host, () => { const { s } = window.duoTest(); return s.waiting || s.game.serving && s.game.server; });
   await host.keyboard.press('j');
+  // The serve is in the air, and the guest is held up for a moment on the way to it: a question for the review.
+  await until(host, () => { const g = window.duoTest().s.game; return !g.pause && g.shot?.name === 'Serve' && g.time > .1; });
+  await host.evaluate(() => { window.duoTest().s.game.blocked = .1; });
   await until(host, () => { const g = window.duoTest().s.game; return g.pause > 0 && g.w - g.pause > .3; });
   // Over to the guest's tab, which asks. The host's is behind now, and its match goes on.
   await cover(host, true);
@@ -258,7 +270,7 @@ test('a review is seen on both screens when one was covered during the rally, or
   await cover(host, false);
   await seen(guest, host);
   // The host loses the next point and the guest reloads before the host asks.
-  await point(host, guest, true);
+  await point(host, guest, true, .1);
   await guest.reload();
   await expect.poll(() => guest.evaluate(() => !!window.duoTest?.()?.s?.game?.spot)).toBe(true);
   await guest.keyboard.press('w');

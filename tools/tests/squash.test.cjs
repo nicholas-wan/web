@@ -1095,6 +1095,7 @@ test('a ball that dies while the bot blocks your way to it is a let, over half a
       g.you.vx = g.you.vz = 0;
       // The time lost is kept once the way opens again: it is given only at the start here.
       if (!once || !i) g.blocked = blocked;
+      g.could = !!blocked;
       game(s, g.t + 8);
     }
     assert.equal(s.tag.dataset.call, result);
@@ -1326,7 +1327,8 @@ function twoBounces(seed, yours, held, far, prep, own = 0) {
 function stage(o, yours, held, far, prep, own = 0) {
   const g = o.s.game, f = g.shot, e = f.path[f.path.length - 1], a = yours ? g.foe : g.you, b = yours ? g.you : g.foe;
   prep?.(g);
-  Object.assign(g, { pick: null, own, time: f.end - .001, blocked: held, target: null });
+  // Nobody is run ahead in a staged rally, so whether he could have reached it but for the hold-up is set here (`able: false`: he could not).
+  Object.assign(g, { pick: null, own, time: f.end - .001, blocked: held, could: g.able !== false && held > 0 && far < (yours ? 1.31 : 1.56) + 5.5 * held, target: null });
   o.s.next = null;
   f.dead = undefined;
   a.p = [e.p[0] + (e.p[0] < 3.2 ? far : -far), 0, e.p[2]];
@@ -1359,20 +1361,18 @@ test('R shows the point again, no key ends it, and it leaves the match exactly a
 test('V has a call looked at: the video referee overturns or lets it stand, once a point', () => {
   const rulings = [
     // [what happened, yours, held, far, the call on court, the call after the review]
-    ['two bounces, never held up', false, 0, 3, 'Two bounces'],
+    ['two bounces, held up .1 s, too far', false, .1, 3.2, 'Two bounces'],
     ['two bounces, held up .2 s within reach', false, .2, 2, 'Two bounces', 'Let'],
     ['two bounces, held up .2 s, too far', false, .2, 3.2, 'Two bounces'],
     ['a let to you after .35 s', false, .35, 1.7, 'Let'],
-    ['a let to you after .45 s', false, .45, 1.7, 'Let', 'Stroke'],
-    ['a let to the bot after .33 s', true, .33, 1.7, 'Let', 'Two bounces'],
-    ['a let to the bot after .4 s', true, .4, 1.7, 'Let']
+    ['a let to you after .45 s', false, .45, 1.7, 'Let', 'Stroke']
   ];
   rulings.forEach(([name, yours, held, far, called, after], n) => {
     const o = twoBounces(901 + n, yours, held, far), s = o.s, g = s.game;
     assert.equal(g.called[0], called, name);
     const score = tally(g), left = g.reviews[0];
     o.step(60);
-    const was = state(g, ['reviews']);
+    const was = state(g, ['reviews', 'reviewed']);
     o.tap('v');
     assert.ok(s.reel, name + ': the review runs');
     o.reel();
@@ -1383,7 +1383,8 @@ test('V has a call looked at: the video referee overturns or lets it stand, once
       if (after === 'Let') assert.equal(g.points + ',' + g.bot, o.before.split(',').slice(0, 2).join(), name + ': the point is undone');
     } else {
       assert.deepEqual([...g.reviews], [left - 1, 1, 0, 0], name + ': the review is spent');
-      assert.equal(state(g, ['reviews']), was, name + ': nothing else changed');
+      assert.equal(state(g, ['reviews', 'reviewed']), was, name + ': nothing else changed');
+      assert.equal(g.reviewed, 1, name + ': the point is marked as reviewed');
     }
     o.tap('v');
     assert.ok(!s.reel, name + ': a point is reviewed once');
@@ -1417,12 +1418,19 @@ test('a line call cannot be reviewed, a spent review is gone until ten all, and 
   assert.deepEqual([o.s.game.points, o.s.game.bot, o.s.game.lets], [5, 10, 1]);
   o.step(400);
   assert.ok(!o.s.game.over && (o.s.game.serving || !o.s.game.pause));
-  // The same game ball with no hold-up stands, and the review is spent.
-  o = twoBounces(901, false, 0, 3, g => Object.assign(g, { points: 5, bot: 10 }));
+  // The same game ball held up but too far away stands, and the review is spent.
+  o = twoBounces(901, false, .2, 3.2, g => Object.assign(g, { points: 5, bot: 10 }));
   o.tap('v');
   o.reel();
   assert.ok(o.s.game.over);
   assert.deepEqual([o.s.game.bot, o.s.game.reviews.join()], [11, '0,1,0,0']);
+  // With no hold-up it is a simple miss: nothing to review, and the review is not spent (the owner, 25 Dec 2026).
+  o = twoBounces(901, false, 0, 3, g => Object.assign(g, { points: 5, bot: 10 }));
+  assert.ok(!o.s.case);
+  o.tap('v');
+  assert.ok(!o.s.reel && /Nothing to review · You were not held up/.test(o.s.tag.dataset.call), o.s.tag.dataset.call);
+  assert.ok(o.s.game.over);
+  assert.deepEqual([o.s.game.bot, o.s.game.reviews.join()], [11, '1,0,0,0']);
 });
 
 // A ball of the bot's that amber misses on foot by about this many metres, with the legs given.
@@ -1584,8 +1592,8 @@ test('R plays the shot that decided the point, once', () => {
 });
 
 test('a review plays once and ends on a decision that says what the call became', () => {
-  for (const [yours, held, far, ruling, whose, turned] of [[false, 0, 3, 'No let', false, false], [false, .2, 2, 'Yes let', false, true],
-    [false, .35, 1.7, 'Yes let', false, false], [false, .45, 1.7, 'Stroke to you', true, true], [true, .33, 1.7, 'No let', true, true]]) {
+  for (const [yours, held, far, ruling, whose, turned] of [[false, .2, 3.2, 'No let', false, false], [false, .2, 2, 'Yes let', false, true],
+    [false, .35, 1.7, 'Yes let', false, false], [false, .45, 1.7, 'Stroke to you', true, true]]) {
     const o = twoBounces(912, yours, held, far), s = o.s;
     o.step(60);
     o.tap('v');
@@ -1611,7 +1619,7 @@ test('a review plays once and ends on a decision that says what the call became'
 
 test('a review goes to its decision and back to the game by itself, whatever is pressed, and a call that went your way is not reviewed', () => {
   for (const key of ['j', ' ', 'escape', 'v']) {
-    const o = twoBounces(901, false, 0, 3), s = o.s;
+    const o = twoBounces(901, false, .2, 3.2), s = o.s;
     o.step(60);
     o.tap('v');
     o.step(30);
@@ -1867,23 +1875,32 @@ test('the bot can have a call looked at, and the board shows the reviews both ha
   assert.equal(s.game.called[0], 'Let');
   assert.equal(s.game.points + ',' + s.game.bot, o.before.split(',').slice(0, 2).join());
   assert.equal(reviewsLeft(s), 'V Reviews You 1 Bot 1');
-  // A stroke to you after more than half a second stands, and costs it the review.
-  o = asks(seed => twoBounces(seed, false, .52, 1.9));
+  // Held up, but too far off to have got there: the call stands, and costs it the review.
+  o = asks(seed => twoBounces(seed, true, .2, 2.6));
   s = o.s;
   const { points } = s.game;
   o.reel();
-  assert.deepEqual([s.game.called[0], s.game.points], ['Stroke', points]);
+  assert.deepEqual([s.game.called[0], s.game.points], ['Two bounces', points]);
   assert.equal(reviewsLeft(s), 'V Reviews You 1 Bot 0');
+  // A stroke for a long hold-up cannot be changed, so it is not asked about.
+  assert.equal(asks(seed => twoBounces(seed, false, .52, 1.9)), undefined);
   // Never held up, or with none left, it does not ask.
   assert.equal(asks(seed => twoBounces(seed, true, 0, 3)), undefined);
   assert.equal(asks(seed => twoBounces(seed, true, .22, 1.9, g => { g.appeals = [0, 1, 0]; })), undefined);
 });
 
-test('your own review comes before the bot’s, and closes the point', () => {
-  // A let for a short hold-up: you may want the stroke, the bot no let.
-  let o, seed = 901;
-  do o = twoBounces(seed++, false, .33, 1.7); while (!o.s.claim && seed < 961);
-  assert.ok(o.s.claim);
+test('amber moved by the guide is let off a long hold-up up to .7 s, and no longer', () => {
+  // World Squash rule 8.6.5: not clearing is a stroke. Your own keys have half a second, the guide a little more.
+  for (const [held, own, call] of [[.6, 0, 'Let'], [.75, 0, 'Stroke'], [.6, 1, 'Stroke'], [.4, 1, 'Let']]) assert.equal(twoBounces(901, true, held, 1.7, null, own).s.game.called[0], call, held + ' ' + own);
+  // Far off, but it could have got there: a stroke all the same. It could not: no let.
+  assert.equal(twoBounces(901, false, .6, 3.7).s.game.called[0], 'Stroke');
+  assert.equal(twoBounces(901, false, .6, 3.7, g => { g.able = false; }).s.game.called[0], 'Two bounces');
+});
+
+test('your own review closes the point', () => {
+  // A let for a short hold-up: you may want the stroke. The bot has nothing to ask.
+  const o = twoBounces(901, false, .33, 1.7);
+  assert.ok(!o.s.claim);
   o.step(60);
   assert.ok(!o.s.reel);
   o.tap('v');
@@ -2017,7 +2034,8 @@ test('recorded applause follows a long rally and the end of a game, and nothing 
     }
     const g = s.game, f = g.shot, e = f.path[f.path.length - 1];
     assert.ok(g.rally >= 3 && !g.pause, 'a rally is on');
-    Object.assign(g, { rally: shots, pick: null, own: 0, time: f.end - .001, blocked: held, target: null });
+    // Nobody is run ahead in a staged rally, so whether he could have reached it but for the hold-up is set here.
+    Object.assign(g, { rally: shots, pick: null, own: 0, time: f.end - .001, blocked: held, could: held > 0 && far < 1.56 + 5.5 * held, target: null });
     s.next = null;
     f.dead = undefined;
     g.you.p = [e.p[0] + (e.p[0] < 3.2 ? far : -far), 0, e.p[2]];
@@ -2379,7 +2397,9 @@ test('after a review the marker always says the ruling and the reviews left, and
   // Who asks, held up for so long, this far from the ball, what comes of it, and how slowly the reviews
   // left are read: at eight times the length the line lasts through a serve, shots and the end of the next point
   // (six until the receiver stood further back and rallies grew longer).
-  const cases = [[false, false, 0, 3, false], [false, false, .5, 1.7, true], [true, false, .52, 1.9, false], [true, true, .22, 1.9, true]];
+  // The bot's call that stands was a stroke to you for a long hold-up. No review can change that one, so it is no longer
+  // asked about (2.7): now it is held up on the way to a ball it was too far from to reach, asks for a let and gets none.
+  const cases = [[false, false, .1, 3, false], [false, false, .5, 1.7, true], [true, true, .2, 2.6, false], [true, true, .22, 1.9, true]];
   let over = 0, late = 0;
   for (const slow of [1, 8]) for (const [bot, yours, held, far, turned] of cases) {
     const name = (bot ? 'the bot' : 'you') + (turned ? ', overturned' : ', stands') + ', x' + slow;
@@ -2404,12 +2424,12 @@ test('after a review the marker always says the ruling and the reviews left, and
       if (s.reel?.k && !!s.reel.bot === bot && !!s.reel.turned === turned) reel = s.reel;
     }
     while (s.reel) await o.step();
-    // Play on at once, for three points more.
+    // Play on at once, for three points more. The first is let go after a few shots, or it can outlast any line (40 shots seen).
     const { log } = o, ruling = h => /-(upheld|overruled)$/.test(h.keys[0]);
     let points = 0, paused = true;
     for (let k = 0; k < 9000 && points < 3; k++) {
       const g = s.game;
-      if (g.server && g.pause ? k % 9 === 0 : !g.pause && !g.yours && g.time > .4 && !g.pick) o.tap('j');
+      if (g.server && g.pause ? k % 9 === 0 : !g.pause && !g.yours && g.time > .4 && !g.pick && (points || g.rally < 4)) o.tap('j');
       await o.step();
       if (s.game.pause > 0 && !paused) { points++; if (log.heard.some(h => ruling(h) && o.now() < h.to)) late++; }
       if (paused && !s.game.pause && log.heard.some(h => o.now() < h.to)) over++;
@@ -2456,7 +2476,8 @@ test('a cheer joins the applause for your own nick and for a rally of 30 shots, 
     assert.ok(g.rally >= real && !g.pause, 'a rally is on');
     // A point that ended on the way here (an ace, a short rally) had its own hands: only this ending's are counted.
     played.length = 0;
-    Object.assign(g, { rally: shots, pick: null, own: 0, time: f.end - .001, blocked: held, target: null });
+    // Nobody is run ahead in a staged rally, so whether he could have reached it but for the hold-up is set here.
+    Object.assign(g, { rally: shots, pick: null, own: 0, time: f.end - .001, blocked: held, could: held > 0 && far < (mine ? 1.31 : 1.56) + 5.5 * held, target: null });
     s.next = null;
     f.dead = nick ? f.end - .01 : undefined;
     loser.p = [e.p[0] + (e.p[0] < 3.2 ? far : -far), 0, e.p[2]];

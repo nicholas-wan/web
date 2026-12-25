@@ -36,6 +36,26 @@ async function match(page) {
   return controls;
 }
 
+// The match's own state, for the tests only, as squash-duo.spec.cjs has it. A ball that is simply missed cannot be
+// reviewed (2.6), and nothing a key can do under a paused clock holds amber up, so a point with a question for the
+// video referee is staged: the review itself is the game's own, from the call to the card.
+async function exposed(page) {
+  await page.route('**/hero-projects.js*', async route => {
+    const from = await route.fetch(), text = await from.text(), mark = 'if (!s.game) s.game = fresh(s, t);';
+    expect(text.split(mark)).toHaveLength(2);
+    await route.fulfill({ response: from, body: text.replace(mark, mark + ' window.squashTest = s;') });
+  });
+}
+// Runs the clock until the bot's ball is in the air (its serve, or its return of yours), then leaves behind what a
+// hold-up leaves: so many seconds lost to the bot's body on the way to this ball. A tenth of a second is a question
+// for the referee and too little for a let.
+async function heldUp(page, serve, seconds = .1) {
+  const flying = () => page.evaluate(serve => { const g = window.squashTest?.game; return !!g && !g.pause && !g.yours && g.time > .1 && (g.shot?.name === 'Serve') === serve; }, serve);
+  for (let i = 0; i < 200 && !await flying(); i++) await page.clock.fastForward(80);
+  expect(await flying()).toBe(true);
+  await page.evaluate(seconds => { window.squashTest.game.blocked = seconds; }, seconds);
+}
+
 // You serve first. Serve whenever the prompt is up, and wait for the bot's
 // next shot: its return, or its own serve after it wins a rally.
 async function botHits(page, tag) {
@@ -481,6 +501,7 @@ test('a missed return awards one point, the bot serves, and a second miss pauses
 
 test('R shows the lost point again and V has it reviewed, once a game', async ({ page }) => {
   await page.clock.install();
+  await exposed(page);
   const { tag, dialog } = await match(page);
   await expect(tag).toHaveAttribute('data-call', /Press J/);
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
@@ -489,7 +510,9 @@ test('R shows the lost point again and V has it reviewed, once a game', async ({
   await advanceToCall(page, tag, 'Two bounces · Bot +1');
   const offer = dialog.locator('.court-again');
   await page.clock.runFor(320);
-  await expect(offer.locator('kbd')).toHaveText(['R', 'V']);
+  // The owner, 25 Dec 2026: "some balls doesnt make sense that a player can review - e.g if it is a simple miss".
+  // Nobody was near this ball: it can be seen again, not reviewed.
+  await expect(offer.locator('kbd')).toHaveText(['R']);
   await expect(dialog.locator('.court-score')).toHaveText('You 0');
   // The owner, 25 Dec 2026: "reviews and replays cannot skip even in solo". Each plays to its end, whatever is pressed.
   const reach = async call => {
@@ -507,7 +530,20 @@ test('R shows the lost point again and V has it reviewed, once a game', async ({
   }
   await reach('Two bounces · Bot +1');
   await expect(dialog.locator('.court-left')).toHaveText('V Reviews You 1 Bot 1');
-  // Nobody was in the way of this ball: the call stands and the review is spent.
+  // V on the plain miss says why not, starts nothing and costs nothing.
+  await page.keyboard.press('v');
+  await page.clock.runFor(160);
+  await expect(tag).toHaveAttribute('data-call', 'Nothing to review · You were not held up');
+  await expect(dialog.locator('.court-left')).toHaveText('V Reviews You 1 Bot 1');
+  await expect(offer.locator('kbd')).toHaveText(['R']);
+  // The bot serves, and this time amber is held up for a moment on the way to the ball. (W is a key pressed, so
+  // that a second lost point does not pause the match as "away".) That is a question: V is offered.
+  await heldUp(page, true);
+  await page.keyboard.press('w');
+  await advanceToCall(page, tag, 'Two bounces · Bot +1');
+  await page.clock.runFor(320);
+  await expect(offer.locator('kbd')).toHaveText(['R', 'V']);
+  // Too short a hold-up for a let: the call stands and the review is spent.
   await page.keyboard.press('v');
   await page.clock.runFor(160);
   await expect(tag).toHaveAttribute('data-call', 'Player review');
@@ -518,17 +554,24 @@ test('R shows the lost point again and V has it reviewed, once a game', async ({
   await advanceToCall(page, tag, 'Two bounces · Bot +1');
   await expect(offer.locator('kbd')).toHaveText(['R']);
   await expect(dialog.locator('.court-left')).toHaveText('V Reviews You 0 Bot 1');
+  // The point has been reviewed, and there is no review left either.
+  await page.keyboard.press('v');
+  await page.clock.runFor(160);
+  await expect(tag).not.toHaveAttribute('data-call', 'Player review');
   await advanceToCall(page, tag, 'Bot serves');
-  await expect(dialog.locator('.court-bot')).toHaveText('Bot 1');
+  await expect(dialog.locator('.court-bot')).toHaveText('Bot 2');
 });
 
 test('a review runs once and ends on the decision card, with the panels out of the way', async ({ page }) => {
   await page.clock.install();
+  await exposed(page);
   const { tag, dialog, field } = await match(page);
   await expect(tag).toHaveAttribute('data-call', /Press J/);
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
   await page.keyboard.press('j');
   await page.clock.runFor(48);
+  // Amber is held up for a moment on the way to the bot's return: a plain miss would have no review.
+  await heldUp(page, false);
   await advanceToCall(page, tag, 'Two bounces · Bot +1');
   await page.clock.runFor(1000);
   await page.keyboard.press('v');
@@ -544,7 +587,7 @@ test('a review runs once and ends on the decision card, with the panels out of t
   expect(ms).toBeGreaterThan(2000);
   expect(ms).toBeLessThan(6500);
   await expect(tag).toHaveAttribute('data-call', card);
-  // What the card says: nobody was in the way, so no let, and whose point that makes it.
+  // What the card says: the hold-up was too short, so no let, and whose point that makes it.
   await page.evaluate(() => {
     const write = CanvasRenderingContext2D.prototype.fillText;
     window.written = new Set();

@@ -2,7 +2,7 @@
 /* The hidden squash game. The field supplies its lines, its amber ball and the clock.
    Court coordinates: x across, y up, z from the glass towards the front wall.
    See docs/contracts/home.md for sources, approximations and controls. */
-window.heroPictures.version = '2.6';
+window.heroPictures.version = '2.7';
 window.heroPictures.duo = function (HERO) {
   'use strict';
   const { AMBER, COURT, PALE, SCENES, TAU, clamp, court: lens, ease, mix, rgba: ink, smooth } = HERO;
@@ -1738,31 +1738,24 @@ window.heroPictures.duo = function (HERO) {
   const stretch = (a, p) => leaping(a) ? 1 : smooth(1.15, REACH, distance(a.p, p));
   // Wrong-footed: before anyone held him up, the chaser went ASTRAY metres further from the ball's place
   // than he was when it was hit. Amber's is longer: the guide's own step to the T while you read the
-  // shot is up to .6 m. 1: when first held up he could still have got there at his own pace, so a let at
+  // shot is up to .6 m. 1: he could still have got there but for the other player (g.could), so a let at
   // most (rule 8.8.3). 2: he could not, so no let (rule 8.6.2).
   const ASTRAY = [.7, .3];
-  const recovers = (g, a, reach, speed) => Array.from({ length: 13 }, (_, i) => mix(g.time, g.shot.end, i / 12)).some(t => distance(a.p, place(g.shot, t)) < reach + speed * (t - g.time));
-  const misread = g => !(g.astray > ASTRAY[+(g.yours && !g.duo)]) ? 0 : g.able ? 1 : 2;
+  const misread = g => !(g.astray > ASTRAY[+(g.yours && !g.duo)]) ? 0 : g.could ? 1 : 2;
   const footed = (mine, wrong) => (mine ? 'W' : 'Bot w') + 'rong-footed' + (wrong > 1 ? ', no let ·|could not get there' : ', but|could still get there');
-  // A stroke for a blocked way is deserved by effort as well as by time lost: when the ball died the chaser had
-  // got to within WITHIN m of reaching it. That is what the half second he lost covers at a run (3 m/s), so the
-  // ball was his but for the other player. Held up as long but farther off, pinned where he started or still on
-  // his way, he has a let (`afar` is its line on the wall). `far` is the chaser's distance from the ball.
-  const WITHIN = 1.5, deserved = far => far < REACH + WITHIN;
-  const afar = mine => (mine ? 'W' : 'Bot w') + 'as held up, but|too far for a stroke';
+  // Amber held the bot up on the game's guide, not your keys: let off for this long, in s, and no longer (rule 8.6.5).
+  const GUIDED = .7;
   // What the referee saw, for the card, in two lines (rule 8). `mine`: you had the ball to play.
-  const because = ({ get, mine, swing, held, near, far, wrong, dead, note, reason }, call, bot) => {
-    const [me, it] = mine ? ['You', 'The bot'] : ['The bot', 'You'], My = me + (mine ? 'r' : '’s'), my = My.toLowerCase(), its = it.toLowerCase(), yes = call === 'Let', was = me + (mine ? ' were ' : ' was '), slow = was + 'held up for ', s = held.toFixed(2) + ' s', away = slow + s + ', but ' + far.toFixed(1) + ' m|from the ball: too far ';
+  const because = ({ get, mine, swing, held, near, far, wrong, dead, could, reason }, call, bot) => {
+    const [me, it] = mine ? ['You', 'The bot'] : ['The bot', 'You'], My = me + (mine ? 'r' : '’s'), my = My.toLowerCase(), its = it.toLowerCase(), yes = call === 'Let', was = me + (mine ? ' were ' : ' was '), slow = was + 'held up for ', s = held.toFixed(2) + ' s';
     return get ? (get.mine ? 'You' : 'The bot') + ' reached it ' + abs(get.spare).toFixed(3) + ' s|' + (get.down ? 'after' : 'before') + ' the second bounce'
-      : yes && (swing ? note : wrong) ? me + ' went the wrong way first,|but could still get to the ball'
+      : yes && !swing && wrong ? me + ' went the wrong way first,|but could still get to the ball'
       : swing && near >= (yes ? .95 : .72) ? My + ' shot would have hit ' + its + (yes ? ', but was|not going' : '|on its way') + ' straight to the front wall'
       : swing ? it + ' stood ' + near.toFixed(2) + ' m from the ball:|' + (yes ? my + ' swing was crowded, not prevented' : 'no room for ' + my + ' swing')
       : call === 'Stroke' ? it + ' did not clear for ' + s + ',|and ' + me.toLowerCase() + ' could have reached the ball'
-      : yes ? held > .4 && !deserved(far) ? away + 'for a stroke' : reason !== 'Let' || !mine === !bot ? slow + s + '|and could have reached the ball'
-        : held > .4 ? it + ' tried to get clear,|so a let and not a stroke'
-        : slow + 'only ' + s + ':|' + its + (mine ? ' was' : ' were') + ' getting clear'
-      : dead ? 'The ball died in the nick:|no one could have returned it' : held < .005 ? 'Nothing held ' + me.toLowerCase() + ' up|on the way to the ball' : held <= .15 || reason === 'Let' ? slow + 'only ' + s + ',|not enough for a let'
-      : wrong > 1 ? me + ' went the wrong way first|and could not have got there' : away + 'to reach it anyway';
+      : yes ? slow + (reason !== 'Let' || !mine === !bot ? '' : 'only ') + s + '|and could have reached the ball'
+      : dead ? 'The ball died in the nick:|no one could have returned it' : held < .005 ? 'Nothing held ' + me.toLowerCase() + ' up|on the way to the ball'
+      : wrong > 1 ? me + ' went the wrong way first|and could not have got there' : could < 0 || far < 1.3 ? me + ' got to the ball all the same:|the hold-up did not cost it' : slow + s + ', but ' + far.toFixed(1) + ' m|from the ball: too far to reach it anyway';
   };
   // Where a player is sent to go round another: 2 m along the tangent, on `side`, to a circle of r m about him.
   // Not to a point on it: `run` slows a player into the place he is sent to. Their bodies meet at .78 m.
@@ -1860,18 +1853,24 @@ window.heroPictures.duo = function (HERO) {
       run(b, recovery, a.p, (you ? 5.7 : 4.9) * spring(b) * (f.name === BACK ? mix(.3, 1, smooth(.5, 1.4, g.time)) : 1), step);
     }
     if (!auto || g.time > g.delay) {
-      const from = distance(a.p, target.p), quick = (auto ? g.speed : chase ? dash(g, a) * (deep ? HASTE : 1) : 5.7) * pace(a) * spring(a);
-      const via = chase && !a.dive ? around(g, a, b, goal) : goal;
+      const from = distance(a.p, target.p), leg = (auto ? g.speed : chase ? dash(g, a) * (deep ? HASTE : 1) : 5.7) * pace(a), quick = leg * spring(a);
+      const via = chase && !a.dive ? around(g, a, b, goal) : goal, start = { ...a };
       const free = a.dive && a.dive < AIR ? glide(a, b.p, a.way[2], step) : run(a, via, b.p, quick, step);
       // Set: within a step of where he will hit it from.
       if (g.time < at) a.hand = distance(a.p, stance(aim, fore(aim), deep)) < .9 ? (a.hand || 0) + step : 0;
       // The time the other player has cost the chaser on this shot. It is kept until the
       // next hit: a way that opens again does not give the lost time back.
       if ((ready || steer) && !free && distance(a.p, goal) > .35) {
-        if (!g.blocked) g.able = recovers(g, a, a.glass ? 2.1 : auto ? 1.31 : REACH, quick);
         g.blocked += step;
       }
       else if (via !== goal) g.blocked += step * (1 - max(0, ((via[0] - a.p[0]) * (goal[0] - a.p[0]) + (via[2] - a.p[2]) * (goal[2] - a.p[2])) / (distance(a.p, via) * distance(a.p, goal) || 1)));
+      // The same chase with nobody in the way, from where he was first held up or sent round: could he have reached the ball?
+      // 1: yes. -1: he did get there, so the hold-up did not cost him the ball (rule 8.6.4). Not going for it is no let (8.8.1).
+      const got = q => ready && g.time >= at && g.time < f.end && !(g.time >= f.dead) && p[1] < 2.25 && distance(q.p, p) < (deep ? BEHIND : auto ? 1.31 : reachAt(f, g.time));
+      if (g.blocked) {
+        run(g.free = { ...g.free || start }, chase ? goal : g.free ? [g.free.p[0] + goal[0] - a.p[0], 0, g.free.p[2] + goal[2] - a.p[2]] : goal, [99, 0, 99], leg, step);
+        g.could = got(a) ? -1 : g.could || +got(g.free);
+      }
       // Only the start of the chase: not once he is half a metre nearer, beside the ball, or held up.
       if (!g.blocked && g.off > -.5 && from > REACH) g.astray = max(g.astray, g.off += distance(a.p, target.p) - from);
     }
@@ -2440,29 +2439,30 @@ window.heroPictures.duo = function (HERO) {
   // How often the bot asks when the marker was wrong, and when he was right. Pro first.
   const SEES = [[.9, .05], [.7, .15], [.6, .3]];
   // The same video referee, asked by the bot: its case is yours with the players changed over. Amber held
-  // the bot up under the guide, not your keys: a let at most, as on court (g.own).
+  // the bot up under the guide, not your keys: a let at most up to GUIDED, as on court (g.own).
   const appeal = k => {
     let [won, reason] = ruling({ ...k, won: !k.won, mine: !k.mine }) || [];
-    if (reason === 'Stroke' && !(k.back.g.duo ? k.back.you.own : k.back.g.own)) reason = k.reason !== 'Let' && 'Let';
+    if (reason === 'Stroke' && !(k.back.g.duo ? k.back.you.own : k.back.g.own) && k.held <= GUIDED) reason = k.reason !== 'Let' && 'Let';
     return reason && [reason !== 'Let' && !won, reason];
   };
   // The bot asks when a call that went against it looks wrong to it. It misjudges by up to SLIP seconds
   // held up (half that in metres), mostly in its own favour, and lets some go (NERVE is how often it asks). Pro first.
   const SLIP = [.02, .14, .25], NERVE = [.8, .7, .45];
+  // Is there a question a review could answer otherwise? Not for a let at the swing, a shot that would have hit him, or a hold-up already judged.
+  const open = ({ reason, won, mine, swing, near, held }, bot) => !won === !bot || reason === 'Let' ? reason === 'Two bounces' ? held > .05 : reason === 'Let' ? !swing && !mine === !!bot : swing && near < .72 : false;
   function contests(g, k) {
     if (k?.get && k.won && g.appeals[0]) return chance(g, 1187) < SEES[g.ease][+!k.get.wrong];
-    if (!k || k.get || k.note || !g.appeals[0] || !(k.won || k.reason === 'Let') || !k.swing && k.held < .05) return;
-    const luck = n => (g.time + k.far) * n % 1, e = SLIP[g.ease] * (1.3 * luck(977) - .3), { reason, mine, swing, held, near, far } = k;
-    // A stroke for a long hold-up always stands. A hopeful bot asks all the same when it was a close one.
-    return luck(1511) < NERVE[g.ease] && (reason === 'Stroke' && !swing ? held - e < .44
-      : !!appeal({ ...k, held: held + (reason === 'Let' && mine ? -e : e), near: near + e / 2, far: far - e / 2 }));
+    if (!k || k.get || k.note || !g.appeals[0] || !open(k, true)) return;
+    const luck = n => (g.time + k.far) * n % 1, e = SLIP[g.ease] * (1.3 * luck(977) - .3), { held, near, far, apart } = k;
+    return luck(1511) < NERVE[g.ease] && !!appeal({ ...k, could: +(far - e / 2 < REACH + 5.5 * (held + e)), held: held + e, near: near + e / 2, apart: apart + 2 * e });
   }
   // What the video referee makes of a call: nothing if it stands, or who
   // takes the point and why. The referee on court only calls what is clear.
-  function ruling({ won, reason, mine, held, near, far, dead, swing, wrong }) {
-    if (reason === 'Two bounces') return !dead && held > .15 && far < REACH + 5.5 * held && !(wrong > 1) && (held > .4 && !wrong && deserved(far) ? [true, 'Stroke'] : [false, 'Let']);
-    if (reason === 'Let' && !swing) return mine ? held > .4 && !wrong && deserved(far) && [true, 'Stroke'] : held < .36 && [true, 'Two bounces'];
-    return reason === 'Stroke' && !won && swing && near > .66 && near < .72 && [false, 'Let'];
+  function ruling({ won, reason, mine, held, near, swing, wrong, could, apart }) {
+    if (reason === 'Two bounces') return could > 0 && [false, 'Let'];
+    if (reason === 'Let') return !swing && mine && held > .4 && !wrong && [true, 'Stroke'];
+    // A prevented swing (rule 8.9.2) was only crowded (8.9.1) if the two were apart as well.
+    return !won && swing && near > .66 && near < .72 && apart > 1.1 && [false, 'Let'];
   }
   // A point worth seeing again: a rally of LONG shots, a full nick, a point won off a dive
   // (g.got). Not the point that ends a game: the card comes at once. After one is
@@ -2483,8 +2483,13 @@ window.heroPictures.duo = function (HERO) {
   // R shows the last point again, V has the call looked at.
   function ask(s, review, best, bot) {
     const g = s.game, k = bot ? s.claim : s.case, end = s.film[s.film.length - 1]?.g.w, [left] = bot ? g.appeals : g.reviews;
+    // One review a point, whoever asks first (g.reviewed: 1 you, 2 the bot or the other player).
+    // (A guest of a match for two only shows the host's review: the host is the one who refuses.)
+    if (review && g.reviewed && !s.duo?.guest) { if (bot) s.claim = null; return bot ? undefined : say(s, 'Nothing to review · This point has been reviewed', true); }
     if (review && (bot || (k && left))) s.claim = null;
-    if (review && !(k && left)) return say(s, k ? 'No review left this game' : 'Nothing to review · ' + (g.called?.[0] === 'Stroke' ? 'The call is yours' : 'Line calls stand'), true);
+    // Why not: the call went your way, a rule settled it, nobody held you up, or it was a line call.
+    if (review && !(k && left)) return say(s, k ? 'No review left this game' : 'Nothing to review · ' + (g.called?.[1] ? 'The call is yours'
+      : g.note || /^[SL]/.test(g.called?.[0]) ? 'This call is settled' : g.called?.[0] === 'Two bounces' ? 'You were not held up' : 'Line calls stand'), true);
     // The guest shows what the host shows, with whatever it has of the rally.
     if (s.film.length < (s.duo?.guest ? 1 : 9)) return;
     if (s.duo && !review && !best) {
@@ -2499,6 +2504,7 @@ window.heroPictures.duo = function (HERO) {
       const { won, reason, near } = k, turned = reel.turned = 'turned' in k ? k.turned : k.get ? upheld(k) : bot ? appeal(k) : held2(k, ruling(k)), to = turned || [won, reason];
       k.close = near < (reason === 'Let' ? .95 : .72);
       reel.k = k;
+      g.reviewed = bot ? 2 : 1;
       reel.say = (turned ? 'Overturned' : 'Decision stands') + ' · ' + call(...to) + (to[1] !== 'Let' && to[1] !== 'Stroke' ? ' · Point to ' + (to[0] ? 'you' : 'the bot') : '');
       const shown = evidence(s, k);
       reel.parts = [shown, { ...shown, a: shown.b, rate: 1, tail: 1.8, board: [call(...to), to[0], 'Call ' + (turned ? 'overturned · review kept' : 'stands · review used')] }];
@@ -2586,7 +2592,7 @@ window.heroPictures.duo = function (HERO) {
   // A let after a wrong-footed chase, from the other side. (footed)
   const turnNote = note => !note ? '' : /^Bot /.test(note) ? 'W' + note.slice(5) : 'Bot w' + note.slice(1);
   // As in play: held up by a player whose feet were the guide's is a let at most.
-  const held2 = (k, r) => k.back?.g.duo && r && r[1] === 'Stroke' && !k.back.foe.own ? k.reason !== 'Let' && [false, 'Let'] : r;
+  const held2 = (k, r) => k.back?.g.duo && r && r[1] === 'Stroke' && !k.back.foe.own && k.held <= GUIDED ? k.reason !== 'Let' && [false, 'Let'] : r;
   // The host is Player 1 and the guest Player 2, on both screens. The guest's match is turned round, so its "you" is 2.
   const no2 = (s, mine) => !mine === !!s.duo.guest ? 1 : 2;
   // The marker names both by number, as she would at a real court: the same clip on both screens, and no "you".
@@ -2616,7 +2622,7 @@ window.heroPictures.duo = function (HERO) {
     if (key === 'r' || key === 'v') {
       if (!down || reel || !(g.pause > 0) || s.away) return;
       if (key === 'v' && !(D.claim && g.appeals[0])) {
-        D.said = [D.claim ? 'No review left this game' : 'Nothing to review · ' + (g.called?.[0] === 'Stroke' ? 'The call is yours' : 'Line calls stand'), true];
+        D.said = [D.claim ? 'No review left this game' : 'Nothing to review · ' + (g.called && g.called[0] !== 'Let' && !g.called[1] ? 'The call is yours' : g.note || /^[SL]/.test(g.called?.[0]) ? 'This call is settled' : g.called?.[0] === 'Two bounces' ? 'You were not held up' : 'Line calls stand'), true];
         return;
       }
       keep(s);
@@ -2660,7 +2666,7 @@ window.heroPictures.duo = function (HERO) {
   const r3 = n => Math.round(n * 1000) / 1000, r2 = n => Math.round(n * 100) / 100, body = o => [o.p[0], o.p[2], o.vx, o.vz, o.step, o.next, o.legs].map(r3);
   const round3 = v => typeof v === 'number' ? r3(v) : Array.isArray(v) ? v.map(round3) : v;
   // A review, from the other side of it.
-  const flipCase = (k, turned) => ({ won: k.reason !== 'Let' && !k.won, reason: k.reason, mine: !k.mine, swing: +!!k.swing, near: r3(k.near), far: r3(k.far), held: r3(k.held), note: turnNote(k.note), wrong: k.wrong, dead: !!k.dead,
+  const flipCase = (k, turned) => ({ won: k.reason !== 'Let' && !k.won, reason: k.reason, mine: !k.mine, swing: +!!k.swing, near: r3(k.near), far: r3(k.far), held: r3(k.held), note: turnNote(k.note), wrong: k.wrong, could: k.could, dead: !!k.dead,
     get: k.get && { ...k.get, at: round3(k.get.at), mine: !k.get.mine }, turned: turned && [turned[1] !== 'Let' && !turned[0], turned[1]] });
   // The match as the guest should see it. `fast` moves every frame, `also` only now and then. Each entry of
   // `slow` is sent only when it changes.
@@ -2994,7 +3000,7 @@ window.heroPictures.duo = function (HERO) {
       if (k) {
         s.case = null;
         if (D) D.claim = null;
-        if (turned) rewind(s, g, k);
+        if (turned) { rewind(s, g, k); g.reviewed = bot ? 2 : 1; }
         const whose = bot ? 'appeals' : 'reviews', [left, asked, won, extra] = g[whose];
         g[whose] = [left - !turned, asked + 1, won + !!turned, extra];
         if (turned) { s.ruled = turned; s.keyed = true; }
@@ -3079,6 +3085,7 @@ window.heroPictures.duo = function (HERO) {
       g.rally = name === 'Serve' ? 1 : g.rally + 1;
       g.time = 0;
       g.yours = yours;
+      g.free = g.could = 0;
       g.blocked = g.off = g.astray = g.round = g.aside = you.hand = foe.hand = 0;
       g.note = '';
       g.armed = g.scrape = false;
@@ -3172,7 +3179,7 @@ window.heroPictures.duo = function (HERO) {
         const mine = !g.yours, [near, far] = (mine ? [foe, you] : [you, foe]).map(o => distance(o.p, g.ball));
         let kept;
         try { kept = localStorage.getItem(BEST); } catch {}
-        const get = disputed(g, won, reason), k = get || ['Let', 'Stroke', 'Two bounces'].includes(reason) ? { won, reason, mine, swing, near, far, held: g.blocked, note: g.note, wrong: misread(g), dead: g.time >= g.shot.dead, back: {
+        const get = disputed(g, won, reason), k = get || ['Let', 'Stroke', 'Two bounces'].includes(reason) ? { won, reason, mine, swing, near, far, held: g.blocked, could: g.could, apart: distance(you.p, foe.p), note: g.note, wrong: misread(g), dead: g.time >= g.shot.dead, back: {
           g: { ...g, stat: [...g.stat], breakdown: Object.fromEntries(Object.entries(g.breakdown).map(([k, n]) => [k, [...n]])) },
           you: { ...you }, foe: { ...foe }, match: s.match, best, kept } } : null;
         if (k) k.get = get;
@@ -3184,9 +3191,12 @@ window.heroPictures.duo = function (HERO) {
         }
       }
       // A lost ball is worth a look only if you were held up on the way to it.
-      if (s.case) s.case.offer = !won && !g.note && (reason !== 'Two bounces' || g.blocked > .05);
+      if (s.case) s.case.offer = !g.note && open(s.case);
       if (s.case?.get) s.case.offer = true;
-      if (D?.claim) D.claim.offer = !!D.claim.get || !g.note && (reason !== 'Two bounces' || g.blocked > .05);
+      if (D?.claim) D.claim.offer = !!D.claim.get || !g.note && open(D.claim, true);
+      if (D?.claim && !D.claim.offer) D.claim = null;
+      // A point with nothing to rule on is not a case: it can be seen again (R), not reviewed (V).
+      if (s.case && !s.case.offer) s.case = null;
       s.seen = (s.seen || 0) + (reason !== 'Let' && !s.ruled);
       s.star = !s.ruled && s.seen >= APART && !s.claim && !(s.case?.offer && g.reviews[0]) && !(D?.claim?.offer && g.appeals[0]) && standout(g, won, reason);
       const [ex, , ez] = g.ball;
@@ -3290,6 +3300,7 @@ window.heroPictures.duo = function (HERO) {
       g.pause = g.gone = g.rung = 0;
       g.doubt = null;
       s.film = [];
+      g.reviewed = 0;
       s.case = s.claim = null;
       if (D) D.claim = null;
       for (const o of [you, foe]) if (o.rest) o.legs = o.rest[1];
@@ -3538,16 +3549,13 @@ window.heroPictures.duo = function (HERO) {
         // Called or not, he did swing at it.
         if (close?.called) { a.hit = g.w; a.contact = g.ball; }
         if (g.time >= f.end && !(close && !close.called)) {
-          if (!f.fault && !f.dead && g.rally > 1 && g.blocked > .3 && distance(a.p, p) < max(2, REACH + 5.5 * g.blocked)) {
-            // Held up for long enough to have cost the ball: a let. Held up for over half a
-            // second, the other player never got clear: a stroke to the one who was chasing.
-            // Amber is only held to that when you were steering it yourself (g.own):
-            // a hold-up while the guide had amber is the guide's doing, and stays a let.
-            const wrong = misread(g), long = g.blocked > .5 && (D ? b.own : !auto || g.own), stroke = long && deserved(distance(a.p, p));
-            if (wrong > 1 || wrong && long) g.note = footed(!g.yours, wrong);
-            else if (long && !stroke) g.note = afar(!g.yours);
+          if (!f.fault && !f.dead && g.rally > 1 && g.blocked > .3 && !(g.could < 0) && (g.could || misread(g))) {
+            // He could have reached the ball but for the hold-up: a let (rule 8.6.6). Held up for over half a second,
+            // the other player did not clear: a stroke (8.6.5).
+            const wrong = misread(g);
+            if (wrong) g.note = footed(!g.yours, wrong);
             if (wrong > 1) finish(g.yours, 'Two bounces');
-            else if (stroke && !wrong) finish(!g.yours, 'Stroke');
+            else if (!wrong && g.blocked > ((D ? b.own : !auto || g.own) ? .5 : GUIDED)) finish(!g.yours, 'Stroke');
             else finish(false, 'Let');
           }
           else finish(f.fault ? !g.yours : g.yours, f.fault || (close ? 'Not up' : 'Two bounces'));
@@ -3569,8 +3577,6 @@ window.heroPictures.duo = function (HERO) {
         if (knock) shot = Object.assign(scrape({ ...shot, name: 'Drive' }, 1), { name: shot.name, scoop: 0 });
         // The server has had time to clear: no let on the return of serve.
         let stop = call(b.p, p, shot);
-        // Held up on the way as well, a wrong-footed striker who still got there has a let, not a stroke.
-        if (stop === 'Stroke' && g.rally > 1 && g.blocked > .15 && misread(g)) { stop = 'Let'; g.note = footed(!g.yours, 1); }
         if (stop && (stop !== 'Let' || g.rally > 1)) finish(!g.yours, stop, shot);
         else {
           g.air = hit === 'volley';
