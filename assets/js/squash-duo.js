@@ -2,7 +2,7 @@
 /* The hidden squash game. The field supplies its lines, its amber ball and the clock.
    Court coordinates: x across, y up, z from the glass towards the front wall.
    See docs/contracts/home.md for sources, approximations and controls. */
-window.heroPictures.version = '2.9';
+window.heroPictures.version = '2.10';
 window.heroPictures.duo = function (HERO) {
   'use strict';
   const { AMBER, COURT, PALE, SCENES, TAU, clamp, court: lens, ease, mix, rgba: ink, smooth } = HERO;
@@ -2095,6 +2095,10 @@ window.heroPictures.duo = function (HERO) {
   function ending(s, g, dt) {
     if (g.card) return;
     const t = g.w - g.pause, won = g.points > g.bot, [a, b] = won ? [g.you, g.foe] : [g.foe, g.you];
+    if (t >= .4 && !s.bar) {
+      s.help?.insertAdjacentHTML?.('afterend', scoreBar(g));
+      s.bar = s.help?.nextSibling;
+    }
     if (t >= g.stay) return s.finale();
     g.gone = max(g.gone, smooth(.3, .7, t));
     getUp(a, b.p, dt);
@@ -2186,6 +2190,14 @@ window.heroPictures.duo = function (HERO) {
     // A line too long for the card breaks between the sentences.
     return '<span>' + [lead, rest || 'You held the T for ' + held + '% of the play.'].filter(Boolean).join('</span> <span>') + '</span>';
   }
+  // The bar between games, with room for five.
+  function scoreBar(g) {
+    const mins = g.log.map(e => max(1, Math.round(e.secs / 60))), cell = (n, up) => up ? '<b>' + n + '</b>' : '<i>' + n + '</i>', [mine, its] = g.games;
+    const row = (name, won, lost, me, it) => '<span>' + name + '</span>' + cell(won, won >= lost) + '<i></i>' + g.log.map(e => cell(e[me], e[me] > e[it])).join('');
+    return '<div class="court-bar" aria-hidden="true"><p>Mono Squash · Best of ' + (g.to > 2 ? 'five' : 'three') + '</p><svg viewBox="-32 -32 64 64"><rect x="-30" y="-30" width="60" height="60" rx="13"/><path d="M-17 18V-16L0 5 17-16V18"/><circle cy="-12.5" r="5"/></svg><div><em>'
+      + (max(mine, its) < g.to ? 'Game ' + mins.length : 'Match') + '</em>' + [mins.reduce((a, b) => a + b), ...mins].map(n => '<em>' + n + '′</em>').join('').replace('</em>', '</em><i></i>')
+      + row('You', mine, its, 'you', 'bot') + row(g.duo || g.sent ? 'Rival' : 'Bot <small>[' + levels[g.level] + ']</small>', its, mine, 'bot', 'you') + '</div></div>';
+  }
   // Everything above the tables.
   function hook1(g) {
     const won = g.points > g.bot, { past: was, bests: now, level } = g, name = levels[level], [mine, its] = g.games, gap = abs(g.points - g.bot);
@@ -2196,12 +2208,11 @@ window.heroPictures.duo = function (HERO) {
     const beat = record && margin(record) > 0, first = 'First game at ' + name;
     const result = won ? mark('Won by', gap, '', beat && margin(record), beat ? '' : record ? 'First win at ' + name : first)
       : mark('Lost by', gap, '', 0, !record ? first : beat ? 'Best win by ' + margin(record) : gap < -margin(record) ? 'Closest yet' : 'Closest ' + record.join('–'));
-    const dots = (n, side) => '<i class="' + side + '" data-n="' + n + '"></i>';
     const up = won && mine >= g.to && level < 2 ? level + 1 : 0;
     // What is next: a first win at this level, then at the one above. The button to step up says it by itself.
     const aim = levels.findIndex((_, i) => i >= level && !(now.score[i]?.[0] > now.score[i]?.[1])), goal = !up && aim >= 0;
     return '<div class="court-top"><strong' + (won ? '>You win ' : ' class="lost">Bot wins ') + (max(mine, its) >= g.to ? 'the match ' + score(mine, its) : score(g.points, g.bot)) + '</strong>'
-      + '<span class="court-match" data-to="' + g.to + '">Best of ' + (g.to > 2 ? 'five' : 'three') + dots(mine, '') + dots(its, 'bot') + '<span class="sr-only">' + mine + ' to ' + its + '</span></span></div>'
+      + '<span class="court-match">Best of ' + (g.to > 2 ? 'five' : 'three')  + '<span class="sr-only">' + mine + ' to ' + its + '</span></span></div>'
       + '<p class="court-story">' + story(g) + '</p>'
       + '<div class="court-marks">' + mark('Longest rally', g.best, '', was.rally) + mark('Fastest shot', g.top, ' km/h', was.speed) + result + '</div>'
       + '<div class="court-go">' + (up ? '<button type="button" class="court-play" data-up="' + up + '">Step up to ' + levels[up] + '</button>' : '') + (goal ? '<span class="court-goal">Next: win at ' + levels[aim] + '</span>' : '') + '</div>';
@@ -2210,6 +2221,7 @@ window.heroPictures.duo = function (HERO) {
     const tag = s.tag, small = tag.querySelector('small'), g = s.game;
     text = rival(s, text);
     tag.classList.add('is-playing');
+    if (!g.over) s.bar = s.bar?.remove();
     if (!small.firstElementChild) small.innerHTML = '<span class="court-score"></span><span class="court-rally"></span><span class="court-bot"></span><span class="court-pace"></span><span class="court-legs"><i></i><i></i></span><span class="court-left"></span>';
     g.bars = small.children[4]?.children;
     const stats = ['You ' + g.points, 'Rally ' + (g.rally || 0), 'Bot ' + g.bot, ''];
@@ -2524,6 +2536,7 @@ window.heroPictures.duo = function (HERO) {
       g.replayed = g.pause;
     }
     if (review) speak(s, [[asked(k, arguments[3])]]);
+    s.bar = s.bar?.remove();
     const reel = s.reel = { i: 0, t: -GROW, was: s.tag.dataset.call, parts: [decisive(s, .3)] };
     if (best) { reel.best = best; if (g.got) reel.parts = [decisive(s, .9)]; }
     if (review) {
@@ -5616,10 +5629,10 @@ window.heroPictures.duo = function (HERO) {
     '#intro .court-focus .court-play{box-shadow:none}',
     '#intro .court-focus .court-play:focus-visible{outline:2px solid #ffca83;outline-offset:2px}',
     '#intro .court-focus:has([data-call$=" win"],[data-call$=" wins"]) .court-help>:not(.court-sum){opacity:0;transition:opacity .3s}',
-    '#intro .is-playing[data-games*="-"] :is(.court-score,.court-bot)::after,#intro .court-match i{--o:radial-gradient(circle,#0000 2.4px,currentColor 3px 4px,#0000 4.6px);--x:radial-gradient(circle,currentColor 4px,#0000 4.6px);content:"";width:26px;height:10px;background:var(--a,var(--o)) 0 0/10px 10px no-repeat,var(--b,var(--o)) 14px 0/10px 10px no-repeat,var(--c,var(--o)) 28px 0/10px 10px no-repeat}#intro .is-playing[data-games][data-to="3"] :is(.court-score,.court-bot)::after,#intro .court-match[data-to="3"] i{width:38px;margin-right:6px}',
+    '#intro .is-playing[data-games*="-"] :is(.court-score,.court-bot)::after{--o:radial-gradient(circle,#0000 2.4px,currentColor 3px 4px,#0000 4.6px);--x:radial-gradient(circle,currentColor 4px,#0000 4.6px);content:"";width:26px;height:10px;background:var(--a,var(--o)) 0 0/10px 10px no-repeat,var(--b,var(--o)) 14px 0/10px 10px no-repeat,var(--c,var(--o)) 28px 0/10px 10px no-repeat}#intro .is-playing[data-games][data-to="3"] :is(.court-score,.court-bot)::after{width:38px;margin-right:6px}',
     '#intro .is-playing[data-games*="-"] :is(.court-score,.court-bot)::after{align-self:center;margin-right:12px}',
-    '#intro .is-playing[data-games*="-"] :not([data-n="0"])::after,#intro .court-match i:not([data-n="0"]){--a:var(--x)}',
-    '#intro .is-playing[data-games*="-"] :is([data-n="2"],[data-n="3"])::after,#intro .court-match i:is([data-n="2"],[data-n="3"]){--b:var(--x)}#intro .is-playing [data-n="3"]::after,#intro .court-match [data-n="3"]{--c:var(--x)}',
+    '#intro .is-playing[data-games*="-"] :not([data-n="0"])::after{--a:var(--x)}',
+    '#intro .is-playing[data-games*="-"] :is([data-n="2"],[data-n="3"])::after{--b:var(--x)}#intro .is-playing [data-n="3"]::after{--c:var(--x)}',
     '#intro .court-focus .hero-field{transition:opacity .2s}',
     '#intro .court-focus .hero-field:focus-visible{outline:none}',
     '#intro .court-focus:has([data-call^=Paused]) .hero-field{opacity:.4}',
@@ -5671,29 +5684,24 @@ window.heroPictures.duo = function (HERO) {
     '#intro .court-help kbd{display:block;box-sizing:border-box;min-width:36px;margin:0 0 2px;padding:0;border:1px solid #9df4de80;border-radius:6px;background:none;color:#9df4de;font:600 15px/34px Display,Arial,sans-serif;text-align:center}',
     '#intro .court-help kbd.tip{border-color:#ffca83;color:#ffca83}',
     '#intro .court-help kbd:is(.armed,.down){background:#ffca83;border-color:#ffca83;color:#051923}#intro .court-help kbd.down{transform:translateY(2px)}',
-    '#intro .court-help:has(.court-sum){inset:50% auto auto 50%;transform:translate(-50%,-50%);display:block;width:max-content;max-width:94vw;max-height:calc(100% - 148px);overflow:auto;padding:24px 28px;border:1px solid #9df4de55;border-radius:12px;background:#04121e;font-size:15px;line-height:1.4;text-align:left;pointer-events:auto}@media(max-height:700px){#intro .court-help:has(.court-sum){padding:14px 28px;max-height:calc(100% - 128px)}}',
+    '#intro .court-help:has(.court-sum){inset:auto auto calc(19*var(--e) + 32px) 50%;transform:translate(-50%);display:block;box-sizing:border-box;width:var(--b);max-height:calc(100% - 19*var(--e) - 92px);overflow:auto;padding:14px 28px;border:1px solid #9df4de55;border-radius:12px;background:#04121e;font-size:15px;line-height:1.4;text-align:left;pointer-events:auto}',
     '@keyframes court-card{from{translate:0 14px}}@keyframes court-stamp{from{opacity:0;scale:.85}}',
     '@media (prefers-reduced-motion:no-preference){#intro .court-help:has(.court-sum){animation:court-card .3s cubic-bezier(.2,.8,.2,1)}#intro .court-marks .best{animation:court-stamp .16s .3s ease-out backwards}}',
-    '#intro .court-sum .court-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 32px;margin:0}',
-    '#intro .court-sum strong{font:600 36px/1.1 Display,Arial,sans-serif;letter-spacing:-.01em;color:#ffca83}',
-    '#intro .court-sum strong.lost{font-size:30px;color:#9df4de}',
-    '#intro .court-match{display:flex;align-items:center;gap:9px}',
-    '#intro .court-match i{color:#ffca83}',
-    '#intro .court-match i.bot{color:#9df4de}',
-    '#intro .court-sum .court-story{margin:8px 0 20px;max-width:26em;text-align:left;font:600 20px/1.3 Display,Arial,sans-serif;text-wrap:balance;color:#fff4e0}',
+    '#intro .court-sum{display:grid;grid-template-columns:1fr auto auto;gap:0 12px;align-items:center}#intro .court-sum>*{grid-column:1/-1}#intro .court-sum .court-top{position:absolute;opacity:0}',
+    '#intro .court-sum .court-story{grid-area:1/1;margin:0;text-align:left;font:600 20px/1.3 Display,Arial,sans-serif;text-wrap:balance;color:#fff4e0}',
     '#intro .court-story span{display:inline-block}',
-    '#intro .court-sum .court-marks{display:grid;grid-template-columns:repeat(3,1fr);gap:28px;margin:0 0 20px;padding:14px 0;border:solid #9df4de33;border-width:1px 0}',
+    '#intro .court-sum .court-marks{display:grid;grid-template-columns:repeat(3,1fr);gap:28px;margin:12px 0 0;padding:9px 0;border-top:1px solid #9df4de33}',
     '#intro .court-sum .court-marks div{margin:0}',
-    '#intro .court-marks b{display:block;font:600 30px/1.2 Display,Arial,sans-serif;font-variant-numeric:tabular-nums;color:#d8ecee}',
+    '#intro .court-marks b{margin-left:8px;font:600 22px/1.1 Display,Arial,sans-serif;font-variant-numeric:tabular-nums;color:#d8ecee}',
     '#intro .court-marks b i{font:500 15px Display,Arial,sans-serif;color:#b9d5d9}',
-    '#intro .court-marks small{font:500 15px/1.4 Display,Arial,sans-serif}',
-    '#intro .court-marks .best{display:inline-block;padding:1px 8px;margin-left:-8px;border-radius:9px;background:#ffca83;color:#051923;font-weight:600}',
-    '#intro .court-goal{margin-left:auto;text-align:right}',
-    '#intro .court-sum .court-go{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:0 0 28px}#intro .court-go .court-play{padding:6px 18px}',
+    '#intro .court-marks small{display:block;font:500 15px/1.4 Display,Arial,sans-serif}',
+    '#intro .court-marks .best{width:max-content;padding:1px 8px;margin-left:-8px;border-radius:9px;background:#ffca83;color:#051923;font-weight:600}',
+    '#intro .court-goal{grid-area:2/1}',
+    '#intro .court-sum .court-go{display:contents}#intro .court-go .court-play{grid-area:1/2/3;padding:6px 18px}#intro .court-go [data-up]{grid-column:3}',
     '#intro .court-sum [data-up]{background:none;outline:1px solid #9df4de80;color:#9df4de!important}',
     '#intro .court-sum table{flex:auto}',
-    '#intro .court-sum section{border-top:1px solid #9df4de33;padding-top:16px}',
-    '@media (max-width:660px){#intro .court-focus:has(.court-sum) .is-playing small{visibility:hidden}#intro .court-help:has(.court-sum){padding:16px;inset:104px auto auto 50%;transform:translate(-50%);max-height:calc(100% - 116px)}#intro .court-sum .court-marks{gap:10px;white-space:nowrap}#intro .court-marks :is(div,small){font-size:12px;letter-spacing:-.01em}#intro .court-marks b{font-size:24px}#intro .court-marks b i{font-size:11px}#intro .court-sum .court-story{font-size:22px}}',
+    '#intro .court-sum section{border-top:1px solid #9df4de33;padding-top:10px}',
+    '@media (max-width:660px){#intro .court-help:has(.court-sum){padding:12px 16px}#intro .court-sum{grid-template-columns:auto 1fr}#intro .court-sum .court-story,#intro .court-goal{grid-area:auto/1/auto/-1}#intro .court-go .court-play{grid-area:auto;justify-self:start;margin:10px 0}#intro .court-sum .court-marks{gap:10px;white-space:nowrap}#intro .court-marks :is(div,small){font-size:12px;letter-spacing:-.01em}#intro .court-marks b{display:block;margin:0}#intro .court-marks b i{font-size:11px}}',
     '#intro .court-sum section{display:flex;flex-wrap:wrap;gap:14px 32px;align-items:start}',
     '#intro .court-sum table{width:auto;margin:0;border-collapse:collapse;font-variant-numeric:tabular-nums}',
     '#intro .court-sum :is(thead,tr){border:0;background:none}',
@@ -5702,7 +5710,17 @@ window.heroPictures.duo = function (HERO) {
     '#intro .court-sum :is(th,td):last-child{color:#9df4de}',
     '#intro .court-sum table+table td:nth-child(n){color:#d8ecee}#intro .court-sum table+table th:nth-child(n){color:#b9d5d9}',
     '#intro .court-sum thead tr{border-bottom:1px solid #9df4de33}',
-    '#intro .court-sum div{margin:14px 0 0}'
+    '#intro .court-sum div{margin:8px 0 0}',
+    '#intro .court-focus{--b:min(94vw,max(768px,min(100vh,900px)));--e:calc(var(--b)/100);--n:34em;--g:14em;--p:2.6em repeat(5,8.1em)}',
+    '@media(max-width:640px){#intro .court-focus{--e:calc(var(--b)/52.6);--n:16.6em;--g:7.4em;--p:.6em repeat(5,5.3em)}#intro .court-bar small{display:none}}',
+    '#intro .court-bar{position:fixed;left:calc(50% - var(--b)/2);bottom:16px;width:var(--b);overflow:hidden;border-radius:.9em;font:600 var(--e)/1 Display,Arial,sans-serif;text-align:center;text-transform:uppercase;color:#fff;box-shadow:0 0 0 1px #9df4de3d,0 1em 3em #000a;background:radial-gradient(60% 130% at 100% 100%,#ffb8543d,#0000 75%),linear-gradient(#0d3442,#061a27 38%,#03101b);'
+      + 'p{margin:0;padding:0 1.34em;font-size:1.72em;font-style:normal;line-height:2.5;letter-spacing:.15em;text-align:left;color:#c2dcdd;background:linear-gradient(90deg,#9df4de1c,#0000);box-shadow:0 1px #9df4de30}'
+      + 'svg{position:absolute;right:1.9em;top:.5em;width:3.4em;fill:none;stroke:#9df4de;stroke-width:4}circle{fill:#ffb854;stroke:none}'
+      + 'div{display:grid;grid-template:4.4em 5.1em 5.1em/var(--n) var(--g) var(--p);align-items:center;background:linear-gradient(90deg,#9df4de4d 1px,#fff1 0 calc(100% - 1px),#9df4de4d 0) var(--n) 0/var(--g) no-repeat,linear-gradient(#9df4de2b 1px,#0000 0) 50% 4.4em/95.4% 5.1em}'
+      + 'b,i,em{font-size:2.7em;font-style:normal;font-weight:650;color:#8ba3a9}b{color:#fff}span+*{font-size:3.3em}em{font-size:2em;color:#8fdccb}'
+      + 'span,em:first-child{grid-column:1;padding-left:1.15em;letter-spacing:.06em;text-align:left}span{--c:#ffca83;padding-left:.92em;font-size:2.5em}span~span{--c:#9df4de}span::before{content:"";display:inline-block;width:1.4em;height:.92em;margin-right:.6em;border-radius:.14em;vertical-align:-.1em;background:linear-gradient(115deg,#fff5 48%,#0002 0),var(--c)}small{margin-left:.3em;font-size:.6em;color:#9db8bc}}',
+    '#intro .court-focus:has(.court-bar) :is(.is-playing small,.court-key){visibility:hidden}',
+    '@media(prefers-reduced-motion:no-preference){@keyframes court-bar{from{opacity:0;translate:0 24px}}#intro .court-bar{animation:court-bar .35s cubic-bezier(.2,.8,.2,1)}}'
   ].join('');
 
   SCENES.projects = Object.assign({}, SCENES.projects, {

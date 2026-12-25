@@ -8,7 +8,7 @@ const path = require('node:path');
 const hero = name => fs.readFileSync(path.join(__dirname, '../../assets/js/hero-' + name + '.js'), 'utf8');
 const common = hero('finds');
 const source = hero('projects').replace('  SCENES.projects =', `
-  return { game, flight, strike, playerShot, COURT, R, blocks, call, restitution, place, rebound, run, player, court, keyboard, reply, recover, clearSpot, fold, T, REACH, slip, advise, pace, tire, plantFeet, figure, intercept, stretch, sound, volleyAt, stands, arena, hook, paint, cue, dying };
+  return { game, flight, strike, playerShot, COURT, R, blocks, call, restitution, place, rebound, run, scoreBar, player, court, keyboard, reply, recover, clearSpot, fold, T, REACH, slip, advise, pace, tire, plantFeet, figure, intercept, stretch, sound, volleyAt, stands, arena, hook, paint, cue, dying };
   SCENES.projects =`);
 const setup = [
   common.match(/const COURT = .*;/)[0],
@@ -2215,6 +2215,24 @@ test('a match is won by two games, and by three when it is a best of five', () =
   assert.deepEqual(won(2, [1, 1]), ['You win the match 2–1', 'Best of three', '0-0', 0, 2]);
   assert.deepEqual(won(3, [1, 1]), ['You win 11–6', 'Best of five', '2-1', 1, 3]);
   assert.deepEqual(won(3, [2, 1]), ['You win the match 3–1', 'Best of five', '0-0', 0, 2]);
+});
+
+test('the bar between games has a column for each finished game, and an overturned last point takes its own away', () => {
+  const bar = g => api.scoreBar(g).replace(/<svg.*<\/svg>/, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  const o = twoBounces(901, true, 0, 3, g => Object.assign(g, { points: 10, bot: 6, games: [1, 1], log: [{ you: 11, bot: 8, secs: 200 }, { you: 9, bot: 11, secs: 290 }] })), { s } = o;
+  assert.match(bar(s.game), /^Mono Squash · Best of three Match 9′ 3′ 5′ 1′ You 2 11 9 11 Bot \[[A-Z][a-z]+\] 1 8 11 6$/);
+  s.game = null;
+  assert.equal(game(s, 0).log.length, 0);
+  // The bot's last point, played again after your review.
+  const p = twoBounces(902, false, .2, 2, g => Object.assign(g, { points: 6, bot: 10 })), g = p.s.game;
+  assert.ok(g.over && g.log.length === 1 && p.s.match.log.length === 1);
+  Object.assign(p.s, { report() {}, wake() {}, silent: true, finale() {}, help: { querySelector() {}, querySelectorAll: () => [], insertAdjacentHTML() { this.nextSibling = { remove() {} }; } } });
+  p.step(40);
+  assert.ok(p.s.bar, 'the bar is up');
+  p.tap('v');
+  assert.ok(p.s.reel && !p.s.bar, 'and away for the review');
+  p.reel();
+  assert.ok(!g.over && !p.s.bar && !g.log.length && !p.s.match?.log.length && g.bot === 10);
 });
 
 test('the crowd grows with the level: a handful, half a house, every seat', () => {

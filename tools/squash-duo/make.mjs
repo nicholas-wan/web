@@ -56,6 +56,7 @@ const PATCHES = [
   // A match against a person.
   ["return { t, reviews: [1, 0, 0, 0],", "if (s.duo && !s.duo.guest) {\n      s.duo.id = (s.duo.id || 0) + 1;\n      s.duo.rival = fresh2();\n      s.duo.call = s.duo.claim = 0;\n    }\n    return { duo: s.duo && !s.duo.guest ? s.duo : undefined, sent: !!s.duo?.guest, duoShot: 0, breakdown2: {}, centre2: 0, volleys2: 0, dives2: 0, t, reviews: [1, 0, 0, 0],"],
   ["    const g = game(s, t), { time, w, dt, ball, you, foe } = g, l = late(g);\n", "    const g = game(s, t), { time, w, dt, ball, you, foe } = g, l = late(g);\n    // What the other player has chosen is theirs to know.\n    if (g.duo && g.yours && !g.pause && !g.hid && (g.pick || g.armed)) {\n      const { pick, preview, charge, armed } = g;\n      Object.assign(g, { hid: { pick, armed }, pick: null, preview: null, charge: 0, armed: false });\n      held(draw)(s, t);\n      return Object.assign(g, { pick, preview, charge, armed, hid: 0 });\n    }\n"],
+  ["row('Bot <small>[' + levels[g.level] + ']</small>',", "row(g.duo || g.sent ? 'Rival' : 'Bot <small>[' + levels[g.level] + ']</small>',"],
   // The length of a match is the host's choice in the popup, which is the other game's. The guest is told it with the score.
   ["to: on && m.to || (bestOf + 1) / 2,", "to: on && m.to || (s.duo && !s.duo.guest && window.heroPictures.bestOf === 5 ? 3 : 2),"],
   // settle: the games count, the personal bests do not.

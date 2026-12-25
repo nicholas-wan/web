@@ -14,7 +14,7 @@
 		<!-- The site's bar is not shown on this page (squash.css): the match has the whole window. This is the way back. -->
 		<a class="squash-home" href="/">← Nicholas Wan</a>
 		<!-- The version is at the top, where it is seen at once (owner, 25 Dec 2026: "i cant see game version on the site"). -->
-		<div class="squash-top"><button type="button" class="squash-version" aria-haspopup="dialog"><span>Version 2.9</span> · What’s new</button><button type="button" class="squash-full" aria-pressed="false" hidden><span>Full screen</span><kbd>F</kbd></button></div>
+		<div class="squash-top"><button type="button" class="squash-version" aria-haspopup="dialog"><span>Version 2.10</span> · What’s new</button><button type="button" class="squash-full" aria-pressed="false" hidden><span>Full screen</span><kbd>F</kbd></button></div>
 		<!-- The name (owner, 25 Dec 2026: "Mono squash but the M dont duplicate it"): the drawn M, a ball in its fold, is the first letter of the word. -->
 		<h1 aria-label="Mono Squash"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6 26V7L16 19L26 7V26"/><circle cx="16" cy="9.4" r="2.4"/></svg><i>ono</i> Squash</h1>
 		<div class="squash-court">
@@ -46,12 +46,14 @@
 			<!-- The list is a player's: only what a player would notice. Developer notes shows every change of a release in its place (ul.squash-all). -->
 			<button type="button" class="squash-dev" aria-pressed="false">Developer notes</button>
 			<!-- The newest release is the card; a release before it is one row of the list under it, its patch one line. -->
-			<section class="squash-latest"><h3>2.9 <time datetime="2026-12-25">25 Dec 2026</time></h3>
-			<ul><li>Choose best of 3 or best of 5 where you pick the level (B)</li></ul>
-			<ul class="squash-all"><li>Best of 3 stays the default; the choice is kept until the page is reloaded, and a rematch keeps it</li><li>Games needed, the rings, game ball and match ball, the wall text and the result card follow the length</li><li>Changed mid-match, it applies from the next match; at love all in the first game, at once</li><li>Keys 1 to 3 on the first screen use the last choice</li><li>The marker has no recorded call for three games to love or two games all, and leaves those out</li><li>In a match for two, the host’s choice is sent to the guest with the score</li><li>The match keeps each finished game’s points and time, for the score bar to come</li></ul></section>
+			<section class="squash-latest"><h3>2.10 <time datetime="2026-12-25">25 Dec 2026</time></h3>
+			<ul><li>A score bar between games: every game’s points and minutes, and the games won</li></ul>
+			<ul class="squash-all"><li>The bar comes up 0.4 s after a game ends, stays under the result card, and leaves when the next game starts</li><li>Won games are bright and lost ones dimmed; up to five columns that never move</li><li>It is taken away during a replay or a review</li><li>The result card is compact and as wide as the bar; the rings are gone, the bar says the same</li><li>In a match for two the second row reads Rival</li></ul></section>
 			<h4>Earlier</h4>
 			<div class="squash-log">
-			<h3>2.8 <time datetime="2026-12-25">25 Dec 2026</time></h3>
+			<h3>2.9 <time datetime="2026-12-25">25 Dec 2026</time></h3>
+			<ul><li>Choose best of 3 or best of 5 where you pick the level (B)</li></ul>
+			<ul class="squash-all"><li>Best of 3 stays the default; the choice is kept until the page is reloaded, and a rematch keeps it</li><li>Games needed, the rings, game ball and match ball, the wall text and the result card follow the length</li><li>Changed mid-match, it applies from the next match; at love all in the first game, at once</li><li>Keys 1 to 3 on the first screen use the last choice</li><li>The marker has no recorded call for three games to love or two games all, and leaves those out</li><li>In a match for two, the host’s choice is sent to the guest with the score</li><li>The match keeps each finished game’s points and time, for the score bar to come</li></ul>			<h3>2.8 <time datetime="2026-12-25">25 Dec 2026</time></h3>
 			<ul><li>The server walks to the T as they serve</li><li>Players circle each other the right way after a drive down the wall</li></ul>
 			<ul class="squash-all"><li>The server’s body moves towards the T in the wind-up, the front foot steps through the swing, and the walk reaches the T about 0.85 s after the strike</li><li>The drawn server and the game’s own place for them are one (they were 1.06 m apart from the right box)</li><li>A receiver who presses nothing waits where they stand until the serve is played</li><li>After straight length from a back corner the striker goes to the half-court line first, then up to the T; the wall side is the other player’s</li><li>Turning the coached way after straight length: 27% of the time before, 81% now</li><li>The bot’s extra speed to drops and boasts is gone, because circling already puts it nearer the middle</li></ul>			<h3>2.7 <time datetime="2026-12-25">25 Dec 2026</time></h3>
 			<ul><li>Lets and strokes follow the rules of squash</li><li>A review is offered only when there is something to rule on</li></ul>
