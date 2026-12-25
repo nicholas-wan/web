@@ -35,7 +35,7 @@
     | Wise | 77.8 | 79.7 | 52.2 | 54.8 | 33.8 | 34.6 |
     | Steerer | 68.4 | 68.2 | 45.8 | 45.4 | 32.0 | 29.4 |
 
-    The bot runs at 3.86, 3.73 and 2.98 m/s (Pro, Competitive, Club). Against a player who steers it runs up to 0.6 m/s slower (0.3 at Club): without that, steering cost about 12 points a hundred at Competitive. It is a hidden handicap.
+    The bot runs at 3.86, 3.73 and 2.98 m/s (Pro, Competitive, Club). Against a player who steers it runs up to 0.6 m/s slower (0.3 at Club): without that, steering cost about 12 points a hundred at Competitive. The player is not told. The owner has not yet confirmed this.
   - **A replay changes nothing after it.** The frame time is rounded and no choice is drawn from the running clock, which a replay moves. The tests play twenty games with and without replays.
   - **The end of a game.** The wall says GAME TO YOU or GAME TO BOT (MATCH for the match), and the card names the shot that won it.
   - **The crowd goes by level** (owner: "different difficulty i want different number of people watching"): 11 people at Club, 32 at Competitive, 58 at Pro, which is every seat. Whoever sits at one level has the same seat at the next. The applause is softer below Pro, and Club has no ovation.
