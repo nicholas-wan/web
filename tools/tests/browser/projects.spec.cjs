@@ -55,8 +55,8 @@ for (const width of [375, 1366]) test('the Squash band sits under the demos and 
   expect(places.band.bottom).toBeLessThanOrEqual(places.pager + 1);
   expect(places.play.height).toBeGreaterThanOrEqual(44);
   expect(places.overflow).toBeLessThanOrEqual(0);
-  await play.click();
-  await expect(page).toHaveURL(/\/squash$/);
+  // The match is at an address of its own (tools/squash-pages); the test does not leave the site.
+  await expect(play).toHaveAttribute('href', 'https://squash-match.pages.dev/');
 });
 
 test('Projects has four equal apps, sample labels and safe source links between Work and Personal', CHROMIUM_ONLY, async ({ page }) => {

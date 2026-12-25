@@ -21,6 +21,10 @@ jobs:
   build:
     runs-on: windows-latest
     timeout-minutes: 30
+    # Split d is the squash match, which is published at its own address and not with the site (tools/squash-pages):
+    # its tests still run and show red, but the site's deploy does not wait on them. Its two-player tests keep time
+    # against the clock and failed twice on a slow runner on 25 Dec 2026 with nothing changed.
+    continue-on-error: ${{ matrix.split == 'd' }}
     strategy:
       fail-fast: false
       matrix:
@@ -70,6 +74,11 @@ jobs:
           name: travel-layout-failures-${{ matrix.split }}
           path: tools/tests/browser/test-results
           if-no-files-found: ignore
+
+      # The squash match is published at its own address (tools/squash-pages): the site's /squash only forwards there.
+      - name: Forward the squash page to its own address
+        if: matrix.split == 'a'
+        run: node tools/squash-pages/away.mjs
 
       - name: Configure GitHub Pages
         if: matrix.split == 'a'

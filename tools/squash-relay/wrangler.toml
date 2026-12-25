@@ -4,7 +4,7 @@ compatibility_date = "2026-08-01"
 
 [vars]
 # Pages that may use the relay, separated by commas.
-ORIGINS = "https://nicholaswan.me,https://www.nicholaswan.me"
+ORIGINS = "https://squash-match.pages.dev,https://nicholaswan.me,https://www.nicholaswan.me"
 
 [[durable_objects.bindings]]
 name = "ROOM"

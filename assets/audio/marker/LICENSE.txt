@@ -1,4 +1,4 @@
-The marker's voice in the squash game at nicholaswan.me/squash, one MP3 for each phrase.
+The marker's voice in the squash game, one MP3 for each phrase.
 
 Marker's voice generated with Piper from the Alba speech corpus (Valentini-Botinhao, Yamagishi; University of Edinburgh), CC BY 4.0. Base voice: Hi-Fi TTS dataset (NVIDIA), CC BY 4.0.
 
