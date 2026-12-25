@@ -336,7 +336,7 @@ test('only keys start play and the last selected shot wins', async ({ page }) =>
     await page.keyboard.press('k');
     await page.clock.runFor(32);
     await expect(dialog.locator('kbd.armed')).toHaveText('K');
-    await advanceToCall(page, tag, /^You · | · Bot \+1$/);
+    await advanceToCall(page, tag, /^You · | · (You|Bot) \+1$|^Let/);
     call = await tag.getAttribute('data-call');
   }
   await expect(dialog.locator('kbd.armed')).toHaveCount(0);
@@ -565,8 +565,7 @@ test('a serve picked on the way to the other box and a buffered return both play
   await expect(dialog.locator('kbd.armed')).toHaveText('K');
   await page.keyboard.press('j');
   await expect(cue).toHaveText('Drive queued');
-  await page.clock.runFor(1450);
-  await expect(tag).toHaveAttribute('data-call', /Ready · Drive/);
+  await advanceToCall(page, tag, /Ready · Drive/);
   await expect(dialog.locator('kbd.armed')).toHaveText('J');
 });
 
@@ -624,9 +623,10 @@ test('desktop keys aim a drive across the court and change sides before contact'
     await expect(tag).toHaveAttribute('data-call', /^Ready · (Crosscourt|Drive) →$/);
     shot = (await tag.getAttribute('data-call')).split(' ')[2];
     expect(left.split(' ')[2]).not.toBe(shot);
-    await expect(tag).toHaveAttribute('data-call', /^You · /);
+    // It may end in a call instead, as when the bot is in the way.
+    await expect(tag).toHaveAttribute('data-call', /^You · | · (You|Bot) \+1$|^Let/);
     call = await tag.getAttribute('data-call');
-    if (call !== 'You · Missed') expect(call).toBe('You · ' + shot);
+    if (/^You · (?!Missed|Hit)/.test(call)) expect(call).toBe('You · ' + shot);
   }
   await expect(dialog.locator('.armed')).toHaveCount(0);
 });

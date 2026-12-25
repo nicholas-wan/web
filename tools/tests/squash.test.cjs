@@ -1627,7 +1627,7 @@ test('a great rally replays by itself, at most once in eight points, and the gam
         gaps.push(log.length - last);
         last = log.length;
       }
-      if (s.game.pause > 0 && !paused) log.push([s.game.called?.[0], s.game.rally, s.game.points, s.game.bot].join(' '));
+      if (s.game.pause > 0 && !paused) log.push([s.game.called?.[0], s.game.rally, s.game.points, s.game.bot, s.game.time, s.game.played, s.game.doubt?.wrong, ...s.game.you.p, ...s.game.foe.p].join(' '));
       paused = s.game.pause > 0;
     }
     assert.ok(s.game.over);
