@@ -13,7 +13,7 @@
   };
   // The match's lines that name a key, said for a thumb.
   const WORDS = [
-    [/^Y · Start the match$/, 'Tap Start match when you are ready'], [/^Y starts the match$/, 'Tap Start match'], [/^Your shots: J K L I$/, 'Your shots are live'], [/^Letting it bounce · W volleys$/, 'Letting it bounce'], [/^W volleys · S waits for the bounce$/, ''], [/^Paused, you were away.*/, 'Paused, you were away'], [/^Paused · .*/, 'Paused'],
+    [/^Y · Start the match$/, 'Tap Start match when you are ready'], [/^Y starts the match$/, 'Tap Start match'], [/^Cross it over when you like · A$/, 'Cross it over when you like · Slide left'], [/^Cross it over when you like · D$/, 'Cross it over when you like · Slide right'], [/^Letting it bounce · W volleys$/, 'Letting it bounce · stick up to volley'], [/^W volleys · S waits for the bounce$/, 'Stick up volleys · down waits'], [/ · S waits for the bounce$/, ' · stick down waits'], [/^Paused, you were away.*/, 'Paused, you were away'], [/^Paused · .*/, 'Paused'],
     [/ · Press J to serve$/, ' · Tap a box'], [/ · Press J to start$/, ' · Tap Start'],
     [/^A or D to choose your box$/, ''], [/^A\/D picks the box · J to queue a serve$/, 'Tap a box to serve from it'],
     [/^J to queue a serve$/, 'Tap Serve when you are ready'],
@@ -162,7 +162,7 @@
     // and set down again on the run is not a wish to throw yourself on the floor.
     function stick() {
       const zone = el('t-stick', '<div class="t-base"><i></i></div><small>Move</small>'), base = zone.firstChild, knob = base.firstChild, R = 46;
-      let id = null, o;
+      let id = null, o, way;
       const place = on => { const r = zone.getBoundingClientRect(); base.style.translate = on ? (o[0] - r.left) + 'px ' + (o[1] - r.top) + 'px' : ''; flag(zone, 'on', on); };
       zone.addEventListener('pointerdown', e => {
         e.preventDefault();
@@ -171,6 +171,7 @@
         zone.setPointerCapture?.(id);
         s.keyed = true;
         o = [e.clientX, e.clientY];
+        way = 0;
         place(true);
         knob.style.translate = '';
       });
@@ -183,6 +184,13 @@
         // Sixteen ways, so that a thumb at rest is one way and not a shake.
         const a = Math.round(Math.atan2(-y, x) / (Math.PI / 8)) * Math.PI / 8;
         s.dir = far < 11 ? [0, 0] : [+Math.cos(a).toFixed(3), +Math.sin(a).toFixed(3)];
+        // A new push once a shot is picked, as a fresh W or S: up volleys, down waits for the bounce. A stick held that way
+        // since before the pick is no new push: it has to come back, or turn well aside, first.
+        const g = s.game, v = Math.abs(y), h = Math.abs(x), push = v > 26 && v > 1.7 * h ? -Math.sign(y) : 0;
+        if (push && push !== way) {
+          way = push;
+          if (live(g) && g.pick && !g.armed && g.time < g.shot.floor?.t) { s.cut = way; nudge(5); }
+        } else if (v < 14 || h > 1.2 * v) way = 0;
       });
       const up = e => {
         if (e.pointerId !== id) return;
@@ -227,6 +235,8 @@
       flag(d, 't-can-pause', on && !s.waiting);
       flag(d, 't-warm', g.warmup);
       flag(d, 't-count', g.warmup?.count);
+      const start = layer.querySelector('.t-start'), guest = !!s.duo?.guest;
+      if (start.disabled !== guest) { start.disabled = guest; put(start, guest ? 'Host starts the match' : 'Start match'); }
       // The card comes up under thumbs that are still playing: it takes no tap for its first .7 s.
       if (!g.card) fresh = 0;
       else if (!fresh) { fresh = performance.now(); flag(d, 't-fresh', true); }
@@ -235,7 +245,7 @@
       flag(chips.lastChild, 'on', offer === 'RV');
       if (!on && held.size) letGo();
       // Your racket on the ball.
-      if (g.shot !== hitBy) { if (g.shot && g.yours && hitBy && !s.reel && g.rally > 1) nudge(Math.round(8 + 14 * (g.force || 0))); hitBy = g.shot; }
+      if (g.shot !== hitBy) { if (g.shot && g.yours !== !!g.self && hitBy && !s.reel && g.rally > 1) nudge(Math.round(8 + 14 * (g.force || 0))); hitBy = g.shot; }
       const now = roles(g), choice = s.next || g.pick, armed = choice && (PICKS[choice] || 'o'), power = live(g) && g.pick && g.charge || 0;
       for (const name in buttons) {
         const b = buttons[name], { to, path, word, left, right } = b.parts, h = held.get(name), role = h?.role || now[name];
@@ -288,7 +298,7 @@
       layer = el('t-layer');
       svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       svg.setAttribute('class', 't-draw');
-      const pause = el('t-pause', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>', 'button');
+      const pause = el('t-pause', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3v14H7zM14 5h3v14h-3z"/></svg>', 'button');
       pause.setAttribute('aria-label', 'Pause');
       pause.onclick = () => { if (open() && !s.waiting) s.rest(); };
       chips = el('t-chips', '<button type="button" data-k="r">Replay</button><button type="button" data-k="v">Review</button>');
@@ -360,12 +370,12 @@
     '#intro .t-base{position:absolute;left:0;top:0;width:92px;height:92px;margin:-46px;border-radius:50%;box-shadow:inset 0 0 0 1.5px #9df4de80;background:#06202c99}#intro .t-stick:not(.on) .t-base{left:calc(50% + var(--sl)/2);top:calc(100% - var(--sb) - 56px);opacity:.75}',
     '#intro .t-base i{position:absolute;inset:24px;border-radius:50%;background:#9df4de59;box-shadow:inset 0 0 0 1.5px #9df4de}#intro .t-stick.on .t-base i{background:#9df4de}',
     '#intro .t-stick small{position:absolute;left:var(--sl);right:0;bottom:calc(var(--sb) + 112px);font:500 14px/17px Display,Arial,sans-serif;text-align:center;color:#9cc9bf}#intro .is-touch:not(.t-new) .t-stick small,#intro .t-stick.on small{opacity:0}',
-    // Start match, where the stick is once it has begun.
-    '#intro .t-layer .t-start{all:unset;display:none;position:absolute;z-index:3;left:calc(var(--sl) + 8px);top:calc(var(--st) + 84px);padding:0 18px;border-radius:22px;background:#04121eee;box-shadow:inset 0 0 0 1.5px #ffca83!important;font:600 15px/44px Display,Arial,sans-serif;color:#ffca83!important;pointer-events:auto;cursor:pointer}#intro .t-warm.t-play:not(.t-count) .t-layer .t-start{display:block}',
+    // Start match, as the button of the keyboard's court: upright in the middle, under the court; on its side under the score.
+    '#intro .t-layer .t-start{all:unset;display:none;position:absolute;z-index:3;left:calc(var(--sl) + 8px);top:calc(var(--st) + 84px);padding:0 20px;border-radius:22px;background:#04121ee6;box-shadow:inset 0 0 0 1.5px #ffca83!important;font:600 18px/44px Display,Arial,sans-serif;white-space:nowrap;color:#ffca83!important;pointer-events:auto;cursor:pointer}#intro .t-layer .t-start:disabled{color:#d9b98a!important;opacity:.85!important}#intro .t-up .t-layer .t-start{left:50%;top:calc(var(--hint) + 6px);translate:-50%}@media(prefers-reduced-motion:no-preference){#intro .t-layer .t-start{animation:court-start 1.2s 1s ease-in-out}#intro .court-focus:has(small.swap) .t-layer .t-start{animation-name:court-swap}}#intro .t-warm.t-play:not(.t-count) .t-layer .t-start{display:block}',
     // A replay and a review, over the stick after a point.
     '#intro .t-chips{position:absolute;z-index:3;left:calc(var(--sl) + 4px);bottom:calc(var(--sb) + 134px);display:flex;gap:8px}',
     '#intro .t-chips button{all:unset;display:none;box-sizing:border-box;width:86px;border-radius:24px;background:#04121eee;box-shadow:inset 0 0 0 1.5px #9df4de!important;font:600 16px/48px Display,Arial,sans-serif;text-align:center;color:#9df4de!important;pointer-events:auto;cursor:pointer}#intro .t-chips.on button:first-child,#intro .t-chips button.on{display:block}#intro .t-chips button.on{background:#ffca83;box-shadow:none!important;color:#051923!important}',
-    '#intro .t-pause{all:unset;position:fixed;z-index:4;top:calc(var(--st) + 8px);right:calc(var(--sr) + 4px);display:none;width:48px;height:48px;border-radius:50%;background:#04121e99;box-shadow:inset 0 0 0 1px #9df4de66;pointer-events:auto;cursor:pointer}#intro .t-can-pause .t-pause{display:grid;place-items:center}#intro .t-pause svg{width:24px;fill:none;stroke:#9df4de;stroke-width:3;stroke-linecap:round}',
+    '#intro .t-pause{all:unset;position:fixed;z-index:4;top:calc(var(--st) + 8px);right:calc(var(--sr) + 4px);display:none;width:48px;height:48px;border-radius:50%;background:#04121e99;box-shadow:inset 0 0 0 1px #9df4de66;pointer-events:auto;cursor:pointer}#intro .t-can-pause .t-pause{display:grid;place-items:center}#intro .t-pause svg{width:22px;fill:none;stroke:#9df4de;stroke-width:1.8;stroke-linejoin:round}',
 
     // On its side: the thumbs have the margins of the court.
     '#intro .t-side .t-drive{--d:92px}#intro .t-side .t-drop{--d:72px;--x:98px}#intro .t-side .t-lob{--d:70px;--x:10px;--y:100px}#intro .t-side .t-dive{--d:66px;--x:88px;--y:82px}',
@@ -383,7 +393,7 @@
     '#intro .t-side.is-touch .court-pick{inset:8px 0 8px;justify-items:start;padding-left:calc(var(--sl) + 8px)}#intro .t-side.is-touch .court-pick>div{width:min(100vw - var(--sl) - var(--sr) - 176px,640px);padding:14px 18px}#intro .t-side.is-touch .court-three{grid-template-columns:1fr 1fr;grid-auto-rows:1fr;gap:8px}#intro .t-side.is-touch .court-three button{padding:10px 14px;gap:2px}#intro .t-side.is-touch .court-three b{font-size:20px;line-height:23px}#intro .t-side.is-touch .court-three em{top:11px;right:12px;font-size:13px}#intro .t-side.is-touch .court-three small:empty{display:none}#intro .t-side.is-touch .court-head{gap:4px 12px;margin-bottom:10px}#intro .t-side.is-touch .court-head strong{font-size:22px}',
     // The card after a game. It takes no tap at first (t-fresh): the thumbs are still playing.
     '#intro .is-touch.t-fresh .court-help{pointer-events:none!important}#intro .court-focus.is-touch .court-bar{bottom:calc(var(--sb) + 2px)}',
-    '#intro .court-focus.is-touch .court-help:has(.court-sum){bottom:calc(19*var(--e) + 24px + var(--sb));max-height:calc(100% - 19*var(--e) - 96px - var(--sb) - var(--st));touch-action:pan-y}#intro .is-touch .court-sum .court-go .court-play{min-height:52px;box-sizing:border-box;padding:13px 22px;border-radius:26px}',
+    '#intro .court-focus.is-touch .court-help:has(.court-sum){bottom:calc(19*var(--e) + 24px + var(--sb));max-height:calc(100% - 19*var(--e) - 96px - var(--sb) - var(--st));touch-action:pan-y}#intro .t-up.is-touch .court-go .court-play{grid-column:1/-1;justify-self:stretch;text-align:center}#intro .is-touch .court-sum .court-go .court-play{min-height:52px;box-sizing:border-box;padding:13px 22px;border-radius:26px}',
     '#intro .t-up.is-touch .court-sum section~div,#intro .t-side.is-touch .court-sum :is(section,section~div){display:none}#intro .t-side.is-touch{--b:min(94vw,560px)}#intro .t-side.is-touch .court-help:has(.court-sum){max-height:calc(100% - 19*var(--e) - 36px - var(--sb))}'
   ].join('');
 })();

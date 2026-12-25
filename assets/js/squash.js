@@ -10,6 +10,8 @@
   'use strict';
 
   const el = tag => document.createElement(tag);
+  // Every icon: 24 units, one stroke. squash.css draws it, and strikes it through when it is off.
+  const icon = d => '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="' + d + '"/></svg>';
   const intro = document.getElementById('intro');
   const court = intro.querySelector('.squash-court'), poster = court.querySelector('svg');
   const canvas = intro.querySelector('canvas'), cx = canvas.getContext('2d');
@@ -125,7 +127,7 @@
     s.silent = muted;
     music(s, on);
   }
-  const tell = () => { tune.textContent = 'Music ' + (heroPictures.music ? 'on' : 'off'); };
+  const tell = () => tune.toggleAttribute('data-off', (tune.lastChild.data = tune.title = 'Music ' + (heroPictures.music ? 'on' : 'off')) === 'Music off');
   tune.onmousedown = e => e.preventDefault();
   tune.onclick = () => { SCENES.game.projects.tuned(s, !heroPictures.music); tell(); };
   // Not a press that opens the lessons.
@@ -308,7 +310,7 @@
   // Host and Join, beside the settings.
   function offer() {
     const row = set.querySelector('.squash-two');
-    row.innerHTML = '<b>Two players</b><button type="button">Host a match</button><button type="button">Join a match</button>';
+    row.innerHTML = '<button type="button">Host a match</button><button type="button">Join a match</button>';
     row.onclick = e => { const n = [...row.querySelectorAll('button')].indexOf(e.target); if (n >= 0) two(n ? 'ask' : 'host', e.target); };
   }
   // Nothing of one kind of match is left on s for the other.
@@ -357,11 +359,11 @@
       s.silent = muted;
       mute.title = muted ? 'Unmute sound' : 'Mute sound';
       mute.setAttribute('aria-label', mute.title);
-      const waves = muted ? 'M15 9l6 6m0-6-6 6' : 'M15 8q4 4 0 8m3-11q7 7 0 14';
-      mute.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" style="width:20px;height:20px;margin:0;vertical-align:middle"><path d="M3 9h4l5-4v14l-5-4H3z ' + waves + '" stroke="currentColor" stroke-linejoin="round"/></svg>';
+
       s.audio?.mute(muted || s.away);
     }
     volume();
+    mute.innerHTML = icon('M4 9.5v5h3.5l4.5 4v-13l-4.5 4zM15.5 9.3a4 4 0 0 1 0 5.4M18.2 6.5a8 8 0 0 1 0 11');
     mute.onmousedown = e => e.preventDefault();
     mute.onclick = () => {
       muted = !muted;
@@ -376,7 +378,7 @@
     big.title = 'Full screen (F)';
     big.setAttribute('aria-label', 'Full screen');
     big.setAttribute('aria-pressed', !!document.fullscreenElement);
-    big.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" style="width:20px;height:20px;margin:0;vertical-align:middle"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    big.innerHTML = icon('M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5');
     big.hidden = wide.hidden;
     big.onmousedown = e => e.preventDefault();
     big.onclick = widen;

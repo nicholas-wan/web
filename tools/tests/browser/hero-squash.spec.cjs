@@ -255,11 +255,15 @@ test('the first screen picks the arena and starts nothing; Play game goes straig
   await expect(level('Champion')).toContainText('Very hard');
   // What is on the court, as a number: another arena is another picture.
   const picture = () => page.evaluate(() => { const c = document.querySelector('canvas.hero-field'); return c.getContext('2d').getImageData(0, 0, c.width, c.height).data.reduce((a, v, i) => i % 97 ? a : (a * 31 + v) % 1e9, 7); });
+  // Two bots play there. Without motion it stands still, and only another arena changes it.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect.poll(async () => { const now = await picture(); await page.waitForTimeout(150); return now === await picture(); }).toBe(true);
   const club = await picture();
   await level('Competitive').click();
   await lit('Competitive');
   await expect(level('Club')).toHaveAttribute('aria-pressed', 'false');
   await expect.poll(picture).not.toBe(club);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   await expect(page.getByRole('dialog')).toHaveCount(0);
   // Everything is inside a small window, and nothing lies on anything else.
   for (const [width, height] of [[1440, 900], [1366, 650], [1024, 600], [820, 600], [600, 700]]) {
@@ -278,6 +282,35 @@ test('the first screen picks the arena and starts nothing; Play game goes straig
   // The last level played is the one picked next time.
   await page.reload();
   await lit('Competitive');
+});
+
+// The owner, 26 Dec 2026: "starting screen too static... should have 2 bots playing with each other".
+test('two bots play behind the first screen: they rest behind a dialog and without motion, and leave nothing behind', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  const { play, tag, dialog } = await court(page);
+  await expect(page.locator('#intro')).toHaveAttribute('data-arena', '');
+  const picture = () => page.evaluate(() => { const c = document.querySelector('canvas.hero-field'); return c.getContext('2d').getImageData(0, 0, c.width, c.height).data.reduce((a, v, i) => i % 97 ? a : (a * 31 + v) % 1e9, 7); });
+  const moves = async () => { const was = await picture(); await page.waitForTimeout(250); return was !== await picture(); };
+  // Longer than the hall takes to fill: what still moves are the players.
+  await page.waitForTimeout(8500);
+  for (let i = 0; i < 4; i++) expect(await moves()).toBe(true);
+  await page.locator('.squash-version').click();
+  await expect.poll(moves).toBe(false);
+  await page.keyboard.press('Escape');
+  await expect.poll(moves).toBe(true);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect.poll(moves).toBe(false);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect.poll(moves).toBe(true);
+  // No score of theirs is said, or kept.
+  await expect(tag.locator('small')).toHaveText('First to 11 against the bot');
+  expect(await page.evaluate(() => localStorage.getItem('squash.best'))).toBeNull();
+  await play.click();
+  await begin(page);
+  await expect(tag).toHaveAttribute('data-call', /Press J/);
+  await expect(dialog.locator('.court-score')).toHaveText('You 0');
+  expect(errors).toEqual([]);
 });
 
 test('C in the pause changes the level, and asks first when a game would be lost', async ({ page }) => {
@@ -579,8 +612,10 @@ test('the last point can be reviewed from the result card, and an overturned cal
   await page.evaluate(() => { Object.assign(window.squashTest.game, { points: 5, bot: 10 }); });
   await page.keyboard.press('j');
   await page.clock.runFor(48);
-  await heldUp(page, false, .2);
-  await page.evaluate(() => { window.squashTest.game.could = 1; });
+  // Held up for .19 s with the ball in reach: a let by the true measurements (over .15 s). The judge on court reads it
+  // about one deviation short (his error is fixed here), so he calls the lost ball, and the review gives the let.
+  await heldUp(page, false, .19);
+  await page.evaluate(() => { Object.assign(window.squashTest.game, { could: 1, spare: .3, peek: () => .5 }); });
   await advanceToCall(page, tag, 'Two bounces · Bot wins');
   await page.clock.runFor(600);
   // A play key goes straight to the card. The card offers the review.
@@ -927,7 +962,8 @@ test('the laptop layout keeps the score and every key visible', async ({ page })
   const { tag, dialog } = await match(page);
   await expect(tag).toHaveAttribute('data-call', /Press J/);
   await page.setViewportSize({ width: 1024, height: 640 });
-  await expect(dialog.locator('.court-help kbd')).toHaveCount(11);
+  // Eleven play keys and the warm-up's Y, which is hidden in the match.
+  await expect(dialog.locator('.court-help kbd')).toHaveCount(12);
   await expect.poll(() => dialog.evaluate(d => {
     const map = Object.fromEntries([...d.querySelectorAll('kbd')].map(k => [k.textContent, k.getBoundingClientRect()]));
     return map.W.y < map.S.y && map.A.x < map.S.x && map.S.x < map.D.x &&
@@ -939,8 +975,8 @@ test('the laptop layout keeps the score and every key visible', async ({ page })
   await expect(dialog.locator('canvas')).toBeFocused();
   await expect.poll(() => dialog.evaluate(d => {
     const box = selector => d.querySelector(selector).getBoundingClientRect();
-    const keys = [...d.querySelectorAll('.court-help span, .court-help kbd')].map(k => k.getBoundingClientRect());
-    return box('.court-key').right < box('b').left && box('small').right < innerWidth / 3 &&
+    const keys = [...d.querySelectorAll('.court-help span, .court-help kbd')].map(k => k.getBoundingClientRect()).filter(r => r.width);
+    return keys.length > 20 && box('.court-key').right < box('b').left && box('small').right < innerWidth / 3 &&
       box('.court-help').left > innerWidth * .65 && keys.every(r =>
       r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && r.top > box('small').bottom);
   })).toBe(true);
@@ -957,7 +993,9 @@ test('the warm-up: its music starts with the first key, Play carries it on, J is
   const asked = music();
   await page.keyboard.press('Enter');
   await expect(tag).toHaveAttribute('data-call', 'Warm-up');
-  await expect(dialog.locator('.court-key')).toHaveText('Y · Start the match');
+  const start = dialog.getByRole('button', { name: 'Start match' });
+  await expect(start).toBeVisible();
+  await expect(dialog.locator('.court-key')).toHaveText('');
   await expect(dialog.locator('.is-playing small')).toHaveClass(/warm/);
   await expect(dialog.locator('.is-playing small')).toHaveAttribute('data-clock', /^Match in (1:00|0:5\d)$/);
   expect(music()).toBe(asked);
@@ -979,6 +1017,10 @@ test('the warm-up: its music starts with the first key, Play carries it on, J is
   await expect(tag).toHaveAttribute('data-call', 'Warm-up');
   await expect(button).toHaveAttribute('aria-pressed', 'false');
   expect(music()).toBe(before);
+  // The button does what Y does.
+  await start.click();
+  await expect(start).toBeHidden();
+  await expect(tag).toHaveAttribute('data-call', /Press J to serve/, { timeout: 8000 });
 });
 
 test('the marker speaks from the site’s own clips, and Voice turns it off for good', async ({ page }) => {

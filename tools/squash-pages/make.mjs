@@ -25,7 +25,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   swap(/<header id="header">[\s\S]*?<\/header>\s*/, '');
   swap(/<nav id="nav">[\s\S]*?<\/nav>\s*/, '');
   swap(/<footer id="footer">[\s\S]*?<\/footer>\s*/, '');
-  swap(/\s*<!-- The site's bar is not shown on this page[^>]*-->\s*<a class="squash-home" href="\/">[^<]*<\/a>/, '');
+  swap(/\s*<!-- The site's bar is not shown on this page[^>]*-->\s*<a class="squash-home" href="\/">.*?<\/a>/, '');
   swap(/\s*<script type="speculationrules">[\s\S]*?<\/script>/, '');
 
   fs.rmSync(out, { recursive: true, force: true });

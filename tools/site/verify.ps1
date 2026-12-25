@@ -1020,7 +1020,9 @@ if ($homeHtml -notmatch "location\.hash==='#squash'" -or $homeHtml -notmatch "lo
 Assert-FileSizeBudget 'assets\js\squash.js' 20
 # The match by touch (26 Dec 2026): the stick, the buttons and their styles, for a touch screen only, so that a
 # keyboard never pays for them. 24.2 KB built, about 8.2 KB gzipped.
-Assert-FileSizeBudget 'assets\js\squash-touch.js' 25
+# 25 -> 27 (26 Dec 2026, 2.24): the stick's push up to volley and down to wait (0.4 KB) and the warm-up's Start match
+# pill and hint (0.2 KB) took it to 25.5 KB. It is fetched on touch screens only.
+Assert-FileSizeBudget 'assets\js\squash-touch.js' 27
 if (-not $squashHtml.Contains('data-touch="' + (Get-DistAssetRef 'assets/js/squash-touch.js') + '"') -or $squashHtml -match '<(?:script|link)[^>]*squash-touch') { throw 'Squash must name squash-touch.js for squash.js, and never load it by itself.' }
 # How to play: fetched only when opened, with its lessons.
 # 18 -> 25 (25 Dec 2026, night): it opens on a grid of small replays to pick from, a step names its technique apart

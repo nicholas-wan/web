@@ -6,6 +6,7 @@
 html:has(> body.page-squash), .page-squash #wrapper { background: #020912; }
 .page-squash #main { width: 100%; max-width: none; background: none; }
 .page-squash #intro {
+  --f: Display, Arial, sans-serif;
   position: relative;
   isolation: isolate;
   box-sizing: border-box;
@@ -25,66 +26,69 @@ html:has(> body.page-squash), .page-squash #wrapper { background: #020912; }
 #intro .hero-find__caption b { position: relative; display: flex; align-items: center; justify-content: center; gap: 11px; font-weight: 600; color: inherit; }
 #intro .hero-find__caption small { display: block; margin-top: 3px; font: 500 14.5px/1.3 Display, Arial, sans-serif; color: #9cc9bf; }
 #intro > .hero-find__caption small { margin-top: 9px; }
-#intro .hero-find__caption svg { width: 11px; height: 11px; margin-left: 6px; vertical-align: -.5px; fill: none; stroke: #83d9c7; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s; }
+/* Every icon: 24 units, one stroke, drawn at 20 px. Off is one rule for all of them: a bar across, and a gap in the icon beside it. */
+#intro :is(.hero-find__caption, .squash-top, .squash-home) svg { width: 20px; height: 20px; vertical-align: middle; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+:is(#intro, .how) :is([data-off], [aria-label^=Unm], .court-voice[aria-pressed=false]) { position: relative; }
+:is(#intro, .how) :is([data-off], [aria-label^=Unm], .court-voice[aria-pressed=false]) svg { opacity: .7; mask: linear-gradient(45deg, #000 calc(50% - 2px), #0000 0 calc(50% + 2px), #000 0); }
+:is(#intro, .how) :is([data-off], [aria-label^=Unm], .court-voice[aria-pressed=false])::after { content: ''; position: absolute; inset: 0; width: 22px; height: 1.5px; margin: auto; border-radius: 1px; background: currentColor; rotate: 45deg; }
+#intro [title^=Full][aria-pressed=true] path { d: path('M9 4v5H4M15 4v5h5M20 15h-5v5M9 20v-5H4'); }
 #intro .court-play { all: unset; cursor: pointer; padding: 5px 12px; line-height: 24px; border-radius: 18px; background: #ffca83; color: #051923 !important; }
 #intro .court-play:hover { background: #ffdda8; }
 #intro .court-play:disabled { cursor: progress; background: #ffca8333; color: #ffca83 !important; }
-#intro .hero-find__caption :focus-visible, #intro .court-play:focus-visible { outline: 2px solid #9df4de; outline-offset: 2px; }
-.page-squash #intro .squash-note { margin: 12px 0 0; font: 500 16px/1.45 Display, Arial, sans-serif; text-align: center; color: #ffca83; }
+#intro .hero-find__caption :focus-visible, .page-squash #intro > :not(dialog) :focus-visible, .squash-home:focus-visible { outline: 2px solid #9df4de; outline-offset: 2px; }
+.page-squash #intro .squash-note { margin: 12px 0 0; font: 500 16px/1.45 var(--f); text-align: center; color: #ffca83; }
 /* How to play over a match that is waiting: Close goes back to it. */
 body:has(.court-focus) .how .how-play { display: none; }
 /* The credit the voice's licence asks for, out of the flow in the corner. */
-.page-squash #intro .squash-credit { position: absolute; right: 20px; bottom: 10px; z-index: 2; margin: 0; font: 500 13px/20px Display, Arial, sans-serif; }
+.page-squash #intro .squash-credit { position: absolute; right: 20px; bottom: 10px; z-index: 2; margin: 0; font: 500 13px/20px var(--f); }
 .page-squash #intro .squash-credit a + a { margin-left: 18px; }
 .page-squash #intro .squash-credit a { border: 0; color: #8da8ad !important; }
 .page-squash #intro .squash-credit a:is(:hover, :focus-visible) { color: #9df4de !important; text-decoration: underline; }
 /* The version beside it, and the list of changes it opens. */
-.page-squash #intro .squash-top { position: absolute; top: 12px; right: 20px; z-index: 2; display: flex; align-items: center; gap: 16px; }
-.page-squash #intro .squash-version { all: unset; padding: 1px 12px; border: 1px solid #9df4de66; border-radius: 14px; font: 500 13.5px/24px Display, Arial, sans-serif; color: #cfe9e6 !important; cursor: pointer; }
+.page-squash #intro .squash-top { position: absolute; top: 12px; right: 20px; z-index: 2; display: flex; align-items: center; gap: 8px; }
+.page-squash #intro .squash-top button { all: unset; display: block; position: relative; box-sizing: border-box; min-width: 34px; padding: 0 12px; border: 1px solid #9df4de4d; border-radius: 22px; font: 500 13.5px/32px var(--f); text-align: center; white-space: nowrap; color: #cfe9e6 !important; cursor: pointer; }
 .page-squash #intro .squash-version span { font-weight: 700; color: #ffca83; }
-.page-squash #intro .squash-version:is(:hover, :focus-visible) { border-color: #9df4de; background: #9df4de22; }
-.squash-news { scrollbar-width: thin; scrollbar-color: #9df4de55 transparent; box-sizing: border-box; inset: 0; margin: auto; width: min(94vw, 540px); max-height: 86vh; overflow: auto; padding: 26px 28px; border: 1px solid #9df4de55; border-radius: 12px; background: #04121e; color: #b9d5d9; font: 500 15px/22px Display, Arial, sans-serif; text-align: left; }
+.page-squash #intro .squash-top button:hover { border-color: #9df4de; background: #9df4de22; }
+.page-squash #intro .squash-top :is(.squash-music, .squash-full) { padding: 0 6px; font-size: 0; }
+.squash-news { scrollbar-width: thin; scrollbar-color: #9df4de55 transparent; box-sizing: border-box; inset: 0; margin: auto; width: min(94vw, 540px); max-height: 86vh; overflow: auto; padding: 26px 28px; border: 1px solid #9df4de55; border-radius: 12px; background: #04121e; color: #b9d5d9; font: 500 15px/22px var(--f); text-align: left; }
 .squash-news::backdrop { background: #020912cc; }
-.squash-news h2 { margin: 0 0 14px; font: 600 28px/1.1 Display, Arial, sans-serif; letter-spacing: -.01em; text-transform: none; color: #fff4e0 !important; }
+.squash-news h2 { margin: 0 0 14px; font: 600 28px/1.1 var(--f); letter-spacing: -.01em; text-transform: none; color: #fff4e0 !important; }
 /* The list of changes as a game's release notes: the newest release is a card, the ones before it one row each. */
 #intro .squash-latest { margin: 4px 0 20px; padding: 16px 20px 15px; border: 1px solid #ffca8359; border-radius: 12px; background: linear-gradient(#ffca8317, #0b2c3a33); }
-#intro .squash-latest h3 { display: flex; align-items: center; gap: 10px; margin: 0 0 9px; font: 700 30px/32px Display, Arial, sans-serif; letter-spacing: -.02em; text-transform: none; color: #ffca83 !important; }
-#intro .squash-latest h3::after { content: 'Latest'; order: 1; padding: 0 8px; border-radius: 9px; background: #ffca83; font: 700 11px/18px Display, Arial, sans-serif; letter-spacing: .05em; text-transform: uppercase; color: #051923; }
-#intro .squash-latest time { order: 2; margin-left: auto; font: 500 13px/18px Display, Arial, sans-serif; letter-spacing: 0; color: #8da8ad; }
+#intro .squash-latest h3 { display: flex; align-items: center; gap: 10px; margin: 0 0 9px; font: 700 30px/32px var(--f); letter-spacing: -.02em; text-transform: none; color: #ffca83 !important; }
+#intro .squash-latest h3::after { content: 'Latest'; order: 1; padding: 0 8px; border-radius: 9px; background: #ffca83; font: 700 11px/18px var(--f); letter-spacing: .05em; text-transform: uppercase; color: #051923; }
+#intro .squash-latest time { order: 2; margin-left: auto; font: 500 13px/18px var(--f); letter-spacing: 0; color: #8da8ad; }
 #intro .squash-latest ul { margin: 0; padding: 0; list-style: none; font-size: 15.5px; color: #eefbf7; }
-#intro .squash-latest li { position: relative; padding: 3px 0 3px 18px; }
-#intro .squash-latest li::before { content: ''; position: absolute; top: 11px; left: 2px; width: 6px; height: 6px; border-radius: 50%; background: #9df4de; }
-#intro .squash-news h4 { margin: 0 0 8px; font: 600 12px/18px Display, Arial, sans-serif; letter-spacing: .1em; text-transform: uppercase; color: #6f8b91 !important; }
+#intro .squash-news li { position: relative; padding: 3px 0 3px 18px; }
+#intro .squash-news li::before { content: ''; position: absolute; top: 11px; left: 2px; width: 6px; height: 6px; border-radius: 50%; background: #9df4de; }
+#intro .squash-news h4 { margin: 0 0 8px; font: 600 12px/18px var(--f); letter-spacing: .1em; text-transform: uppercase; color: #6f8b91 !important; }
 #intro .squash-log { display: grid; grid-template-columns: 44px 1fr; gap: 8px 0; }
 #intro .squash-log > * { margin: 0; padding: 0; }
-#intro .squash-log h3 { font: 700 14.5px/21px Display, Arial, sans-serif; letter-spacing: 0; text-transform: none; color: #cfe9e6 !important; }
+#intro .squash-log h3 { font: 700 14.5px/21px var(--f); letter-spacing: 0; text-transform: none; color: #cfe9e6 !important; }
 #intro .squash-log time { display: none; }
 #intro .squash-log ul { list-style: none; font-size: 14.5px; line-height: 21px; color: #9bb7bc; }
-#intro .squash-log li { display: inline; padding: 0; }
-#intro .squash-log li + li::before { content: ' · '; color: #5d7a80; }
-#intro .squash-log .squash-patch { grid-column: 2; margin-top: -5px; font: 500 13px/19px Display, Arial, sans-serif; letter-spacing: 0; text-align: left; color: #7d999e; }
-#intro :is(.squash-patch, .squash-all) b { margin-right: 6px; font-weight: 600; color: #b9d5d9; }
+#intro .squash-news .squash-log li { padding: 0 0 3px 14px; }
+#intro .squash-news .squash-log li::before { top: 7.5px; scale: .65; }
+#intro .squash-all b { margin-right: 6px; font-weight: 600; color: #b9d5d9; }
 .squash-news form { position: absolute; top: 22px; right: 22px; margin: 0; }
 /* Developer notes: every change of a release, shown in place of the player's lines when the button is pressed. */
 #intro .squash-news .squash-dev { position: absolute; top: 22px; right: 96px; }
 #intro .squash-news .squash-dev[aria-pressed=true] { border-color: #ffca83; background: #ffca8322; color: #ffca83 !important; }
 #intro .squash-all, #intro .squash-news[data-dev] ul:has(+ .squash-all) { display: none; }
 #intro .squash-news[data-dev] .squash-all { display: block; }
-#intro .squash-log .squash-all li { display: block; padding: 0 0 3px; }
-#intro .squash-log .squash-all li::before { content: none; }
-#intro .squash-news button { all: unset; padding: 3px 12px; border: 1px solid #9df4de60; border-radius: 6px; font: 600 13px/22px Display, Arial, sans-serif; color: #9df4de !important; cursor: pointer; }
+#intro .squash-news button { all: unset; padding: 3px 12px; border: 1px solid #9df4de60; border-radius: 15px; font: 600 13px/22px var(--f); color: #9df4de !important; cursor: pointer; }
 #intro .squash-news button:hover { border-color: #9df4de; background: #9df4de22; }
 #intro .squash-news button:focus-visible { outline: 2px solid #ffca83; outline-offset: 2px; }
 @media (max-width: 520px) { #intro .squash-news .squash-dev { position: static; display: inline-block; margin-bottom: 14px; } }
 /* The match has the whole window: the site's bar is not shown on this page, and one small link leads back
    (owner, 25 Dec 2026: "remove the header on my squash game. give an option to make it full screen also"). */
 .page-squash #header, .page-squash #nav, .page-squash #navPanel, .page-squash #navPanelToggle, .page-squash #return-to-top, .page-squash #footer { display: none !important; }
-.page-squash #intro :is(.squash-home, .squash-full, .squash-music) { all: unset; font: 500 13.5px/22px Display, Arial, sans-serif; color: #8da8ad !important; cursor: pointer; }
-.page-squash #intro .squash-home { position: absolute; top: 14px; left: 20px; z-index: 2; }
-@media (max-width: 699px) { .page-squash #intro .squash-full { display: none; } }
-.page-squash #intro :is(.squash-full, .squash-music)[hidden] { display: none; }
-.page-squash #intro :is(.squash-full, .squash-learn) kbd { margin-left: 8px; padding: 0 6px; border: 1px solid #9df4de55; border-radius: 5px; font: 600 12px/18px Display, Arial, sans-serif; color: #cfe9e6; }
-.page-squash #intro :is(.squash-home, .squash-full, .squash-music):is(:hover, :focus-visible), .page-squash #intro .squash-learn button:hover { color: #9df4de !important; text-decoration: underline; }
+.page-squash #intro .squash-home { all: unset; position: absolute; top: 12px; left: 20px; z-index: 2; font: 500 13.5px/34px var(--f); color: #8da8ad !important; cursor: pointer; }
+#intro .squash-home svg { width: 16px; margin-right: 6px; }
+@media (max-width: 699px) { .page-squash #intro .squash-top .squash-full { display: none; } }
+.page-squash #intro .squash-top [hidden] { display: none; }
+.page-squash #intro :is(.squash-full, .squash-learn) kbd { margin-left: 6px; padding: 0 6px; border: 1px solid #9df4de55; border-radius: 5px; font: 600 12px/18px var(--f); vertical-align: middle; }
+.page-squash #intro .squash-home:hover { color: #9df4de !important; }
 /* How to start, for a keyboard: the four levels by their keys, as plain as the button above them. */
 /* The first screen as a game's menu (owner, 25 Dec 2026: "just improve the Ui of the main game screen"): a large
    title, Play game as the one bright button, the four levels as cards by their keys, and the keys of the match. */
@@ -98,8 +102,7 @@ body:has(.court-focus) .how .how-play { display: none; }
 .page-squash #intro .squash-keys span { flex: 0 0 100%; }
 .page-squash #intro .squash-keys button { all: unset; display: inline-flex; align-items: center; gap: 11px; width: 146px; padding: 7px 10px 7px 8px; border: 1px solid #9df4de4d; border-radius: 14px; text-align: left; cursor: pointer; transition: border-color .15s, background .15s, transform .15s; }
 .page-squash #intro .squash-keys button:hover { border-color: #9df4de; background: #9df4de1f; transform: translateY(-2px); }
-.page-squash #intro .squash-keys button:focus-visible { outline: 2px solid #9df4de; outline-offset: 2px; }
-.page-squash #intro .squash-keys kbd { flex: none; width: 34px; border-radius: 10px; background: #ffca83; font: 700 17px/34px Display, Arial, sans-serif; text-align: center; color: #051923; }
+.page-squash #intro .squash-keys kbd { flex: none; width: 34px; border-radius: 10px; background: #9df4de1f; font: 700 17px/34px var(--f); text-align: center; color: #cfe9e6; }
 .page-squash #intro .squash-keys b { font: 600 17px/20px Display, Arial, sans-serif; color: #9df4de; }
 .page-squash #intro .squash-keys small { display: block; font: 500 12.5px/16px Display, Arial, sans-serif; color: #8da8ad; }
 .page-squash #intro .squash-keys [data-level="3"] small { color: #ff9a86; }
@@ -116,7 +119,7 @@ body:has(.court-focus) .how .how-play { display: none; }
 #intro > .hero-field { opacity: 0; transition: opacity .35s; }
 #intro[data-arena] > .hero-field { opacity: 1; }
 #intro[data-arena] .squash-court svg { opacity: 0; }
-.page-squash #intro h1 { position: absolute; z-index: 2; left: 50%; bottom: calc(var(--foot) + 1.36 * var(--r)); margin: 0; translate: -50% 0; font-size: calc(.23 * var(--r)); white-space: nowrap; text-shadow: 0 2px 22px #020912, 0 0 6px #020912; }
+.page-squash #intro h1 { position: absolute; z-index: 2; left: 50%; bottom: calc(var(--foot) + 1.36 * var(--r)); margin: 0; translate: -50% 0; font-size: calc(.21 * var(--r)); white-space: nowrap; text-shadow: 0 2px 22px #020912, 0 0 6px #020912; }
 #intro > .hero-find__caption small { display: none; }
 #intro > .hero-find__caption[data-said] small { display: block; }
 @media (hover: hover) and (pointer: fine) { #intro > .hero-find__caption .court-play:not(:disabled)::after { content: 'Enter'; content: 'Enter' / ''; margin-left: 12px; padding: 1px 8px; border: 1px solid #05192359; border-radius: 6px; font: 600 13px/20px Display, Arial, sans-serif; vertical-align: 2px; } }
@@ -124,14 +127,15 @@ body:has(.court-focus) .how .how-play { display: none; }
 .page-squash #intro .squash-keys button { background: #04121ecc; }
 .page-squash #intro .squash-keys button[aria-pressed=true] { border-color: #ffca83; background: #2b2415; box-shadow: inset 0 0 0 1px #ffca83; }
 .page-squash #intro .squash-keys button[aria-pressed=true] b { color: #fff4e0; }
-.page-squash #intro .squash-set { position: relative; z-index: 2; display: flex; justify-content: center; align-items: center; gap: 30px; min-height: 32px; margin-top: 10px; font: 500 14px/22px Display, Arial, sans-serif; color: #9cb8bd; white-space: nowrap; }
+.page-squash #intro .squash-keys button[aria-pressed=true] kbd { background: #ffca83; color: #051923; }
+.page-squash #intro .squash-set { position: relative; z-index: 2; display: flex; justify-content: space-between; align-items: center; gap: 6px; width: 694px; min-height: 32px; margin-top: 10px; font: 500 14px/22px var(--f); color: #9cb8bd; white-space: nowrap; }
 .squash-set > div { display: flex; align-items: center; gap: 6px; }
 .squash-set > div:empty { display: none; }
-.page-squash #intro .squash-set :is(span, b) { margin-right: 4px; font-weight: 500; color: inherit; }
+.squash-set span { margin-right: 4px; }
 .page-squash #intro .squash-set button { all: unset; box-sizing: border-box; padding: 2px 10px; border: 1px solid #0000; border-radius: 14px; font: 600 14px/22px Display, Arial, sans-serif; color: #cfe9e6 !important; cursor: pointer; }
 .page-squash #intro .squash-two button { border-color: #9df4de4d; }
 .page-squash #intro .squash-set button:hover { background: #9df4de1f; }
-.page-squash #intro .squash-set button:focus-visible { outline: 2px solid #9df4de; outline-offset: 2px; }
+
 .page-squash #intro .squash-best [aria-checked=true] { border-color: #ffca83; color: #fff4e0 !important; }
 .page-squash #intro .squash-set kbd { padding: 0 6px; border: 1px solid #9df4de55; border-radius: 5px; font: 600 12px/18px Display, Arial, sans-serif; color: #cfe9e6; }
 .page-squash #intro .squash-hues { gap: 0; }
@@ -146,7 +150,7 @@ body:has(.court-focus) .how .how-play { display: none; }
 @media (max-width: 819px) {
   .page-squash #intro { --foot: 234px; }
   .page-squash #intro .squash-keys button { width: 126px; }
-  .page-squash #intro .squash-set { flex-wrap: wrap; gap: 6px 18px; }
+  .page-squash #intro .squash-set { flex-wrap: wrap; justify-content: center; width: auto; gap: 6px 18px; }
   .page-squash #intro .squash-how { display: none; }
 }
 @media (max-width: 659px) {
@@ -163,16 +167,16 @@ body:has(.court-focus) .how .how-play { display: none; }
   .page-squash #intro .squash-keys { gap: 8px; margin-top: 14px; }
   .page-squash #intro .squash-keys span { display: none; }
   .page-squash #intro .squash-keys button { box-sizing: border-box; min-height: 56px; justify-content: center; text-align: center; }
-  .page-squash #intro .squash-set { flex-wrap: nowrap; gap: 4px; }
+  .page-squash #intro .squash-set { flex-wrap: nowrap; justify-content: center; width: auto; gap: 4px; }
   .page-squash #intro :is(.squash-set span, .squash-set kbd, .squash-full kbd) { display: none; }
-  .page-squash #intro .squash-version { padding: 6px 14px; }
+  .page-squash #intro .squash-top .squash-version { margin-top: -5px; padding: 5px 14px; }
   .page-squash #intro .squash-set button { min-height: 40px; border-radius: 20px; }
-  .page-squash #intro .squash-hues button { width: 40px; height: 40px; }
-  @media (max-width: 379px) { .page-squash #intro .squash-hues button { width: 34px; } }
+  .page-squash #intro .squash-hues button { width: min(40px, (100vw - 206px) / 5); min-height: 0; height: auto; aspect-ratio: 1; }
   .page-squash #intro .squash-note { margin-top: 4px; font-size: 13.5px; color: #8da8ad; }
   .page-squash #intro .squash-credit { right: 0; left: 0; bottom: calc(10px + env(safe-area-inset-bottom)); font-size: 11px; text-align: center; white-space: nowrap; }
 }
 @media (max-width: 559px) and (max-height: 619px) and (pointer: coarse) { .page-squash #intro h1 { bottom: calc(var(--foot) + 1.05 * var(--r)); } }
+@media (max-width: 559px) and (min-height: 760px) and (pointer: coarse) { .page-squash #intro h1 { bottom: calc(var(--foot) + 1.94 * var(--r)); font-size: calc(.29 * var(--r)); } }
 /* A phone on its side: the court on the left and the choices on the right, clear of the notch. */
 @media (min-width: 560px) and (max-height: 519px) { @media not all and (hover: hover) and (pointer: fine) {
   .page-squash #intro { --foot: 14px; --r: min(calc((100svh - 22px) / 1.76), calc(26vw - 12px)); min-height: 320px; padding: 46px calc(16px + env(safe-area-inset-right)) 0 calc(54vw + 8px); justify-content: center !important; }
@@ -192,6 +196,5 @@ body:has(.court-focus) .how .how-play { display: none; }
 /* How to play: one button at the top. Not for a finger: the lessons are keys. */
 .page-squash #intro .squash-learn { margin: 0; padding: 0; border: 0; background: none; }
 .page-squash #intro .squash-learn :is(h2, p, ol, span:first-child) { display: none; }
-.page-squash #intro .squash-learn button { all: unset; font: 500 13.5px/22px Display, Arial, sans-serif; color: #cfe9e6 !important; cursor: pointer; }
-.page-squash #intro .squash-learn button:focus-visible { outline: 2px solid #9df4de; outline-offset: 3px; border-radius: 4px; }
+
 

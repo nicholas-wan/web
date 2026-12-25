@@ -90,7 +90,7 @@ const PATCHES = [
   [" crowded|on the swing');\n", " crowded|on the swing');\n      if (D && soft && g.miss) D.call.called[2] = g.called[2].replace(/^You were|^The bot was/, g.miss.mine ? 'The bot was' : 'You were');\n"],
   ["const first = !s.ruled && ended(g, won, reason);\n", "const first = !s.ruled && ended(g, won, reason);\n      if (D) D.call.first = first === 'you' ? 'bot' : first === 'bot' ? 'you' : first || '';\n"],
   ["        s.claim = contests(g, k) ? k : null;\n", "        s.claim = !D && contests(g, k) ? k : null;\n        if (D) {\n          D.claim = won || reason === 'Let' ? k : null;\n          if (k) k.back.g.breakdown2 = Object.fromEntries(Object.entries(g.breakdown2).map(([k, n]) => [k, [...n]]));\n        }\n"],
-  ["      if (s.case) s.case.offer = !g.note && open(s.case);\n", "      if (s.case) s.case.offer = !g.note && open(s.case);\n      if (D?.claim) D.claim.offer = !g.note && open(D.claim, true);\n      if (D?.claim && !D.claim.offer) D.claim = null;\n"],
+  ["      if (s.case) s.case.offer = open(s.case);\n", "      if (s.case) s.case.offer = open(s.case);\n      if (D?.claim) D.claim.offer = open(D.claim, true);\n      if (D?.claim && !D.claim.offer) D.claim = null;\n"],
   // Two people play on the Pro court: its lights, cameraman and boards. Drawing only; the level they play at stays.
   ["dpr = min(2, devicePixelRatio || 1), tier = grade(s),", "dpr = min(2, devicePixelRatio || 1), tier = s.duo ? 2 : grade(s),"],
   ["!(s.case?.offer && g.reviews[0]) && standout(", "!(s.case?.offer && g.reviews[0]) && !(D?.claim?.offer && g.appeals[0]) && standout("],
@@ -141,8 +141,8 @@ const PATCHES = [
   ["const steer = [you.p[0] + dx, 0, you.p[2] + dz];\n", "const steer = [you.p[0] + dx, 0, you.p[2] + dz], paths = D ? [steer2(I, a, !g.pick), steer2(J, b, true)] : [manual && steer];\n"],
   ["        if (distance(you.p, T) < 1) g.centre += step;\n", "        if (distance(you.p, T) < 1) g.centre += step;\n        if (D && distance(foe.p, T) < 1) g.centre2 += step;\n"],
   ["hit = pursue(g, a, b, step, manual && steer);", "hit = pursue(g, a, b, step, ...paths);"],
-  ["const wrong = misread(g), long = !wrong && g.blocked > (!auto || g.own ? .5 : GUIDED);\n            if (long) g.win = false;\n            if (wrong && !g.win) g.note = footed(!auto, wrong);\n            if (wrong > 1) finish(auto, 'Two bounces');\n            else if (long || g.win) finish(!auto, 'Stroke');", "const wrong = misread(g), long = !wrong && g.blocked > ((D ? b.own : !auto || g.own) ? .5 : GUIDED);\n            if (long) g.win = false;\n            if (wrong && !g.win) g.note = footed(!g.yours, wrong);\n            if (wrong > 1) finish(g.yours, 'Two bounces');\n            else if (long || g.win) finish(!g.yours, 'Stroke');"],
-  ["else finish(f.fault ? !auto : auto, f.fault || 'Two", "else finish(f.fault ? !g.yours : g.yours, f.fault || 'Two"],
+  ["guided: !mine && !g.own,", "guided: D ? !(mine ? foe : you).own : !mine && !g.own,"],
+  ["finish(f.fault ? !auto : auto, f.fault || 'Two", "finish(f.fault ? !g.yours : g.yours, f.fault || 'Two"],
   ["          if (!g.yours && g.air) g.volleys++;\n", "          if (!g.yours && g.air) g.volleys++;\n          if (D && g.yours && g.air) g.volleys2++;\n"],
   ["live: true, ball: true, keyboard,", "live: true, ball: true, duo: { view, rivalKey, rivalDrop, game }, keyboard,"],
   ["    summary(g) {\n", "    summary(g, two) {\n      const hook = two ? hook2 : hook1, turn = text => two ? rival({ duo: 1 }, text) : text;\n      return turn(this.sums(g, hook));\n    },\n    sums(g, hook) {\n"],
@@ -154,8 +154,7 @@ const PATCHES = [
   ["ASTRAY[+g.yours]", "ASTRAY[+(g.yours && !g.duo)]"],
   ["else { g.armed = false; g.dives = (g.dives || 0) + 1; }", "else { g.armed = false; if (g.duo && g.yours) g.dives2++; else g.dives = (g.dives || 0) + 1; }"],
   // ---------- replays and reviews on both screens ----------
-  ["if (reason === 'Stroke' && !k.back.g.own &&", "if (reason === 'Stroke' && !(k.back.g.duo ? k.back.you.own : k.back.g.own) &&"],
-  ["turned = reel.turned = bot ? appeal(k) : ruling(k),", "turned = reel.turned = 'turned' in k ? k.turned : bot ? appeal(k) : held2(k, ruling(k)),"],
+  ["turned = reel.turned = ruling(k),", "turned = reel.turned = 'turned' in k ? k.turned : ruling(k),"],
   ["    if (s.film.length < 9) return;\n    if (review) speak(", "    // The guest shows what the host shows, with whatever it has of the rally.\n    if (s.film.length < (s.duo?.guest ? 1 : 9)) return;\n    if (s.duo && !review && !best) {\n      if (!s.duo.guest && g.replayed === g.pause) return;\n      g.replayed = g.pause;\n    }\n    if (review) speak("],
   ["    const pick = s.star && !s.next && !s.away && !s.reel;", "    const pick = s.star && !s.next && !s.duo?.rival?.next && !s.away && !s.reel;"],
   ["      if (k) {\n        s.case = null;\n", "      if (k) {\n        s.case = null;\n        if (D) D.claim = null;\n"],
@@ -194,8 +193,8 @@ const PATCHES = [
   // The host runs it as any other court, both players hit with their own keys, and each feeds in turn. Its end is the host's to choose.
   ['function feeding(', [
   ["        if (e.repeat) return;\n        if (e.target !== canvas) canvas.focus({ preventScroll: true });\n        if (s.away) {\n", "        if (e.repeat) return;\n        if (e.target !== canvas) canvas.focus({ preventScroll: true });\n        if (s.duo?.guest) return key === 'y' ? undefined : s.duo.key(key, true);\n        if (s.away) {\n"],
-  ["g.warmup && !g.warmup.end ? 'Y · Start the match'", "g.warmup && !g.warmup.end ? s.duo?.guest ? 'The host starts it' : 'Y · Start the match'"],
-  ["'Your shots: J K L I', 'Y starts the match'", "'Your shots: J K L I', s.duo?.guest ? 'The host starts the match' : 'Y starts the match'"],
+  ["        if (yours && s.heldAim) s.aim = s.heldAim;\n", "        const I = yours ? s : D?.rival;\n        if (I?.heldAim) I.aim = I.heldAim;\n"],
+  ["      k.to = true;\n", "      k.to = !g.duo;\n"],
   ["Y starts the match';\n    return g;\n", "Y starts the match';\n    if (s.duo) s.duo.said = ['Warm-up', false];\n    return g;\n"],
   ["    say(s, '');\n    if (s.status)", "    say(s, '');\n    if (s.duo) s.duo.said = ['', false];\n    if (s.status)"],
   ["g.dt = dt;\n    if (s.away && g.spot) {\n      if (!g.away) {\n", "g.dt = dt;\n    const D = g.duo;\n    if (D && !D.on) s.away = true;\n    if (s.away && g.spot) {\n      if (D) D.said = ['Paused · ' + (D.on ? 'Any play key resumes · Esc exits' : D.why), false];\n      if (!g.away) {\n"],
@@ -203,7 +202,7 @@ const PATCHES = [
   ["  function lost(s, g) {\n", "  function lost(s, g) {\n    if (g.duo) {\n      g.warmup.mine = !g.warmup.mine;\n      Object.assign(g.duo.rival, { next: null, held: '', aim: 0, dive: false });\n    }\n"],
   ["        k.end = true;\n        s.next = null;\n        say(s, '');\n", "        k.end = true;\n        s.next = null;\n        say(s, '');\n        if (s.duo) s.duo.said = ['', false];\n"],
   ["        o.aim = k.p = p;\n", "        g.duoShot++;\n        o.aim = k.p = p;\n"],
-  ["(2 * g.to - 1), levels[s.level], g.server", "(2 * g.to - 1), s.duo ? 'Two players' : levels[s.level], g.server"],
+  ["' · ' + levels[s.level], g.server", "' · ' + (s.duo ? 'Two players' : levels[s.level]), g.server"],
   ]],
   // ---------- the marker says "Player 1" and "Player 2" ----------
   ['const voice = {', [

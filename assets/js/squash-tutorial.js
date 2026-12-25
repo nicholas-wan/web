@@ -180,7 +180,7 @@ window.heroPictures.how = function (HERO) {
     '.how-lead{display:flex;align-items:center;gap:18px}.how-done{display:flex;align-items:center;gap:10px;margin:0;padding:0;font:500 13.5px/20px Display,Arial,sans-serif;color:#8da8ad}.how-done i{width:96px;height:4px;border-radius:2px;background:linear-gradient(90deg,#9df4de var(--p,0%),#9df4de26 0)}',
     '.how[data-view=step] .how-lead,.how[data-view=home] .how-crumb{display:none}',
     '.how :is(.how-x,.how-back,.how-play){padding:1px 6px 1px 12px;border:1px solid #9df4de4d;border-radius:14px;font:500 13.5px/24px Display,Arial,sans-serif;color:#9cc9bf!important}.how :is(.how-x,.how-back,.how-snd,.how-play):hover{border-color:#9df4de;color:#eefbf7!important}.how .how-play{padding-right:12px}',
-    '.how .how-snd{display:grid;place-items:center;width:30px;height:30px;border:1px solid #9df4de4d;border-radius:50%;color:#9cc9bf!important}.how-snd svg{width:18px;height:18px;fill:none;stroke-width:1.6;pointer-events:none}',
+    '.how .how-snd{display:grid;place-items:center;width:30px;height:30px;border:1px solid #9df4de4d;border-radius:50%;color:#9cc9bf!important}.how-snd svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}',
     '.how kbd{display:inline-block;min-width:22px;padding:0 6px;border:1px solid currentColor;border-radius:5px;background:none;font:600 12.5px/20px Display,Arial,sans-serif;text-align:center;color:inherit}',
     '.how-x kbd,.how-back kbd,.how-next kbd,.how-try kbd{margin-left:9px;opacity:.75}',
     '.how .how-next,.how .how-try{padding:10px 14px 10px 24px;border-radius:25px;font:600 19px/28px Display,Arial,sans-serif;white-space:nowrap}',
@@ -260,7 +260,7 @@ window.heroPictures.how = function (HERO) {
     return !s.want || new RegExp(s.want).test(shot.name);
   }
 
-  const SPEAKER = off => '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z ' + (off ? 'M15 9l6 6m0-6-6 6' : 'M15 8q4 4 0 8m3-11q7 7 0 14') + '" stroke="currentColor" stroke-linejoin="round"/></svg>';
+  const SPEAKER = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5l4.5 4v-13l-4.5 4zM15.5 9.3a4 4 0 0 1 0 5.4M18.2 6.5a8 8 0 0 1 0 11"/></svg>';
   function build() {
     d = el('dialog', 'how');
     d.setAttribute('aria-label', 'How to play');
@@ -283,7 +283,7 @@ window.heroPictures.how = function (HERO) {
     q('.how-again').onclick = () => loop(false);
     q('.how-play').onclick = () => { d.close(); intro.querySelector('.court-play').click(); };
     const snd = q('.how-snd');
-    speaker = () => { snd.innerHTML = SPEAKER(!sounds()); snd.setAttribute('aria-label', sounds() ? 'Mute sound' : 'Unmute sound'); snd.title = snd.getAttribute('aria-label'); };
+    speaker = () => { snd.innerHTML = SPEAKER; snd.setAttribute('aria-label', sounds() ? 'Mute sound' : 'Unmute sound'); snd.title = snd.getAttribute('aria-label'); };
     snd.onclick = () => { quiet.off = sounds(); speaker(); if (view === 'step') loop(mode === 'you'); };
     const grid = q('.how-list');
     grid.onclick = e => { const t = e.target.closest('.how-tile'); if (t) pick(all.find(s => s.id === t.dataset.id)); };

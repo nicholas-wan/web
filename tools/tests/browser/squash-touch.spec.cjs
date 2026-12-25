@@ -79,6 +79,23 @@ test('a phone held upright plays the match: Play, a level, a serve, the stick, e
     expect(await game()).toMatchObject({ pick: shot });
     await expect(buttons[name]).toHaveClass(/lit/);
   }
+  // With a shot picked, a new push of the stick up volleys and down waits. One held up since before the pick does neither.
+  const cut = () => page.evaluate(() => window.squashTest.game.cut);
+  await expect(async () => {
+    await incoming();
+    expect((await game()).pick).toBeFalsy();
+    await finger.down(2, x, y);
+    await finger.move(2, x, y - 40);
+    // Drive stays down: the browser's touchEnd would lift the stick's finger with it.
+    await finger.down(1, ...await middle(buttons.drive));
+    await finger.move(2, x + 6, y - 42);
+    await page.waitForTimeout(30);
+    const seen = [await cut()];
+    for (const [dx, dy] of [[0, 0], [0, 40], [0, -40]]) { await finger.move(2, x + dx, y + dy); await page.waitForTimeout(30); seen.push(await cut()); }
+    await finger.up(1);
+    await finger.up(2);
+    expect(seen).toEqual([0, 0, -1, 1]);
+  }).toPass({ timeout: 60000 });
   // A dive, at a ball put out of reach on foot.
   await expect.poll(async () => {
     await incoming();
