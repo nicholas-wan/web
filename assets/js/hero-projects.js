@@ -1,7 +1,7 @@
 /* The hidden squash game. The field supplies its lines, its amber ball and the clock.
    Court coordinates: x across, y up, z from the glass towards the front wall.
    See docs/contracts/home.md for sources, approximations and controls. */
-window.heroPictures.version = '1.9';
+window.heroPictures.version = '2.0';
 window.heroPictures.projects = function (HERO) {
   'use strict';
   const { AMBER, COURT, PALE, SCENES, TAU, clamp, court: lens, ease, mix, rgba: ink, smooth } = HERO;

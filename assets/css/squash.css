@@ -12,7 +12,7 @@ html:has(> body.page-squash), .page-squash #wrapper { background: #020912; }
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto auto;
   justify-items: center;
-  height: calc(100svh - 70px);
+  height: 100svh;
   min-height: 440px;
   padding: 18px 20px 26px;
   border: 0;
@@ -66,7 +66,15 @@ html:has(> body.page-squash), .page-squash #wrapper { background: #020912; }
 .squash-news button { all: unset; padding: 3px 12px; border: 1px solid #9df4de60; border-radius: 6px; font: 600 13px/22px Display, Arial, sans-serif; color: #9df4de !important; cursor: pointer; }
 .squash-news button:hover { border-color: #9df4de; background: #9df4de22; }
 .squash-news button:focus-visible { outline: 2px solid #ffca83; outline-offset: 2px; }
-@media screen and (min-width: 981px) { .page-squash #intro { height: calc(100svh - 56px); } }
+/* The match has the whole window: the site's bar is not shown on this page, and one small link leads back
+   (owner, 25 Dec 2026: "remove the header on my squash game. give an option to make it full screen also"). */
+.page-squash #header, .page-squash #nav, .page-squash #navPanel, .page-squash #navPanelToggle, .page-squash #return-to-top { display: none !important; }
+.page-squash #intro :is(.squash-home, .squash-full) { all: unset; position: absolute; top: 14px; z-index: 2; font: 500 13.5px/22px Display, Arial, sans-serif; color: #8da8ad !important; cursor: pointer; }
+.page-squash #intro .squash-home { left: 20px; }
+.page-squash #intro .squash-full { right: 20px; }
+.page-squash #intro .squash-full[hidden] { display: none; }
+.page-squash #intro .squash-full kbd { margin-left: 8px; padding: 0 6px; border: 1px solid #9df4de55; border-radius: 5px; font: 600 12px/18px Display, Arial, sans-serif; color: #cfe9e6; }
+.page-squash #intro :is(.squash-home, .squash-full):is(:hover, :focus-visible) { color: #9df4de !important; text-decoration: underline; }
 /* On a phone held upright the court is as wide as the screen, with its words close under it. */
 @media (max-width: 736px) and (orientation: portrait) {
   .page-squash #intro { grid-template-rows: auto auto auto auto; align-content: center; }

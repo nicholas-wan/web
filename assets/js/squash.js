@@ -186,6 +186,23 @@
     b?.click();
     if (tries && full && (b || tries > 80)) requestAnimationFrame(() => pick(level, tries - 1));
   }
+  // Full screen and back, by F or the button, on the first screen and in a match (owner, 25 Dec 2026). The
+  // browser's own Escape leaves it too. Where a browser has no full screen for a page, the button is not shown.
+  const wide = intro.querySelector('.squash-full');
+  const widen = () => { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}); };
+  wide.hidden = !document.fullscreenEnabled;
+  wide.onclick = widen;
+  document.addEventListener('fullscreenchange', () => {
+    const on = !!document.fullscreenElement;
+    wide.setAttribute('aria-pressed', on);
+    wide.firstChild.textContent = on ? 'Leave full screen' : 'Full screen';
+    s.wide?.setAttribute('aria-pressed', on);
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key.toLowerCase() !== 'f' || wide.hidden || e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.target.closest?.('input, select, textarea') || document.querySelector('dialog[open]:not(.court-focus)')) return;
+    e.preventDefault();
+    widen();
+  });
   // The first screen's keys (owner, 25 Dec 2026): Enter or P plays, a digit plays at that level. Not while
   // something else has the key: a box that is open, the menu, a field, or for Enter a button or a link in focus.
   document.addEventListener('keydown', e => {
@@ -296,6 +313,18 @@
       if (!s.game?.over) canvas.focus({ preventScroll: true });
     };
     s.play.before(mute);
+    // Full screen has its button here too, beside the sound.
+    const big = s.wide = el('button');
+    big.type = 'button';
+    big.className = 'court-play';
+    big.title = 'Full screen (F)';
+    big.setAttribute('aria-label', 'Full screen');
+    big.setAttribute('aria-pressed', !!document.fullscreenElement);
+    big.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" style="width:20px;height:20px;margin:0;vertical-align:middle"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    big.hidden = wide.hidden;
+    big.onmousedown = e => e.preventDefault();
+    big.onclick = widen;
+    mute.before(big);
     canvas.removeAttribute('aria-hidden');
     canvas.tabIndex = 0;
     canvas.setAttribute('aria-label', 'Squash court. Choose a shot to play. Escape pauses, then exits.');
@@ -423,7 +452,8 @@
     s.audio?.close();
     s.audio = null;
     s.mute.remove();
-    s.mute = null;
+    s.wide.remove();
+    s.mute = s.wide = null;
     s.game = null;
     s.tag.querySelector('small').textContent = s.caption;
     s.tag.classList.remove('is-playing');

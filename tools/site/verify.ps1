@@ -996,7 +996,8 @@ if ($homeHtml -notmatch "location\.hash==='#squash'" -or $homeHtml -notmatch "lo
 # 13 -> 14 (25 Dec 2026): the two-player row on the level popup, the match link and the way in to the second file.
 # 14 -> 15 (25 Dec 2026, afternoon): the version at the foot of the first screen and the list of changes it opens.
 # 15 -> 16 (25 Dec 2026, afternoon): the first screen's keys, Enter or P to play and a digit for a level.
-Assert-FileSizeBudget 'assets\js\squash.js' 16
+# 16 -> 17 (25 Dec 2026, afternoon): full screen, by F or a button on the first screen and in the match.
+Assert-FileSizeBudget 'assets\js\squash.js' 17
 # The match for two (25 Dec 2026): the released game with a second player in place of the bot, the lobby and the
 # connection. Nobody fetches it before hosting, joining or opening a match link. 303 KB built, about 95 KB gzipped.
 # It follows hero-projects.js, so its limit is that file's plus 65.

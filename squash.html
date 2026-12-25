@@ -11,6 +11,9 @@
 	<!-- hero-projects.js styles the match under #intro, so the stage keeps that id here. -->
 	<!-- data-relay: where the two players of a match for two meet (tools/squash-relay). Empty: the option is not shown. -->
 	<section id="intro" class="squash-stage" data-game="assets/js/hero-projects.js" data-duo="assets/js/squash-duo.js" data-relay="wss://squash.free-court.workers.dev">
+		<!-- The site's bar is not shown on this page (squash.css): the match has the whole window. This is the way back. -->
+		<a class="squash-home" href="/">← Nicholas Wan</a>
+		<button type="button" class="squash-full" aria-pressed="false" hidden><span>Full screen</span><kbd>F</kbd></button>
 		<h1>Squash</h1>
 		<div class="squash-court">
 			<!-- The court in units of its radius, seen as squash.js sees it: it is there before any script. -->
@@ -29,11 +32,13 @@
 		<p class="squash-keys">Start a game by pressing <button type="button" data-level="0"><kbd>1</kbd>Club</button><button type="button" data-level="1"><kbd>2</kbd>Competitive</button><button type="button" data-level="2"><kbd>3</kbd>Pro</button></p>
 		<p class="squash-note squash-touch">The match is played on a keyboard. Open this page on a laptop.</p>
 		<noscript><p class="squash-note">The match needs JavaScript. Turn it on and reload to play.</p></noscript>
-		<p class="squash-credit"><button type="button" class="squash-version" aria-haspopup="dialog"><span>Version 1.9</span> · What’s new</button><a href="assets/audio/marker/LICENSE.txt">Marker’s voice: credits</a></p>
+		<p class="squash-credit"><button type="button" class="squash-version" aria-haspopup="dialog"><span>Version 2.0</span> · What’s new</button><a href="assets/audio/marker/LICENSE.txt">Marker’s voice: credits</a></p>
 		<!-- What changed, newest first. The first number is the game's own (hero-projects.js): a unit test holds them together. -->
 		<dialog class="squash-news" aria-labelledby="squash-news">
 			<form method="dialog"><button>Close</button></form>
 			<h2 id="squash-news">What’s new</h2>
+			<h3>2.0 <time datetime="2026-12-25">25 Dec 2026</time></h3>
+			<ul><li>The match has the whole window: the site’s bar is gone from this page</li><li>Full screen, with F or the button</li></ul>
 			<h3>1.9 <time datetime="2026-12-25">25 Dec 2026</time></h3>
 			<ul><li>A replay or a review plays to its end against the bot too</li><li>Match for two: both pages must be on the same version</li></ul>
 			<h3>1.8 <time datetime="2026-12-25">25 Dec 2026</time></h3>

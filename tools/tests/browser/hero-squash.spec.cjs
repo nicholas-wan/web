@@ -927,3 +927,34 @@ test('the first screen says how to start: Enter or P opens the levels, and 1, 2 
   await expect(dialog.locator('.court-key')).toContainText('Competitive');
   expect(bad).toEqual([]);
 });
+
+// The owner, 25 Dec 2026: "remove the header on my squash game. give an option to make it full screen also".
+test('the squash page shows no site bar, has a way home, and F or a button takes the whole screen', async ({ page }) => {
+  const bad = [];
+  page.on('pageerror', e => bad.push(e.message));
+  const { play, dialog } = await court(page);
+  for (const part of ['#header', '#nav']) await expect(page.locator(part)).toBeHidden();
+  await expect(page.locator('.squash-home')).toHaveAttribute('href', '/');
+  expect(await page.locator('#intro').evaluate(stage => Math.round(stage.getBoundingClientRect().top))).toBe(0);
+  const wide = page.locator('.squash-full'), on = () => page.evaluate(() => !!document.fullscreenElement);
+  await expect(wide).toHaveText('Full screenF');
+  await page.locator('body').click({ position: { x: 5, y: 300 } });
+  await page.keyboard.press('f');
+  await expect.poll(on).toBe(true);
+  await expect(wide).toHaveText('Leave full screenF');
+  await expect(wide).toHaveAttribute('aria-pressed', 'true');
+  await wide.click();
+  await expect.poll(on).toBe(false);
+  // In a match the button is beside the sound, and F still works.
+  await play.click();
+  await page.keyboard.press('1');
+  const big = dialog.getByRole('button', { name: 'Full screen' });
+  await expect(big).toBeVisible();
+  await big.click();
+  await expect.poll(on).toBe(true);
+  await expect(big).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('f');
+  await expect.poll(on).toBe(false);
+  await expect(dialog).toBeVisible();
+  expect(bad).toEqual([]);
+});
