@@ -114,7 +114,8 @@
     raf = 0;
     if (document.hidden) return;
     if (!full) {
-      if (!onScreen) return;
+      // A page opened in the background is woken before it has been laid out. fit() wakes it again.
+      if (!onScreen || !(s.r > 0)) return;
       drawServe(t);
       if (!motion.matches) raf = requestAnimationFrame(tick);
       return;
@@ -362,7 +363,9 @@
   motion.addEventListener('change', wake);
   // Coming back through the browser's history finds the first screen.
   window.addEventListener('pageshow', e => { if (e.persisted) { exitCourt(); wake(); } });
-  new ResizeObserver(fit).observe(intro);
+  const sizes = new ResizeObserver(fit);
+  sizes.observe(intro);
+  sizes.observe(court);
   window.addEventListener('resize', fit);
   new IntersectionObserver(entries => { onScreen = entries[entries.length - 1].isIntersecting; wake(); }).observe(intro);
   s.play.disabled = false;

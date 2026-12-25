@@ -132,6 +132,35 @@ test('the court is on the page before any script, and without one it says so', a
   await context.close();
 });
 
+// Seen live on 25 Dec 2026: a page loaded in a hidden pane was woken before its first layout and drew with no size.
+test('the first screen survives a start with no size, and draws the serve once it has one', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  const painted = () => page.evaluate(() => {
+    const field = document.querySelector('canvas.hero-field');
+    return !!field.width && !!field.height && field.getContext('2d').getImageData(0, 0, field.width, field.height).data.some(v => v);
+  });
+  await page.addInitScript(() => {
+    // The size arrives late, as on a page that is not shown, and the page is told it is visible first.
+    const Real = window.ResizeObserver;
+    window.ResizeObserver = class extends Real { constructor(f) { super((...a) => window.sized && f(...a)); } };
+    document.addEventListener('DOMContentLoaded', () => document.head.insertAdjacentHTML('beforeend', '<style id="none">.squash-court{display:none}</style>'));
+  });
+  await page.goto('/squash');
+  const frames = () => page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done)))));
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await frames();
+  expect(errors).toEqual([]);
+  // Laid out, but with nothing to draw on yet.
+  await page.evaluate(() => { window.sized = true; window.dispatchEvent(new Event('resize')); });
+  await frames();
+  expect(errors).toEqual([]);
+  // Only the court changes size here, not the page round it.
+  await page.evaluate(() => document.getElementById('none').remove());
+  await expect.poll(painted).toBe(true);
+  expect(errors).toEqual([]);
+});
+
 test('a touch screen gets the court and a line about the keyboard, and fetches no match', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   const page = await context.newPage(), loads = matchLoads(page);
