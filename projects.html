@@ -4,7 +4,7 @@
 <head>
 <meta charset="utf-8" />
 <title>Nicholas Wan - Side Projects</title>
-<meta name="description" content="Side projects by Nicholas Wan: Telegram bots for squash bookings and chores, a private finance tracker and a packing app, each with a live demo." />
+<meta name="description" content="Side projects by Nicholas Wan: Telegram bots for squash bookings and chores, a private finance tracker and a packing app, each with a live demo, and a squash game to play." />
 </head>
 <body>
 <div id="main" class="experience-portfolio">
@@ -15,6 +15,7 @@
 				<button class="app-rail__tab" type="button" role="tab" id="tab-finance-tracker" data-shortcut="Finance" aria-controls="finance-tracker" aria-selected="false" tabindex="-1"><svg aria-hidden="true" width="30" height="30" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#12211c"/><rect x="12" y="34" width="9" height="18" rx="2.5" fill="#1baf7a"/><rect x="27.5" y="24" width="9" height="28" rx="2.5" fill="#1baf7a"/><rect x="43" y="14" width="9" height="38" rx="2.5" fill="#5dcaa5"/><path d="M14 26 L28 18 L40 22 L52 8" fill="none" stroke="#eda100" stroke-width="4"
         stroke-linecap="round" stroke-linejoin="round"/><circle cx="52" cy="8" r="4.5" fill="#eda100"/></svg><span><b>Finance tracker</b></span></button>
 				<button class="app-rail__tab" type="button" role="tab" id="tab-travel-packing" data-shortcut="Packing" aria-controls="travel-packing" aria-selected="false" tabindex="-1"><svg aria-hidden="true" width="30" height="30" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#0F6E6B"/><g transform="translate(2.8 2.8) scale(1.1)"><path d="M16 10h4a2 2 0 0 1 0 4h-4l-4 7h-3l2 -7h-4l-2 2h-3l2 -4l-2 -4h3l2 2h4l-2 -7h3z" fill="#fff"/></g></svg><span><b>Travel Packing</b></span></button>
+				<button class="app-rail__tab" type="button" role="tab" id="tab-mono-squash" data-shortcut="Game" aria-controls="mono-squash" aria-selected="false" tabindex="-1"><svg aria-hidden="true" width="30" height="30" viewBox="0 0 64 64"><defs><radialGradient id="court-bg" cx=".5" cy=".55" r=".7"><stop offset="0" stop-color="#0a3040"/><stop offset="1" stop-color="#04101e"/></radialGradient></defs><rect width="64" height="64" rx="14" fill="url(#court-bg)"/><path d="M14 50V15L32 37L50 15V50" fill="none" stroke="#9df4de" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="32" cy="19" r="5" fill="#ffca83"/></svg><span><b>Mono Squash</b></span></button>
 			</div>
 			<button class="pj-play" type="button" hidden aria-label="Pause rotation"></button>
 			<section class="app-grid" aria-labelledby="portfolio-title">
@@ -220,13 +221,24 @@
 					</ul></section>
 				<a class="pj-up" href="#side-projects">← All projects</a>
 				</article>
+
+				<article class="app-card app-card--game" id="mono-squash" aria-labelledby="squash-title">
+					<header class="app-card__intro">
+						<img class="app-card__icon" src="images/projects/icon-squash.svg" alt="Mono Squash logo: an M with a ball in its fold" width="56" height="56" loading="lazy" decoding="async"><p class="app-card__kind">Browser game &middot; since Dec 2026</p>
+						<h2 id="squash-title" tabindex="-1">Mono Squash</h2>
+						<p class="app-card__proof"><b>4</b> levels<i aria-hidden="true">&middot;</i><b>1 or 2</b> players</p>
+					</header>
+					<figure class="app-card__demo">
+						<a class="pj-game__clip" href="https://mono-squash.pages.dev/" tabindex="-1" aria-hidden="true"><video muted loop playsinline preload="none" width="640" height="538" data-poster="images/projects/squash-rally-poster.webp" data-src="images/projects/squash-rally.mp4"></video></a>
+						<div class="app-card__foot"><a class="pj-game__go" href="https://mono-squash.pages.dev/">Play</a></div>
+					</figure>
+					<div class="app-card__body">
+						<p class="app-why" id="squash-why" tabindex="-1">A full squash match in the browser, against a bot at four levels or a friend who opens your link. A marker calls the score, and a let can go to a review.</p>
+						<p class="app-card__facts">Canvas, plain JavaScript, Cloudflare Pages and Workers</p>
+					</div>
+					<a class="pj-up" href="#side-projects">← All projects</a>
+				</article>
 			</section>
-			<aside class="pj-game" aria-labelledby="squash-title">
-				<img class="pj-game__icon" src="images/projects/icon-squash.svg" alt="Mono Squash logo: an M with a ball in its fold" width="56" height="56" loading="lazy" decoding="async">
-				<h2 id="squash-title">Mono Squash</h2>
-				<p>A squash match for the keyboard, against a bot or a friend.</p>
-				<a class="pj-game__go" href="https://mono-squash.pages.dev/">Play</a>
-			</aside>
 
 			</div>
 

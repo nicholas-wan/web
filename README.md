@@ -282,7 +282,7 @@ Each page's contracts live in its own file under `docs/contracts/` (moved word f
 - [`site-wide.md`](docs/contracts/site-wide.md): Navigation, the bar and footer, page transitions, tokens, fonts and other behaviour every page shares.
 - [`home.md`](docs/contracts/home.md): The homepage: hero, lens and sonar, About and the section cards.
 - [`work.md`](docs/contracts/work.md): The Work page: case studies, anomaly charts, internship peeks and the threat hunt walkthrough.
-- [`projects.md`](docs/contracts/projects.md): The Projects page: the dark showcase, the four live demos and their companion devices.
+- [`projects.md`](docs/contracts/projects.md): The Projects page: the dark showcase, the four live demos and their companion devices, and Mono Squash, the game.
 - [`squash.md`](docs/contracts/squash.md): The squash match's own page, `/squash`: first screen, loading, touch and leaving.
 - [`journals.md`](docs/contracts/journals.md): Every travel journal page: openings, banners, galleries, captions, routes, the strip and scrolling. Adding a journal: see Travel journals in the README and all of journals/_template.html.
 - [`personal.md`](docs/contracts/personal.md): The Personal timeline and its House and Pre-wedding pages.

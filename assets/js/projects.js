@@ -803,6 +803,8 @@ if (!rail) return;
 const play = document.querySelector('.pj-play'), tabs = [...rail.children], wide = matchMedia('(min-width: 981px)'), still = pjStill;
 tabs.forEach(t => t.querySelector('span').dataset.name=t.textContent);
 const cards = tabs.map(t => document.getElementById(t.getAttribute('aria-controls')));
+// Mono Squash has no phone demo: its stage is the clip.
+const stage = c => c.querySelector('.app-demo,.pj-game__clip');
 // A gallery bookmark belongs to its parent project, including on desktop
 // where the other three cards are hidden.
 const at = () => {
@@ -826,13 +828,13 @@ function show(i, focus) {
 	});
 	if (focus) tabs[i].focus();
 	if (wide.matches && stopped && at() !== i) history.replaceState(history.state, '', '#' + cards[i].id);
-	rail.style.setProperty('--dwell', [9, 8, 14.5, 10][i] + 's');
+	rail.style.setProperty('--dwell', [9, 8, 14.5, 10, 10][i] + 's');
 	hold();
 	document.dispatchEvent(new Event('scroll'));
 }
 let auto = false, over = false;
 // Turns itself while 85% of the phone shows, pointer off phone and rail; a click or key ends it.
-function hold() { if (wide.matches) rail.classList.toggle('is-hold', !!over || !pjVisible(cards[cur].querySelector('.app-demo'))); }
+function hold() { if (wide.matches) rail.classList.toggle('is-hold', !!over || !pjVisible(stage(cards[cur]))); }
 function rotate(on) {
 	auto = on;
 	rail.classList.toggle('is-auto', !!on);
@@ -845,19 +847,19 @@ play.onclick = () => {
 	if (!stopped && at() >= 0) history.replaceState(history.state, '', location.pathname + location.search);
 	rotate(!stopped); hold();
 };
-rail.addEventListener('animationend', e => { if (!auto || e.animationName !== 'pj-fill') return; const n = (cur + 1) % 4, d = cards[n].querySelector('.app-demo'); if (!d.dataset.user) delete d.dataset.seen; show(n); });
-[rail, ...document.querySelectorAll('.app-phone')].forEach(el => { el.addEventListener('pointerenter', () => { over = 1; hold(); }); el.addEventListener('pointerleave', () => { over = 0; hold(); }); });
+rail.addEventListener('animationend', e => { if (!auto || e.animationName !== 'pj-fill') return; const n = (cur + 1) % tabs.length, d = cards[n].querySelector('.app-demo'); if (d && !d.dataset.user) delete d.dataset.seen; show(n); });
+[rail, ...document.querySelectorAll('.app-phone,.pj-game__clip')].forEach(el => { el.addEventListener('pointerenter', () => { over = 1; hold(); }); el.addEventListener('pointerleave', () => { over = 0; hold(); }); });
 [rail, ...cards].forEach(c => ['pointerup', 'keydown', 'focusin'].forEach(t => c.addEventListener(t, quit)));
 addEventListener('scroll', hold);
 rail.addEventListener('click', e => { const t = e.target.closest('[role=tab]'); if (t) { quit(); show(tabs.indexOf(t)); } });
-rail.addEventListener('keydown', e => { const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: 3, ArrowUp: 3, Home: 4 - cur, End: 3 - cur || 4 }[e.key]; if (d) { e.preventDefault(); quit(); show((cur + d) % 4, 1); } });
+rail.addEventListener('keydown', e => { const n = tabs.length, d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: n - 1, ArrowUp: n - 1, Home: n - cur, End: n - 1 - cur || n }[e.key]; if (d) { e.preventDefault(); quit(); show((cur + d) % n, 1); } });
 addEventListener('hashchange', () => {
 	const i = at();
 	if (i < 0) return;
 	quit();
 	show(i);
 	const heading = cards[i].querySelector('.app-more h3');
-	if (location.hash === '#' + heading.id) heading.scrollIntoView({ block:'start' });
+	if (heading && location.hash === '#' + heading.id) heading.scrollIntoView({ block:'start' });
 	else if (wide.matches) scrollTo(0, 0);
 });
 const start = () => {
@@ -867,7 +869,7 @@ const start = () => {
 };
 [wide, still].forEach(m => m.addEventListener('change', start));
 // Phones: the Menu pill steps aside while a demo's top bar is under it.
-addEventListener('scroll', () => document.body.classList.toggle('pj-under', !wide.matches && cards.some(c => { const r = c.querySelector('.app-demo').getBoundingClientRect(); return r.top < 76 && r.bottom > 76; })));
+addEventListener('scroll', () => document.body.classList.toggle('pj-under', !wide.matches && cards.some(c => { const d = c.querySelector('.app-demo'), r = d && d.getBoundingClientRect(); return r && r.top < 76 && r.bottom > 76; })));
 start();
 })();
 
@@ -959,3 +961,26 @@ document.querySelectorAll('.app-more').forEach(s => {
 	ul.addEventListener('scroll', sync); new ResizeObserver(sync).observe(ul);
 	nav.addEventListener('click', e => { const t = e.target.closest('button'); if (t) ul.scrollBy({ left: (t === next ? 1 : -1) * per() * step(), behavior: pjStill.matches ? 'auto' : 'smooth' }); });
 });
+/* Mono Squash's rally (26 Dec 2026). The still arrives when its card is near, or on a laptop once the page has
+   loaded, since the card is one tab away. The clip is fetched and played only while it is on screen, never with
+   reduced motion, and starts just past its fade-in so the still and the first frame are the same picture.
+   Printing gets the still. */
+(() => {
+	const clip = document.querySelector('.pj-game__clip video');
+	if (!clip) return;
+	let near = false, on = false;
+	const run = () => {
+		if (near && !clip.poster) clip.poster = clip.dataset.poster;
+		if (on && !pjStill.matches) {
+			if (!clip.src) clip.src = clip.dataset.src + '#t=.35';
+			const playing = clip.play();
+			if (playing) playing.catch(() => {});
+		} else if (!clip.paused) clip.pause();
+	};
+	new IntersectionObserver(entries => { near = near || entries.some(entry => entry.isIntersecting); run(); }, { rootMargin: '600px' }).observe(clip);
+	new IntersectionObserver(entries => { on = entries[entries.length - 1].isIntersecting; run(); }, { threshold: .35 }).observe(clip);
+	pjStill.addEventListener('change', run);
+	const ready = () => { near = true; run(); };
+	addEventListener('beforeprint', ready);
+	if (matchMedia('(min-width: 981px)').matches) document.readyState === 'complete' ? ready() : addEventListener('load', ready);
+})();
