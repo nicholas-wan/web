@@ -444,7 +444,7 @@ test('a stretched swing can reach 1.51 metres but not 1.8', () => {
 });
 
 test('difficulty changes pursuit speed and reaction without changing the opening ball', () => {
-  const games = [undefined, 1, 2].map(level => {
+  const games = [undefined, 1, 2, 3].map(level => {
     const s = scene();
     s.level = level;
     const g = game(s, 0);
@@ -2287,6 +2287,30 @@ test('a match is won by two games, and by three when it is a best of five', () =
   assert.deepEqual(won(3, [2, 1]), ['You win the match 3–1', 'Best of five', '0-0', 0, 2]);
 });
 
+test('Champion strays less than Pro from the same swing, and is the step up from it and the last', () => {
+  // Your place, its place and the shot it picks are the same: only the luck of the swing changes.
+  const spread = level => {
+    const [plain, off] = [.5, .7].map(luck => {
+      const g = game({ ...scene(), level }, 0);
+      let n = 0;
+      g.random = () => n++ < 2 ? .58 : luck;
+      g.foe.p = [1.1, 0, 1.8];
+      const f = api.reply(g, [.3, .3, 2]);
+      assert.equal(f.name, 'Drive');
+      return f.launch;
+    });
+    return Math.hypot(...plain.map((v, i) => v - off[i]));
+  };
+  assert.ok(spread(3) < .8 * spread(2) && spread(3) > 0, spread(3) + ' against ' + spread(2));
+  const card = level => {
+    const { s } = twoBounces(901, true, 0, 3, g => Object.assign(g, { points: 10, bot: 6, games: [1, 0], to: 2 }));
+    return api.hook(Object.assign(s.game, { level }));
+  };
+  assert.match(card(1), /data-up="2">Step up to Pro</);
+  assert.match(card(2), /data-up="3">Step up to Champion<.*expect to lose/);
+  assert.doesNotMatch(card(3), /data-up/);
+});
+
 test('the bar between games has a column for each finished game, and an overturned last point takes its own away', () => {
   const bar = g => api.scoreBar(g).replace(/<svg.*<\/svg>/, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
   const o = twoBounces(901, true, 0, 3, g => Object.assign(g, { points: 10, bot: 6, games: [1, 1], log: [{ you: 11, bot: 8, secs: 200 }, { you: 9, bot: 11, secs: 290 }] })), { s } = o;
@@ -2310,12 +2334,13 @@ test('the crowd grows with the level: a handful, half a house, every seat', () =
   const own = {}, plain = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
   const sheet = () => new Proxy({ canvas: { width: 1440, height: 900 }, getTransform: () => plain }, { get: (o, n) => n in o ? o[n] : () => stop, set: (o, n, v) => (o[n] = v, true) });
   own.api = vm.runInNewContext(setup, { window: { heroPictures: {} }, pen: sheet(), devicePixelRatio: 1, document: { createElement: () => ({ getContext: sheet }) } });
-  const watching = [0, 1, 2].map(level => {
+  const watching = [0, 1, 2, 3].map(level => {
     const s = Object.assign(reviewScene(902), { level, x: 720, y: 450, r: 300 });
     own.api.stands(s, own.api.game(s, 0), 1);
     return own.api.arena.rows.flatMap(row => [...row.all]).map(o => [o.x, o.y].map(n => n.toFixed(2)).join());
   });
-  assert.deepEqual(watching.map(all => all.length), [11, 32, 58]);
+  assert.deepEqual(watching.map(all => all.length), [11, 32, 58, 58]);
+  assert.deepEqual(watching[3], watching[2], 'Champion is played before the crowd of Pro');
   // Whoever comes to a level is in the same seat at the next.
   assert.ok(watching[0].every(seat => watching[1].includes(seat)) && watching[1].every(seat => watching[2].includes(seat)));
 });

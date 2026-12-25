@@ -166,7 +166,7 @@
       document.body.append(script);
     });
   }
-  // level: straight to that level, from the 1, 2 and 3 keys of the first screen.
+  // level: straight to that level, from the 1 to 4 keys of the first screen.
   s.play.onclick = (e, level) => {
     if (full) return exitCourt();
     if (wanted) return;
@@ -227,7 +227,7 @@
   // The first screen's keys (owner, 25 Dec 2026): Enter or P plays, a digit plays at that level. Not while
   // something else has the key: a box that is open, the menu, a field, or for Enter a button or a link in focus.
   document.addEventListener('keydown', e => {
-    const key = e.key.toLowerCase(), level = ['1', '2', '3'].indexOf(key), enter = key === 'enter', h = key === 'h';
+    const key = e.key.toLowerCase(), level = ['1', '2', '3', '4'].indexOf(key), enter = key === 'enter', h = key === 'h';
     if (full || !fine || e.repeat || e.altKey || e.ctrlKey || e.metaKey || document.querySelector('dialog[open]')) return;
     if (!enter && !h && key !== 'p' && level < 0 || e.target.closest?.('input, select, textarea, #navPanel' + (enter ? ', a, button' : ''))) return;
     e.preventDefault();
@@ -359,7 +359,7 @@
     d.append(canvas, s.tag, help);
     d.showModal();
     // The game reads its difficulty once, before the first serve.
-    // All three levels are open from the first visit.
+    // All four levels are open from the first visit.
     const levels = el('div');
     levels.className = 'court-level';
     levels.setAttribute('role', 'group');

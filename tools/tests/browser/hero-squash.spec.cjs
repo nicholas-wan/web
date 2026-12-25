@@ -259,10 +259,11 @@ test('a click on Play says Loading and survives a resize during the download', a
 test('Play game opens on a choice of level: Club is lit, every level is open and Escape leaves', async ({ page }) => {
   const { field, dialog, play, tag } = await court(page);
   await play.click();
-  const levels = page.getByRole('dialog', { name: 'Choose a level' }), level = name => levels.getByRole('button', { name });
+  const levels = page.getByRole('dialog', { name: 'Choose a level' }), level = name => levels.getByRole('button', { name: new RegExp('^' + name) });
   await expect(level('Club')).toHaveAttribute('aria-pressed', 'true');
   await expect(level('Club')).toBeFocused();
   await expect(level('Pro')).toBeEnabled();
+  await expect(level('Champion')).toContainText('Very hardExpect to lose.');
   await page.keyboard.press('ArrowRight');
   await expect(level('Competitive')).toHaveAttribute('aria-pressed', 'true');
   await expect(level('Club')).toHaveAttribute('aria-pressed', 'false');
@@ -948,12 +949,12 @@ test('the first screen names the version of the match, and a click lists what ch
   expect(bad).toEqual([]);
 });
 
-test('the first screen says how to start: Enter or P opens the levels, and 1, 2 or 3 starts at that level', async ({ page }) => {
+test('the first screen says how to start: Enter or P opens the levels, and 1 to 4 starts at that level', async ({ page }) => {
   const bad = [];
   page.on('pageerror', e => bad.push(e.message));
   const { tag, play, dialog } = await court(page);
   const keys = page.locator('.squash-keys');
-  await expect(keys).toHaveText('Start a game by pressing 1ClubEasy2CompetitiveMedium3ProHard');
+  await expect(keys).toHaveText('Start a game by pressing 1ClubEasy2CompetitiveMedium3ProHard4ChampionVery hard');
   await expect(page.locator('.squash-how')).toHaveText('WASDMoveJIUOKLShotsSpaceDiveEscPause');
   const popup = dialog.getByRole('dialog', { name: 'Choose a level' });
   for (const key of ['p', 'Enter']) {
@@ -985,6 +986,12 @@ test('the first screen says how to start: Enter or P opens the levels, and 1, 2 
   await expect(popup).toHaveCount(0);
   await page.keyboard.press('j');
   await expect(dialog.locator('.court-key')).toContainText('Competitive');
+  await tag.getByRole('button', { name: 'Exit game' }).click();
+  await expect(dialog).toHaveCount(0);
+  await page.keyboard.press('4');
+  await expect(tag).toHaveAttribute('data-call', /Press J/);
+  await page.keyboard.press('j');
+  await expect(dialog.locator('.court-key')).toContainText('Champion');
   expect(bad).toEqual([]);
 });
 

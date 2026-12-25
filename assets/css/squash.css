@@ -101,9 +101,9 @@ html:has(> body.page-squash), .page-squash #wrapper { background: #020912; }
   .squash-court { aspect-ratio: 2.1 / 1.8; }
 }
 /* A finger has no keys to play with: the court, one line, and the way to SquashBot. */
-/* How to start, for a keyboard: the three levels by their keys, as plain as the button above them. */
+/* How to start, for a keyboard: the four levels by their keys, as plain as the button above them. */
 /* The first screen as a game's menu (owner, 25 Dec 2026: "just improve the Ui of the main game screen"): a large
-   title, Play game as the one bright button, the three levels as cards by their keys, and the keys of the match. */
+   title, Play game as the one bright button, the four levels as cards by their keys, and the keys of the match. */
 .page-squash #intro h1 { font-size: clamp(40px, 5.4vw, 78px); letter-spacing: -.045em; text-shadow: 0 0 34px #9df4de33; }
 /* Mono Squash: the M is drawn, one stroke with the ball in its fold, and stands for the letter. "ono" is light and teal. */
 .page-squash #intro h1 svg { width: 1.2em; height: 1.2em; margin: 0 -.2em 0 -.22em; vertical-align: -.225em; fill: none; stroke: #9df4de; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
@@ -119,6 +119,7 @@ html:has(> body.page-squash), .page-squash #wrapper { background: #020912; }
 .page-squash #intro .squash-keys kbd { flex: none; width: 34px; border-radius: 10px; background: #ffca83; font: 700 17px/34px Display, Arial, sans-serif; text-align: center; color: #051923; }
 .page-squash #intro .squash-keys b { font: 600 17px/20px Display, Arial, sans-serif; color: #9df4de; }
 .page-squash #intro .squash-keys small { display: block; font: 500 12.5px/16px Display, Arial, sans-serif; color: #8da8ad; }
+.page-squash #intro .squash-keys [data-level="3"] small { color: #ff9a86; }
 .page-squash #intro .squash-how { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 22px; margin: 16px 0 0; font: 500 13px/22px Display, Arial, sans-serif; letter-spacing: 0; text-align: center; color: #8da8ad; }
 .page-squash #intro .squash-how kbd { display: inline-block; min-width: 10px; margin-right: 3px; padding: 0 6px; border: 1px solid #9df4de40; border-radius: 5px; font: 600 11.5px/19px Display, Arial, sans-serif; text-align: center; color: #cfe9e6; }
 .page-squash #intro .squash-how kbd:last-of-type { margin-right: 7px; }

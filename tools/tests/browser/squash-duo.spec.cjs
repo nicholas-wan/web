@@ -95,7 +95,7 @@ test('without a relay address the option is not on the page, and a match link do
   const seen = await prepare(page, '');
   await levels(page);
   await expect(popup(page)).not.toContainText('Two players');
-  await expect(popup(page).getByRole('button')).toHaveCount(3);
+  await expect(popup(page).getByRole('button')).toHaveCount(4);
   await page.goto('/404');
   await page.goto('/squash#BCDFGH');
   await expect(page.getByRole('button', { name: 'Play game' })).toBeEnabled();
@@ -116,7 +116,7 @@ test('a match against the bot fetches nothing for two, and the row keeps to its 
   }
   await expect(button(/^Club/)).toBeFocused();
   // The length of the match (best of 3 or 5) is one stop, after the row for two.
-  for (const name of [/^Competitive/, /^Pro/, 'Host a match', 'Join a match', 'Best of 3', /^Club/]) {
+  for (const name of [/^Competitive/, /^Pro/, /^Champion/, 'Host a match', 'Join a match', 'Best of 3', /^Club/]) {
     await page.keyboard.press('Tab');
     await expect(button(name)).toBeFocused();
   }

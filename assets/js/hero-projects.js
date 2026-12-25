@@ -1,7 +1,7 @@
 /* The hidden squash game. The field supplies its lines, its amber ball and the clock.
    Court coordinates: x across, y up, z from the glass towards the front wall.
    See docs/contracts/home.md for sources, approximations and controls. */
-window.heroPictures.version = '2.13';
+window.heroPictures.version = '2.14';
 window.heroPictures.projects = function (HERO) {
   'use strict';
   const { AMBER, COURT, PALE, SCENES, TAU, clamp, court: lens, ease, mix, rgba: ink, smooth } = HERO;
@@ -545,13 +545,15 @@ window.heroPictures.projects = function (HERO) {
   // back. The clips come as the marker's do, in a match with the sound on: the rally's with the first shot,
   // the game's once a player has 9. One that is not here in time is not played.
   const EARNED = [14, 18, 18], HANDS = [.108, .152, .191], ENCORE = 1.41, TRAIL = .32;
+  // Champion is played on Pro's court, before Pro's crowd.
+  const grade = s => min(2, s.level || 0);
   const gallery = {
     clips: {}, coming: {},
     where: key => ("assets/audio/crowd/" + key + '.mp3'),
     get: (s, key) => gallery.clips[key] || (gallery.coming[key] ||= fetch(gallery.where(key))
       .then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(file => s.audio.decode(file)).then(clip => { gallery.clips[key] = clip; })
       .catch(() => { delete gallery.coming[key]; })),
-    key: (s, end) => ['club', 'comp', 'pro'][s.level || 0] + (end ? '-end' : '')
+    key: (s, end) => ['club', 'comp', 'pro'][grade(s)] + (end ? '-end' : '')
   };
   const aloud = s => s.report && s.audio && sound.vol !== 0 && !s.silent && !document.hidden;
   // With every shot: what the end of this rally may need.
@@ -564,7 +566,7 @@ window.heroPictures.projects = function (HERO) {
   }
   // The hands start just after the call does, and are held down until the marker has finished.
   function applaud(s, g) {
-    const tier = s.level || 0, clip = gallery.clips[gallery.key(s, g.over)];
+    const tier = grade(s), clip = gallery.clips[gallery.key(s, g.over)];
     if (!clip || !aloud(s) || s.away || s.ruled || !g.over && g.rally < EARNED[tier] && !(g.shot?.dead && g.rally > 1)) return;
     gallery.stop?.();
     const under = voice.now ? (voice.until - performance.now()) / 1000 : 0, hands = s.audio.clap(clip, TRAIL, HANDS[tier] * (g.over ? ENCORE : 1), under);
@@ -1258,7 +1260,7 @@ window.heroPictures.projects = function (HERO) {
       // A tight rail leaves little room to volley. Hunt the loose ball.
       if (air && (abs(b.p[0] - C) > C - (read ? .33 : .55) || cost > -.1 || b.p[1] < .45)) continue;
       // Decided once for the balls worth a volley and once for the rest. Club is too eager with those.
-      if (air && !(comfy(f, b.t, b.p) ? keen ??= g.random() < (read ? .9 : [.75, .7, .55][g.ease] * (f.name === 'Serve' ? .6 : 1)) : shy ??= g.random() < (read ? .05 : [.03, .1, .12][g.ease]))) { spare ||= b; continue; }
+      if (air && !(comfy(f, b.t, b.p) ? keen ??= g.random() < (read ? .9 : KEEN[g.rank] * (f.name === 'Serve' ? .6 : 1)) : shy ??= g.random() < (read ? .05 : [.03, .1, .12][g.ease]))) { spare ||= b; continue; }
       if (cost < best) { best = cost; target = b; }
       if (cost < -.04 && b.p[1] > .14) break;
     }
@@ -1308,7 +1310,8 @@ window.heroPictures.projects = function (HERO) {
     }
     else if (roll < (deep ? p[0] < C ? .71 : .59 : .43)) name = 'Drive';
     else if (roll < (deep ? .9 : .76)) name = 'Crosscourt';
-    else name = deep ? 'Boast' : behind ? 'Drop' : 'Drive';
+    // Champion finds length even from there: a boast lets you in with a drop.
+    else name = deep ? g.rank > 2 ? 'Lob' : 'Boast' : behind ? 'Drop' : 'Drive';
     // Less precise finishes leave more of the front wall within reach.
     // A loose ball in front and you out of place: now and then it goes for the nick.
     const nook = loose && !stretched && p[2] > short && p[1] > .6 && g.rally > 2 && (behind || abs(g.you.p[0] - C) > 1) && q < .22 + [.17, .02, 0][g.ease];
@@ -1316,8 +1319,8 @@ window.heroPictures.projects = function (HERO) {
     // A lob met overhead and deep is volleyed to length, and only now and then killed.
     if (name === 'Kill' && air && q > 1 - .5 * lofty(p)) name = fore(p) === fore(g.you.p) ? 'Crosscourt' : 'Drive';
     const pinned = glued(p);
-    if (pinned > .25 && g.random() < [.6, .3, .2][g.ease] * pinned) name = 'Boast';
-    if (p.dead > .25 && g.random() < p.dead * (g.shot.name === 'Lob' ? [1.4, 1.2, .5] : [.8, .6, .3])[g.ease]) {
+    if (pinned > .25 && g.random() < [.6, .3, .2, .3][g.rank] * pinned) name = 'Boast';
+    if (p.dead > .25 && g.random() < p.dead * (g.shot.name === 'Lob' ? [1.4, 1.2, .5, 1] : [.8, .6, .3, .5])[g.rank]) {
       name = 'Boast';
       if (p[2] < 1.7 && g.random() < (g.shot.name === 'Lob' ? [.85, .75, .3] : [.35, .25, 0])[g.ease]) {
         const f = offBack(p, C + fore(p) * (roll < .7 ? 2.42 : -1.75), .4, ...slip(g, BACK, p, edge, .4, g.foe.legs, .85));
@@ -1332,8 +1335,8 @@ window.heroPictures.projects = function (HERO) {
     // off a lob. It is an error or a sitter, never a lucky winner.
     // Soft shots it has read are easy ones: the habit halves its errors.
     const known = g.shot.name === 'Serve' && g.shot.kmh > 90 ? 4 : g.got ? .15 : g.soft > 1 ? .5 : 1;
-    const legs = g.foe.legs, slipped = slip(g, name, p, edge, q, legs, known * [.96, 1.15, 1.5][g.ease]);
-    if (g.random() < known * [.005, .008, .013][g.ease] * (1 + 2.5 * edge + 1.5 * (1 - legs))) {
+    const legs = g.foe.legs, slipped = slip(g, name, p, edge, q, legs, known * STRAY[g.rank]);
+    if (g.random() < known * MISHIT[g.rank] * (1 + 2.5 * edge + 1.5 * (1 - legs))) {
       slipped[0] = name === 'Lob' ? .1 + .3 * g.random() : -(name === 'Drive' || name === 'Crosscourt' ? .25 + .5 * g.random() : .15 + .3 * g.random());
     }
     return strike(name, p, x, q, 0, !stretched, 0, ...slipped);
@@ -1413,7 +1416,7 @@ window.heroPictures.projects = function (HERO) {
       panel.className = 'court-pick';
       panel.innerHTML = '<div role="dialog" aria-modal="true" aria-labelledby="court-pick"><div class="court-head"><strong id="court-pick">Choose a level</strong><div class="court-span" role="radiogroup" aria-label="Match length">'
         + [3, 5].map(n => '<button type="button" role="radio" aria-checked="' + (n === bestOf) + '" tabindex="-1" data-best="' + n + '">Best of ' + n + '</button>').join('') + '<kbd>B</kbd></div></div><div class="court-three">'
-        + levels.map((name, i) => '<button type="button" data-level="' + i + '"><b>' + name + '</b><kbd>' + (i + 1) + '</kbd><span>' + ABOUT[i] + '</span><small>'
+        + levels.map((name, i) => '<button type="button" data-level="' + i + '"><b>' + name + '</b><kbd>' + (i + 1) + '</kbd>' + (i > 2 ? '<em>Very hard</em>' : '') + '<span>' + ABOUT[i] + '</span><small>'
           + [paused && i === s.level && 'Playing', old[i] && (margin(old[i]) > 0 ? 'Best ' : 'Closest ') + old[i].join('–')].filter(Boolean).join(' · ') + '</small></button>').join('')
         + '</div>' + (paused ? '<p class="court-cost" role="status"></p>' : '') + '<p class="court-hint">' + (paused ? '<kbd>←</kbd><kbd>→</kbd> Choose <kbd>Enter</kbd> Select <kbd>Esc</kbd> Back' : 'Click a level, or press its number <kbd>Esc</kbd> Leave') + '</p></div>';
       s.menu = { panel, paused };
@@ -1462,14 +1465,14 @@ window.heroPictures.projects = function (HERO) {
     function menuKey(e, key, own) {
       const m = s.menu, b = e.target.closest?.('button,input,a'), press = key === 'enter' || key === ' ', step = { a: -1, w: -1, d: 1, s: 1, tab: e.shiftKey ? -1 : 1 }[key];
       if (b && !m.panel.contains(b) && press) return;
-      if (!press && !step && !shotsByKey[key] && !['escape', '1', '2', '3', m.ask == null && 'b'].includes(key)) return;
+      if (!press && !step && !shotsByKey[key] && !['escape', '1', '2', '3', '4', m.ask == null && 'b'].includes(key)) return;
       own();
       if (e.type !== 'keydown' || e.repeat && !step) return;
       if (m.ask != null) {
         const pair = buttons('button');
         if (key === 'tab') pair[+(document.activeElement === pair[0])].focus();
         else if (key === 'enter') answer(b !== pair[1]);
-        else if (!(key > '0' && key < '4')) close();
+        else if (!(key > '0' && key < '5')) close();
       } else if (key === 'escape') m.paused ? close() : s.play.click();
       else if (key === 'tab') {
         // Round the popup: the length, the levels, and the page's row for two players if it is there.
@@ -1480,7 +1483,7 @@ window.heroPictures.projects = function (HERO) {
         if (key !== 'b') buttons('[aria-checked=true]')[0].focus({ preventScroll: true });
       }
       else if (step) light((m.at + step + levels.length) % levels.length);
-      else if (key > '0' && key < '4') choose(key - 1);
+      else if (key > '0' && key < '5') choose(key - 1);
       else if (press || key === 'j') choose(m.at);
     }
     s.menu = null;
@@ -1608,7 +1611,7 @@ window.heroPictures.projects = function (HERO) {
   // The bot is about to serve: the last call has been read.
   const soon = g => g.pause && !g.server && !g.over && (!g.shot || g.w - g.pause > .55);
   // How the levels differ: the bot's first step, speed and accuracy, and the coach.
-  const ABOUT = ['A slower bot, and a coach to help you', 'A quicker, steadier bot and no coach', 'The fastest bot, with the fewest mistakes'];
+  const ABOUT = ['A slower bot, and a coach to help you', 'A quicker, steadier bot and no coach', 'A fast bot that makes few mistakes', 'Expect to lose. Faster than Pro, and it hardly ever misses'];
   // One beat of the count back into a rally, in seconds. There are three.
   const COUNT = .65;
   const choosing = s => s.away && !s.waiting && !s.reel && s.game?.away && !s.game.over;
@@ -1701,7 +1704,10 @@ window.heroPictures.projects = function (HERO) {
 
   const snug = (f, t, p, feet, near = 1.12) => t > f.wall?.t && t < f.floor?.t && C - abs(p[0] - C) <= CLOSE && p[1] > .48 && p[1] < 2.2 && distance(feet, p) < near;
   const beside = p => [p[0] + .28 * (p[0] < C ? 1 : -1), p[1], p[2]];
-  const SPEED = [3.86, 3.73, 2.98], GIFT = [.56, .67, .3], STEERED = .1, OWNED = .08;
+  // The bot's own numbers, by g.rank: Pro, Competitive, Club, Champion. SPEED is its run in m/s and GIFT what it gives up of that
+  // to a player who steers. FIRST scales the wait before its first step, STRAY its error, MISHIT is how often a shot goes wrong
+  // altogether, and KEEN how often it volleys a ball it can. Yours are the same at every level.
+  const SPEED = [3.86, 3.73, 2.98, 4.4], GIFT = [.56, .67, .3, .4], FIRST = [1, 1, 1, .8], STRAY = [.96, 1.15, 1.5, .7], MISHIT = [.005, .008, .013, .002], KEEN = [.75, .7, .55, .85], STEERED = .1, OWNED = .08;
   const HASTY = .2, holds = (g, f) => g.wait > 1 || g.wait && (g.at || 0) <= f.wall?.t;
   const volleyAt = (f, t, p, feet) => C - abs(p[0] - C) > CLOSE && t > f.wall?.t && t < f.floor.t
     && p[1] > .48 && p[1] < 2.2 && distance(feet, p) < 1.12;
@@ -1713,12 +1719,12 @@ window.heroPictures.projects = function (HERO) {
   const REACT = .3, dash = g => min(7.3, 3.3 / max(.4, 1.1 - max(REACT, g.at || 0)));
 
   // The bot dives (g.sprung: armed) for a ball it cannot run to and is on the way to, when the rally is
-  // worth it: a long one, late in a game, or your game ball. DARE is how often, Pro first. It will go for
+  // worth it: a long one, late in a game, or your game ball. DARE is how often, by g.rank. It will go for
   // one up to HOPE metres beyond its reach, and miss. A second dive in a rally is rare.
-  const DARE = [.75, .22, .12], HOPE = .5, TARDY = .3;
+  const DARE = [.75, .22, .12, .9], HOPE = .5, TARDY = .3;
   const dares = (g, { short, speed }) => {
     const last = brink(g) > 0, worth = .3 + .05 * min(10, g.rally) + (max(g.points, g.bot) > 7 ? .2 : 0) + (last ? .5 : 0);
-    return (g.rally > 2 || last) && short < HOPE && speed > 1.5 && g.foe.legs > .3 && g.random() < DARE[g.ease] * worth * (g.plunged ? .3 : 1);
+    return (g.rally > 2 || last) && short < HOPE && speed > 1.5 && g.foe.legs > .3 && g.random() < DARE[g.rank] * worth * (g.plunged ? .3 : 1);
   };
   const diving = g => g.armed || leaping(g.you);
   // 0 a dive at a ball close by, 1 one at the very end of what a dive can do.
@@ -2034,7 +2040,7 @@ window.heroPictures.projects = function (HERO) {
   }
 
   // Stable totals and a separate call. No layout reads during a rally.
-  const levels = ['Club', 'Competitive', 'Pro'];
+  const levels = ['Club', 'Competitive', 'Pro', 'Champion'];
 
   // Personal bests: the longest rally, the fastest good shot, and the best
   // result at each level as [you, bot]. They are kept in this browser under
@@ -2047,7 +2053,7 @@ window.heroPictures.projects = function (HERO) {
       if (o) best = { rally: +o.rally || 0, speed: +o.speed || 0,
         score: levels.map((_, i) => o.score?.[i]?.length === 2 && o.score[i].every(Number.isFinite) ? o.score[i] : null) };
     } catch {}
-    return best ||= { rally: 0, speed: 0, score: [null, null, null] };
+    return best ||= { rally: 0, speed: 0, score: levels.map(() => null) };
   }
   const margin = r => r[0] - r[1];
   // Close the game: count it towards the match and keep what it beat.
@@ -2198,14 +2204,14 @@ window.heroPictures.projects = function (HERO) {
     const beat = record && margin(record) > 0, first = 'First game at ' + name;
     const result = won ? mark('Won by', gap, '', beat && margin(record), beat ? '' : record ? 'First win at ' + name : first)
       : mark('Lost by', gap, '', 0, !record ? first : beat ? 'Best win by ' + margin(record) : gap < -margin(record) ? 'Closest yet' : 'Closest ' + record.join('–'));
-    const up = won && mine >= g.to && level < 2 ? level + 1 : 0;
+    const up = won && mine >= g.to && level < 3 ? level + 1 : 0;
     // What is next: a first win at this level, then at the one above. The button to step up says it by itself.
     const aim = levels.findIndex((_, i) => i >= level && !(now.score[i]?.[0] > now.score[i]?.[1])), goal = !up && aim >= 0;
     return '<div class="court-top"><strong' + (won ? '>You win ' : ' class="lost">Bot wins ') + (max(mine, its) >= g.to ? 'the match ' + score(mine, its) : score(g.points, g.bot)) + '</strong>'
       + '<span class="court-match">Best of ' + (g.to > 2 ? 'five' : 'three')  + '<span class="sr-only">' + mine + ' to ' + its + '</span></span></div>'
       + '<p class="court-story">' + story(g) + '</p>'
       + '<div class="court-marks">' + mark('Longest rally', g.best, '', was.rally) + mark('Fastest shot', g.top, ' km/h', was.speed) + result + '</div>'
-      + '<div class="court-go">' + (up ? '<button type="button" class="court-play" data-up="' + up + '">Step up to ' + levels[up] + '</button>' : '') + (goal ? '<span class="court-goal">Next: win at ' + levels[aim] + '</span>' : '') + '</div>';
+      + '<div class="court-go">' + (up ? '<button type="button" class="court-play" data-up="' + up + '">Step up to ' + levels[up] + '</button>' : '') + (goal || up > 2 ? '<span class="court-goal">' + (goal ? 'Next: win at ' + levels[aim] : 'Champion is very hard: expect to lose') + '</span>' : '') + '</div>';
   }
   function say(s, text, decision = false) {
     const tag = s.tag, small = tag.querySelector('small'), g = s.game;
@@ -2268,7 +2274,7 @@ window.heroPictures.projects = function (HERO) {
     return { t, reviews: [1, 0, 0, 0], appeals: [1, 0, 0], w: 0, time: 0, ball: startBall(side), side, points: 0, bot: 0, centre: 0, played: 0, volleys: 0, gone: 0,
       server: !s.botFirst, choose: true, pause: -9, since: 0, best: 0, top: 0, fast: 0, up: 0, down: 0,
       games: on ? m.games : [0, 0], to: on && m.to || (bestOf + 1) / 2, log: on && m.log || [], habit: 0, stat: [0, 0, 0, 0], lets: 0, breakdown: {},
-      ease: s.level === 2 ? 0 : s.level === 1 ? 1 : 2,
+      ease: max(0, 2 - (s.level || 0)), rank: s.level > 2 ? 3 : 2 - (s.level || 0),
       you: s.botFirst ? player(waits(side)) : here, foe: s.botFirst ? here : player(waits(side)),
       random: () => (seed = seed * 16807 % 2147483647) / 2147483647, peek: () => seed * 16807 % 2147483647 / 2147483647 };
   }
@@ -2706,8 +2712,8 @@ window.heroPictures.projects = function (HERO) {
         g.rails = name === 'Drive' ? g.habit : 0;
         // Drops and boasts both drag the bot forward, so it counts them together.
         g.soft = name === 'Drop' || name === 'Boast' ? (g.soft || 0) + 1 : name === 'Serve' ? g.soft || 0 : 0;
-        g.speed = SPEED[g.ease] - GIFT[g.ease] * g.hand + .2 * read;
-        g.delay = (name === 'Drop' ? .18 : name === 'Drive' ? [.23, .26, .34][g.ease] : [.22, .24, .27][g.ease]) - .06 * read;
+        g.speed = SPEED[g.rank] - GIFT[g.rank] * g.hand + .2 * read;
+        g.delay = FIRST[g.rank] * ((name === 'Drop' ? .18 : name === 'Drive' ? [.23, .26, .34][g.ease] : [.22, .24, .27][g.ease]) - .06 * read);
         if (g.ease && name !== 'Serve') g.delay += .07 * g.ease * g.random();
         // Play it short while the bot already stands up the court and it is
         // on the ball early, with the whole court behind you to hit into.
@@ -3250,7 +3256,7 @@ window.heroPictures.projects = function (HERO) {
     const { width, height } = c.canvas || {}, m = c.getTransform(), beat = g.pause > 0 ? g.w - g.pause + (g.lag || 0) : -1, still = calm();
     if (!width || s.k < .9) return;
     const cam = rolling(s) ? s.reel.parts[s.reel.i].cam : 0, P = court(Object.assign(Object.create(s), { k: 1 })), key = [cam, +rolling(s), s.level || 0, width, height, s.r, s.x, s.y, m.a, m.e, m.f].map(n => n.toFixed(1)).join();
-    const put = (...p) => { const [x, y] = P(...p); return [x * m.a + m.e, y * m.d + m.f]; }, dpr = min(2, devicePixelRatio || 1), tier = s.level || 0, people = (arena.fans ||= [0, 1, 2].map(n => seats().filter(o => o.from <= n)))[tier];
+    const put = (...p) => { const [x, y] = P(...p); return [x * m.a + m.e, y * m.d + m.f]; }, dpr = min(2, devicePixelRatio || 1), tier = grade(s), people = (arena.fans ||= [0, 1, 2].map(n => seats().filter(o => o.from <= n)))[tier];
     const [front1, front2] = [put(0, front, L), put(W, 0, L)].map(p => p.map(Math.round));
     // How many clap, by the length of the rally. In play, in a replay and with motion reduced nobody moves.
     const say = min(.6, .06 + .035 * max(g.rally, g.shot?.dead ? 12 : 0)) * (g.called?.[1] ? 1 : .6), yours = g.points > g.bot;
@@ -5148,7 +5154,7 @@ window.heroPictures.projects = function (HERO) {
     '#intro :is([data-serve="1"] .court-score,[data-serve="0"] .court-bot){background:linear-gradient(var(--t) 0 0) 100%/64px no-repeat,conic-gradient(from 60deg at 0 50%,currentColor 60deg,#0000 0) 60px/8px 14px no-repeat}',
     '#intro .court-score.ball{--t:#d9a866}#intro .court-bot.ball{--t:#7cc4b1}#intro small .ball i{color:#051923}',
     '#intro .is-playing[data-hush]::after,#intro .court-focus:has(.court-cue:not(:empty),.court-tip:not(:empty)) .is-playing:not([data-decision],[data-call^="You are"],[data-call^=Tired])::after{content:none}',
-    '@media(max-width:1100px){#intro .court-level .court-play{padding:5px 9px}}@media(max-width:980px){#intro .court-level:not([hidden]){top:58px}}',
+    '@media(max-width:1100px){#intro .court-level .court-play{padding:5px 9px}}@media(min-width:981px) and (max-width:1200px){#intro .court-level:not([hidden]){left:3%;transform:none}}@media(max-width:980px){#intro .court-level:not([hidden]){top:58px}}',
     '@media(max-width:640px){#intro .court-focus .court-key{top:58px;left:auto;right:3%;max-width:calc(94% - 196px);text-align:right;text-wrap:balance}#intro .court-focus .court-level:not([hidden]){top:182px}#intro .court-focus:has(.court-sum) .court-level{top:58px;left:3%;transform:none}}',
     '#intro :is(.court-rally,.court-pace,.court-legs){order:2;margin-top:8px;font:500 15px/20px Display,Arial,sans-serif;color:#b9d5d9}',
     '#intro [data-call^="You are"] :is(.court-rally,.court-pace,.court-left){visibility:hidden}',
@@ -5190,10 +5196,11 @@ window.heroPictures.projects = function (HERO) {
     '#intro .court-focus:not(:has(.court-sum)) .court-level{display:none}',
     '#intro .court-focus:has(.court-pick) .hero-field{opacity:.16}#intro .court-focus:has(.court-pick) :is(.court-help,.court-key,.is-playing small){visibility:hidden}#intro .court-focus:has(.court-pick) .is-playing::after{content:none!important}',
     '#intro .court-pick{position:fixed;inset:56px 0 12px;z-index:2;display:grid;place-items:center;pointer-events:none}',
-    '#intro .court-pick>div{box-sizing:border-box;width:min(94vw,760px);max-height:100%;overflow:auto;padding:28px;border:1px solid #9df4de55;border-radius:12px;background:#04121e;color:#b9d5d9;font:500 15px/20px Display,Arial,sans-serif;text-align:left;pointer-events:auto}',
+    '#intro .court-pick>div{box-sizing:border-box;width:min(94vw,940px);max-height:100%;overflow:auto;padding:28px;border:1px solid #9df4de55;border-radius:12px;background:#04121e;color:#b9d5d9;font:500 15px/20px Display,Arial,sans-serif;text-align:left;pointer-events:auto}',
     '@media(prefers-reduced-motion:no-preference){@keyframes court-pick{from{opacity:0;translate:0 10px}}#intro .court-pick>div{animation:court-pick .2s ease-out}#intro .court-three button{transition:background .15s,border-color .15s}}',
     '#intro .court-pick strong{display:block;margin:0 0 20px;font:600 30px/1.1 Display,Arial,sans-serif;letter-spacing:-.01em;color:#fff4e0}',
-    '#intro .court-three{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}',
+    '#intro .court-three{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}@media(max-width:900px){#intro .court-three{grid-template-columns:1fr 1fr;gap:10px}}',
+    '#intro .court-three em{padding:1px 9px;border-radius:9px;background:#ff9a86;font:600 14px/20px Display,Arial,sans-serif;color:#051923}',
     '#intro :is(.court-three,.court-span) button{display:flex;flex-direction:column;gap:8px;height:auto;min-width:0;text-transform:none;letter-spacing:0;box-shadow:none;white-space:normal;margin:0;padding:18px;border:1px solid #9df4de40;border-radius:10px;background:none;color:#b9d5d9!important;font:inherit;text-wrap:balance;align-items:flex-start;justify-content:flex-start;position:relative;letter-spacing:0;text-align:left;cursor:pointer}',
     '#intro :is(.court-three,.court-span) button:hover{border-color:#9df4de}#intro :is(.court-three [aria-pressed=true],.court-span [aria-checked=true]){border-color:#ffca83;background:#2b2415;box-shadow:inset 0 0 0 1px #ffca83;color:#fff4e0!important}#intro .court-three button:focus-visible{outline:none}',
     '#intro .court-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin:0 0 20px}#intro .court-head strong{margin:0}#intro .court-span{display:flex;align-items:center;gap:8px}#intro .court-span button{justify-content:center;padding:6px 14px;font-weight:600}#intro .court-span button:focus-visible{outline:2px solid #9df4de;outline-offset:2px}#intro .court-span kbd{margin-left:4px}',
@@ -5202,7 +5209,7 @@ window.heroPictures.projects = function (HERO) {
     '#intro .court-pick p{margin:16px 0 0;max-width:none;font:500 15px/20px Display,Arial,sans-serif;text-align:left}#intro .court-pick .court-cost{min-height:20px;color:#ffca83;font-weight:600}',
     '#intro .court-pick .court-hint{display:flex;align-items:center;gap:8px;color:#93adb3}#intro .court-three kbd{position:absolute;top:20px;right:16px}#intro .court-three [aria-pressed=true] kbd{border-color:#ffca8380;color:#ffca83}#intro .court-pick kbd{min-width:24px;box-sizing:border-box;margin:0;padding:0 6px;border:1px solid #9df4de60;border-radius:5px;background:none;color:#b9d5d9;font:600 13px/22px Display,Arial,sans-serif;text-align:center}#intro .court-hint kbd+kbd{margin-left:-4px}#intro .court-hint kbd:nth-of-type(n+3){margin-left:12px}',
     '#intro .court-pick .court-go{display:flex;flex-wrap:wrap;gap:12px;margin-top:24px}#intro .court-pick .court-go .court-play{padding:8px 18px}#intro .court-pick [data-go="0"]{background:none;outline:1px solid #9df4de80;color:#9df4de!important}#intro .court-pick .court-go .court-play:focus-visible{outline:2px solid #fff4e0;outline-offset:3px}#intro .court-pick>div:has(.court-go){width:min(94vw,440px)}#intro .court-pick>div:has(.court-go) :is(strong,p){margin:0 0 8px}',
-    '@media(max-width:640px){#intro .court-pick>div{padding:20px 16px}#intro .court-three{grid-template-columns:1fr;gap:10px}#intro .court-three button{padding:14px 16px;gap:4px}#intro .court-three small:empty{display:none}}@media(min-width:641px) and (max-width:800px){#intro .court-three button{padding:16px 14px}#intro .court-three kbd{right:12px}}@media(max-height:520px){#intro .court-pick>div{padding:14px 20px}#intro .court-pick strong{margin-bottom:12px}}@media(pointer:coarse){#intro .court-pick :is(.court-hint,kbd){display:none}}',
+    '@media(max-width:640px){#intro .court-pick>div{padding:20px 16px}#intro .court-three{grid-template-columns:1fr;gap:10px}#intro .court-three button{padding:14px 16px;gap:4px}#intro .court-three small:empty{display:none}}@media(max-width:640px) and (max-height:760px){#intro .court-three{grid-template-columns:1fr 1fr}#intro .court-three button{padding:10px 12px}#intro .court-three b{font-size:18px;line-height:24px}#intro .court-three kbd{top:10px;right:10px}}@media(min-width:641px) and (max-width:800px){#intro .court-three button{padding:16px 14px}#intro .court-three kbd{right:12px}}@media(max-height:520px){#intro .court-pick>div{padding:14px 20px}#intro .court-pick strong{margin-bottom:12px}}@media(pointer:coarse){#intro .court-pick :is(.court-hint,kbd){display:none}}',
     '#intro .court-focus:has(.court-sum) .hero-field{opacity:.5}',
     '#intro .court-focus:has(.court-sum) :is(.court-rally,.court-pace,.court-legs){display:none}',
     '#intro :is(.court-help,.court-move){position:fixed;bottom:4%;display:grid;grid-template-columns:repeat(3,36px);gap:8px 12px;line-height:18px}',

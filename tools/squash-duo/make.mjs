@@ -88,7 +88,7 @@ const PATCHES = [
   ["        s.claim = contests(g, k) ? k : null;\n", "        s.claim = !D && contests(g, k) ? k : null;\n        if (D) {\n          D.claim = won || reason === 'Let' ? k : null;\n          if (k) k.back.g.breakdown2 = Object.fromEntries(Object.entries(g.breakdown2).map(([k, n]) => [k, [...n]]));\n        }\n"],
   ["      if (s.case?.get) s.case.offer = true;\n", "      if (s.case?.get) s.case.offer = true;\n      if (D?.claim) D.claim.offer = !!D.claim.get || !g.note && open(D.claim, true);\n      if (D?.claim && !D.claim.offer) D.claim = null;\n"],
   // Two people play on the Pro court: its lights, cameraman and boards. Drawing only; the level they play at stays.
-  ["dpr = min(2, devicePixelRatio || 1), tier = s.level || 0,", "dpr = min(2, devicePixelRatio || 1), tier = s.duo ? 2 : s.level || 0,"],
+  ["dpr = min(2, devicePixelRatio || 1), tier = grade(s),", "dpr = min(2, devicePixelRatio || 1), tier = s.duo ? 2 : grade(s),"],
   ["!(s.case?.offer && g.reviews[0]) && standout(", "!(s.case?.offer && g.reviews[0]) && !(D?.claim?.offer && g.appeals[0]) && standout("],
   ["|| won && g.got && g.rally > 2);", "|| (won || g.duo) && g.got && g.rally > 2);"],
   ["if (won && reason === 'Two bounces' && /Drive|Cross|Lob/.test(g.shot.name) && ez < .3 && min(ex, W - ex) < .8) praise(s, g, 'Dying length');", "if ((won || D) && reason === 'Two bounces' && /Drive|Cross|Lob/.test(g.shot.name) && ez < .3 && min(ex, W - ex) < .8) praise(won ? s : D.rival, g, 'Dying length', won ? g : D.rival);"],

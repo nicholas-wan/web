@@ -14,7 +14,7 @@
 		<!-- The site's bar is not shown on this page (squash.css): the match has the whole window. This is the way back. -->
 		<a class="squash-home" href="/">← Nicholas Wan</a>
 		<!-- The version is at the top, where it is seen at once (owner, 25 Dec 2026: "i cant see game version on the site"). -->
-		<div class="squash-top"><button type="button" class="squash-version" aria-haspopup="dialog"><span>Version 2.13</span> · What’s new</button><button type="button" class="squash-full" aria-pressed="false" hidden><span>Full screen</span><kbd>F</kbd></button></div>
+		<div class="squash-top"><button type="button" class="squash-version" aria-haspopup="dialog"><span>Version 2.14</span> · What’s new</button><button type="button" class="squash-full" aria-pressed="false" hidden><span>Full screen</span><kbd>F</kbd></button></div>
 		<!-- The name (owner, 25 Dec 2026: "Mono squash but the M dont duplicate it"): the drawn M, a ball in its fold, is the first letter of the word. -->
 		<h1 aria-label="Mono Squash"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6 26V7L16 19L26 7V26"/><circle cx="16" cy="9.4" r="2.4"/></svg><i>ono</i> Squash</h1>
 		<div class="squash-court">
@@ -33,7 +33,7 @@
 		<!-- How to play: a card beside the court, one button where there is no room. squash.js fetches the lessons on H. -->
 		<aside class="squash-learn" aria-label="How to play"><h2>How to play</h2><p>Learn the keys in a minute</p><ol><li data-id="move">Move</li><li data-id="serve">Serve</li><li data-id="hit">Hit it back</li></ol><button type="button"><span>Start</span><span>How to play</span><kbd>H</kbd></button></aside>
 		<!-- The quickest way in: a digit starts a match at that level, and so does a click on it. Enter and P open the levels. -->
-		<p class="squash-keys"><span>Start a game by pressing </span><button type="button" data-level="0"><kbd>1</kbd><b>Club<small>Easy</small></b></button><button type="button" data-level="1"><kbd>2</kbd><b>Competitive<small>Medium</small></b></button><button type="button" data-level="2"><kbd>3</kbd><b>Pro<small>Hard</small></b></button></p>
+		<p class="squash-keys"><span>Start a game by pressing </span><button type="button" data-level="0"><kbd>1</kbd><b>Club<small>Easy</small></b></button><button type="button" data-level="1"><kbd>2</kbd><b>Competitive<small>Medium</small></b></button><button type="button" data-level="2"><kbd>3</kbd><b>Pro<small>Hard</small></b></button><button type="button" data-level="3"><kbd>4</kbd><b>Champion<small>Very hard</small></b></button></p>
 		<!-- The keys of the match, as a game's first screen shows them. -->
 		<p class="squash-how"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>Move</span><span><kbd>J</kbd><kbd>I</kbd><kbd>U</kbd><kbd>O</kbd><kbd>K</kbd><kbd>L</kbd>Shots</span><span><kbd>Space</kbd>Dive</span><span><kbd>Esc</kbd>Pause</span></p>
 		<p class="squash-note squash-touch">The match is played on a keyboard. Open this page on a laptop.</p>
@@ -46,12 +46,14 @@
 			<!-- The list is a player's: only what a player would notice. Developer notes shows every change of a release in its place (ul.squash-all). -->
 			<button type="button" class="squash-dev" aria-pressed="false">Developer notes</button>
 			<!-- The newest release is the card; a release before it is one row of the list under it, its patch one line. -->
-			<section class="squash-latest"><h3>2.13 <time datetime="2026-12-25">25 Dec 2026</time></h3>
-			<ul><li>On the Pro court the cameraman crouches behind the side glass</li></ul>
-			<ul class="squash-all"><li>The camera tower beyond the front corner is gone</li><li>He sits low outside the left side glass, 2.6 m up from the back corner, with a camera at his shoulder that follows the ball</li><li>He is drawn under the court’s lines, the players and the ball, and clear of the keys in every window</li></ul></section>
+			<section class="squash-latest"><h3>2.14 <time datetime="2026-12-25">25 Dec 2026</time></h3>
+			<ul><li>A fourth level, Champion: very hard, expect to lose (4)</li></ul>
+			<ul class="squash-all"><li>Champion’s bot runs at 4.4 m/s (Pro 3.86), starts sooner, strays and mishits less, volleys and dives more, and boasts less</li><li>A scripted player wins about 13% of points against it (about 29% at Pro)</li><li>Its card carries a Very hard tag; there is no confirm box</li><li>A match won at Pro offers Step up to Champion, with the warning</li><li>Club, Competitive and Pro play exactly as before</li><li>Four level pills sit at the left between 981 and 1200 px wide, clear of the full-screen button</li></ul></section>
 			<h4>Earlier</h4>
 			<div class="squash-log">
-			<h3>2.12 <time datetime="2026-12-25">25 Dec 2026</time></h3>
+			<h3>2.13 <time datetime="2026-12-25">25 Dec 2026</time></h3>
+			<ul><li>On the Pro court the cameraman crouches behind the side glass</li></ul>
+			<ul class="squash-all"><li>The camera tower beyond the front corner is gone</li><li>He sits low outside the left side glass, 2.6 m up from the back corner, with a camera at his shoulder that follows the ball</li><li>He is drawn under the court’s lines, the players and the ball, and clear of the keys in every window</li></ul>			<h3>2.12 <time datetime="2026-12-25">25 Dec 2026</time></h3>
 			<ul><li>You get up from a dive in about a second, and can run to the next ball</li><li>Caps sit properly on a turned or bowed head</li></ul>
 			<ul class="squash-all"><li>After a dive the feet answer from about 0.55 s and full speed is back at 0.9 s (1.05 s off a dive at full stretch); it was 1.35 to 1.7 s</li><li>The chase after a dive is no longer capped at 2.6 m/s</li><li>A dive still costs half the legs for the rally, and the bot moves in sooner on the loose ball</li><li>The cap’s band tilts with the head, and the peak is a flat shape from the band’s edge, not a stick from the middle of the head</li><li>A player lying in a dive wears the cap along the body</li></ul>			<h3>2.11 <time datetime="2026-12-25">25 Dec 2026</time></h3>
 			<ul><li>A 3, 2, 1 count before play resumes after a pause</li><li>Replays and reviews play without the score and key hints</li></ul>
