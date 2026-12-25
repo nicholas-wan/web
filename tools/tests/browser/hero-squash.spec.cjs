@@ -790,6 +790,9 @@ test('you serve first with a choice of serve, and the board shows legs and no sh
   await expect(tag).toHaveAttribute('data-call', 'Your serve');
   await expect(dialog.locator('.court-pace')).toHaveText('');
   await expect(dialog.locator('.court-legs i')).toHaveCount(2);
+  // The rally is counted on the wall, and the reviews wait for a pause or a call to look at.
+  await expect(dialog.locator('.court-rally')).toBeHidden();
+  await expect(dialog.locator('.court-left')).toHaveCSS('opacity', '0');
   await expect(dialog.locator('kbd.tip')).toHaveCount(0);
 });
 
@@ -837,6 +840,7 @@ test('H opens How to play from the level popup and from a pause, and closing it 
   await page.keyboard.press('Escape');
   await expect(tag).toHaveAttribute('data-call', /^Paused/);
   const rally = await dialog.locator('.court-rally').textContent();
+  for (const line of ['.court-key', '.court-left']) await expect(dialog.locator(line)).toHaveCSS('opacity', '1');
   await expect(dialog.locator('.court-rest').getByRole('button', { name: 'How to play' })).toBeVisible();
   await page.keyboard.press('h');
   await expect(how).toBeVisible();

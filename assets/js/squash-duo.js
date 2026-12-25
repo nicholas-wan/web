@@ -2,7 +2,7 @@
 /* The hidden squash game. The field supplies its lines, its amber ball and the clock.
    Court coordinates: x across, y up, z from the glass towards the front wall.
    See docs/contracts/home.md for sources, approximations and controls. */
-window.heroPictures.version = '2.17';
+window.heroPictures.version = '2.18';
 window.heroPictures.duo = function (HERO) {
   'use strict';
   const { AMBER, COURT, PALE, SCENES, TAU, clamp, court: lens, ease, mix, rgba: ink, smooth } = HERO;
@@ -2075,9 +2075,16 @@ window.heroPictures.duo = function (HERO) {
     // The number itself changes when the +1 lands on it.
     g.due = g.prize.box ? won ? 1 : -1 : 0;
   }
+  // GAME BALL or MATCH BALL, under the score. Its words and colour stay while it slides back.
+  function tab(g, small) {
+    const lead = brink(g) % 2;
+    if (lead && small.dataset) Object.assign(small.dataset, { ball: (g.games[+(lead < 0)] === g.to - 1 ? 'Match' : 'Game') + ' ball', of: lead > 0 ? 'you' : 'bot' });
+    small.classList?.toggle('ball', !!lead);
+  }
   function land(s, g) {
-    const won = g.due > 0, cell = s.tag.querySelector('small').children[won ? 0 : 2];
+    const won = g.due > 0, small = s.tag.querySelector('small'), cell = small.children[won ? 0 : 2];
     g.due = 0;
+    tab(g, small);
     cell.innerHTML = (won ? 'You ' : rival(s, 'Bot ')) + '<i>' + (won ? g.points : g.bot) + '</i>';
     cell.lastChild.animate([{ transform: 'none' }, { transform: 'scale(' + (1.4 + .4 * g.prize.thrill) + ')', textShadow: '0 0 16px currentColor', offset: .3 }, { transform: 'none' }], 420);
     s.audio?.land?.(won, g.prize.thrill);
@@ -2283,9 +2290,9 @@ window.heroPictures.duo = function (HERO) {
     });
     for (const i of [0, 2]) {
       const cell = small.children[i];
-      cell?.classList?.toggle('ball', brink(g) === 1 - i);
       if (cell?.dataset) cell.dataset.n = g.games[i / 2];
     }
+    if (!g.due || s.away) tab(g, small);
     // Reviews left, yours and the bot's. One just lost is gone as soon as the decision shows.
     const left = small.children[5], lost = s.reel?.told && s.reel.k && !s.reel.turned, mine = g.reviews[0] - !!(lost && !s.reel.bot), its = g.appeals[0] - !!(lost && s.reel.bot), count = mine + '-' + its;
     if (left && left.count !== count) {
@@ -2295,7 +2302,7 @@ window.heroPictures.duo = function (HERO) {
     if (s.note) {
       const stage = max(g.points, g.bot) < 10 ? g.games[0] + g.games[1] ? 'Game ' + (g.games[0] + g.games[1] + 1) + ', to 11' : 'Game to 11' : g.points === g.bot ? 'Win by two'
         : (g.games[+(g.bot > g.points)] === g.to - 1 ? 'Match' : 'Game') + ' ball for ' + (g.points > g.bot ? 'you' : 'bot');
-      const label = g.pause || s.waiting ? g.server ? 'You serve' : 'Bot serves' : s.duo ? 'Two players' : levels[s.level];
+      const label = s.waiting || g.pause && !s.away ? g.server ? 'You serve' : 'Bot serves' : s.duo ? 'Two players' : levels[s.level];
       const heading = g.over ? 'Game over' : rival(s, stage + ' · ' + label);
       if (s.note.textContent !== heading) s.note.textContent = heading;
       if (decision) s.status.textContent = rival(s, text + '. ' + stats[0] + ', ' + stats[2]);
@@ -3790,12 +3797,64 @@ window.heroPictures.duo = function (HERO) {
   };
   // Before a game ball, and until it is over, the light goes off everything but the court.
   const veil = g => g.over ? 1 - (isFinal(g) ? (g.points > g.bot ? 1 : .4) * finalCue(g, .9, 1.6) : smooth(.1, .9, g.w - g.pause)) : brink(g) && (g.pause ? smooth(1.4, 2, g.w - g.pause + (g.lag || 0)) : 1);
+  // Champion's court. Its light comes out of its own edges: the foot of every wall, the posts and the top of the glass.
+  // One picture, drawn again only when the view changes; the sheen on the glass is drawn over it.
+  function final(P, put, sheet, m, dpr, v, w, reel) {
+    // The sheet is as wide as the court and its glow, no more.
+    const { width, height } = c.canvas, x0 = max(0, put(0, 0, 0)[0] - 9 * dpr | 0), span = min(width, put(W, 0, 0)[0] + 9 * dpr | 0) - x0, u = P.scale(L), tag = [reel, width, height, put(0, 0, 0), put(W, front, L)].join();
+    if (span < 1) return;
+    if (arena.final !== tag) {
+      arena.final = tag;
+      const page = c, unit = dpr / m.a;
+      c = sheet('edges', x0, 0, span, height, x0, span, height);
+      c.transform(m.a, 0, 0, m.d, m.e, m.f);
+      fill([P(0, 0, 0), P(0, 0, L), P(W, 0, L), P(W, 0, 0)], fade(P(C, 0, L), P(C, 0, 0), ink('28,84,150', .3), ink('28,84,150', .1)));
+      // Strip on strip, each a little wider: the light falls off along the floor and up the glass.
+      for (let i = 1; i < 21; i++) {
+        const n = 1.5 * (i / 20) ** 1.5, a = ink('150,235,236', .0105);
+        for (const [x, d] of [[0, 1], [W, -1]]) {
+          fill([P(x, 0, 0), P(x, 0, L), P(x + d * n, 0, L), P(x + d * n, 0, 0)], a);
+          fill([P(x, 0, 0), P(x, 0, L), P(x, .8 * n, L), P(x, .8 * n, 0)], a);
+        }
+        fill([P(0, 0, L), P(W, 0, L), P(W, 0, L - n), P(0, 0, L - n)], a);
+        fill([P(0, 0, 0), P(W, 0, 0), P(W, 0, .7 * n), P(0, 0, .7 * n)], a);
+      }
+      c.lineJoin = 'round';
+      for (const [wide, a] of [[13, .05], [7, .09], [3.4, .3]]) for (const x of [0, W]) line([P(x, rear, 0), P(x, 0, 0), P(x, 0, L), P(x, front, L), P(x, rear, 0)], ink('190,246,240', a), wide * unit);
+      const type = size => { c.font = '600 ' + size * u + 'px Display,Arial,sans-serif'; };
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      type(.2);
+      c.fillStyle = ink(HOT, .62);
+      ['NORVANE', 'MERIDEW', 'HEXWELL', 'KORVELLE'].forEach((name, i) => c.fillText(name, ...P(.8 + 1.6 * i, tin / 2, L)));
+      // The board. Where the wall is too narrow for words the call of a point is written in its place, and a replay has its label there.
+      if (!reel && W * u / unit > 200) {
+        type(.27);
+        c.letterSpacing = .07 * u + 'px';
+        c.fillText('THE GLASS FINAL', ...P(C, front + .42, L));
+        c.letterSpacing = '0px';
+      }
+      c.restore();
+      c = page;
+    }
+    c.save();
+    c.globalAlpha = v;
+    c.resetTransform();
+    c.drawImage(arena.edges.canvas, x0, 0);
+    c.setTransform(m);
+    // A sheen leans along each side wall, from the front to the back in 14 s, one wall half a turn behind the other.
+    for (const x of [0, W]) {
+      const n = calm() ? .4 : (w / 14 + x / W / 2) % 1, z = mix(L + 1.6, -1.6, n), [a, b] = P(x, 1.4, z), wide = 1.1 * P.scale(z) * (z > 0 ? 1 : 1 + .2 * z);
+      fill([P(x, 0, 0), P(x, front, 0), P(x, front, L), P(x, 0, L)], fade([a - wide, b - .4 * wide], [a + wide, b + .4 * wide], ink('190,246,240', 0), ink('190,246,240', .06), ink('190,246,240', 0)));
+    }
+    c.restore();
+  }
   function stands(s, g, v) {
     const { width, height } = c.canvas || {}, m = c.getTransform(), beat = g.pause > 0 ? g.w - g.pause + (g.lag || 0) : -1, still = calm();
     if (!width || s.k < .9) return;
     const cam = rolling(s) ? s.reel.parts[s.reel.i].cam : 0, P = court(Object.assign(Object.create(s), { k: 1 })), key = [cam, +rolling(s), s.level || 0, width, height, s.r, s.x, s.y, m.a, m.e, m.f].map(n => n.toFixed(1)).join();
     const put = (...p) => { const [x, y] = P(...p); return [x * m.a + m.e, y * m.d + m.f]; }, dpr = min(2, devicePixelRatio || 1), tier = s.duo ? 2 : grade(s), people = (arena.fans ||= [0, 1, 2].map(n => seats().filter(o => o.from <= n)))[tier];
-    const [front1, front2] = [put(0, front, L), put(W, 0, L)].map(p => p.map(Math.round));
+    const champ = s.level > 2, [front1, front2] = [put(0, front, L), put(W, 0, L)].map(p => p.map(Math.round));
     // How many clap, by the length of the rally. In play, in a replay and with motion reduced nobody moves.
     const say = min(.6, .06 + .035 * max(g.rally, g.shot?.dead ? 12 : 0)) * (g.called?.[1] ? 1 : .6), yours = g.points > g.bot;
     const live = !still && !rolling(s) && beat >= 0 && (g.over || g.prize && g.called && g.called[0] !== 'Let');
@@ -3809,7 +3868,7 @@ window.heroPictures.duo = function (HERO) {
     // The light on them: a hint in play, up for the applause, and up to stay at the end of a game.
     // At the end of a match it all goes, then comes up again behind the wave, but not for a match you lost.
     const last = isFinal(g), lamps = last ? 1 - .8 * finalCue(g, 0, .2) * (yours ? 1 - finalCue(g, .9, 1.25) : 1) : 1, turn = last ? finalCue(g, .9, 1.6) : 0;
-    const DIM = LIT[tier], light = last ? mix(DIM * (.4 - .2 * finalCue(g, 0, .2)), .95, yours ? finalCue(g, 1.3, 2.2) : 0) : DIM * (1 - .6 * veil(g)) + (live && (g.over ? (.95 - DIM) * smooth(.2, 1.2, beat) : (.86 - DIM) * smooth(.05, .4, beat) * (1 - smooth(1, 1.5, beat))));
+    const DIM = champ ? 0 : LIT[tier], light = last ? mix(DIM * (.4 - .2 * finalCue(g, 0, .2)), .95, yours ? finalCue(g, 1.3, 2.2) : 0) : DIM * (1 - .6 * veil(g)) + (live && (g.over ? (.95 - DIM) * smooth(.2, 1.2, beat) : (.86 - DIM) * smooth(.05, .4, beat) * (1 - smooth(1, 1.5, beat))));
     const half = Math.ceil(width / 2), sheet = (name, x = 0, y = 0, w = width, h = height, from = 0, wide = width, tall = height) => {
       const to = arena[name] ||= document.createElement('canvas').getContext('2d');
       if (to.canvas.width !== wide || to.canvas.height !== tall) { to.canvas.width = wide; to.canvas.height = tall; }
@@ -3841,7 +3900,7 @@ window.heroPictures.duo = function (HERO) {
       h = min(y + h, height) - (y = max(y, 0));
       if (w < 1 || h < 1) return;
       const to = sheet(n, x, y, w, h, n * half, half);
-      if (tier) room(to);
+      if (tier && !champ) room(to);
       // The far row, then row by row from the back: each has its bench in front of the legs of the row behind.
       for (const { way, all, bench } of arena.rows) {
         for (const p of bench) {
@@ -3961,16 +4020,16 @@ window.heroPictures.duo = function (HERO) {
     trace([P(0, 0, 0), P(0, 0, L), P(0, front, L), P(W, front, L), P(W, 0, L), P(W, 0, 0), P(0, 0, 0)]);
     c.rect(-9999, -9999, 19999, 19999);
     c.globalAlpha = v * smooth(.9, 1, s.k);
-    c.fillStyle = ink('1,5,12', .62);
+    c.fillStyle = ink('1,5,12', champ ? .94 - .32 * light : .62);
     c.fill('evenodd');
     // The court lights the people beside it, and the air between, less and less with the distance.
     c.clip('evenodd');
     c.resetTransform();
-    for (const x of [-1.5, W + 1.5]) glow(put(x, 1.5, 7), P.scale(7) * m.a * 4.2, P.scale(7) * m.a * 2.6, '52,120,138', .12 * (1 - .8 * veil(g)));
+    for (const x of [-1.5, W + 1.5]) glow(put(x, 1.5, 7), P.scale(7) * m.a * 4.2, P.scale(7) * m.a * 2.6, '52,120,138', (champ ? .12 * light : .12) * (1 - .8 * veil(g)));
     const seen = c.globalAlpha, high = max(0, arena.high), deep = min(height, arena.low);
     c.globalAlpha = seen * light;
     // Down to the floor line there is less and less of them, so they are laid on in steps.
-    const [ax, ay] = put(0, 0, L), [bx, by] = put(0, 0, 0), bands = 4;
+    const [ax, ay] = put(0, 0, L), [bx, by] = put(0, 0, 0), bands = champ && !light ? 0 : 4;
     for (let i = 0; i < bands; i++) {
       const y = Math.round(mix(high, deep, i / bands)), h = Math.round(mix(high, deep, (i + 1) / bands)) - y, w = Math.ceil(clamp((y - ay) / (by - ay)) * (bx - ax) + ax) + 2;
       if (w > 0 && h > 0) {
@@ -3980,7 +4039,7 @@ window.heroPictures.duo = function (HERO) {
     }
     // At Pro a cameraman sits low outside the side glass near the back, his back to us. The camera at his shoulder
     // follows the ball, slowly.
-    if (tier > 1) {
+    if (tier > 1 && !champ) {
       const eye = [-.3, .86, 2.8], pull = 1 - exp(-2.45 * min(.1, abs(g.w - (arena.at ?? g.w)))), aim = arena.aim = still ? [C, 1, 5] : (arena.aim || g.ball).map((n, i) => n + pull * ((i > 1 ? max(g.ball[i], 5) : g.ball[i]) - n));
       arena.at = g.w;
       const far = hypot(...aim.map((n, i) => n - eye[i])), at = u => put(...eye.map((n, i) => n + (aim[i] - n) * u / far));
@@ -3998,12 +4057,16 @@ window.heroPictures.duo = function (HERO) {
     }
     // The row behind the front wall never brightens.
     const [, top] = put(0, service, L), tall = put(0, tin, L)[1] - top | 0;
-    c.globalAlpha = seen * .3;
+    c.globalAlpha = seen * (champ ? .3 * light : .3);
     if (tall > 0) for (const n of [0, 1]) c.drawImage(arena[n].canvas, n ? 0 : front1[0], top, half - front1[0], tall, n ? half : front1[0], top, half - front1[0], tall);
     c.restore();
+    if (champ) {
+      final(P, put, sheet, m, dpr, v * smooth(.9, 1, s.k) * lamps, g.w, rolling(s));
+      if (!turn) return;
+    }
     // House lights over the side walls from Competitive. At Pro each throws a cone on the court, which
     // sways a little when a game is won, and the tin carries names. The names are made up.
-    const x0 = max(0, put(-1.1, 0, 2)[0] | 0), span = min(width, put(W + 1.1, 0, 2)[0] | 0) - x0, drop = min(height, put(C, 0, 2.5)[1] | 0);
+    const x0 = max(0, put(-1.1, 0, 2)[0] | 0), span = min(width, put(W + 1.1, 0, 2)[0] | 0) - x0, drop = min(height, put(C, 0, 1.4)[1] | 0);
     if (!tier || span < 1 || drop < 1) return;
     // At the end of a match the cones swing on to the winner and stop there: all of them for you, one for the bot.
     // It is a lamp on the side where the bot stands.
@@ -4020,13 +4083,19 @@ window.heroPictures.duo = function (HERO) {
           // The one for the bot is drawn stronger, by as much as the rest of the picture is laid on fainter.
           const u = yours || i > 0 === right && z < 5 ? turn : 0, more = yours ? 1 : 1 + 4 * u;
           const lamp = P(i, 4.8, z), r = P.scale(z), x = mix(C + .3 * (i - C) + (z - 5) * sway / 4, on[0], u), far = mix(z, on[2], u), wide = mix(1.6, .8, u);
-          if (tier > 1 || u) fill([lamp, P(x - wide, 0, far), P(x + wide, 0, far)], fade(lamp, P(x, 0, far), ink(mint, min(1, (.1 + .1 * u) * more)), ink(mint, min(1, (.01 + .07 * u) * more * (more > 1 ? 1.5 : 1)))));
+          // The cone is three thin ones, one in the other, so its sides are soft; it is gone before the floor, where its pool lies.
+          if (tier > 1 || u) {
+            const beam = (.05 + .05 * u) * more, foot = P(x, 0, far), flat = (P(x, 0, far - .875 * wide)[1] - P(x, 0, far + .875 * wide)[1]) / 2, round = wide * P.scale(far);
+            for (const n of [1, .81, .6]) fill([lamp, P(x - n * wide, 0, far), P(x + n * wide, 0, far)], fade(lamp, foot, ...[1, .6 + .2 * u, .24 + .36 * u, 0].map(a => ink(mint, min(1, a * beam)))));
+            glow(foot, 1.19 * round, flat, mint, min(1, .1 * more));
+            glow(foot, .69 * round, .58 * flat, mint, min(1, .04 * more));
+          }
           glow(lamp, .55 * r, .55 * r, mint, min(1, .16 * tier * more));
           oval(lamp, .11 * r, .08 * r, ink(mint, min(1, (.35 + .2 * tier) * more)));
         }
       }
-      if (tier > 1) {
-        glow(P(C, 0, 5), 3.6 * P.scale(5), 1.3 * P.scale(5), mint, .08);
+      if (tier > 1 && !champ) {
+        glow(P(C, 0, 5), 3.6 * P.scale(5), 1.3 * P.scale(5), mint, .04);
         type(c, .2 * P.scale(L));
         // Amber is the ball's and yours: on the wall the ball plays to, the names are pale.
         c.fillStyle = ink(mint, .34);
@@ -4037,7 +4106,7 @@ window.heroPictures.duo = function (HERO) {
     }
     c.save();
     c.resetTransform();
-    c.globalAlpha = v * smooth(.9, 1, s.k) * lamps;
+    c.globalAlpha = v * smooth(.9, 1, s.k) * lamps * (champ ? turn : 1);
     c.drawImage(arena.lamps.canvas, x0, 0);
     c.restore();
   }
@@ -5071,6 +5140,36 @@ window.heroPictures.duo = function (HERO) {
     return { grip, centre, elbow, shoulder, palm, side, other, crook, chest, head, hip, legs, depth };
   }
 
+  // The front wall takes a hard ball at `p`: `force` over 0 to 1, `since` in seconds from the sound of it.
+  function crack(P, p, force, since, kill, still) {
+    const at = P(...p), wide = P.scale(L), unit = min(2, devicePixelRatio || 1) / c.getTransform().a;
+    // The light in the wall itself: 40 ms full, gone by 260. It stays dark enough to read the ball on.
+    const lift = still ? 0 : .145 * min(1, 1.25 * force) * (1 - smooth(.04, .26, since));
+    if (lift > .002) {
+      const lit = c.createRadialGradient(...at, 0, ...at, 4.6 * wide), tone = '60,232,220';
+      [1, .8, .45].forEach((a, i) => lit.addColorStop(i / 2, ink(tone, lift * a)));
+      fill([P(0, 0, L), P(W, 0, L), P(W, front, L), P(0, front, L)], lit);
+    }
+    if (!still) oval(at, wide * .075, wide * .075, ink(HOT, .25 * min(1, 1.6 * force) * (1 - smooth(.45, .6, since))));
+    // On the painted line, which stands half its width off the mark.
+    const y = p[1] > (service + front) / 2 ? front + .025 : p[1] > (tin + service) / 2 ? service + .025 : tin - .025;
+    const glint = min(1, 1.5 * force) * (1 - smooth(.03, .18, since)), [from, a, b, to] = [p[0] - 1.2, max(0, p[0] - 1.2), min(W, p[0] + 1.2), p[0] + 1.2].map(x => P(x, y, L));
+    if (glint > .01) for (const [n, w] of [[.22, 9], [1, 2.6]]) line([a, b], fade(from, to, ink(HOT, 0), ink(HOT, n * glint), ink(HOT, 0)), w * unit);
+    const edge = kill && p[1] < tin + .3 ? .75 * (1 - smooth(.04, .16, since)) : 0;
+    if (edge > .01) for (const [n, w] of [[.2, 8], [1, 2.4]]) line([P(0, tin - .025, L), P(W, tin - .025, L)], ink(HOT, n * edge), w * unit);
+  }
+  // One player in the floor, by the joints of the figure just drawn.
+  function mirror(P, { legs, hip, chest, head }, light, v) {
+    if (v < .01) return;
+    const k = P.scale(hip[2]), low = ([x, y, z]) => P(x, -y, z), run = (...p) => p.forEach((q, i) => c[i ? 'lineTo' : 'moveTo'](...low(q)));
+    const top = P(hip[0], 0, hip[2])[1];
+    c.beginPath();
+    for (const l of legs) run(l.socket, l.knee, l.ankle, [l.fx + .12 * l.toes[0], .05, l.fz + .12 * l.toes[2]]);
+    run(hip, chest, head);
+    c.globalAlpha = 1;
+    line(null, fade([0, top], [0, top + FLOOR * k], ink(light, .16 * v), ink(light, .06 * v), ink(light, 0)), .14 * k);
+  }
+  const FLOOR = .72;
   function paint(s, t) {
     const g = game(s, t), v = smooth(.81, 1, s.k);
     if (!v) return;
@@ -5161,6 +5260,8 @@ window.heroPictures.duo = function (HERO) {
         const floor = hit.axis === 1;
         const spot = P(...hit.p), k = P.scale(hit.p[2]), wide = hit.axis ? 1 : .45, tall = floor ? .35 : 1;
         const age = since / .35, full = hit === f.wall && hot;
+        const force = hit === f.wall ? sqrt(clamp((f.kmh - 100) / 70)) : 0;
+        if (force) crack(P, hit.p, force, since, f.name === 'Kill', still);
         // `hard` is 0 for a drop and 1 for a full drive. All of it is over in .1 to .3 s.
         if (hit === f.wall && since < .45) {
           const hard = smooth(45, 125, f.kmh), u = since / (.08 + .08 * hard), r = k * (.16 + .42 * hard), unit = min(2, devicePixelRatio || 1) / c.getTransform().a, mark = 1 - since / .45;
@@ -5176,7 +5277,7 @@ window.heroPictures.duo = function (HERO) {
               line([[spot[0] + dx * from, spot[1] + dy * from], [spot[0] + dx * to, spot[1] + dy * to]], ink('255,244,224', a), 1.6 * unit);
             }
             const [x, y] = hit.p, near = y > (service + front) / 2 ? front : y > (tin + service) / 2 ? service : tin, run = 1.9 * hard * e;
-            line([P(max(0, x - run), near, L), P(min(W, x + run), near, L)], ink(AMBER, a), 2.4 * unit);
+            if (!force) line([P(max(0, x - run), near, L), P(min(W, x + run), near, L)], ink(AMBER, a), 2.4 * unit);
           }
         }
         if (age < 1) {
@@ -5369,6 +5470,12 @@ window.heroPictures.duo = function (HERO) {
       }
       c.restore();
     }
+    // The floor gives back a little of each of them: feet, shins and knees, fainter with the height.
+    c.save();
+    c.globalCompositeOperation = 'destination-over';
+    c.lineCap = c.lineJoin = 'round';
+    for (const o of players) if (o.drawn?.legs) mirror(P, o.drawn, o === g.you ? AMBER : mint, lit * (1 - .68 * night));
+    c.restore();
     // The match is the small court enlarged, so sizes here are in its units. `px`
     // turns screen pixels into them (the field draws at up to two device pixels a
     // pixel), which keeps lettering readable in a narrow window too.
@@ -5432,7 +5539,13 @@ window.heroPictures.duo = function (HERO) {
     }
     // Use the ball radius in court space with a visible minimum at the far wall.
     g.size = max(2.8, k * R);
-    oval(g.spot, g.size + 1.1, g.size + 1.1, ink(navy, .76));
+    // For two frames off the front wall a hard ball is flat along it. The page draws a round one, so it leaves this one to us.
+    const flat = g.flat = +(!still && !g.pause && f?.wall && f.kmh > 100 && g.time >= f.wall.t && g.time < f.wall.t + .034);
+    if (flat) {
+      const u = sqrt(clamp((f.kmh - 100) / 70)), [w, h] = [1 + .35 * u, 1 - .3 * u].map(n => n * g.size * 1.15);
+      oval(g.spot, w + 1.1, h + 1.1, ink(navy, .76));
+      oval(g.spot, w, h, ink(HOT));
+    } else oval(g.spot, g.size + 1.1, g.size + 1.1, ink(navy, .76));
     const halo = k * .22;
     // Its glow waits until the ball is off the strings.
     glow(g.spot, halo, halo, AMBER, .68 * (f && !g.pause ? smooth(.02, .14, g.now) : 1));
@@ -5689,32 +5802,33 @@ window.heroPictures.duo = function (HERO) {
   const css = [
     '#intro .is-playing:is([data-call^="Decision "],[data-call^="Overturned "])::after{content:none!important}',
     '#intro :is(.court-help,.court-key,.is-playing small){transition:opacity .2s}#intro .court-focus:has([data-reel]) :is(.court-help,.court-key,.court-level,.is-playing small){opacity:0}',
-    '#intro .is-playing small{position:fixed;inset:48px auto auto 3%;display:grid;grid-template-columns:auto 1fr auto;width:clamp(184px,14vw,220px);margin:0;text-align:left;font:600 20px/44px Display,Arial,sans-serif;font-variant-numeric:tabular-nums}',
+    // The score is a plate like the bar's: chip, name, a dot for the server, games (--g wide, on a lighter column), points (--n).
+    // Behind it waits the tab for game ball. The tab takes the place of the line that says what the game is at.
+    '#intro .court-focus{--plate:linear-gradient(#0d3442,#061a27 38%,#03101b)}#intro .is-playing small{--g:36px;--n:56px;position:fixed;inset:12px auto auto 3%;display:grid;grid-template-columns:100%;width:220px;margin:0;text-align:left;font:650 16px/38px Display,Arial,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.06em;text-transform:uppercase;color:#fff}',
+    '#intro .is-playing small::after{content:"";position:absolute;z-index:-1;inset:0 0 auto;height:80px;border-radius:12px;box-shadow:0 6px 20px #0008;background:linear-gradient(#9df4de2b 0 0) 50% 40px/calc(100% - 24px) 1px no-repeat,linear-gradient(90deg,#9df4de4d 1px,#fff1 0 calc(100% - 1px),#9df4de4d 0) calc(100% - var(--n)) 0/var(--g) no-repeat,var(--plate)}',
+    '#intro .is-playing small::before{content:attr(data-ball);position:absolute;z-index:-1;top:80px;left:12px;height:24px;padding:0 12px;border-radius:0 0 6px 6px;font-size:13px;line-height:24px;letter-spacing:.08em;color:#051923;background:#ffca83;translate:0 -100%}#intro .is-playing small[data-of=bot]::before{background:#9df4de}#intro .is-playing small.ball::before{translate:none}',
+    '#intro .court-focus:has(small.ball) .court-left{translate:0 24px}@media(prefers-reduced-motion:no-preference){#intro .is-playing small::before,#intro .court-left{transition:translate .2s cubic-bezier(.4,0,.2,1),opacity .2s}}',
+    '@media(max-width:1100px){#intro .court-focus .court-left{letter-spacing:0}}@media(max-width:640px){#intro .is-playing small{top:56px}}',
     '#intro .court-level:not([hidden]){position:absolute;left:50%;top:12px;transform:translateX(-50%);display:flex;border-radius:18px;outline:1px solid #9df4de55;font:500 15px Display,Arial,sans-serif;color:#b9d5d9}',
     '#intro .court-level .court-play{padding:5px 14px;background:none;color:inherit!important}',
     '#intro .court-level :is([aria-pressed=true],button:enabled:hover){color:#ffca83!important}#intro .court-level [aria-pressed=true]{background:#ffca8326}',
     '#intro .court-vol{appearance:none;width:72px;height:34px;margin:0;background:linear-gradient(#9df4de 0 0) 0/calc(6px + var(--v)*60px) 2px no-repeat,linear-gradient(#9df4de4d 0 0) 50%/100% 2px no-repeat;cursor:pointer}',
     '#intro .court-vol::-webkit-slider-thumb{appearance:none;width:12px;height:12px;border-radius:50%;background:#9df4de}#intro .court-vol::-moz-range-thumb{width:12px;height:12px;border:0;background:#9df4de}',
     '#intro .court-voice[aria-pressed=false]{opacity:.55;text-decoration:line-through}@media(max-width:640px){#intro .court-vol{display:none}}',
-    '#intro .court-score{color:#ffca83;--t:#ffca831f;border-radius:12px 12px 0 0}',
-    '#intro .court-bot{color:#9df4de;--t:#9df4de1f;border-top:0!important;border-radius:0 0 12px 12px}',
-    '#intro :is(.court-score,.court-bot){grid-column:1/-1;display:grid;grid-template-columns:1fr auto 64px;height:44px;padding-left:14px;border:1px solid #9df4de55;background:linear-gradient(var(--t) 0 0) 100%/64px no-repeat}',
-    '#intro :is(.court-score,.court-bot) i{grid-column:3;order:1;font-size:36px;font-style:normal;text-align:center}',
-    '#intro :is([data-serve="1"] .court-score,[data-serve="0"] .court-bot){background:linear-gradient(var(--t) 0 0) 100%/64px no-repeat,conic-gradient(from 60deg at 0 50%,currentColor 60deg,#0000 0) 60px/8px 14px no-repeat}',
-    '#intro .court-score.ball{--t:#d9a866}#intro .court-bot.ball{--t:#7cc4b1}#intro small .ball i{color:#051923}',
+    '#intro :is(.court-score,.court-bot){display:grid;grid-template-columns:auto 1fr var(--g) var(--n);height:40px}#intro :is(.court-score,.court-bot)::before{content:"";width:20px;height:13px;margin:13px 10px 0 12px;border-radius:2px;background:linear-gradient(115deg,#fff5 48%,#0002 0),#ffca83}#intro .court-bot::before{background-color:#9df4de}',
+    '#intro :is(.court-score,.court-bot) i{grid-column:4;order:1;font-size:34px;line-height:40px;font-style:normal;letter-spacing:0;text-align:center}#intro :is(.court-score,.court-bot)::after{content:attr(data-n);grid-column:3;font-size:20px;line-height:40px;letter-spacing:0;text-align:center}#intro [data-n="0"]::after{color:#8ba3a9}',
+    '#intro :is([data-serve="1"] .court-score,[data-serve="0"] .court-bot){background:radial-gradient(circle at calc(100% - var(--g) - var(--n) - 12px) 19px,#fff 3px,#0000 3.7px)}',
     '#intro .is-playing[data-hush]::after,#intro .court-focus:has(.court-cue:not(:empty),.court-tip:not(:empty)) .is-playing:not([data-decision],[data-call^="You are"],[data-call^=Tired])::after{content:none}',
     '@media(max-width:1100px){#intro .court-level .court-play{padding:5px 9px}}@media(min-width:730px) and (max-width:1200px){#intro .court-level:not([hidden]){left:3%;transform:none}}@media(max-width:729px){#intro .court-level:not([hidden]){top:58px}}',
-    '@media(max-width:640px){#intro .court-focus .court-key{top:58px;left:auto;right:3%;max-width:calc(94% - 196px);text-align:right;text-wrap:balance}#intro .court-focus .court-level:not([hidden]){top:182px}#intro .court-focus:has(.court-sum) .court-level{top:58px;left:3%;transform:none}}',
-    '#intro :is(.court-rally,.court-pace,.court-legs){order:2;margin-top:8px;font:500 15px/20px Display,Arial,sans-serif;color:#b9d5d9}',
-    '#intro [data-call^="You are"] :is(.court-rally,.court-pace,.court-left){visibility:hidden}',
-    '#intro .court-pace:not(:empty):before{content:"\u00a0· "}#intro .court-pace s{display:none}',
-    '#intro .court-legs{position:absolute;inset:0 78px auto 15px;height:0;margin:0}',
-    '#intro .court-legs i{position:absolute;top:39px;width:100%;height:3px;border-radius:2px;color:#ffca83;background:linear-gradient(currentColor 0 0) 0/calc(var(--v,1)*100%) 100% no-repeat,#9df4de33;transition:background-size .25s}',
-    '#intro .court-legs i~i{top:83px;color:#9df4de}',
+    '@media(max-width:640px){#intro .court-focus .court-key{top:144px}#intro .court-focus .court-level:not([hidden]){top:182px}#intro .court-focus:has(.court-sum) .court-level{top:58px;left:3%;transform:none}}',
+    '#intro :is(.court-rally,.court-pace){display:none}',
+    '#intro .court-legs{position:absolute;inset:0 calc(var(--g) + var(--n) + 12px) auto 12px;height:0}',
+    '#intro .court-legs i{position:absolute;top:33px;width:100%;height:3px;border-radius:2px;color:#ffca83;background:linear-gradient(currentColor 0 0) 0/calc(var(--v,1)*100%) 100% no-repeat,#9df4de33;transition:background-size .25s}',
+    '#intro .court-legs i~i{top:73px;color:#9df4de}',
     '#intro .is-playing::after{content:attr(data-call);font:600 20px/26px Display,Arial,sans-serif;color:#afe5d6}',
     '#intro .is-playing[data-decision]::after{color:#ffe1b4}',
     'html:has(.court-focus[open]){overflow:hidden}@media(min-width:1700px) and (min-height:950px){#intro .court-focus{--z:1.25}#intro .court-focus>:not(canvas){zoom:1.25}}',
-    '#intro .court-key{position:absolute;top:12px;left:3%;z-index:1;font:600 15px/34px Display,Arial,sans-serif;color:#9df4de}',
+    '#intro .court-key{position:absolute;top:100px;left:3%;z-index:1;font:600 13px/20px Display,Arial,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#c2dcdd}#intro .court-focus:has(.quiet,small.ball) .court-key{opacity:0}',
     '#intro .court-help .court-play{font-weight:600;pointer-events:auto;justify-self:start}',
     '#intro .court-help .court-play:not([data-up]):is(:hover,:focus-visible){background:#ffdda8;color:#051923!important}',
     '#intro .court-focus{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;padding:0;margin:0;border:0;overflow:hidden;background:radial-gradient(ellipse closest-side,#0a3040,#051422 84%,transparent 145%),repeating-radial-gradient(ellipse 65% 85%,transparent 0 20px,#9df4de0d 21px,transparent 22px),#020912}',
@@ -5730,10 +5844,6 @@ window.heroPictures.duo = function (HERO) {
     '#intro .court-focus .court-play{box-shadow:none}',
     '#intro .court-focus .court-play:focus-visible{outline:2px solid #ffca83;outline-offset:2px}',
     '#intro .court-focus:has([data-call$=" win"],[data-call$=" wins"]) .court-help>:not(.court-sum){opacity:0;transition:opacity .3s}',
-    '#intro .is-playing[data-games*="-"] :is(.court-score,.court-bot)::after{--o:radial-gradient(circle,#0000 2.4px,currentColor 3px 4px,#0000 4.6px);--x:radial-gradient(circle,currentColor 4px,#0000 4.6px);content:"";width:26px;height:10px;background:var(--a,var(--o)) 0 0/10px 10px no-repeat,var(--b,var(--o)) 14px 0/10px 10px no-repeat,var(--c,var(--o)) 28px 0/10px 10px no-repeat}#intro .is-playing[data-games][data-to="3"] :is(.court-score,.court-bot)::after{width:38px;margin-right:6px}',
-    '#intro .is-playing[data-games*="-"] :is(.court-score,.court-bot)::after{align-self:center;margin-right:12px}',
-    '#intro .is-playing[data-games*="-"] :not([data-n="0"])::after{--a:var(--x)}',
-    '#intro .is-playing[data-games*="-"] :is([data-n="2"],[data-n="3"])::after{--b:var(--x)}#intro .is-playing [data-n="3"]::after{--c:var(--x)}',
     '#intro .court-focus .hero-field{transition:opacity .2s}',
     '#intro .court-focus .hero-field:focus-visible{outline:none}',
     '#intro .court-focus:has([data-call^=Paused]) .hero-field{opacity:.4}',
@@ -5762,17 +5872,15 @@ window.heroPictures.duo = function (HERO) {
     '#intro .court-pick .court-go{display:flex;flex-wrap:wrap;gap:12px;margin-top:24px}#intro .court-pick .court-go .court-play{padding:8px 18px}#intro .court-pick [data-go="0"]{background:none;outline:1px solid #9df4de80;color:#9df4de!important}#intro .court-pick .court-go .court-play:focus-visible{outline:2px solid #fff4e0;outline-offset:3px}#intro .court-pick>div:has(.court-go){width:min(94vw,440px)}#intro .court-pick>div:has(.court-go) :is(strong,p){margin:0 0 8px}',
     '@media(max-width:640px){#intro .court-pick>div{padding:20px 16px}#intro .court-three{grid-template-columns:1fr;gap:10px}#intro .court-three button{padding:14px 16px;gap:4px}#intro .court-hint{flex-wrap:wrap;gap:10px 6px}#intro .court-hint kbd:nth-of-type(n+3){margin-left:4px}#intro .court-three small:empty{display:none}}@media(max-width:640px) and (max-height:760px){#intro .court-three{grid-template-columns:1fr 1fr}#intro .court-three button{padding:10px 12px}#intro .court-three b{font-size:18px;line-height:24px}#intro .court-three kbd{top:10px;right:10px}}@media(min-width:641px) and (max-width:800px){#intro .court-three button{padding:16px 14px}#intro .court-three kbd{right:12px}}@media(max-height:520px){#intro .court-pick>div{padding:14px 20px}#intro .court-pick strong{margin-bottom:12px}}@media(pointer:coarse){#intro .court-pick :is(.court-hint,kbd){display:none}}',
     '#intro .court-focus:has(.court-sum) .hero-field{opacity:.5}',
-    '#intro .court-focus:has(.court-sum) :is(.court-rally,.court-pace,.court-legs){display:none}',
     '#intro :is(.court-help,.court-move){position:fixed;bottom:4%;display:grid;grid-template-columns:repeat(3,36px);gap:8px 12px;line-height:18px}',
     '#intro .court-help{right:3%;font:500 15px/18px Display,Arial,sans-serif;text-align:center;color:#b9d5d9;pointer-events:none}',
     '#intro :is(.court-move,.court-again,.court-legend){left:3%}',
     '#intro .court-move kbd:first-child{grid-column:2}#intro .court-dive{grid-column:1/-1;transition:opacity .2s}#intro .court-move [data-move=a]{grid-column:1}',
     '#intro :is(.court-again,.court-legend){position:fixed;bottom:calc(4% + 212px);display:grid;gap:8px;text-align:left}',
     '#intro :is(.court-again,.court-legend) span{display:flex;align-items:center;gap:12px}',
-    '#intro .court-left{order:3;grid-column:1/-1;margin-top:6px;font:500 15px/20px Display,Arial,sans-serif;color:#b9d5d9;white-space:nowrap}',
-    '#intro .court-left kbd{margin:0 5px 0 0;padding:0 5px;border:1px solid #9df4de80;border-radius:4px;background:none;font:600 13px/16px Display,Arial,sans-serif;color:#9df4de}',
+    '#intro .court-left{margin-top:8px;font:600 13px/20px Display,Arial,sans-serif;letter-spacing:.08em;color:#c2dcdd;white-space:nowrap;opacity:0}#intro .court-focus:has([data-keys$=V],[data-call^=Paused]) .court-left{opacity:1}#intro .court-focus:not(:has(.quiet,small.ball)) .court-left{margin-top:30px}',
+    '#intro .court-left kbd{margin:0 6px 0 0;padding:0 6px;border:0;border-radius:6px;background:#9df4de1f;font:600 13px/20px Display,Arial,sans-serif;letter-spacing:0;color:#9df4de}',
     '#intro .court-left i{margin-left:5px;font-style:normal;font-weight:600;color:#ffca83}#intro .court-left i+i{color:#9df4de}#intro .court-left i[data-n="0"],#intro .court-left:has(i[data-n="0"]:first-of-type) kbd{opacity:.55}',
-    '#intro .court-focus:has(.court-sum) .court-left{display:none}',
     '#intro .court-help :is(span,.court-dive).off{opacity:.35}',
     '#intro .is-playing:not([data-call^="You are"])~.court-help .court-cue:not(:empty)+.court-tip,#intro [data-decision]:not([data-call^="Your serve"])~.court-help .court-tip,#intro [data-call^="You are"]~.court-help:has(.tip) .court-tip{display:none}',
     '#intro :is(.court-move span,.court-hold,.court-legend){transition:opacity .4s}#intro :is(.quiet :is(.court-move span,.court-hold,.court-legend),.court-again:not(:empty)~.court-legend){opacity:0}#intro .court-again:not(:empty)~.court-legend{transition:none}',
@@ -5857,7 +5965,7 @@ window.heroPictures.duo = function (HERO) {
     },
     amber(s, t) {
       const g = game(s, t);
-      return [...g.spot, g.size || 3.5, s.veil || g.pause > 0 && (n => n > g.gone && n)(g.over ? 0 : showing(g, g.server ? g.you : g.foe).v) || BEG.o && BEG.u > g.gone && BEG.u || g.gone, 0];
+      return [...g.spot, g.size || 3.5, g.flat || s.veil || g.pause > 0 && (n => n > g.gone && n)(g.over ? 0 : showing(g, g.server ? g.you : g.foe).v) || BEG.o && BEG.u > g.gone && BEG.u || g.gone, 0];
     }
   });
 };

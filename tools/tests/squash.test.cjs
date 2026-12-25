@@ -1508,6 +1508,34 @@ test('V has a call looked at: the video referee overturns or lets it stand, once
   });
 });
 
+test('the tab under the score says game ball or match ball, whose it is, and goes when it is over', () => {
+  // Yours and the bot's, for the game and for the match; then ten all, which is nobody's, and a score far from it.
+  for (const [points, bot, games, yours, text, of] of [[9, 7, [0, 0], true, 'Game ball', 'you'], [9, 7, [1, 0], true, 'Match ball', 'you'], [7, 9, [1, 0], false, 'Game ball', 'bot'], [7, 9, [0, 1], false, 'Match ball', 'bot'], [9, 10, [0, 0], true], [7, 7, [1, 1], true]]) {
+    const o = match(905), { s } = o, small = s.tag.querySelector('small'), on = new Set();
+    Object.assign(small, { dataset: {}, classList: { toggle: (name, add) => on[add ? 'add' : 'delete'](name) } });
+    small.children.forEach(cell => { cell.getBoundingClientRect = () => ({ right: 0, top: 0, height: 0 }); cell.lastChild = cell; });
+    o.rally(3, yours);
+    stage(o, yours, 0, 3, g => { Object.assign(g, { points, bot, games }); if (!of) on.add('ball'); });
+    o.step();
+    assert.deepEqual([s.game.points, s.game.bot], [points + yours, bot + !yours]);
+    // It waits for the figure to change.
+    assert.ok(s.game.due);
+    assert.equal(on.has('ball'), !of);
+    o.step(60);
+    assert.ok(!s.game.due);
+    assert.equal(on.has('ball'), !!of);
+    if (!of) continue;
+    assert.deepEqual({ ...small.dataset }, { ball: text, of });
+    // It stays through the rally, and goes with the last point.
+    o.rally(3, yours);
+    assert.ok(on.has('ball'));
+    Object.assign(s.game, yours ? { points: 10 } : { bot: 10 });
+    stage(o, yours, 0, 3);
+    o.step();
+    assert.ok(s.game.over && !on.has('ball'));
+  }
+});
+
 test('a line call cannot be reviewed, a spent review is gone until ten all, and an overturn takes game ball back', () => {
   let o = match(77);
   o.rally(3, false);
@@ -2545,6 +2573,50 @@ test('H in a pause opens How to play and leaves the match as it is', () => {
   s.reel = { t: 0 };
   tap('h');
   assert.equal(asked.length, 1, 'in a replay');
+});
+
+test('only a ball over 100 km/h makes the front wall light and goes flat on it, and with motion reduced neither', () => {
+  for (const [kmh, calm, want] of [[99, false, [0, 0]], [126, false, [1, 1]], [126, true, [0, 0]]]) {
+    const drawn = [], own = new Proxy({ canvas: {}, getTransform: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }), trace: points => drawn.push(points) }, { get: (o, n) => n in o ? o[n] : () => stop, set: (o, n, v) => (o[n] = v, true) });
+    const a = vm.runInNewContext(setup, { window: { heroPictures: {}, matchMedia: () => ({ matches: calm }) }, matchMedia: () => ({ matches: calm }), pen: own, devicePixelRatio: 1, innerWidth: 1400, innerHeight: 900 });
+    const s = Object.assign(reviewScene(5), { x: 720, y: 450, r: 300 }), g = a.game(s, 0);
+    Object.assign(g, { shot: Object.assign(a.strike('Drive', [1.1, .45, 3.35], 1.4), { kmh }), pause: 0, yours: true });
+    g.time = g.shot.wall.t + .01;
+    a.paint(s, 0);
+    // The whole front wall, four corners of it.
+    const P = a.court(s), wall = [P(0, 0, 9.75), P(6.4, 0, 9.75), P(6.4, 4.57, 9.75), P(0, 4.57, 9.75)].join();
+    assert.deepEqual([g.flat, drawn.filter(p => p.join() === wall).length], want, kmh + ' km/h' + (calm ? ', motion reduced' : ''));
+  }
+});
+
+test('the floor gives back both players, under all that is drawn, at every level', () => {
+  for (const level of [0, 1, 2, 3]) {
+    let under = 0;
+    const own = new Proxy({ canvas: {}, getTransform: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }), stroke() { under += own.globalCompositeOperation === 'destination-over'; }, restore() { own.globalCompositeOperation = 'source-over'; } }, { get: (o, n) => n in o ? o[n] : () => stop, set: (o, n, v) => (o[n] = v, true) });
+    const a = vm.runInNewContext(setup, { window: { heroPictures: {} }, pen: own, devicePixelRatio: 1, innerWidth: 1400, innerHeight: 900, matchMedia: () => ({ matches: false }) });
+    const s = Object.assign(reviewScene(5), { level, x: 720, y: 450, r: 300 });
+    a.game(s, 0);
+    a.paint(s, 0);
+    assert.equal(under, 2, 'level ' + level);
+  }
+});
+
+test('Champion has a court of its own: its own board, no lamps, and the crowd only at the end of a point', () => {
+  const own = {}, plain = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
+  let said, laid;
+  const sheet = main => () => new Proxy({ canvas: { width: 1440, height: 900 }, getTransform: () => plain, fillText: text => said.add(text), drawImage: from => { if (main) laid.push(from); } }, { get: (o, n) => n in o ? o[n] : () => stop, set: (o, n, v) => (o[n] = v, true) });
+  own.api = vm.runInNewContext(setup, { window: { heroPictures: {} }, pen: sheet(true)(), devicePixelRatio: 1, document: { createElement: () => ({ getContext: sheet() }) } });
+  const look = (level, over) => {
+    [said, laid] = [new Set(), []];
+    const s = Object.assign(reviewScene(902), { level, x: 720, y: 450, r: 300 });
+    own.api.stands(s, Object.assign(own.api.game(s, 0), over), 1);
+    const { edges, lamps } = own.api.arena;
+    return [said.has('THE GLASS FINAL'), said.has('NORVANE OPEN'), laid.includes(edges?.canvas), laid.includes(lamps?.canvas), laid.length > 3];
+  };
+  const point = { pause: 1, w: 1.6, prize: {}, called: ['Winner', true] };
+  assert.deepEqual(look(2), [false, true, false, true, true], 'Pro');
+  assert.deepEqual(look(3), [true, false, true, false, false], 'Champion in play');
+  assert.deepEqual(look(3, point).slice(2), [true, false, true], 'Champion at the end of a point');
 });
 
 test('the crowd grows with the level: a handful, half a house, every seat', () => {

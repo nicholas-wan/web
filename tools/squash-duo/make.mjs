@@ -48,7 +48,7 @@ const PATCHES = [
   ["    const tag = s.tag, small = tag.querySelector('small'), g = s.game;\n", "    const tag = s.tag, small = tag.querySelector('small'), g = s.game;\n    text = rival(s, text);\n"],
   ["stats.forEach((label, i) => {\n", "stats.forEach((label, i) => {\n      label = rival(s, label);\n"],
   ["'</i> <i data-n=\"' + its + '\">Bot ' + its + '</i>'", "'</i> <i data-n=\"' + its + '\">' + rival(s, 'Bot ') + its + '</i>'"],
-  ["const label = g.pause || s.waiting ? g.server ? 'You serve' : 'Bot serves' : levels[s.level];", "const label = g.pause || s.waiting ? g.server ? 'You serve' : 'Bot serves' : s.duo ? 'Two players' : levels[s.level];"],
+  ["const label = s.waiting || g.pause && !s.away ? g.server ? 'You serve' : 'Bot serves' : levels[s.level];", "const label = s.waiting || g.pause && !s.away ? g.server ? 'You serve' : 'Bot serves' : s.duo ? 'Two players' : levels[s.level];"],
   ["const heading = g.over ? 'Game over' : stage + ' · ' + label;", "const heading = g.over ? 'Game over' : rival(s, stage + ' · ' + label);"],
   ["s.status.textContent = text + '. ' + stats[0] + ', ' + stats[2];", "s.status.textContent = rival(s, text + '. ' + stats[0] + ', ' + stats[2]);"],
   ["cell.innerHTML = (won ? 'You ' : 'Bot ')", "cell.innerHTML = (won ? 'You ' : rival(s, 'Bot '))"],
