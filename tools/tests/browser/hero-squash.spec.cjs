@@ -529,7 +529,17 @@ test('R shows the lost point again and V has it reviewed, once a game', async ({
     await page.clock.runFor(160);
     await expect(tag).toHaveAttribute('data-call', 'Replay');
   }
+  // Only the tag in the picture says Replay, and the controls are faint for the reel. They still work: Tab or the mouse brings them up.
+  await page.clock.runFor(200);
+  const controls = dialog.locator('.is-playing b').first();
+  await expect(controls).toHaveCSS('opacity', '0.25');
+  expect(await tag.evaluate(tag => getComputedStyle(tag, '::after').content)).toBe('none');
+  await dialog.getByRole('button', { name: 'Exit game' }).hover();
+  await expect(controls).toHaveCSS('opacity', '1');
+  await page.mouse.move(400, 300);
   await reach('Two bounces · Bot +1');
+  await page.clock.runFor(400);
+  await expect(controls).toHaveCSS('opacity', '1');
   await expect(dialog.locator('.court-left')).toHaveText('V Reviews You 1 Bot 1');
   // V on the plain miss says why not, starts nothing and costs nothing.
   await page.keyboard.press('v');
@@ -594,7 +604,8 @@ test('a review runs once and ends on the decision card, with the panels out of t
     window.written = new Set();
     CanvasRenderingContext2D.prototype.fillText = function (text, ...at) { window.written.add(text); return write.call(this, text, ...at); };
   });
-  await page.clock.runFor(400);
+  // Its parts arrive one after the other; the last, the reason, is whole after 1.16 s.
+  await page.clock.runFor(1300);
   expect(await page.evaluate(() => [...window.written])).toEqual(expect.arrayContaining(['OFFICIAL DECISION', 'NO', 'LET', 'Point to the bot', 'Call stands · review used']));
   // The court is covered and only the ruling is lit. Sound and Exit stay.
   const lit = await field.evaluate(canvas => {
@@ -1005,6 +1016,42 @@ test('the first screen names the version of the match, and a click lists what ch
   await news.getByRole('button', { name: 'Close' }).click();
   await expect(news).toBeHidden();
   expect(bad).toEqual([]);
+});
+
+// The owner, 25 Dec 2026: "let players choose colour".
+test('your colour is a row in the level popup: one stop for Tab, the arrows along it, worn at once and kept', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  const { tag, play, dialog } = await court(page);
+  await play.click();
+  const popup = dialog.getByRole('dialog', { name: 'Choose a level' }), row = popup.getByRole('radiogroup', { name: 'Your colour' }), hue = name => row.getByRole('radio', { name });
+  await expect(row.getByRole('radio')).toHaveCount(5);
+  await expect(hue('Amber')).toBeChecked();
+  await expect(popup.getByRole('button', { name: /^Club/ })).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(hue('Amber')).toBeFocused();
+  // Round the end of the row and back again.
+  for (const [key, name] of [['ArrowLeft', 'Pink'], ['ArrowRight', 'Amber'], ['ArrowRight', 'Lemon'], ['ArrowRight', 'Blue']]) {
+    await page.keyboard.press(key);
+    await expect(hue(name)).toBeFocused();
+    await expect(hue(name)).toBeChecked();
+    await expect(row.getByRole('radio', { checked: true })).toHaveCount(1);
+  }
+  const score = dialog.locator('.court-score'), colour = value => expect(dialog).toHaveCSS('--you', value);
+  await colour('#5c98ff');
+  // A click picks too, and the level lit keeps the keyboard.
+  await hue('Lilac').click();
+  await colour('#d2b8ff');
+  await expect(popup.getByRole('button', { name: /^Club/ })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(tag).toHaveAttribute('data-call', /^You are lilac, on the right/);
+  await page.reload();
+  await play.click();
+  await expect(hue('Lilac')).toBeChecked();
+  await page.keyboard.press('Enter');
+  await expect(tag).toHaveAttribute('data-call', /^You are lilac/);
+  await expect(score).toBeVisible();
+  expect(errors).toEqual([]);
 });
 
 test('the first screen says how to start: Enter or P opens the levels, and 1 to 4 starts at that level', async ({ page }) => {

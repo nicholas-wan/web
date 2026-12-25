@@ -51,9 +51,14 @@ async function hosting(page) {
   return code.textContent();
 }
 // Host and guest at one court, the guest in through the link.
-async function both(browser) {
-  const open = async () => { const page = await (await browser.newContext()).newPage(); return [page, await prepare(page)]; };
-  const [[host, a], [guest, b]] = [await open(), await open()];
+async function both(browser, hues = []) {
+  const open = async hue => {
+    const page = await (await browser.newContext()).newPage();
+    // A colour picked on an earlier visit.
+    if (hue) await page.addInitScript(hue => { localStorage['squash.colour'] ??= hue; }, hue);
+    return [page, await prepare(page)];
+  };
+  const [[host, a], [guest, b]] = [await open(hues[0]), await open(hues[1])];
   const code = await hosting(host);
   await guest.goto('/squash#' + code);
   for (const page of [host, guest]) await expect.poll(() => page.evaluate(() => !!window.duoTest?.()?.s?.game?.spot)).toBe(true);
@@ -110,19 +115,19 @@ test('without a relay address the option is not on the page, and a match link do
 test('a match against the bot fetches nothing for two, and the row keeps to its own keys', async ({ page }) => {
   const seen = await prepare(page);
   await levels(page);
-  const button = name => popup(page).getByRole(name === 'Best of 3' ? 'radio' : 'button', { name });
+  const button = name => popup(page).getByRole(/Best|Amber/.test(name) ? 'radio' : 'button', { name });
   for (const [width, height] of [[1440, 900], [1024, 600], [390, 667]]) {
     await page.setViewportSize({ width, height });
     for (const name of ['Host a match', 'Join a match']) await expect(button(name)).toBeInViewport({ ratio: 1 });
     expect(await popup(page).evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight), width + ' by ' + height).toBe(true);
   }
   await expect(button(/^Club/)).toBeFocused();
-  // The length of the match (best of 3 or 5) is one stop, after the row for two and How to play.
-  for (const name of [/^Competitive/, /^Pro/, /^Champion/, 'Host a match', 'Join a match', /^How to play/, 'Best of 3', /^Club/]) {
+  // The length of the match (best of 3 or 5) is one stop, after the row for two and How to play, and your colour is one more.
+  for (const name of [/^Competitive/, /^Pro/, /^Champion/, 'Host a match', 'Join a match', /^How to play/, 'Best of 3', 'Amber', /^Club/]) {
     await page.keyboard.press('Tab');
     await expect(button(name)).toBeFocused();
   }
-  for (const [key, name] of [['Shift+Tab', 'Best of 3'], ['Shift+Tab', /^How to play/], ['Shift+Tab', 'Join a match'], ['ArrowLeft', 'Host a match'], ['ArrowUp', /^Club/]]) {
+  for (const [key, name] of [['Shift+Tab', 'Amber'], ['Shift+Tab', 'Best of 3'], ['Shift+Tab', /^How to play/], ['Shift+Tab', 'Join a match'], ['ArrowLeft', 'Host a match'], ['ArrowUp', /^Club/]]) {
     await page.keyboard.press(key);
     await expect(button(name)).toBeFocused();
   }
@@ -395,6 +400,24 @@ test('the lobby says when the two-player file cannot be fetched, and the bot is 
   await expect(popup(page).getByRole('button', { name: 'Try again' })).toBeVisible();
   await page.keyboard.press('1');
   await expect(popup(page)).toHaveCount(0);
+});
+
+test('each player is in the colour they picked on both screens, and two of the same see the other in mint', async ({ browser }) => {
+  test.slow();
+  const COLOURS = { mint: '#9df4de', blue: '#5c98ff', pink: '#ff66b8' };
+  const { host, guest, errors, close } = await both(browser, [2, 4]), sees = (page, you, rival) => expect.poll(() => page.evaluate(() => { const { style } = document.querySelector('dialog.court-focus'); return [style.getPropertyValue('--you'), style.getPropertyValue('--bot')]; })).toEqual([COLOURS[you], COLOURS[rival]]);
+  await sees(host, 'blue', 'pink');
+  await sees(guest, 'pink', 'blue');
+  await expect.poll(() => call(host)).toMatch(/^You are Player 1, blue/);
+  await expect.poll(() => call(guest)).toMatch(/^You are Player 2, pink/);
+  // The guest comes back in the host's own colour.
+  await guest.evaluate(() => localStorage.setItem('squash.colour', 2));
+  await guest.reload();
+  await expect.poll(() => guest.evaluate(() => !!window.duoTest?.()?.s?.game?.spot)).toBe(true);
+  await sees(host, 'blue', 'mint');
+  await sees(guest, 'blue', 'mint');
+  expect(errors()).toEqual([]);
+  await close();
 });
 
 test('nothing the other player sends reaches the page as markup', async ({ browser }) => {

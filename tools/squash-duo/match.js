@@ -106,7 +106,7 @@
     if (reel) reel.id ||= D.reels = (D.reels || 0) + 1;
     return { fast, also, slow: {
       id: D.id,
-      reel: reel ? [reel.id, reel.k ? 1 : 0, reel.best || 0, +!reel.bot, reel.k ? flipCase(reel.k, reel.turned) : 0, reel.parts.map(({ cam, a, b, rate, tail, near }) => ({ cam, a: r3(a), b: r3(b), rate, tail, near: round3(near) }))] : 0,
+      reel: reel ? [reel.id, reel.k ? 1 : 0, reel.best || 0, +!reel.bot, reel.k ? flipCase(reel.k, reel.turned) : 0, reel.parts.map(({ cam, a, b, rate, tail, near, hit }) => ({ cam, a: r3(a), b: r3(b), rate, tail, near: round3(near), hit: r3(hit || 0) }))] : 0,
       roll: reel && !(reel.beg > 0) ? reel.i : -1,
       shot: f && [g.duoShot, f.name, f.args, +!g.yours, g.rally, r3((g.yours ? g.you : g.foe).hit), r3(g.force), g.hold, g.swung && [g.swung[0], r3(g.swung[1])], f.scoop ? r2(f.scoop) : 0, +!!f.frame, +g.hard || 0, g.hug ? round3(g.hug) : 0, +!!g.late, r3(g.tee || 0), r3(g.low || 0), +!!f.limp],
       knock: g.knock && !g.pause ? [round3(g.knock.p), r3(g.knock.w), +!g.knock.own] : 0,

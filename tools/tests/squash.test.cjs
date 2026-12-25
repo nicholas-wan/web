@@ -8,7 +8,7 @@ const path = require('node:path');
 const hero = name => fs.readFileSync(path.join(__dirname, '../../assets/js/hero-' + name + '.js'), 'utf8');
 const common = hero('finds');
 const source = hero('projects').replace('  SCENES.projects =', `
-  return { game, flight, strike, playerShot, COURT, R, blocks, call, restitution, place, rebound, run, scoreBar, player, court, keyboard, reply, recover, clearSpot, fold, T, REACH, slip, advise, pace, tire, plantFeet, figure, intercept, stretch, sound, volleyAt, stands, arena, hook, paint, cue, dying };
+  return { game, flight, strike, playerShot, COURT, R, blocks, call, restitution, place, rebound, run, scoreBar, player, court, keyboard, reply, recover, clearSpot, fold, T, REACH, slip, advise, pace, tire, plantFeet, figure, intercept, stretch, sound, volleyAt, stands, arena, hook, paint, cue, dying, wipe };
   SCENES.projects =`);
 const setup = [
   common.match(/const COURT = .*;/)[0],
@@ -789,6 +789,54 @@ function untilShot(s, yours, limit = 400) {
   for (let i = 0; i < limit && (g.shot === before || g.yours !== yours) && !(g.pause > 0); i++) game(s, g.t + 16);
   return g.shot;
 }
+
+test('the server keeps a foot down inside the box, bends the free arm one way, and goes one way: from the box to the T', () => {
+  const P = api.court({ x: 0, y: 0, r: 150 }), LINE = .1;
+  // How far the forearm folds to the front of the body (1) or, against the joint, to its back (-1). 1 for an arm held straight.
+  const hinge = ({ shoulder, other, crook, palm }) => {
+    const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = v => v.map(n => n / (Math.hypot(...v) || 1));
+    const F = unit([other[2] - shoulder[2], 0, shoulder[0] - other[0]]), a = unit(crook.map((n, i) => n - other[i])), f = palm.map((n, i) => n - crook[i]);
+    const along = f.reduce((sum, n, i) => sum + n * a[i], 0), fold = f.map((n, i) => n - along * a[i]);
+    if (Math.hypot(...fold) < .1) return 1;
+    const v = [-a[2], 0, a[0]], w = cross(v, F), ww = cross(v, w), d = unit(F.map((n, i) => n + w[i] + ww[i] / (1 - a[1])));
+    return unit(fold).reduce((sum, n, i) => sum + n * d[i], 0);
+  };
+  const inside = ([x, z], side) => { const wall = side > 0 ? 6.4 - x : x; return wall < 1.6 - LINE && z < 4.26 - LINE && z > 2.66 + LINE; };
+  for (const bot of [false, true]) for (const side of [1, -1]) for (const key of bot ? ['j'] : ['j', 'l', 'i']) {
+    const what = (bot ? 'the bot' : 'you') + (side > 0 ? ' right ' : ' left ') + key, s = scene();
+    s.botFirst = s.waiting = bot;
+    const g = game(s, 0), press = keys(s), o = bot ? g.foe : g.you;
+    const draw = () => { game(s, g.t + 1000 / 60); return api.figure(P, g, o, 1); };
+    if (!bot && side > 0) {
+      // Before the first key of a match the clock stands still, and the server is in the box all the same.
+      s.away = true;
+      for (let i = 0; i < 5; i++) assert.ok(draw().legs.every(l => inside([l.fx, l.fz], side)), what + ': waits in the box');
+      s.away = false;
+    }
+    // He walks to the box, and is given time to stand in it.
+    g.side = side;
+    for (let i = 0; i < 150; i++) draw();
+    s.waiting = false;
+    if (!bot) press(key);
+    for (let i = 0; i < 180 && !(g.wind > -.4 && g.wind < 0); i++) draw();
+    let last, strike, was;
+    for (let i = 0; i < 100 && !(strike && g.time > .7); i++) {
+      const at = draw(), x = o.feet[0], elbow = at.crook.map((n, k) => n - at.other[k]);
+      assert.ok(hinge(at) > .5, what + ': the elbow bends forwards, ' + hinge(at).toFixed(2) + ' at ' + i);
+      if (last) assert.ok(Math.hypot(...elbow.map((n, k) => n - was[k])) < .2, what + ': the elbow does not jump, at ' + i);
+      if (last !== undefined) assert.ok((last - x) * side > -1e-4, what + ': never away from the T, at ' + i);
+      if (!g.pause && !strike) {
+        strike = at.legs.find(l => l.j === -side);
+        assert.ok(inside([strike.fx, strike.fz], side) && strike.lift < .01, what + ': a foot is down inside the box at the strike');
+        const near = side > 0 ? 6.4 - x : x;
+        assert.ok(near > .9 && near < 1.4, what + ': clear of the side wall, ' + near.toFixed(2));
+      }
+      last = x;
+      was = elbow;
+    }
+    assert.ok(strike && Math.abs(last - 3.2) < 1.3, what + ': served, and near the T');
+  }
+});
 
 test('you serve first, and J, L and I give a length, lob and hard serve', () => {
   const speeds = {};
@@ -1738,6 +1786,77 @@ test('a chase that fails is drawn with the racket short of the ball, for you and
   assert.ok(bot > 2 && met > 2, [bot, met].join());
 });
 
+// The design review of 25 Dec 2026: an ordinary replay was smaller than live play.
+test('a replay is never smaller than live play, moves in, stops at the strike, and keeps the ball and the striker in the picture', () => {
+  const live = api.court({ x: 0, y: 0, r: 150, k: 1 });
+  for (const [n, key] of ['j', 'l', 'l', 'k', 'i', 'u', 'l'].entries()) {
+    const o = match(901 + n), { s } = o;
+    o.rally(3, false);
+    o.tap(key);
+    for (let i = 0; i < 900 && !s.game.pause; i++) {
+      // The bot is kept away from it.
+      const { floor } = s.game.shot;
+      if (s.game.yours && floor) Object.assign(s.game.foe, { p: [floor.p[0] > 3.2 ? .9 : 5.5, 0, floor.p[2] > 5 ? 2.5 : 8.8], vx: 0, vz: 0 });
+      o.step();
+    }
+    o.step(20);
+    if (!s.reel) o.tap('r');
+    assert.ok(s.reel, key);
+    const [part] = s.reel.parts, hitter = s.film.findLast(q => q.g.w <= part.hit).g.yours ? 'you' : 'foe', zooms = [];
+    let still = 0, w;
+    while (s.reel) {
+      o.step();
+      if (!s.reel || s.reel.t < 0) continue;
+      const P = api.court(s), { g } = s.reel, man = g[hitter].p, name = key + ' ' + n + ' at ' + s.reel.t.toFixed(2);
+      for (const [x, y] of [g.ball, [man[0] - .3, 0, man[2]], [man[0] + .3, 0, man[2]], [man[0], 1.8, man[2]]].map(p => P(...p))) assert.ok(Math.abs(x) < 1.03 * 150 && y > -.92 * 150 && y < .72 * 150, name + ': ' + x + ', ' + y);
+      assert.ok(P.scale(man[2]) > .99 * live.scale(man[2]), name + ' is smaller than live');
+      zooms.push(P.scale(5));
+      if (g.w === w && g.w < part.b) still++;
+      w = g.w;
+    }
+    assert.ok(zooms.every((k, i) => !i || k >= zooms[i - 1]) && zooms.at(-1) > 1.05 * zooms[0], key + ': it moves in');
+    assert.ok(still > 8 && still < 14, key + ': it stops for ' + still + ' pictures');
+  }
+});
+
+test('the badge is never a blank cover: its M is on the screen until the next picture shows through', () => {
+  for (const [width, height] of [[1366, 650], [390, 844], [1024, 600], [2560, 1440]]) {
+    let last = 0;
+    for (let q = -1; q < 1; q += .01) {
+      const [badge, gate] = api.wipe(q, width, height), name = [width, height, q.toFixed(2)].join(' ');
+      assert.ok(badge >= last, name + ': one curve');
+      last = badge;
+      // The legs' inner sides are 16 from the middle, the foot of the V 6 above it.
+      if (q < -.001) assert.ok(!gate && Math.min(16 * badge - width / 2, 6 * badge - height / 2) < 0, name + ': blank');
+      if (q > .001) assert.ok(36 * gate > .2 * Math.min(width, height), name + ': no opening');
+    }
+    // Covered when it opens, and open to the corners at the end.
+    const [badge] = api.wipe(0, width, height), [, gate] = api.wipe(.999, width, height);
+    assert.ok(38 * badge >= width / 2 && 26 * badge >= height / 2 - 1);
+    assert.ok(4 * gate > height / 2 * .85 && 16 * gate > width / 2);
+  }
+});
+
+test('the decision card arrives in order, the ruling with the marker, and stays long enough to read', () => {
+  const o = twoBounces(912, false, .2, 3.2), { s } = o, first = {};
+  o.step(60);
+  s.k = 1;
+  o.tap('v');
+  while (s.reel && !s.reel.i) o.step();
+  let head, end = 0, t = s.game.t;
+  try {
+    pen.fillText = text => {
+      if (s.reel?.i && pen.globalAlpha > .5) { first[text] ??= s.reel.t; end = s.reel.t; }
+    };
+    while (s.reel) api.paint(s, t += 1000 / 60);
+  } finally { delete pen.fillText; }
+  const at = ['OFFICIAL DECISION', 'LET', 'Point to the bot', 'You were held up for 0.20 s, but 3.2 m'].map(text => first[text]);
+  assert.ok(at.every((n, i) => n > (i ? at[i - 1] + .15 : .1)), at.join());
+  assert.ok(at[1] > .5 && at[1] < .65 && at[3] < 1.2, at.join());
+  // The badge comes over it .32 s before the end.
+  assert.ok(end - .32 - at[1] > 1.4, 'the ruling is up for ' + (end - .32 - at[1]) + ' s');
+});
+
 test('R plays the shot that decided the point, once', () => {
   for (const seed of [901, 903, 905]) {
     const o = twoBounces(seed, false, 0, 3), s = o.s, { film } = s, end = film[film.length - 1].g;
@@ -1770,7 +1889,7 @@ test('a review plays once and ends on a decision that says what the call became'
     }
     // No let says whose point it is, so that it cannot be read as the end of a let.
     assert.equal(line, (turned ? 'Overturned' : 'Decision stands') + ' · ' + ruling + (ruling === 'No let' ? ' · Point to ' + (whose ? 'you' : 'the bot') : ''));
-    assert.ok(first / 60 < 6.5 && card / 60 > 1.6 && card / 60 < 2, first / 60 + ' s, then ' + card / 60);
+    assert.ok(first / 60 < 6.5 && card / 60 > 2.4 && card / 60 < 2.8, first / 60 + ' s, then ' + card / 60);
     // The court agrees with the card.
     const [call, won] = s.game.called;
     assert.equal(call === 'Let' ? 'Yes let' : call === 'Stroke' ? 'Stroke to ' + (won ? 'you' : 'the bot') : 'No let', ruling);
@@ -2335,6 +2454,83 @@ test('a shot key pressed before the bot serves is kept for the return', () => {
     const serve = s.game.shot;
     while (s.game.shot === serve && !s.game.pause) o.step();
     assert.ok(s.game.yours && s.game.shot.name === name, 'not played');
+  }
+});
+
+// The player's own colour. The court in a room of its own, so that each colour it uses can be read; `n` is what was picked.
+const AMBER = '255,184,84', KIT = '255,197,111', MINT = '157,244,222', BLUE = '92,152,255', LILAC = '210,184,255';
+function dressed(n) {
+  const log = [], page = { heroPictures: { colour: n } }, note = value => { if (typeof value === 'string') log.push(value); };
+  const ink = new Proxy({}, { get: (own, name) => name in own ? own[name] : name === 'getTransform' ? () => ({ a: 1, e: 0, f: 0 }) : name === 'measureText' ? text => ({ width: text.length * 10 }) : () => ({ addColorStop: (at, colour) => note(colour) }), set: (own, name, value) => { own[name] = value; note(value); return true; } });
+  const own = vm.runInNewContext(setup.replace('return { game,', 'return { wear, game,').replace('rgba: () => ""', 'rgba: (colour, a = 1) => a + " of " + colour'), { window: page, pen: ink, devicePixelRatio: 1, innerWidth: 1400, innerHeight: 900, matchMedia: () => ({ matches: false }) });
+  return { own, log, page };
+}
+
+test('your colour is remembered, and anything kept that is not one of them is amber', () => {
+  const start = (kept, set) => {
+    const page = { heroPictures: set === undefined ? {} : { colour: set } };
+    vm.runInNewContext(setup, { window: page, pen, matchMedia: () => ({ matches: false }), localStorage: { getItem: key => { if (kept instanceof Error) throw kept; return key === 'squash.colour' ? kept : null; } } });
+    return page.heroPictures.colour;
+  };
+  assert.deepEqual([null, '0', '3', '4', '9', '-1', '1.5', 'length', ''].map(kept => start(kept)), [0, 0, 3, 4, 0, 0, 0, 0, 0]);
+  assert.equal(start(new Error('no storage')), 0);
+  // The match for two is on the same page: what was picked there counts, not what was kept before.
+  assert.equal(start('3', 2), 2);
+});
+
+test('all that means you is in your colour, the ball stays amber, and nothing else changes', () => {
+  const drawn = n => {
+    const { own, log } = dressed(n), s = Object.assign(scene(), { seed: 1814, level: 0, botFirst: false }), d = {}, target = {};
+    own.keyboard({ s, d, keys: new Set() }, target);
+    let last, won = 0, lost = 0, was = 0;
+    for (let i = 1; i < 60 * 60; i++) {
+      own.paint(s, i * 1000 / 60);
+      const g = s.game;
+      if (!was && g.pause > 0) g.called[1] ? won++ : lost++;
+      was = g.pause > 0;
+      if (last !== g.shot && (g.pause ? g.server : !g.yours) || i % 90 === 0) { last = g.shot; for (const type of ['keydown', 'keyup']) d['on' + type]({ key: i % 4 ? 'j' : 'k', target, type, preventDefault() {}, stopPropagation() {} }); }
+    }
+    assert.ok(won && lost, 'points both ways: ' + won + ', ' + lost);
+    return { log, call: s.tag.dataset.call };
+  };
+  const { log: amber } = drawn(0), { log: lilac } = drawn(3), has = (log, colour) => log.filter(text => text.includes(colour)).length;
+  assert.ok(has(amber, KIT) && has(amber, AMBER) && has(amber, MINT) && !has(amber, LILAC));
+  // Not one line of the figure is left in amber, and the ball and its light are.
+  assert.equal(has(lilac, KIT), 0);
+  assert.ok(has(lilac, LILAC) > has(amber, KIT), 'more than the figure');
+  assert.ok(has(lilac, AMBER) > 1000);
+  assert.equal(has(lilac, AMBER) + has(lilac, LILAC), has(amber, AMBER) + has(amber, KIT));
+  assert.equal(has(lilac, MINT), has(amber, MINT));
+  // Line for line the same picture: only you are another colour.
+  const plain = log => log.map(text => /^rgb\(/.test(text) ? '' : text.replace(KIT, AMBER).replace(LILAC, AMBER));
+  assert.deepEqual(plain(lilac), plain(amber));
+});
+
+test('a rival is in the colour they picked, and in mint if it is yours or none', () => {
+  const { own, log } = dressed(3), P = own.court({ x: 0, y: 0, r: 150 });
+  const set = {}, flags = {}, s = { tag: { closest: () => ({ toggleAttribute: (name, on) => { flags[name] = on; }, style: { setProperty: (name, value) => { set[name] = value; } } }) } };
+  for (const [its, colour, hex] of [[undefined, MINT, '#9df4de'], [2, BLUE, '#5c98ff'], [3, MINT, '#9df4de'], [0, AMBER, '#ffca83'], [99, MINT, '#9df4de']]) {
+    const foe = own.player([3, 0, 4]), g = { you: {}, foe, w: 10, pause: 0, time: 1, server: true, shot: { name: 'Drive' }, dt: 1 / 60, t: 0, yours: true };
+    own.wear(s, its);
+    log.length = 0;
+    own.figure(P, g, foe, 1);
+    assert.ok(log.some(text => text.includes(colour)), its + ' is ' + colour);
+    for (const other of [MINT, BLUE, LILAC, AMBER, KIT]) if (other !== colour) assert.ok(!log.some(text => text.includes(other)), its + ' has none of ' + other);
+    assert.deepEqual([set['--you'], set['--bot'], flags['data-worn']], ['#d2b8ff', hex, true]);
+  }
+  // Amber and mint are the panels' own: nothing is laid over them.
+  const plain = dressed(0);
+  plain.own.wear(Object.assign(s, { worn: null }));
+  assert.equal(flags['data-worn'], false);
+});
+
+test('the line before the first serve names your colour', () => {
+  for (const [n, name] of [[0, 'amber'], [2, 'blue']]) for (const botFirst of [true, false]) {
+    const { own } = dressed(n), s = Object.assign(scene(), { botFirst, waiting: true, away: true });
+    own.game(s, 0);
+    s.game.spot = [0, 0];
+    own.game(s, 16);
+    assert.match(s.tag.dataset.call, new RegExp('^You are ' + name + '(,| ·)'));
   }
 });
 

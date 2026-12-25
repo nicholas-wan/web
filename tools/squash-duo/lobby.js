@@ -228,7 +228,7 @@ window.heroPictures.lobby = function (frame) {
     drop();
     last = [as, code];
     show(as === 'host' ? 'Host a match' : 'Join a match', wait('Connecting…') + go(button('close', 'Cancel', true)));
-    let gone = '', theirs = null, due = 0, opens = null;
+    let gone = '', theirs = null, hue = 0, due = 0, opens = null;
     // Two builds of the match would not play the same game, so each says which it is before the court opens
     // (owner, 25 Dec 2026: "two games on different version shouldnt be allowed to play"). A page from before
     // this rule says nothing, and after four seconds counts as older.
@@ -250,6 +250,8 @@ window.heroPictures.lobby = function (frame) {
       if (line && line !== mine) return;
       if (!m.sys && 'ver' in m) {
         theirs = String(m.ver).slice(0, 40);
+        hue = m.hue | 0;
+        if (end) end.hue = hue;
         if (opens) settle();
         else if (end && !same()) { end.ending = apart(); exit(); }
         return;
@@ -265,10 +267,11 @@ window.heroPictures.lobby = function (frame) {
           address();
           if (D.ending) setTimeout(() => end || notice('Match over', D.ending));
         });
+        D.hue = hue;
         box.close();
         play(D);
       };
-      const meet = () => { mine.send({ ver: own }); if (!end) { opens = begin; settle(); } };
+      const meet = () => { mine.send({ ver: own, hue: window.heroPictures.colour }); if (!end) { opens = begin; settle(); } };
       if (m.sys === 'in') {
         if (as === 'guest') address(m.code);
         if (m.other) meet();

@@ -13,6 +13,8 @@ const GAME = path.join(root, 'assets/js/hero-projects.js'), OUT = path.join(root
 const read = file => fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
 
 const PATCHES = [
+  // Each player's own colour, and the rival's as the lobby heard it. (wear)
+  ["    wear(s);\n", "    wear(s, s.duo?.hue);\n"],
   // Both games may be on the page, so each has its own name.
   ['window.heroPictures.projects = function', 'window.heroPictures.duo = function'],
   // The launch travels to the guest instead of the path.
