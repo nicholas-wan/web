@@ -46,6 +46,104 @@ test('the marker names the host Player 1 and the guest Player 2 on both screens,
   assert.ok(!/rival/.test(names2(host, keys) + names2(guest, keys)));
 });
 
+// A function of the built match, by its first line, run on its own with what it needs.
+const piece = async (head, needs, result) => {
+  const { text } = (await make()).build(), i = text.indexOf('\n  ' + head) + 1, j = text.indexOf('\n  }', i);
+  assert.ok(i > 0 && j > 0 && text.indexOf('\n  ' + head, i) < 0, head);
+  return new Function(...Object.keys(needs), text.slice(i, j) + '\n  }' + (head.startsWith('const') ? ';' : '') + '\nreturn ' + result + ';')(...Object.values(needs));
+};
+// 25 Dec 2026: the guest worked this out from data it is never sent, and its court went blank for good.
+test('after a miss the guest is told whether a second swing is on, and never works it out', async () => {
+  let asked = 0;
+  const second = await piece('function second(g) {', { intercept: () => ++asked, max: Math.max }, 'second');
+  assert.deepEqual([second({ sent: true, again: 1, time: 1, whiff: {} }), second({ sent: true, again: 0, time: 1, whiff: {} }), asked], [1, 0, 0]);
+  assert.equal(second({ time: 1, whiff: { back: 1.5 } }), true);
+  assert.equal(asked, 1);
+});
+
+test('an error in one frame of a match for two is reported once, and the next frame is drawn', async () => {
+  // The whole match parses: a name used twice would leave no court at all.
+  new (require('node:vm').Script)((await make()).build().text);
+  const thrown = [], c = { restore() {} }, text = (await make()).build().text, cut = name => text.match(new RegExp('^  const ' + name + ' = [\\s\\S]*?^  };$', 'm'))[0];
+  const safe = new Function('c', 'setTimeout', cut('stumble') + cut('safe') + 'return safe;')(c, f => thrown.push(f));
+  let n = 0, torn = 0;
+  const draw = safe(() => { if (n++ < 2) throw new Error('bad'); return 'drawn'; }), s = { duo: { torn: () => torn++ } };
+  assert.deepEqual([draw(s, 0), draw(s, 1), draw(s, 2)], [undefined, undefined, 'drawn']);
+  assert.equal(torn, 2);
+  assert.equal(thrown.length, 1);
+  assert.throws(thrown[0], /bad/);
+  assert.ok(text.includes('before: safe(held(glass)), after: safe(held(paint)),') && text.includes('try { reach2(s, g, m, t); } catch (e) { stumble(s, e); }'));
+});
+
+test('whether a late shot waits for the bounce goes by the key of the player who pressed it', async () => {
+  const { text } = (await make()).build();
+  assert.ok(text.includes('{ ...g, pick: I.next, wait: 0, see: 1 }') && !text.includes('pick: s.next'));
+});
+
+test('the guest is told of a dying ball, and gets the same advice as the host', async () => {
+  const text = read('tools/squash-duo/match.js'), sent = text.match(/^      own: \[(.*)\],$/m)[1], got = text.match(/const \[(armed, .*)\] = m\.own;/)[1].split(', ');
+  // Sent and read in the same order.
+  assert.deepEqual(got, ['armed', 'on', 'only', 'snug', 'nope', 'wait', 'dying', 'again']);
+  const all = sent.split(/, (?=\+)/);
+  assert.equal(all.length, got.length);
+  assert.match(all[6], /g\.dying/);
+  assert.match(all[7], /second\(g\)/);
+  const cue = await piece('function cue(s, serving) {', { mine2: s => s.game, soon: () => false, BACK: 'Back wall' }, 'cue');
+  const shot = { name: 'Serve', floor: { t: 2 }, wall: { t: .4 } }, told = dying => cue({ game: { points: 3, bot: 3, time: 1, shot, snug: 1, dying } });
+  assert.deepEqual([told(1), told(0)], ['Dying length · Boast it', 'Too tight to volley · After the bounce']);
+});
+
+test('V on a point already reviewed says the same to the guest as to the host', async () => {
+  const line = 'Nothing to review · This point has been reviewed', D = { rival: {}, claim: null };
+  assert.ok(read('assets/js/hero-projects.js').includes("say(s, '" + line + "', true)"));
+  const press = await piece('function rivalKey(s, key, down) {', { shotsByKey: {}, moot: () => 'moot' }, 'rivalKey'), g = { pause: 5, appeals: [1], reviewed: 1 };
+  press({ duo: D, game: g }, 'v', true);
+  assert.deepEqual(D.said, [line, true]);
+  g.reviewed = 0;
+  press({ duo: D, game: g }, 'v', true);
+  assert.deepEqual(D.said, ['moot', true]);
+});
+
+test('the guest\'s J for the next game waits for the host\'s card, and an overturned last point takes it back', () => {
+  const text = read('tools/squash-duo/lobby.js'), ends = text.slice(text.indexOf('  function common(line, ended) {'), text.indexOf('  /* ---------- the lobby'));
+  let clock = 1000, started = 0;
+  const later = [], { host, guest } = new Function('now', 'stats', 'RATE', 'min', 'max', 'setTimeout', ends + 'return { host, guest };')(() => clock, { lag: [] }, 30, Math.min, Math.max, f => later.push(f));
+  const D = host({ send: () => true }), g = { over: true, card: 0 };
+  D.s = { game: g, restart: () => started++ };
+  D.api = { view: () => ({ fast: [], also: {}, slow: { id: 1 } }) };
+  const press = i => D.hear({ keys: [[i, 'again', 1]] }), frame = () => { D.frame(clock); return started; };
+  press(1);
+  assert.equal(frame(), 0);
+  g.card = clock;
+  clock += 1000;
+  assert.equal(frame(), 0);
+  clock += 600;
+  assert.equal(frame(), 1);
+  assert.equal(frame(), 1);
+  // Overturned on review: the game goes on, and its next end waits to be asked.
+  g.card = 0;
+  press(2);
+  g.over = false;
+  frame();
+  Object.assign(g, { over: true, card: clock });
+  clock += 5000;
+  assert.equal(frame(), 1);
+  // With the card up it starts at once, as before.
+  press(3);
+  assert.equal(started, 2);
+  // The guest's side: the button says what it waits for, unless the next game has come.
+  const G = guest({ send: () => true }), mine = { card: 1 }, button = { textContent: 'Rematch · J', removeAttribute() {} };
+  G.s = { game: mine, again: button, status: {} };
+  G.again();
+  later.pop()();
+  assert.equal(button.textContent, 'Waiting for the other player');
+  button.textContent = 'Next game · J';
+  G.again();
+  G.s.game = {};
+  later.pop()();
+  assert.equal(button.textContent, 'Next game · J');
+});
+
 test('the relay of the match for two keeps its rules', () => {
   const { status, stdout, stderr } = spawnSync(process.execPath, [path.join(root, 'tools/squash-relay/test.mjs')], { encoding: 'utf8' });
   assert.equal(status, 0, stdout + stderr);

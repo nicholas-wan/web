@@ -1,7 +1,7 @@
 /* The hidden squash game. The field supplies its lines, its amber ball and the clock.
    Court coordinates: x across, y up, z from the glass towards the front wall.
    See docs/contracts/home.md for sources, approximations and controls. */
-window.heroPictures.version = '2.19';
+window.heroPictures.version = '2.20';
 window.heroPictures.projects = function (HERO) {
   'use strict';
   const { AMBER, COURT, PALE, SCENES, TAU, clamp, court: lens, ease, mix, rgba: ink, smooth } = HERO;
@@ -1387,6 +1387,7 @@ window.heroPictures.projects = function (HERO) {
       s.report();
       const card = d.querySelector('.court-sum');
       card.querySelector('.court-go').prepend(s.again);
+      if (s.case?.offer && g.reviews[0]) aside(s, '<button type="button" data-recall><kbd>V</kbd> Review the last call</button>');
       s.again.focus({ preventScroll: true });
       canvas.onblur = blur;
       g.card = performance.now();
@@ -1522,6 +1523,7 @@ window.heroPictures.projects = function (HERO) {
       const g = s.game, up = e.target.closest?.('[data-up]');
       if (!g?.over) return;
       if (!g.card) { if (e.target === canvas) skip(); return; }
+      if (e.target.closest?.('[data-recall]')) return d.onkeydown({ key: 'v', type: 'keydown', target: canvas, preventDefault() {}, stopPropagation() {} });
       if (up) picks()[up.dataset.up].click();
       label();
       if (up) s.again.click();
@@ -1554,8 +1556,10 @@ window.heroPictures.projects = function (HERO) {
           return;
         }
       }
-      if (down && (key === 'r' || key === 'v') && !reel && s.game?.pause > 0 && !s.game.card && !s.away) {
+      // After the last point V works until its result is left, card or no card. Being away is no pause there.
+      if (down && (key === 'r' || key === 'v') && !reel && s.game?.pause > 0 && (s.game.over ? key === 'v' || !s.game.card : !s.away)) {
         own();
+        if (s.away) { full.resume?.(); s.audio?.mute(s.silent); s.away = s.idle = false; }
         if (!e.repeat) { keep(s); ask(s, key === 'v'); }
         return;
       }
@@ -2306,6 +2310,7 @@ window.heroPictures.projects = function (HERO) {
     }
     text = text.replace(/^(You are .*?)amber/, (_, you) => you + COLOURS[SITE.colour][0].toLowerCase());
     if (tag.dataset.call !== text) tag.dataset.call = text;
+    if (g.card && /^No(thing to)? review/.test(text)) aside(s, text);
     tag.toggleAttribute('data-decision', decision);
     // The wall, a card or the key line says these. The line under the court stays empty.
     tag.toggleAttribute('data-hush', /(\+1| wins?)$|^(Let ·|Paused|Your serve ·)/.test(text));
@@ -2382,17 +2387,32 @@ window.heroPictures.projects = function (HERO) {
     Q.scale = z => k * scale(z);
     return Q;
   }
-  // In and out of a replay, and on to a review's card: the badge comes up over the picture and grows, through the gate of its M,
-  // until its own colour fills the screen; as its legs reach the edges the next picture opens through an M in that gate. The reel waits GROW seconds for
-  // the first (reel.t starts at -GROW); the others grow over the still end of a part. With reduced motion the badge stands there
-  // as long and the picture cuts. `s.last` is the picture from before the replay.
+  // In and out of a replay, and on to a review's card and off it, as on television: one badge stands in the picture for a beat
+  // and flies through the viewer, ever paler, and the next picture dissolves in under it. The reel waits GROW seconds for
+  // the first (reel.t starts at -GROW); the others begin over the still end of a part. With reduced motion the badge stands there
+  // as long and the picture cuts. `s.last` is the picture from before the replay, `s.prior` the end of a part.
   const GROW = .32, OPENS = .28, TILE = '9,44,58';
-  // How large the badge is, and the M that opens in it, at q (-1 to 0 the badge grows, 0 to 1 it opens). One curve from end to
-  // end: slow, then fast, and on past the edges while the M opens fast, then slower. The M starts at an eighth of the screen.
-  const wipe = (q, width, height) => {
-    const least = min(width, height), k = .0025 * least, u = 1 + q * (q > 0 ? OPENS / GROW : 1), out = 1 - (1 - q) ** 2, first = .0068 * least;
-    return [k * (max(width / 36, height / 26) / k) ** (max(0, u) ** 1.5), q < 0 ? 0 : first * (max(height / 9, width / 30) / first) ** out];
+  // At q (-1 to 0 over the old picture, 0 to 1 over the new one): how many times its first size the badge is, how strong, how
+  // blurred, and how much of the new picture is there. It stands for .1 s and then comes on at a steady speed, as a thing does that passes you.
+  const wipe = q => {
+    const t = q < 0 ? (1 + q) * GROW : GROW + q * OPENS, n = (1 - clamp((t - .1) / (GROW + OPENS - .09))) ** -1.5;
+    return [n * mix(.92, 1, smooth(0, .08, t)), smooth(0, .05, t) * mix(1, .32, smooth(1.4, 4.5, n)) * smooth(GROW + .25, GROW + .15, t), smooth(1.3, 3.2, n), smooth(GROW, GROW + .18, t)];
   };
+  // The badge as two bitmaps, sharp and with the blur of its flight, so that it can be drawn pale and large at no cost. `k` px to a unit.
+  function plates(k) {
+    if (plates.k === k) return plates.all;
+    const page = c, make = n => { const o = c.canvas.cloneNode?.(); if (!o) return; o.width = 84 * n; o.height = 96 * n; return o.getContext('2d'); };
+    const sharp = make(2 * k), soft = sharp && make(k);
+    if (!soft) return;
+    c = sharp;
+    badge(84 * k, 96 * k, 2 * k);
+    c = page;
+    soft.globalCompositeOperation = 'lighter';
+    soft.globalAlpha = 1 / 16;
+    for (let i = 0; i < 16; i++) { const n = 1.045 - .006 * i; soft.drawImage(sharp.canvas, 42 * k * (1 - n), 48 * k * (1 - n), 84 * k * n, 96 * k * n); }
+    plates.k = k;
+    return plates.all = [soft.canvas, sharp.canvas];
+  }
   // The M and its ball, `z` to a unit of the icon's box.
   function emblem(x, y, z) {
     c.lineCap = c.lineJoin = 'round';
@@ -2445,13 +2465,11 @@ window.heroPictures.projects = function (HERO) {
     // The controls are away until it has opened.
     flag('wipe', q < 1 && !calm());
     if (q < 1) {
-      const { width, height } = c.canvas, x = width / 2, y = height / 2, soft = calm(), [k, z] = soft ? [.0046 * min(width, height), 0] : wipe(q, width, height), LOW = 12;
-      if (soft ? q < 0 : !z) s.veil = 1;
-      else if (!soft && !s.veil) {
-        // The ball shows through the M or not at all.
-        const [a, b] = game(s, t).spot || [], n = c.getTransform(), u = abs(a * n.a + n.e - x) / z, w = (b * n.d + n.f - y) / z + LOW;
-        s.veil = +!(u < 16 && w < 17.5 && w > 7.6 - u * 1.22);
-      }
+      const { width, height } = c.canvas, soft = calm(), k = .0046 * min(width, height), [n, strong, blur, there] = soft ? [1, 1, 0, q < 0 ? 0 : 1] : wipe(q);
+      let x = width / 2, y = height / 2, size = k * n;
+      // The ball belongs to the picture for now: it goes with the old one and comes with the new one.
+      if (q < 0 && reel.t >= 0 && at && !s.veil) { c.globalAlpha = 1; c.beginPath(); c.arc(...at, r, 0, TAU); fill(null, ink(AMBER)); }
+      s.veil = max(s.veil, 1 - there);
       c.save();
       c.setTransform(1, 0, 0, 1, 0, 0);
       c.globalAlpha = 1;
@@ -2459,27 +2477,39 @@ window.heroPictures.projects = function (HERO) {
         c.clearRect(0, 0, width, height);
         c.drawImage(s.last, 0, 0);
       }
-      if (q < 0) {
-        if (!soft) c.globalAlpha = smooth(-1, -.8, q);
-        badge(x, y, k);
-      } else if (!soft) {
-        // All but the inside of the M, whose middle is LOW units down it.
-        c.save();
-        c.beginPath();
-        c.rect(0, 0, width, height);
-        [[-18, 18.5], [-18, -17.5], [0, 4.5], [18, -17.5], [18, 18.5]].forEach(([a, b], i) => c[i ? 'lineTo' : 'moveTo'](x + a * z, y + (b - LOW) * z));
-        c.closePath();
-        c.clip('evenodd');
-        badge(x, y, k);
-        c.restore();
-        emblem(x, y - LOW * z, z);
+      if (q < 0 && reel.t >= 0) { keep(s, 'prior'); s.fades = true; }
+      const old = q < 0 || soft ? 0 : reel && !reel.i ? s.last : s.fades && s.prior;
+      if (old && there < 1) {
+        // So much of the one and the rest of the other. The canvas is clear where the page shows through it.
+        c.globalCompositeOperation = 'destination-in';
+        c.globalAlpha = there;
+        c.fillStyle = ink(TILE);
+        c.fillRect(0, 0, width, height);
+        c.globalCompositeOperation = 'lighter';
+        c.globalAlpha = 1 - there;
+        c.drawImage(old, 0, 0, width, height);
+        c.globalCompositeOperation = 'source-over';
+      }
+      if (soft ? q < 0 : strong > .004) {
+        // Off the card it is the card's own badge that comes, from where it stood.
+        const [a, b, own] = !soft && s.lockup && (reel ? q < 0 && part.board : s.fades) ? s.lockup : [], u = smooth(1, 2.6, n), all = !soft && plates(max(3, k + 1 | 0));
+        if (own) { x = mix(a, x, u); y = mix(b, y, u); size = n * mix(own, k, u); }
+        c.globalAlpha = own && q < 0 ? 1 - (1 - strong) * u : strong;
+        if (all) {
+          const full = c.globalAlpha;
+          for (const [i, one] of all.entries()) if (i ? blur < 1 : blur > 0) { c.globalAlpha = full * (i ? 1 - blur : 1); c.drawImage(one, x - 42 * size, y - 48 * size, 84 * size, 96 * size); }
+        } else badge(x, y, size);
       }
       c.restore();
       if (s.game.over || s.game.serving) s.wake?.();
-    } else if (s.star) keep(s);
+    } else {
+      s.fades = false;
+      if (!reel) s.lockup = 0;
+      if (s.star) keep(s);
+    }
   }
-  function keep(s) {
-    const { canvas } = c, { width, height } = canvas, copy = s.last ||= canvas.cloneNode?.();
+  function keep(s, name = 'last') {
+    const { canvas } = c, { width, height } = canvas, copy = s[name] ||= canvas.cloneNode?.();
     if (!copy) return;
     if (copy.width !== width || copy.height !== height) Object.assign(copy, { width, height });
     const pen = copy.getContext('2d');
@@ -2625,6 +2655,20 @@ window.heroPictures.projects = function (HERO) {
   };
   // The decision card stays CARD s, and the ruling comes on it with the marker's word, RULED s in.
   const CARD = 2.6, RULED = .52;
+  // The quiet line of the result card, in the place of what to aim for next.
+  function aside(s, html) {
+    const go = s.help?.querySelector('.court-go');
+    go?.querySelector('.court-goal')?.remove();
+    go?.insertAdjacentHTML('beforeend', '<span class="court-goal">' + html + '</span>');
+  }
+  // From the result card back to the court, for the last point. A level picked on the card is let go. After the reel the card
+  // comes again, or the game goes on.
+  function reopen(s, g) {
+    s.help.parentNode?.querySelectorAll?.('.court-level button')[s.level]?.click();
+    g.card = 0;
+    s.help.innerHTML = SCENES.projects.help;
+    c.canvas?.focus?.({ preventScroll: true });
+  }
   // R shows the last point again, V has the call looked at.
   function ask(s, review, best, bot) {
     const g = s.game, k = bot ? s.claim : s.case, end = s.film[s.film.length - 1]?.g.w, [left] = bot ? g.appeals : g.reviews;
@@ -2635,6 +2679,7 @@ window.heroPictures.projects = function (HERO) {
     if (review && !(k && left)) return say(s, k ? 'No review left this game' : moot(g), true);
     if (s.film.length < 9) return;
     if (review) speak(s, [[asked(k, arguments[3])]]);
+    if (g.card) reopen(s, g);
     s.bar = s.bar?.remove();
     const reel = s.reel = { i: 0, t: -GROW, was: s.tag.dataset.call, parts: [decisive(s, .3)] };
     if (best) { reel.best = best; if (g.got) reel.parts = [decisive(s, .9)]; }
@@ -5221,7 +5266,7 @@ window.heroPictures.projects = function (HERO) {
       lines.forEach((text, i) => bare(text, my + px(28) + step * i + px(6) * (1 - (still ? 1 : smooth(0, .15, u))), size, turn ? second === g.tip?.[1] ? ink(AMBER) : tone(1) : ink('255,244,224', .96)));
     }
     // A call you can have reviewed: the key, under the call, for as long as it works. Quieter once the call has gone.
-    if (g.pause > 0 && s.case?.offer && g.reviews[0] && !s.reel && !g.card && !s.away) {
+    if (g.pause > 0 && s.case?.offer && g.reviews[0] && !s.reel && !g.card && (g.over || !s.away)) {
       const [a, b] = P(C, g.over ? .92 : 1.05, L), size = px(17), cap = px(26);
       c.globalAlpha = v * smooth(.4, .6, beat) * (1 - .35 * smooth(2.2, 2.8, beat));
       c.font = '600 ' + size + 'px Display,Arial,sans-serif';
@@ -5309,7 +5354,14 @@ window.heroPictures.projects = function (HERO) {
       c.globalAlpha = v;
       // As large as the room above the rules allows.
       const free = top - cap * 2.6 + m.f / m.a, scale = min(px(1.5), (free - px(innerWidth < 940 ? 54 : 24)) / 95);
-      badge(x, top - cap * 2.6 - 51 * scale, scale);
+      // One badge at a time: this one comes when the one that flew past is gone, and off the card it is the one that flies.
+      const own = top - cap * 2.6 - 51 * scale;
+      s.lockup = [x * m.a + m.e, own * m.d + m.f, scale * m.a];
+      if (s.reel && lasts(s.reel.parts[s.reel.i]) - t > GROW) {
+        c.globalAlpha = v * at(OPENS - .02, .14);
+        badge(x, own, scale);
+        c.globalAlpha = v;
+      }
       // It lands a little large and settles.
       const size1 = still ? 1 : 1.08 - .08 * (1 - (1 - clamp((t - RULED) / .16)) ** 2);
       c.save();
@@ -5345,6 +5397,8 @@ window.heroPictures.projects = function (HERO) {
     const reel = s.reel, part = rolling(s) && reel.parts[reel.i];
     if (part && !part.board) {
       c.globalAlpha = v;
+      // The tag has an M of its own: it is away for the badge.
+      const left = lasts(part) - reel.t, tag = still ? +(left > GROW) : smooth(OPENS - .02, OPENS + .1, reel.t) * smooth(GROW, GROW + .12, left);
       const ring = ([a, , b], r, lit = 1) => line(Array.from({ length: 33 }, (_, i) => P(a + r * cos(i * TAU / 32), 0, max(.04, b + r * sin(i * TAU / 32)))), ink(HOT, lit), 2.4);
       let shown = '';
       const k = reel.k, other = k?.mine ? g.foe : g.you;
@@ -5366,6 +5420,7 @@ window.heroPictures.projects = function (HERO) {
       const size = min(px(17), .12 * s.r), y = s.y - .78 * s.r, name = reel.bot ? 'Bot reviews' : k ? 'Review' : 'Replay', label = reel.best || shown;
       c.font = '600 ' + size + 'px Display,Arial,sans-serif';
       const a = c.measureText(name).width + size * 2.7, from = s.x + .97 * s.r - a;
+      c.globalAlpha = v * tag;
       c.beginPath();
       c.roundRect(from, y - size * 1.12, a, size * 1.55, size * .4);
       fill(null, ink(navy, .9));
@@ -5457,7 +5512,9 @@ window.heroPictures.projects = function (HERO) {
     '#intro .court-focus b .court-play:is(:hover,:focus-visible){background:#9df4de22;outline-color:#9df4de}',
     '#intro .court-focus .court-play{box-shadow:none}',
     '#intro .court-focus .court-play:focus-visible{outline:2px solid #ffca83;outline-offset:2px}',
-    '#intro .court-focus:has([data-call$=" win"],[data-call$=" wins"]) .court-help>:not(.court-sum){opacity:0;transition:opacity .3s}',
+    '#intro .court-focus:has([data-serve=""]) .court-help>:not(.court-sum){opacity:0;transition:opacity .3s}',
+    '#intro .court-focus:has(.court-bar) .hero-find__caption{inset:auto 0 calc(19*var(--e) + 26px)!important}#intro .court-focus:has(.court-sum) .is-playing::after{content:none!important}',
+    '#intro .court-goal button{height:auto;min-width:0;margin:0;padding:0;border:0;background:none;box-shadow:none;font:inherit;letter-spacing:0;text-transform:none;color:#9df4de!important;cursor:pointer}#intro .court-goal button:is(:hover,:focus-visible){color:#ffca83!important}#intro .court-goal button kbd{display:inline-block;min-width:0;margin:0 3px 0 0;padding:0 5px;border-radius:4px;font:600 13px/17px Display,Arial,sans-serif}',
     '#intro .court-focus .hero-field{transition:opacity .2s}',
     '#intro .court-focus .hero-field:focus-visible{outline:none}',
     '#intro .court-focus:has([data-call^=Paused]) .hero-field{opacity:.4}',
@@ -5513,6 +5570,9 @@ window.heroPictures.projects = function (HERO) {
     '#intro .court-help:has(.court-sum){inset:auto auto calc(19*var(--e) + 32px) 50%;transform:translate(-50%);display:block;box-sizing:border-box;width:var(--b);max-height:calc(100% - 19*var(--e) - 92px);overflow:auto;padding:14px 28px;border:1px solid #9df4de55;border-radius:12px;background:#04121e;font-size:15px;line-height:1.4;text-align:left;pointer-events:auto}',
     '@keyframes court-card{from{translate:0 14px}}@keyframes court-stamp{from{opacity:0;scale:.85}}',
     '@media (prefers-reduced-motion:no-preference){#intro .court-help:has(.court-sum){animation:court-card .3s cubic-bezier(.2,.8,.2,1)}#intro .court-marks .best{animation:court-stamp .16s .3s ease-out backwards}}',
+    '@media (hover:hover){#intro .court-help:has(.court-sum){transition:background-color .25s,border-color .25s}#intro .court-sum :is(section,section~div,.court-marks){transition:opacity .25s}'
+      + '#intro .court-help:has(.court-sum):not(:hover,:has(:focus-visible:not(.court-play))){background:#04121e4d;border-color:#9df4de26}'
+      + '#intro .court-help:has(.court-sum):not(:hover,:has(:focus-visible:not(.court-play))) .court-sum :is(section,section~div,.court-marks){opacity:.5}}',
     '#intro .court-sum{display:grid;grid-template-columns:1fr auto auto;gap:0 12px;align-items:center}#intro .court-sum>*{grid-column:1/-1}#intro .court-sum .court-top{position:absolute;opacity:0}',
     '#intro .court-sum .court-story{grid-area:1/1;margin:0;text-align:left;font:600 20px/1.3 Display,Arial,sans-serif;text-wrap:balance;color:#fff4e0}',
     '#intro .court-story span{display:inline-block}',

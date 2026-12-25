@@ -7,6 +7,20 @@
   const rival = (s, text) => s.duo && text ? String(text).replace(/\bfor bot\b/, 'for your rival').replace('You made it play', 'You made them play').replace(/(?<![-"])(the )?\bbot\b(?!")/gi, m => named[m] || 'rival').replace(/^You are amber/, () => 'You are Player ' + no2(s, true) + ', amber') : text;
   const fresh2 = () => ({ next: null, held: '', aim: 0, heldAim: 0, swap: 0, dir: null, dive: false, nope: 0, named: 0, hush: 0, press: 0, release: null, keyed: false, idle: 0, keys: new Set(), stale: 0 });
   const own = (g, o) => g.duo ? o.own : g.own;
+  // An error in one frame is reported, once, and the match goes on with the next. The guest asks for everything again.
+  const stumble = (s, e) => {
+    const D = s.duo, told = D.slips ||= new Set();
+    D.torn?.();
+    if (!told.has(e.message)) { told.add(e.message); setTimeout(() => { throw e; }); }
+  };
+  const safe = draw => (s, t) => {
+    try { return draw(s, t); } catch (e) {
+      if (!s.duo) throw e;
+      // A clip or a shift the picture was in the middle of.
+      for (let i = 0; i < 30; i++) c.restore();
+      stumble(s, e);
+    }
+  };
   // What the host's marker found time to say after a rally, the guest's says too: -1 is nothing.
   const same2 = (s, ways) => {
     const D = s.duo, n = D?.guest ? D.way : undefined, keys = n >= 0 && names2(s, ways[n].flat().filter(Boolean));
@@ -42,13 +56,14 @@
   // The guest's keys, on the host. The same rules as keyboard(), without the page.
   function rivalKey(s, key, down) {
     const D = s.duo, I = D.rival, g = s.game, pick = shotsByKey[key], reel = s.reel;
-    if (!g || g.card) return;
+    // After the last point V still works with the card up, on either screen: ask() takes both cards down.
+    if (!g || g.card && key !== 'v') return;
     // No key of the guest's ends a replay or a review. A court key takes the match out of a pause, as on the host.
     if (reel && down) return s.away ? resume2(s) : undefined;
     if (key === 'r' || key === 'v') {
       if (!down || reel || !(g.pause > 0) || s.away) return;
-      if (key === 'v' && !(D.claim && g.appeals[0])) {
-        D.said = [D.claim ? 'No review left this game' : moot(g, c => c[0] && c[0] !== 'Let' && !c[1]), true];
+      if (key === 'v' && (g.reviewed || !(D.claim && g.appeals[0]))) {
+        D.said = [g.reviewed ? 'Nothing to review · This point has been reviewed' : D.claim ? 'No review left this game' : moot(g, c => c[0] && c[0] !== 'Let' && !c[1]), true];
         return;
       }
       keep(s);
@@ -117,7 +132,7 @@
       revs: [g.appeals.slice(0, 3), g.reviews.slice(0, 3)],
       case: D.claim ? 1 + D.claim.offer : 0,
       pick: v ? [g.pick, v.name, v.contact ? [v.contact.p.map(r3), r3(v.contact.t)] : 0, v.landing ? v.landing.map(r3) : 0, v.risk ? [v.risk.fault, v.risk.hits[v.risk.hits.length - 1]] : 0] : 0,
-      own: [+(chase && !!g.armed), +(chase && !!g.glass?.on), +(chase && !!g.glass?.only), +(chase && !!g.snug), +!!I.nope, +(chase && !!g.wait)],
+      own: [+(chase && !!g.armed), +(chase && !!g.glass?.on), +(chase && !!g.glass?.only), +(chase && !!g.snug), +!!I.nope, +(chase && !!g.wait), +(chase && !!g.dying), +(chase && !g.pick && g.whiff?.f === f && !!g.whiff.steady && !!second(g))],
       whiff: f && !g.pause && g.whiff?.f === f ? [+!!g.whiff.steady, r3(chaser.hit), round3(chaser.contact)] : 0,
       fate: fate ? [r2(fate.t), fate.p.map(r2), +fate.miss, +fate.far, ...fate.miss ? [fate.end.map(r2), fate.from.map(r2)] : []] : 0,
       block: r3(g.blocked || 0),
@@ -185,7 +200,7 @@
       const [n, name, args, yours, rally, hit, force, hold, swung, scoop, frame, hard, hug, late, tee, low, limp] = m.shot, old = g.shot, hitter = yours ? g.you : g.foe;
       g.previous = name !== 'Serve' && old && { shot: old, time: g.time };
       const shot = Object.assign(flight(...args), { name, scoop, frame, limp });
-      Object.assign(g, { duoShot: n, shot, yours: !!yours, rally, force, hold, swung, hard, hug, late, tee, low, impact: 0, pick: null, preview: null, glass: null, armed: false, snug: 0, wait: 0, fate: 0, pause: 0, gone: 0, rung: 0, freeze: 0, cock: 0, wind: 0, bob: 0, serving: false });
+      Object.assign(g, { duoShot: n, shot, yours: !!yours, rally, force, hold, swung, hard, hug, late, tee, low, impact: 0, pick: null, preview: null, glass: null, armed: false, snug: 0, dying: 0, again: 0, wait: 0, fate: 0, pause: 0, gone: 0, rung: 0, freeze: 0, cock: 0, wind: 0, bob: 0, serving: false });
       if (name === 'Serve') { s.film = []; s.star = false; }
       lay(g, m, null, 0, 0);
       g.from = [g.you, g.foe].map(o => [o.p, o.step]);
@@ -239,8 +254,8 @@
       g.preview = p ? { name: p[1], contact: p[2] && { p: p[2][0], t: p[2][1] }, landing: p[3], risk: p[4] && { fault: p[4][0], hits: [p[4][1]] } } : null;
     }
     if (m.own) {
-      const [armed, on, only, snug, nope, wait] = m.own;
-      Object.assign(g, { armed: !!armed, glass: on ? { on: true, only: !!only } : null, snug, wait, nope: nope ? g.nope || g.w : 0 });
+      const [armed, on, only, snug, nope, wait, dying, again] = m.own;
+      Object.assign(g, { armed: !!armed, glass: on ? { on: true, only: !!only } : null, snug, wait, dying, again, nope: nope ? g.nope || g.w : 0 });
     }
     if (m.knock) {
       g.knock = { p: m.knock[0], w: m.knock[1], own: !!m.knock[2] };
@@ -314,7 +329,7 @@
         D.id = m.id;
       }
       const g = s.game ||= fresh(s, t);
-      reach2(s, g, m, t);
+      try { reach2(s, g, m, t); } catch (e) { stumble(s, e); }
       // A tab that was behind another draws nothing, and catches up in one frame. The rally it missed is filmed
       // all the same: a replay or a review is shown from this screen's own film.
       if (m !== a && g.shot && !g.pause && !g.over && !s.reel && !s.away && !m.also?.r) {

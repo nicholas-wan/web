@@ -573,6 +573,37 @@ test('R shows the lost point again and V has it reviewed, once a game', async ({
   await expect(dialog.locator('.court-bot')).toHaveText('Bot 2');
 });
 
+// The owner, 26 Dec 2026: "final points should also allowed to be reviewed".
+test('the last point can be reviewed from the result card, and an overturned call gives the game back', async ({ page }) => {
+  await page.clock.install();
+  await exposed(page);
+  const { tag, dialog } = await match(page);
+  await expect(tag).toHaveAttribute('data-call', /Press J/);
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  await page.evaluate(() => { Object.assign(window.squashTest.game, { points: 5, bot: 10 }); });
+  await page.keyboard.press('j');
+  await page.clock.runFor(48);
+  await heldUp(page, false, .2);
+  await page.evaluate(() => { window.squashTest.game.could = 1; });
+  await advanceToCall(page, tag, 'Two bounces · Bot wins');
+  await page.clock.runFor(600);
+  // A play key goes straight to the card. The card offers the review.
+  await page.keyboard.press('w');
+  await page.clock.runFor(160);
+  const card = dialog.locator('.court-sum');
+  await expect(card).toBeVisible();
+  await expect(card.getByRole('button', { name: 'Review the last call' })).toBeVisible();
+  await page.keyboard.press('v');
+  await page.clock.runFor(160);
+  await expect(tag).toHaveAttribute('data-call', 'Player review');
+  await expect(card).toHaveCount(0);
+  for (let i = 0; i < 400 && await tag.getAttribute('data-call') !== 'Let'; i++) await page.clock.fastForward(80);
+  await expect(tag).toHaveAttribute('data-call', 'Let');
+  await expect(dialog.locator('.court-bot')).toHaveText('Bot 10');
+  await expect(dialog.locator('.court-sum, .court-bar')).toHaveCount(0);
+  await expect(dialog.locator('.court-move')).toHaveCount(1);
+});
+
 test('a review runs once and ends on the decision card, with the panels out of the way', async ({ page }) => {
   await page.clock.install();
   await exposed(page);

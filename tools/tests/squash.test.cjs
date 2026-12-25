@@ -15,7 +15,7 @@ const setup = [
   ...['clamp', 'mix', 'smooth'].map(n => common.match(new RegExp('const ' + n + ' = .*;'))[0]),
   common.match(/function court\(s\) \{[\s\S]*?\n  \}/)[0],
   source,
-  'window.heroPictures.projects({COURT, clamp, mix, smooth, court, ease: n => n, TAU: 2 * Math.PI, AMBER: "255,184,84", PALE: [157, 244, 222], cx: pen, rgba: () => "", trace: points => pen.trace(points)})'
+  'window.heroPictures.projects({SCENES: {projects: {help: ""}}, COURT, clamp, mix, smooth, court, ease: n => n, TAU: 2 * Math.PI, AMBER: "255,184,84", PALE: [157, 244, 222], cx: pen, rgba: () => "", trace: points => pen.trace(points)})'
 ].join('\n');
 // A canvas that draws nothing.
 const stop = { addColorStop() {} };
@@ -1412,7 +1412,7 @@ function match(seed) {
   const press = (key, type = 'keydown') => d['on' + type]({ key, target, type, preventDefault() {}, stopPropagation() {} });
   const tap = key => { press(key); press(key, 'keyup'); };
   let i = 0, g = game(s, 0);
-  const o = { s, press, tap,
+  const o = { s, press, tap, canvas: target,
     step(n = 1) { while (n--) g = game(s, ++i * 1000 / 60); return g; },
     // Until a rally is this long and the ball is yours or the bot's.
     rally(shots, yours) {
@@ -1819,21 +1819,42 @@ test('a replay is never smaller than live play, moves in, stops at the strike, a
   }
 });
 
-test('the badge is never a blank cover: its M is on the screen until the next picture shows through', () => {
-  for (const [width, height] of [[1366, 650], [390, 844], [1024, 600], [2560, 1440]]) {
-    let last = 0;
-    for (let q = -1; q < 1; q += .01) {
-      const [badge, gate] = api.wipe(q, width, height), name = [width, height, q.toFixed(2)].join(' ');
-      assert.ok(badge >= last, name + ': one curve');
-      last = badge;
-      // The legs' inner sides are 16 from the middle, the foot of the V 6 above it.
-      if (q < -.001) assert.ok(!gate && Math.min(16 * badge - width / 2, 6 * badge - height / 2) < 0, name + ': blank');
-      if (q > .001) assert.ok(36 * gate > .2 * Math.min(width, height), name + ': no opening');
-    }
-    // Covered when it opens, and open to the corners at the end.
-    const [badge] = api.wipe(0, width, height), [, gate] = api.wipe(.999, width, height);
-    assert.ok(38 * badge >= width / 2 && 26 * badge >= height / 2 - 1);
-    assert.ok(4 * gate > height / 2 * .85 && 16 * gate > width / 2);
+// The owner, 26 Dec 2026, of a badge that opened through a second M: "multiple Ms coming out is very ugly. follow how PSA does it".
+test('a wipe is one badge in one motion, and the picture under it is never blank', () => {
+  // Stands for a kept picture. The pen has no canvas here, so the badge is drawn as such and not from its bitmaps.
+  const sheet = () => ({ getContext: () => ({ drawImage() {} }) });
+  let last = 0;
+  for (let q = -1; q < 1; q += .01) {
+    const [size, strong, , there] = api.wipe(q);
+    assert.ok(size >= last && strong >= 0 && strong <= 1 && (q < 0 ? !there : there >= 0), 'one curve at ' + q);
+    // Pale by the time it is four times its size, and the next picture whole before it has gone.
+    assert.ok(size < 5 || strong < .33, 'a cover at ' + q);
+    last = size;
+  }
+  assert.ok(api.wipe(.7)[3] === 1 && api.wipe(.95)[1] === 0 && last > 20);
+  for (const review of [false, true]) {
+    const o = twoBounces(912, false, review ? .2 : 0, 3.2), { s } = o, own = ['drawImage', 'fillText', 'fillRect'];
+    o.step(60);
+    Object.assign(s, { k: 1, last: sheet(), prior: sheet() });
+    let marks, old, kept, n = 0, wipes = 0, t = s.game.t;
+    try {
+      // The card's own badge is a mark too, and so is the M in the replay's tag.
+      pen.drawImage = from => { if (from === s.last || from === s.prior) old = pen.globalAlpha; };
+      pen.fillText = text => { if (pen.globalAlpha > .01 && ['Squash', 'Replay', 'Review'].includes(text)) marks.push(text); };
+      pen.fillRect = () => { if (pen.globalCompositeOperation === 'destination-in') kept = pen.globalAlpha; };
+      o.tap(review ? 'v' : 'r');
+      for (let more = 30; more; s.reel || more--) {
+        marks = [];
+        old = kept = undefined;
+        api.paint(s, t += 1000 / 60);
+        const r = s.reel, name = (review ? 'review ' : 'replay ') + (r ? r.i + ' ' + r.t.toFixed(2) : 'over ' + more);
+        assert.ok(marks.length < 2, name + ': ' + marks.join(' and '));
+        // Of the new picture so much, and of the old one the rest.
+        if (kept !== undefined) { n++; assert.ok(Math.abs(kept + old - 1) < .002, name + ': ' + kept + ' and ' + old); }
+        else if (n) { wipes++; assert.ok(n > 8 && n < 13, name + ': dissolves for ' + n + ' pictures'); n = 0; }
+      }
+      assert.equal(wipes, review ? 3 : 2);
+    } finally { for (const name of own) delete pen[name]; pen.globalAlpha = 1; pen.globalCompositeOperation = 'source-over'; }
   }
 });
 
@@ -2209,7 +2230,7 @@ test('your own review closes the point', () => {
 });
 
 // You reach the ball this many seconds before its second bounce (or after it, below 0), one short frame ahead.
-function scrape(spare, wrong) {
+function scrape(spare, wrong, prep) {
   for (let seed = 901; seed < 1301; seed++) {
     const o = match(seed), g = o.rally(3, false), f = g.shot, e = f.path[f.path.length - 1].p, dir = e[0] < 3.2 ? 1 : -1;
     f.dead = undefined;
@@ -2219,6 +2240,7 @@ function scrape(spare, wrong) {
     g.you.p = [e[0] + dir * (spare > 0 ? .9 : 1.56 - spare * 4), 0, Math.min(e[2], 8)];
     g.foe.p = [g.you.p[0], 0, e[2] < 5 ? 9 : 1.2];
     if (spare <= 0) Object.assign(g.you, { vx: -dir * 4, vz: 0 });
+    prep?.(g, o);
     o.before = tally(g);
     game(o.s, g.t + .2);
     if (g.doubt?.mine && g.doubt.wrong === wrong) return o;
@@ -2748,6 +2770,96 @@ test('V after the last point says why there is nothing to review, as after any o
     o.tap('v');
     assert.equal(o.s.tag.dataset.call, 'Nothing to review · ' + why);
   }
+});
+
+// A card as the page puts it up, for the last point's own keys: its quiet line is `s.line`.
+function carded(o) {
+  const { s } = o, go = { prepend() {}, querySelector: () => null, insertAdjacentHTML(_, html) { s.line = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(); } };
+  const card = { querySelector: q => q === '.court-go' ? go : { textContent: '' } };
+  page(s).help.querySelector = q => q === '.court-go' && s.game.card ? go : undefined;
+  Object.assign(s, { away: false, status: { textContent: '' }, again: { focus() {}, setAttribute() {}, click() {} } });
+  o.canvas.onblur = null;
+  s.finale = () => { const g = s.game; g.card = performance.now(); if (s.case?.offer && g.reviews[0]) go.insertAdjacentHTML('', 'V Review the last call'); return card; };
+  return s;
+}
+// A staged point on a page with a card.
+function lastBall(seed, yours, held, far, prep) {
+  const o = match(seed);
+  carded(o);
+  o.rally(3, yours);
+  stage(o, yours, held, far, g => Object.assign(g, prep));
+  o.step();
+  return o;
+}
+// The owner, 26 Dec 2026: "final points should also allowed to be reviewed".
+test('the last point of a game or a match can be reviewed until its result is left, card or no card', () => {
+  const rest = { points: 6, bot: 10, to: 2 }, one = [{ you: 11, bot: 8, secs: 200 }, { you: 9, bot: 11, secs: 290 }];
+  for (const [name, prep] of [['a game', { ...rest, games: [0, 0], log: [] }], ['a match', { ...rest, games: [1, 1], log: one }]]) for (const when of ['at once', 'later', 'a play key first', 'the card is up', 'back from another window']) {
+    const o = lastBall(902, false, .2, 2, prep), { s } = o, g = s.game, label = name + ', ' + when;
+    assert.ok(g.over && s.case?.offer, label);
+    o.step(when === 'at once' ? 6 : when === 'the card is up' ? 400 : 60);
+    if (when === 'a play key first') { o.tap('w'); o.step(2); }
+    if (when === 'back from another window') s.away = true;
+    assert.equal(!!g.card, when === 'the card is up' || when === 'a play key first', label);
+    if (g.card) assert.equal(s.line, 'V Review the last call', label);
+    o.tap('v');
+    assert.ok(s.reel && !s.reel.bot && !g.card && !s.away, label + ': the review runs, and the card is away');
+    o.reel();
+    // As an overturned call in mid-game: nothing of the ending is left.
+    assert.deepEqual([g.points, g.bot, g.games.join(), g.log.length, !!g.over, !!g.card, !!s.bar, g.done, g.reviews.join(), g.lets], [6, 10, prep.games.join(), prep.log.length, false, false, false, undefined, '1,1,1,0', 1], label);
+    for (let i = 0; i < 400 && g.pause && !g.serving; i++) o.step();
+    assert.ok(g.serving || !g.pause, label + ': the next serve comes');
+  }
+});
+
+test('a last call that stands gives the card back, and with nothing to review the card says so', () => {
+  const last = { points: 6, bot: 10 };
+  // Too far off to have got there: the call stands, the card is back, and nothing more is offered.
+  let o = lastBall(901, false, .2, 3.2, last), { s } = o, g = s.game;
+  o.step(400);
+  o.tap('v');
+  assert.ok(s.reel && !g.card);
+  s.line = '';
+  o.reel();
+  o.step(5);
+  assert.deepEqual([!!g.over, !!g.card, g.bot, g.reviews.join(), s.line], [true, true, 11, '0,1,0,0', '']);
+  o.tap('v');
+  assert.ok(!s.reel && g.card);
+  assert.equal(s.line, 'Nothing to review · This point has been reviewed');
+  // No review left, a plain miss, and a point you won.
+  for (const [yours, held, prep, why] of [[false, .2, { ...last, reviews: [0, 1, 0, 0] }, 'No review left this game'], [false, 0, last, 'Nothing to review · You were not held up'], [true, 0, { points: 10, bot: 6 }, 'Nothing to review · The call is yours']]) {
+    o = lastBall(902, yours, held, 2, prep);
+    ({ s } = o);
+    s.line = '';
+    s.claim = null;
+    o.step(400);
+    assert.ok(s.game.card && !s.line, why + ': nothing is offered');
+    o.tap('v');
+    assert.ok(!s.reel && s.game.card, why);
+    assert.equal(s.line, why);
+  }
+});
+
+test('a pickup called not up on the last point is reviewed from the card', () => {
+  const o = scrape(.002, true, (g, o) => { carded(o); Object.assign(g, { points: 6, bot: 10 }); }), { s } = o, g = s.game;
+  assert.ok(g.over && s.case.offer && g.final[0] === 'Not up');
+  o.step(400);
+  assert.ok(g.card);
+  o.tap('v');
+  o.reel();
+  assert.deepEqual([g.points, g.bot, !!g.over, !!g.card, g.called[0]], [6, 10, false, false, 'Let']);
+});
+
+test('a play key after the last point does not take the review the bot is about to ask for', () => {
+  let o, seed = 901;
+  do o = lastBall(seed++, true, .22, 1.9, { points: 10, bot: 6, games: [1, 0], to: 2 }); while (!(o.s.claim && o.s.game.over) && seed < 961);
+  const { s } = o;
+  o.step(40);
+  o.tap('w');
+  for (let i = 0; i < 30 && !s.reel; i++) o.step();
+  assert.ok(s.reel?.bot && !s.game.card);
+  o.reel();
+  if (s.game.over) { o.tap('w'); o.step(2); assert.ok(s.game.card, 'and then it goes to the card'); }
 });
 
 test('H in a pause opens How to play and leaves the match as it is', () => {

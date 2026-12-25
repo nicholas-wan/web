@@ -80,12 +80,13 @@ window.heroPictures.lobby = function (frame) {
   const KEYS = new Set([...'wasduiojklrv ', 'skip', 'drop', 'pause', 'again']);
   function host(line, ended) {
     const D = common(line, ended);
-    let sent = {}, id, last = 0, ran = 0, seq = 0, all = true;
+    // `asked`: the guest wants the next game, and this end's card is still to come.
+    let sent = {}, id, last = 0, ran = 0, seq = 0, all = true, asked = false;
     D.heard = 0;
     D.key = D.drop = () => {};
     // Somebody came (back): both ends count from nothing, and the next snapshot has everything in it.
     const whole = () => { sent = {}; all = true; };
-    D.fresh = () => { D.heard = 0; whole(); };
+    D.fresh = () => { D.heard = 0; asked = false; whole(); };
     // Browsers stop drawing a hidden tab. A worker's clock still runs, so the
     // rival's match goes on.
     D.start = () => {
@@ -96,6 +97,9 @@ window.heroPictures.lobby = function (frame) {
     D.frame = t => {
       ran = now();
       if (!D.s.game || !D.on) return;
+      if (!D.s.game.over) asked = false;
+      // The host reads the result first, for a moment.
+      else if (asked && D.s.game.card && ran - D.s.game.card > 1500) { asked = false; D.s.restart(); return; }
       const { fast, also, slow } = D.api.view(D.s), m = { h: Math.round(t), q: seq + 1, n: D.s.game.duoShot, f: fast };
       for (const k in also) { m.also = also; break; }
       if (slow.id !== id) { id = slow.id; whole(); }
@@ -122,7 +126,7 @@ window.heroPictures.lobby = function (frame) {
         D.heard = i;
         if (k === 'drop') api.rivalDrop(s);
         else if (k === 'pause') { if (!s.game.over && !s.away) { s.away = true; s.audio?.mute(true); } }
-        else if (k === 'again') { if (s.game.card) s.restart(); }
+        else if (k === 'again') { if (s.game.card) s.restart(); else asked = !!s.game.over; }
         else api.rivalKey(s, k, !!d);
       }
     };
@@ -137,7 +141,17 @@ window.heroPictures.lobby = function (frame) {
     const post = () => { resent = now(); line.send({ keys: keys.map(k => k.slice(0, 3)) }); };
     D.key = (k, d) => { keys.push([++D.sent, k, +!!d, now()]); post(); };
     D.drop = pause => { D.key('drop'); if (pause) D.key('pause'); };
-    D.again = () => D.key('again');
+    D.torn = () => { torn = true; };
+    // The other player may still be watching the end. The button is itself again on the next card.
+    D.again = () => {
+      const { s } = D, g = s.game;
+      D.key('again');
+      setTimeout(() => {
+        if (D.gone || s.game !== g || !g.card || !s.again) return;
+        s.again.textContent = s.status.textContent = 'Waiting for the other player';
+        s.again.removeAttribute('aria-keyshortcuts');
+      }, 250);
+    };
     D.hear = m => {
       if (!m.h) return;
       // A gap in the count: a snapshot was lost, and with it whatever changed. Ask for all of it.

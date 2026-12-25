@@ -104,6 +104,14 @@ const PATCHES = [
   ["      const q = g.server ? kind === 'Lob'", "      const q = human ? kind === 'Lob'"],
   ["const width = first ? .64 : q ? q < 1 ? (g.server ? 2.35 : 2.43 - .4 * g.ease) + .5 * near() : g.server ? 2", "const width = first ? .64 : q ? q < 1 ? (human ? 2.35 : 2.43 - .4 * g.ease) + .5 * near() : human ? 2"],
   ["q !== .5 && !first && (g.server || g.random()", "q !== .5 && !first && (human || g.random()"],
+  // After a miss the guest is told whether a second swing can still get there: it is not sent what the answer needs.
+  ["    const w = g.whiff, t = g.time + .25;\n", "    if (g.sent) return g.again;\n    const w = g.whiff, t = g.time + .25;\n"],
+  // A shot picked late waits for the bounce, or not, by the key of the player who picked it.
+  ["const swing = { ...g, pick: s.next, wait: 0, see: 1 }", "const swing = { ...g, pick: I.next, wait: 0, see: 1 }"],
+  // The page asks for its next frame after the picture, so an error in one would stop the court for good.
+  ["before: held(glass), after: held(paint),", "before: safe(held(glass)), after: safe(held(paint)),"],
+  // The card's button while the other player is still to come to theirs.
+  ["'#intro .court-sum .court-go{display:contents}", "'#intro .court-help .court-go .court-play:not([aria-keyshortcuts]):not([data-up]){background:none;box-shadow:none;outline:1px solid #9df4de55;color:#b9d5d9!important}#intro .court-sum .court-go{display:contents}"],
   // Between points the server's own keys count, whoever serves.
   ["      const wait = g.w - g.pause, beat = wait + g.lag, a = g.server", "      const S = D && !g.server ? D.rival : s, human = g.server || !!D;\n      const wait = g.w - g.pause, beat = wait + g.lag, a = g.server"],
   ["if (g.shot && wait > .55 && g.server && !g.serving", "if (g.shot && wait > .55 && human && !g.serving"],
