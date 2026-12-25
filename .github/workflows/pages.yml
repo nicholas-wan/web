@@ -13,18 +13,18 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # The browser tests are split across three runners that run at once
+  # The browser tests are split across four runners that run at once
   # (PW_SPLIT, tools/tests/browser/playwright.config.cjs). On one runner they
   # took about 6 of the run's 7.5 minutes. Each runner builds and verifies
   # dist/ itself (about 20 s), so none waits on another; split a also uploads
-  # the Pages artifact, and deploy waits for all three.
+  # the Pages artifact, and deploy waits for all four.
   build:
     runs-on: windows-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        split: [a, b, c]
+        split: [a, b, c, d]
     env:
       PW_SPLIT: ${{ matrix.split }}
     steps:

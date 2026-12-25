@@ -31,7 +31,7 @@ Browser test conventions (23 Dec 2026, when the full local run went from 332 s t
 - The run is limited by processor time, not waiting. Six workers is the local default (175 s with four, 137 s with six, about 129 s with eight or twelve on 6 cores); `PW_WORKERS` overrides it. Chromium on the graphics card (`--enable-gpu --use-angle=d3d11`) was tried and gave nothing (87 s against 85 s for the Chromium project) and changed one canvas reading, so it is not used.
 - The Travel atlas sets `data-map-idle` on its canvas when no layout, flight or timer is pending (`travel-map.js`); `travel.spec.cjs` waits on it. Nothing on the page reads it.
 
-CI runs browser tests on three Windows runners with `PW_SPLIT=a|b|c`. The groups in `tools/tests/browser/playwright.config.cjs` balance elapsed time across the runners. Group `a` also uploads the site. Group `c` picks up every file outside `a` and `b`, including new specs. Leave `PW_SPLIT` unset locally to run the full suite. When rebalancing, compare several recent runs and verify that `playwright test --list` for the three groups covers the full list exactly once.
+CI runs browser tests on four Windows runners with `PW_SPLIT=a|b|c|d`. The groups in `tools/tests/browser/playwright.config.cjs` balance elapsed time across the runners. Group `a` also uploads the site. Group `d` is the squash match alone: its tests play real points on two pages at once and starved the others in `c`. Group `c` picks up every file outside `a`, `b` and `d`, including new specs. Leave `PW_SPLIT` unset locally to run the full suite. When rebalancing, compare several recent runs and verify that `playwright test --list` for the three groups covers the full list exactly once.
 
 ### Test audit, 23 December 2026
 
@@ -91,7 +91,7 @@ Run the Windows PowerShell `test` command above for full verification and `quick
 node quick.cjs --files journals/explore-themes.json -- --list
 node quick.cjs --files journals/photo-tags.json -- --list
 npx playwright test --list
-foreach ($group in 'a','b','c') {
+foreach ($group in 'a','b','c','d') {
     $env:PW_SPLIT = $group
     npx playwright test --list
 }
