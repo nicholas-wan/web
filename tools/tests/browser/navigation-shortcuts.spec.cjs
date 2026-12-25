@@ -313,10 +313,10 @@ for (const width of [390,1366]) test('the Projects menu lists Squash and opens i
     await page.locator('#navPanel .links a[href="projects"]').click();
   } else await page.locator('#nav a[href="projects"]').hover();
   const links = page.locator('.nav-shortcuts:visible .nav-cards a');
-  await expect(links.locator('strong')).toHaveText(['SquashBot','Nag-bot','Finance tracker','Travel Packing','Squash']);
+  await expect(links.locator('strong')).toHaveText(['SquashBot','Nag-bot','Finance tracker','Travel Packing','Mono Squash']);
   await expect.poll(() => links.last().locator('img').evaluate(image => image.naturalWidth)).toBeGreaterThan(0);
   // The match is at an address of its own (tools/squash-pages); the test does not leave the site.
-  await expect(links.last()).toHaveAttribute('href', 'https://squash-match.pages.dev/');
+  await expect(links.last()).toHaveAttribute('href', 'https://mono-squash.pages.dev/');
 });
 
 test('a late album viewer cannot open behind the phone menu', async ({ page }) => {
