@@ -1,7 +1,7 @@
 /* The hidden squash game. The field supplies its lines, its amber ball and the clock.
    Court coordinates: x across, y up, z from the glass towards the front wall.
    See docs/contracts/home.md for sources, approximations and controls. */
-window.heroPictures.version = '2.3';
+window.heroPictures.version = '2.4';
 window.heroPictures.projects = function (HERO) {
   'use strict';
   const { AMBER, COURT, PALE, SCENES, TAU, clamp, court: lens, ease, mix, rgba: ink, smooth } = HERO;
@@ -3117,12 +3117,31 @@ window.heroPictures.projects = function (HERO) {
       to.clearRect(x, y, w, h);
       return to;
     };
+    // What a level adds beyond the far end of the stands: a board from Competitive, a camera tower at Pro.
+    const type = (to, size) => { to.font = '600 ' + size + 'px Display,Arial,sans-serif'; to.textAlign = 'center'; to.textBaseline = 'middle'; };
+    const room = to => {
+      const [x, y, z] = [-1.9, 1.5, L + 1], k = P.scale(z) * m.a, [a, b] = [put(W + 1.5, 2.62, z), put(W + 3.5, 2, z)], box = [...a, b[0] - a[0], b[1] - a[1]];
+      const run = (wide, ...p) => { to.beginPath(); p.forEach((q, i) => to[i ? 'lineTo' : 'moveTo'](...put(...q))); to.lineWidth = wide * k; to.strokeStyle = shade(.3); to.stroke(); };
+      for (const i of [1.7, 3.3]) run(.04, [W + i, 0, z], [W + i, 2, z]);
+      to.fillStyle = 'rgb(6,20,29)';
+      to.fillRect(...box);
+      to.lineWidth = dpr;
+      to.strokeRect(...box);
+      type(to, .23 * k);
+      to.fillStyle = tier > 1 ? ink(AMBER) : shade(.7);
+      to.fillText(tier > 1 ? 'NORVANE OPEN' : 'LEAGUE NIGHT', ...put(W + 2.5, 2.31, z));
+      if (tier < 2) return;
+      run(.05, [x - .6, 0, z], [x - .6, y, z], [x + .7, y, z], [x + .7, 0, z], [x - .6, y, z]);
+      fan(to, { x, y, z, k, way: 1, a: .5, b: .5, d: .5, tall: 1, turn: -.85, tone: .42, lit: 1 }, put, [1, 0, 0]);
+      run(.035, [x + .2, y, z - .1], [x + .4, y + 1.3, z - .3], [x + .65, y, z - .35]);
+    };
     // Everyone in this box, the farthest first. Each half of the picture has a sheet of its own.
     const draw = (n, x, y, w, h) => {
       w = min(x + w, half + n * half) - (x = max(x, n * half, 0));
       h = min(y + h, height) - (y = max(y, 0));
       if (w < 1 || h < 1) return;
       const to = sheet(n, x, y, w, h, n * half, half);
+      if (tier) room(to);
       // The far row, then row by row from the back: each has its bench in front of the legs of the row behind.
       for (const { way, all, bench } of arena.rows) {
         for (const p of bench) {
@@ -3259,10 +3278,59 @@ window.heroPictures.projects = function (HERO) {
         c.drawImage(arena[1].canvas, width - w - half, y, w, h, width - w, y, w, h);
       }
     }
+    // The camera on the tower follows the ball, slowly.
+    if (tier > 1) {
+      const eye = [-1.5, 2.9, L + .7], aim = arena.aim = still ? [C, 1, 5] : (arena.aim || g.ball).map((n, i) => n + .04 * (g.ball[i] - n));
+      const far = hypot(...aim.map((n, i) => n - eye[i])), at = u => put(...eye.map((n, i) => n + (aim[i] - n) * u / far));
+      c.lineCap = 'butt';
+      for (const [u, w, wide] of [[-.22, .2, .2], [.2, .36, .11]]) {
+        c.beginPath();
+        c.moveTo(...at(u));
+        c.lineTo(...at(w));
+        c.lineWidth = wide * P.scale(eye[2]) * m.a;
+        c.strokeStyle = shade(.6);
+        c.stroke();
+      }
+    }
     // The row behind the front wall never brightens.
     const [, top] = put(0, service, L), tall = put(0, tin, L)[1] - top | 0;
     c.globalAlpha = seen * .3;
     if (tall > 0) for (const n of [0, 1]) c.drawImage(arena[n].canvas, n ? 0 : front1[0], top, half - front1[0], tall, n ? half : front1[0], top, half - front1[0], tall);
+    c.restore();
+    // House lights over the side walls from Competitive. At Pro each throws a cone on the court, which
+    // sways a little when a game is won, and the tin carries names. The names are made up.
+    const x0 = max(0, put(-1.1, 0, 2)[0] | 0), span = min(width, put(W + 1.1, 0, 2)[0] | 0) - x0, drop = min(height, put(C, 0, 2.5)[1] | 0);
+    if (!tier || span < 1 || drop < 1) return;
+    const sway = live && g.over ? smooth(.5, 2.5, beat) * sin(.8 * beat) : 0, tag = [tier, sway, put(-.5, 4.8, 3), put(W, 0, L)].join();
+    // One picture, drawn again only when the view changes or the cones sway.
+    if (arena.lit !== tag) {
+      arena.lit = tag;
+      const page = c;
+      c = sheet('lamps', x0, 0, span, drop, x0, span, drop);
+      c.transform(m.a, 0, 0, m.d, m.e, m.f);
+      for (const i of [-.5, W + .5]) {
+        line([P(i, 4.95, 2), P(i, 4.95, L)], ink(mint, .22), dpr / m.a);
+        for (const z of [3, 7]) {
+          const lamp = P(i, 4.8, z), r = P.scale(z), x = C + .3 * (i - C) + (z - 5) * sway / 4;
+          if (tier > 1) fill([lamp, P(x - 1.6, 0, z), P(x + 1.6, 0, z)], fade(lamp, P(x, 0, z), ink(mint, .1), ink(mint, .01)));
+          glow(lamp, .55 * r, .55 * r, mint, .16 * tier);
+          oval(lamp, .11 * r, .08 * r, ink(mint, .35 + .2 * tier));
+        }
+      }
+      if (tier > 1) {
+        glow(P(C, 0, 5), 3.6 * P.scale(5), 1.3 * P.scale(5), mint, .08);
+        type(c, .2 * P.scale(L));
+        // Amber is the ball's and yours: on the wall the ball plays to, the names are pale.
+        c.fillStyle = ink(mint, .34);
+        ['NORVANE', 'MERIDEW', 'HEXWELL', 'KORVELLE'].forEach((name, i) => c.fillText(name, ...P(.8 + 1.6 * i, tin / 2, L)));
+      }
+      c.restore();
+      c = page;
+    }
+    c.save();
+    c.resetTransform();
+    c.globalAlpha = v * smooth(.9, 1, s.k);
+    c.drawImage(arena.lamps.canvas, x0, 0);
     c.restore();
   }
 
