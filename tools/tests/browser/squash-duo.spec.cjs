@@ -1,0 +1,293 @@
+// The squash match for two: two pages, host and guest, and the relay's own code (tools/squash-relay/worker.js)
+// run in this process by local.mjs. The real relay is never called.
+const path = require('node:path');
+const { pathToFileURL } = require('node:url');
+const { test, expect } = require('./fixtures.cjs');
+
+test.use({ reducedMotion: 'no-preference', viewport: { width: 1200, height: 760 } });
+
+let relay;
+test.beforeAll(async ({}, info) => {
+  const { start } = await import(pathToFileURL(path.join(__dirname, '../../squash-relay/local.mjs')).href);
+  relay = await start(0, new URL(info.project.use.baseURL).origin);
+});
+test.afterAll(() => relay?.stop());
+
+// The page as built, with another address for the relay in its one place. '' is the option switched off.
+async function prepare(page, address = 'ws://127.0.0.1:' + relay.port) {
+  const seen = { files: [], sockets: [], errors: [] };
+  page.on('request', r => seen.files.push(new URL(r.url()).pathname));
+  page.on('websocket', socket => seen.sockets.push(socket.url()));
+  page.on('pageerror', e => seen.errors.push(e.message));
+  await page.addInitScript(at => new MutationObserver((_, watch) => {
+    const intro = document.getElementById('intro');
+    if (!intro) return;
+    intro.dataset.relay = at;
+    watch.disconnect();
+  }).observe(document, { childList: true, subtree: true }), address);
+  // The match itself, for the tests only: which side this is, and the court it draws.
+  await page.route('**/squash-duo.js*', async route => {
+    const from = await route.fetch(), text = await from.text(), mark = 'let line, end, last;';
+    expect(text.split(mark)).toHaveLength(2);
+    await route.fulfill({ response: from, body: text.replace(mark, mark + ' window.duoTest = () => end;') });
+  });
+  return seen;
+}
+const lobby = page => page.locator('dialog.duo[open]');
+const popup = page => page.getByRole('dialog', { name: 'Choose a level' });
+const call = page => page.locator('.hero-find__caption').getAttribute('data-call');
+async function levels(page) {
+  await page.goto('/squash');
+  await page.getByRole('button', { name: 'Play game' }).click();
+  await expect(popup(page)).toBeVisible();
+}
+async function hosting(page) {
+  await levels(page);
+  await popup(page).getByRole('button', { name: 'Host a match' }).click();
+  const code = lobby(page).locator('output');
+  await expect(code).toHaveText(/^[B-DF-HJ-NP-TV-XZ]{6}$/);
+  return code.textContent();
+}
+// Host and guest at one court, the guest in through the link.
+async function both(browser) {
+  const open = async () => { const page = await (await browser.newContext()).newPage(); return [page, await prepare(page)]; };
+  const [[host, a], [guest, b]] = [await open(), await open()];
+  const code = await hosting(host);
+  await guest.goto('/squash#' + code);
+  for (const page of [host, guest]) await expect.poll(() => page.evaluate(() => !!window.duoTest?.()?.s?.game?.spot)).toBe(true);
+  return { host, guest, code, errors: () => [...a.errors, ...b.errors], close: () => Promise.all([host.context().close(), guest.context().close()]) };
+}
+const state = page => page.evaluate(() => {
+  const { s } = window.duoTest(), g = s.game, cell = name => +document.querySelector(name)?.textContent.match(/\d+/)?.[0];
+  return { score: [g.points, g.bot], shown: [cell('.court-score'), cell('.court-bot')], names: ['.court-score', '.court-bot'].map(name => document.querySelector(name)?.textContent.match(/[A-Za-z]+/)?.[0]), away: !!s.away, reel: !!s.reel, shot: g.duoShot, mine: !!g.yours, pause: g.pause, over: !!g.over };
+});
+const until = (page, f, arg) => page.waitForFunction(f, arg, { timeout: 60000, polling: 20 });
+// Whoever serves, serves. The one who receives leaves the ball or plays it.
+async function point(host, guest, answer) {
+  const before = await state(host), server = await host.evaluate(() => window.duoTest().s.game.server) ? host : guest, other = server === host ? guest : host;
+  await until(server, () => { const { s } = window.duoTest(); return s.waiting || s.game.serving && s.game.server; });
+  await server.keyboard.press('j');
+  await until(host, n => window.duoTest().s.game.duoShot > n, before.shot);
+  await until(other, () => { const g = window.duoTest().s.game; return !g.pause && !g.yours && g.time > .1; });
+  // A key of any kind, or two lost points without one would pause the match.
+  await other.keyboard.press(answer ? 'j' : 'w');
+  if (answer) await until(other, n => window.duoTest().s.game.duoShot > n + 1, before.shot);
+  await until(host, () => { const g = window.duoTest().s.game; return g.pause > 0 && g.w - g.pause > .3; });
+}
+
+test('without a relay address the option is not on the page, and a match link does nothing', async ({ page }) => {
+  const seen = await prepare(page, '');
+  await levels(page);
+  await expect(popup(page)).not.toContainText('Two players');
+  await expect(popup(page).getByRole('button')).toHaveCount(3);
+  await page.goto('/404');
+  await page.goto('/squash#BCDFGH');
+  await expect(page.getByRole('button', { name: 'Play game' })).toBeEnabled();
+  await page.evaluate(() => new Promise(done => setTimeout(done, 300)));
+  await expect(page.locator('dialog.duo')).toHaveCount(0);
+  expect(seen.files.filter(file => /squash-duo/.test(file))).toEqual([]);
+  expect(seen.sockets).toEqual([]);
+});
+
+test('a match against the bot fetches nothing for two, and the row keeps to its own keys', async ({ page }) => {
+  const seen = await prepare(page);
+  await levels(page);
+  const button = name => popup(page).getByRole('button', { name });
+  for (const [width, height] of [[1440, 900], [1024, 600], [390, 667]]) {
+    await page.setViewportSize({ width, height });
+    for (const name of ['Host a match', 'Join a match']) await expect(button(name)).toBeInViewport({ ratio: 1 });
+    expect(await popup(page).evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight), width + ' by ' + height).toBe(true);
+  }
+  await expect(button(/^Club/)).toBeFocused();
+  for (const name of [/^Competitive/, /^Pro/, 'Host a match', 'Join a match', /^Club/]) {
+    await page.keyboard.press('Tab');
+    await expect(button(name)).toBeFocused();
+  }
+  for (const [key, name] of [['Shift+Tab', 'Join a match'], ['ArrowLeft', 'Host a match'], ['ArrowUp', /^Club/]]) {
+    await page.keyboard.press(key);
+    await expect(button(name)).toBeFocused();
+  }
+  // Enter still takes the level that is lit.
+  await page.keyboard.press('Enter');
+  await expect(popup(page)).toHaveCount(0);
+  await page.keyboard.press('j');
+  await expect.poll(() => call(page)).toMatch(/Your serve|Bot ·/);
+  expect(seen.files.filter(file => /squash-duo|rival/.test(file))).toEqual([]);
+  expect(seen.sockets).toEqual([]);
+  expect(seen.errors).toEqual([]);
+});
+
+test('a phone is told about the keyboard, with or without a match link', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }), page = await context.newPage(), seen = await prepare(page);
+  await page.goto('/squash#BCDFGH');
+  await expect(page.getByText('The match is played on a keyboard.')).toBeVisible();
+  await page.evaluate(() => new Promise(done => setTimeout(done, 300)));
+  await expect(page.getByText('Two players')).toHaveCount(0);
+  expect(seen.files.filter(file => /squash-duo|hero-projects/.test(file))).toEqual([]);
+  await context.close();
+});
+
+test('host and guest play points by the link: one score, each is You, and both serve and return', async ({ browser }) => {
+  test.slow();
+  const { host, guest, errors, close } = await both(browser);
+  await expect.poll(() => call(host)).toMatch(/^You are amber.*Press J to serve$/);
+  await expect.poll(() => call(guest)).toBe('You are amber · Rival serves first');
+  // Only the server starts.
+  await guest.keyboard.press('j');
+  await guest.waitForTimeout(300);
+  expect((await state(host)).shot).toBe(0);
+  const served = new Set(), returned = new Set();
+  for (let n = 0; n < 12 && (n < 3 || served.size < 2 || returned.size < 2); n++) {
+    const who = await host.evaluate(() => window.duoTest().s.game.server) ? 'host' : 'guest';
+    // A returned serve now and then, so that the serve changes hands.
+    const answer = !returned.has(who === 'host' ? 'guest' : 'host') || served.size < 2;
+    await point(host, guest, answer);
+    served.add(who);
+    if (answer) returned.add(who === 'host' ? 'guest' : 'host');
+    const { score } = await state(host);
+    await expect.poll(async () => (await state(guest)).score).toEqual([score[1], score[0]]);
+    // The board counts up a moment after the call.
+    for (const [page, mine] of [[host, score], [guest, [score[1], score[0]]]]) {
+      await expect.poll(async () => (await state(page)).shown).toEqual(mine);
+      expect((await state(page)).names).toEqual(['You', 'Rival']);
+    }
+  }
+  expect([...served].sort()).toEqual(['guest', 'host']);
+  expect([...returned].sort()).toEqual(['guest', 'host']);
+  expect(errors()).toEqual([]);
+  await close();
+});
+
+test('a replay and a review stop both screens and start both again', async ({ browser }) => {
+  test.slow();
+  const { host, guest, errors, close } = await both(browser);
+  const reels = async on => { for (const page of [host, guest]) await expect.poll(async () => (await state(page)).reel, { timeout: 20000 }).toBe(on); };
+  await point(host, guest, false);
+  await guest.keyboard.press('r');
+  await reels(true);
+  await expect.poll(() => call(host)).toMatch(/^Replay/);
+  // Keys that were already on their way do not end it. After that, a key from either does, on both.
+  await host.waitForTimeout(1000);
+  await host.keyboard.press('j');
+  await reels(false);
+  await point(host, guest, false);
+  await until(guest, () => window.duoTest().s.case && window.duoTest().s.game.reviews[0]);
+  const { score } = await state(host);
+  await guest.keyboard.press('v');
+  await reels(true);
+  await expect.poll(() => call(guest)).toMatch(/^Player review|^Your review/);
+  await expect.poll(() => call(host)).toMatch(/^Rival review/);
+  await reels(false);
+  for (const page of [host, guest]) await expect.poll(() => page.evaluate(() => { const g = window.duoTest().s.game; return g.reviews[0] + g.appeals[0]; })).toBe(1);
+  await expect.poll(async () => (await state(guest)).score).toEqual((await state(host)).score.slice().reverse());
+  expect((await state(host)).score[0]).toBeLessThanOrEqual(score[0]);
+  await point(host, guest, false);
+  expect(errors()).toEqual([]);
+  await close();
+});
+
+test('the guest can leave and come back by the same link; when the host leaves the match is over', async ({ browser }) => {
+  test.slow();
+  const { host, guest, code, errors, close } = await both(browser);
+  await point(host, guest, false);
+  const { score } = await state(host);
+  await guest.getByRole('button', { name: 'Exit game' }).click();
+  await expect(guest.getByRole('button', { name: 'Play game' })).toBeFocused();
+  await expect(guest.locator('.hero-find__caption small')).toHaveText('First to 11 against the bot');
+  expect(new URL(guest.url()).hash).toBe('');
+  await expect.poll(() => call(host)).toBe('Paused · The other player left. The link still works');
+  await expect(host.locator('.court-rest')).toHaveText('PausedThe other player left. The link still worksEscExit game');
+  await host.keyboard.press('j');
+  await host.waitForTimeout(300);
+  expect((await state(host)).away).toBe(true);
+  // A new address in the same tab, as when the link is pasted again.
+  await guest.evaluate(link => { location.hash = link; }, code);
+  await expect.poll(() => guest.evaluate(() => window.duoTest?.()?.s?.game?.points)).toBe(score[1]);
+  await expect.poll(async () => (await state(guest)).score).toEqual([score[1], score[0]]);
+  await guest.keyboard.press('w');
+  for (const page of [host, guest]) await expect.poll(async () => (await state(page)).away).toBe(false);
+  await host.keyboard.press('Escape');
+  for (const page of [host, guest]) await expect(page.locator('.court-rest')).toHaveText('PausedJResumeEscExit game');
+  // A reload leads back too.
+  await guest.reload();
+  await expect.poll(() => guest.evaluate(() => !!window.duoTest?.()?.s?.game?.spot)).toBe(true);
+  await expect.poll(async () => (await state(guest)).score).toEqual([score[1], score[0]]);
+  await host.getByRole('button', { name: 'Exit game' }).click();
+  await expect(host.getByRole('button', { name: 'Play game' })).toBeFocused();
+  await expect(host.locator('dialog[open]')).toHaveCount(0);
+  await expect(lobby(guest)).toContainText('The other player left.');
+  await lobby(guest).getByRole('button', { name: 'Close' }).click();
+  await expect(guest.getByRole('button', { name: 'Play game' })).toBeVisible();
+  // Nothing of the match for two is left for the bot's.
+  await guest.getByRole('button', { name: 'Play game' }).click();
+  await expect(popup(guest)).toBeVisible();
+  await guest.keyboard.press('Enter');
+  await guest.keyboard.press('j');
+  await expect.poll(() => call(guest)).toMatch(/Your serve|Bot ·/);
+  await expect(guest.locator('.court-bot')).toHaveText(/^Bot/);
+  expect(errors()).toEqual([]);
+  await close();
+});
+
+test('a guest joins by code; wrong, short and full codes are said, and Escape goes back to the levels', async ({ browser }) => {
+  const [host, guest, third] = await Promise.all([0, 1, 2].map(async () => { const page = await (await browser.newContext()).newPage(); await prepare(page); return page; }));
+  const code = await hosting(host);
+  const ask = async page => { await levels(page); await popup(page).getByRole('button', { name: 'Join a match' }).click(); await expect(lobby(page).getByLabel('Six-letter code')).toBeFocused(); };
+  const type = async (page, text) => { await lobby(page).getByLabel('Six-letter code').fill(text); await page.keyboard.press('Enter'); };
+  await ask(guest);
+  await type(guest, 'BCD');
+  await expect(lobby(guest).getByRole('alert')).toHaveText('A code has six letters.');
+  await type(guest, code === 'BCDFGH' ? 'BCDFGJ' : 'BCDFGH');
+  await expect(lobby(guest).getByRole('alert')).toHaveText('No match has that code.');
+  await guest.keyboard.press('Escape');
+  await expect(lobby(guest)).toHaveCount(0);
+  await expect(popup(guest).getByRole('button', { name: 'Join a match' })).toBeFocused();
+  await guest.keyboard.press('Enter');
+  await type(guest, code.toLowerCase());
+  for (const page of [host, guest]) await expect.poll(() => page.evaluate(() => !!window.duoTest()?.s?.game?.spot)).toBe(true);
+  await ask(third);
+  await type(third, code);
+  await expect(lobby(third).getByRole('alert')).toHaveText('That match already has two players.');
+  await Promise.all([host, guest, third].map(page => page.context().close()));
+});
+
+test('when the relay does not answer the lobby says so and offers another try', async ({ page }) => {
+  // Nothing listens on port 9 of this machine.
+  const seen = await prepare(page, 'ws://127.0.0.1:9');
+  await levels(page);
+  await popup(page).getByRole('button', { name: 'Host a match' }).click();
+  await expect(lobby(page).getByRole('alert')).toHaveText('The match server can’t be reached. Try again in a minute.', { timeout: 20000 });
+  const tries = seen.sockets.length;
+  await lobby(page).getByRole('button', { name: 'Try again' }).click();
+  await expect.poll(() => seen.sockets.length).toBeGreaterThan(tries);
+  await lobby(page).getByRole('button', { name: 'Cancel' }).click();
+  await expect(popup(page)).toBeVisible();
+  expect(seen.errors).toEqual([]);
+});
+
+test('the lobby says when the two-player file cannot be fetched, and the bot is still there', async ({ page }) => {
+  await prepare(page);
+  await page.route('**/squash-duo.js*', route => route.abort());
+  await levels(page);
+  await popup(page).getByRole('button', { name: 'Host a match' }).click();
+  await expect(popup(page).getByRole('button', { name: 'Try again' })).toBeVisible();
+  await page.keyboard.press('1');
+  await expect(popup(page)).toHaveCount(0);
+});
+
+test('nothing the other player sends reaches the page as markup', async ({ browser }) => {
+  const { host, guest, errors, close } = await both(browser);
+  await host.evaluate(() => {
+    const D = window.duoTest(), send = D.line.send;
+    D.line.send = m => send({ ...m, said: ['<img src=x onerror="window.owned=1">Hello', false], revs: [['<img src=x onerror="window.owned=1">'], [1]], also: { __proto__: 1 } });
+    D.s.wake?.();
+  });
+  await expect.poll(() => call(guest)).toContain('Hello');
+  expect(await guest.evaluate(() => [!!window.owned, document.querySelectorAll('.court-focus img').length])).toEqual([false, 0]);
+  // And the host takes only the keys of the game.
+  await guest.evaluate(() => { for (const key of ['constructor', '__proto__', 'j<']) window.duoTest().key(key, true); });
+  await host.waitForTimeout(400);
+  expect((await state(host)).shot).toBe(0);
+  expect(errors()).toEqual([]);
+  await close();
+});
