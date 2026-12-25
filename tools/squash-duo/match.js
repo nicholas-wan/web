@@ -111,7 +111,7 @@
       shot: f && [g.duoShot, f.name, f.args, +!g.yours, g.rally, r3((g.yours ? g.you : g.foe).hit), r3(g.force), g.hold, g.swung && [g.swung[0], r3(g.swung[1])], f.scoop ? r2(f.scoop) : 0, +!!f.frame, +g.hard || 0, g.hug ? round3(g.hug) : 0, +!!g.late, r3(g.tee || 0), r3(g.low || 0), +!!f.limp],
       knock: g.knock && !g.pause ? [round3(g.knock.p), r3(g.knock.w), +!g.knock.own] : 0,
       call: D.call,
-      score: [g.bot, g.points, [g.games[1], g.games[0]], +!g.server, g.side, +!!g.choose, +(!g.server && !!g.serving), +(!g.server && !!g.crossing), g.pause < 0 ? -9 : r3(g.pause)],
+      score: [g.bot, g.points, [g.games[1], g.games[0]], +!g.server, g.side, +!!g.choose, +(!g.server && !!g.serving), +(!g.server && !!g.crossing), g.pause < 0 ? -9 : r3(g.pause), g.to],
       over: g.over ? { stat: [g.stat[1], g.stat[0], g.stat[3], g.stat[2]], breakdown: g.breakdown2, top: g.fast, fast: g.top, centre: g.centre2, played: g.played, volleys: g.volleys2, dives: g.dives2, lets: g.lets, up: g.down, down: g.up, best: g.best, wait: g.stay } : 0,
       revs: [g.appeals.slice(0, 3), g.reviews.slice(0, 3)],
       case: D.claim ? 1 + D.claim.offer : 0,
@@ -206,7 +206,7 @@
         s.next = null;
         s.aim = 0;
         s.dive = false;
-        if (g.over && !last.over) { Object.assign(g, { over: false, card: 0, stay: 0 }); s.match = { level: s.level, games: last.score[2] }; }
+        if (g.over && !last.over) { Object.assign(g, { over: false, card: 0, stay: 0 }); s.match = { level: s.level, games: last.score[2], to: g.to, log: g.log = g.log.slice(0, -1) }; }
         prize(s, g, c2.won, c2.reason);
         g.pick = g.preview = null;
         g.armed = false;
@@ -219,7 +219,8 @@
       }
     }
     if (m.score) {
-      const [you, foe, games, server, side, choose, serving, crossing, pause] = m.score;
+      const [you, foe, games, server, side, choose, serving, crossing, pause, to] = m.score;
+      g.to = to === 3 ? 3 : 2;
       Object.assign(g, { points: you, bot: foe, side, choose: !!choose, server: !!server, serving: !!serving, crossing: !!crossing, pause });
       if (!last.over) g.games = games;
     }
@@ -366,8 +367,8 @@
     const won = g.points > g.bot, [mine, its] = g.games, pair = (a, b) => max(a, b) + '–' + min(a, b);
     const mark = (label, value, unit, note) => '<div>' + label + '<b>' + value + '<i>' + unit + '</i></b><small>' + note + '</small></div>';
     const dots = (n, side) => '<i class="' + side + '" data-n="' + n + '"></i>';
-    return '<div class="court-top"><strong' + (won ? '>You win ' : ' class="lost">Bot wins ') + (max(mine, its) > 1 ? 'the match ' + pair(mine, its) : pair(g.points, g.bot)) + '<span> · Two players</span></strong>'
-      + '<span class="court-match">Best of three' + dots(mine, '') + dots(its, 'bot') + '<span class="sr-only">' + mine + ' to ' + its + '</span></span></div>'
+    return '<div class="court-top"><strong' + (won ? '>You win ' : ' class="lost">Bot wins ') + (max(mine, its) >= g.to ? 'the match ' + pair(mine, its) : pair(g.points, g.bot)) + '<span> · Two players</span></strong>'
+      + '<span class="court-match" data-to="' + g.to + '">Best of ' + (g.to > 2 ? 'five' : 'three') + dots(mine, '') + dots(its, 'bot') + '<span class="sr-only">' + mine + ' to ' + its + '</span></span></div>'
       + '<p class="court-story">' + story(g) + '</p>'
       + '<div class="court-marks">' + mark('Longest rally', g.best, '', 'shots') + mark('Fastest shot', g.top, ' km/h', 'Rival ' + g.fast) + mark(won ? 'Won by' : 'Lost by', abs(g.points - g.bot), '', 'points') + '</div><div class="court-go"></div>';
   }

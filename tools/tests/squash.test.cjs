@@ -2202,6 +2202,21 @@ test('the result card names the shot that won the game, and the match when it is
   assert.match(card(), /Last game 11–6\./);
 });
 
+test('a match is won by two games, and by three when it is a best of five', () => {
+  const won = (to, games) => {
+    const { s } = twoBounces(901, true, 0, 3, g => Object.assign(g, { points: 10, bot: 6, games, to })), g = s.game;
+    const card = api.hook(g).replace(/<[^>]+>/g, ''), { you, bot } = g.log.at(-1);
+    assert.deepEqual([g.log.length, you, bot], [1, 11, 6]);
+    s.game = null;
+    const next = game(s, 0);
+    return [card.match(/You win (the match )?[\d–]+/)[0], card.match(/Best of (three|five)/)[0], next.games.join('-'), next.log.length, next.to];
+  };
+  assert.deepEqual(won(2, [0, 1]), ['You win 11–6', 'Best of three', '1-1', 1, 2]);
+  assert.deepEqual(won(2, [1, 1]), ['You win the match 2–1', 'Best of three', '0-0', 0, 2]);
+  assert.deepEqual(won(3, [1, 1]), ['You win 11–6', 'Best of five', '2-1', 1, 3]);
+  assert.deepEqual(won(3, [2, 1]), ['You win the match 3–1', 'Best of five', '0-0', 0, 2]);
+});
+
 test('the crowd grows with the level: a handful, half a house, every seat', () => {
   // The stands are drawn, so this copy of the game has a canvas of a real size.
   const own = {}, plain = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };

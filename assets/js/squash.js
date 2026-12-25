@@ -259,7 +259,7 @@
     const [, code] = location.hash.match(/^#([B-DF-HJ-NP-TV-XZ]{4,6})$/i) || [];
     if (code && !s.duo) two('join', null, code);
   }
-  // One row under the levels. The popup and its keys are the match's own: Tab, Enter and clicks on the row stop here.
+  // One row under the levels. The popup and its keys are the match's own: Enter, arrows and clicks on the row stop here.
   function offer(panel) {
     const row = el('div');
     row.className = 'court-two';
@@ -274,11 +274,10 @@
       if (e.target === join) two('ask', join);
     };
     panel.onkeydown = panel.onkeyup = e => {
-      const { key, shiftKey: back } = e, at = both.indexOf(document.activeElement), lit = panel.querySelector('[aria-pressed=true]');
+      const { key } = e, at = both.indexOf(document.activeElement), lit = panel.querySelector('[aria-pressed=true]');
       if (at >= 0 && (key === 'Enter' || key === ' ')) return e.stopPropagation();
       let to;
-      if (key === 'Tab') to = at < 0 ? (back ? !lit.previousElementSibling && join : !lit.nextElementSibling && host) : back ? both[at - 1] || lit : both[at + 1];
-      else if (at >= 0) to = key === 'ArrowUp' ? lit : key === 'ArrowDown' || /^Arrow/.test(key) && both[1 - at];
+      if (at >= 0) to = key === 'ArrowUp' ? lit : key === 'ArrowDown' || /^Arrow/.test(key) && both[1 - at];
       if (!to) return;
       e.preventDefault();
       e.stopPropagation();

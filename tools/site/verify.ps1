@@ -986,7 +986,9 @@ Assert-FileSizeBudget 'assets\js\hero-finds.js' 65
 # with room for the movement fixes that follow. Owner: "maybe pro can have camera man and sponsor logo, etc?", "or spotlight?".
 # projects 252 -> 258 (25 Dec 2026, late): version 2.6. The badge wipe on replays and reviews (1.5 KB), a review's reasons by
 # Rule 8 (2 KB), the lofty ball that is no kill, the serve stance; with room for the power gauge that follows.
-$pictureBudget = @{ work = 37; travel = 30; personal = 30; projects = 258 }
+# projects 258 -> 264 (25 Dec 2026, late): version 2.9, a match of best of three or five chosen with the level (2.8 KB),
+# with room for the between-games score bar that follows (about 2.5 KB). Owner: "maybe have an option for 3 or 5 games".
+$pictureBudget = @{ work = 37; travel = 30; personal = 30; projects = 264 }
 foreach ($picture in @('work', 'travel', 'personal', 'projects')) {
     Assert-FileSizeBudget "assets\js\hero-$picture.js" $pictureBudget[$picture]
     if ($picture -ne 'projects' -and -not $homeHtml.Contains("data-$picture=`"" + (Get-DistAssetRef "assets/js/hero-$picture.js") + '"')) { throw "Home must name hero-$picture.js for hero-finds.js to fetch at the first hover." }

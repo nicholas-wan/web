@@ -2,7 +2,7 @@
 /* The hidden squash game. The field supplies its lines, its amber ball and the clock.
    Court coordinates: x across, y up, z from the glass towards the front wall.
    See docs/contracts/home.md for sources, approximations and controls. */
-window.heroPictures.version = '2.8';
+window.heroPictures.version = '2.9';
 window.heroPictures.duo = function (HERO) {
   'use strict';
   const { AMBER, COURT, PALE, SCENES, TAU, clamp, court: lens, ease, mix, rgba: ink, smooth } = HERO;
@@ -469,21 +469,22 @@ window.heroPictures.duo = function (HERO) {
     if (voice.busy()) voice.queue.push({ s, ways });
     else tell({ s, ways });
   }
-  const whose = you => you ? 'you' : 'bot', standing = ([x, y]) => x === y ? 'level' : 'lead' + whose(x > y);
-  // The score, or the end of the game, as phrases. `games` counts this one if it is over.
-  function tally(points, bot, server, games, again) {
-    const [a, b] = server ? [points, bot] : [bot, points], hi = max(a, b), lo = min(a, b), won = points > bot, end = max(...games) > 1, crit = brink({ points, bot });
-    if (hi > 10 && hi - lo > 1) return [hi <= COUNTED && 'f' + hi + '-' + lo + (end ? 'm' : 'g') + whose(won), end ? 'two' + min(...games) : standing(games)];
+  const whose = you => you ? 'you' : 'bot', standing = ([x, y]) => max(x, y) > 1 ? x === y ? '' : 'two' + min(x, y) : x === y ? 'level' : 'lead' + whose(x > y);
+  // The score, or the end of the game, as phrases. `games` counts this one if it is over, and `to` wins the match.
+  // There is no recording of three games to anything, or of two all: they are not said.
+  function tally(points, bot, server, games, to, again) {
+    const [a, b] = server ? [points, bot] : [bot, points], hi = max(a, b), lo = min(a, b), won = points > bot, end = max(...games) >= to, crit = brink({ points, bot });
+    if (hi > 10 && hi - lo > 1) return [hi <= COUNTED && 'f' + hi + '-' + lo + (end ? 'm' : 'g') + whose(won), end && to > 2 ? '' : standing(games)];
     if (hi > COUNTED) return [];
-    return !crit || crit === 2 ? [a + '-' + b + (a === 10 && b === 10 && !again ? 'w' : '')] : [a + '-' + b + 'r', games[+(crit < 0)] ? 'matchball' : 'gameball'];
+    return !crit || crit === 2 ? [a + '-' + b + (a === 10 && b === 10 && !again ? 'w' : '')] : [a + '-' + b + 'r', games[+(crit < 0)] === to - 1 ? 'matchball' : 'gameball'];
   }
   // Fetch what the next rally can call for: a point to either side, or a let.
   function ahead(s, g) {
     if (!s.audio || !heard(s)) return;
-    const next = [tally(g.points, g.bot, g.server, g.games, true)];
+    const next = [tally(g.points, g.bot, g.server, g.games, g.to, true)];
     for (const won of [true, false]) {
       const p = g.points + won, b = g.bot + !won, over = max(p, b) > 10 && abs(p - b) > 1;
-      next.push(tally(p, b, won, g.games.map((n, i) => n + (over && i === +!won))));
+      next.push(tally(p, b, won, g.games.map((n, i) => n + (over && i === +!won)), g.to));
     }
     // Ten all also in its short form, for when another call is waiting.
     if (g.points + g.bot === 19) next.push('10-10');
@@ -494,7 +495,7 @@ window.heroPictures.duo = function (HERO) {
     if (g.hailed || !s.waiting || !heard(s)) return;
     // As with the slider: the sound may start before the first key, and is muted until it.
     if (!s.audio) (s.audio = sound()).mute(true);
-    const who = whose(g.server), keys = g.games[0] + g.games[1] ? [standing(g.games), 'serve' + who] : ['start' + who];
+    const who = whose(g.server), keys = g.games[0] + g.games[1] ? [standing(g.games), 'serve' + who].filter(Boolean) : ['start' + who];
     if (!g.sought) {
       g.sought = true;
       voice.get(s, keys).then(() => s.game && hail(s, s.game));
@@ -507,7 +508,7 @@ window.heroPictures.duo = function (HERO) {
   }
   // The end of a rally. `first` is what decided it. After a review the ruling has been said, and this follows it.
   function mark(s, g, first, after) {
-    const score = tally(g.points, g.bot, g.server, g.games, g.let), hand = score.length && g.choose && 'hand';
+    const score = tally(g.points, g.bot, g.server, g.games, g.to, g.let), hand = score.length && g.choose && 'hand';
     // The bot is about to have the last point looked at: no result yet.
     if (g.over) speak(s, [!s.claim && [first, score], [first]].filter(Boolean), after);
     else {
@@ -1371,7 +1372,7 @@ window.heroPictures.duo = function (HERO) {
     // The button says what it will start. Another level starts another match.
     const label = () => {
       const g = s.game, level = s.duo ? s.level : picks().findIndex(b => b.getAttribute('aria-pressed') === 'true');
-      s.again.textContent = (level !== s.level ? 'Play ' + levels[level] : max(...g.games) < 2 ? 'Next game' : 'Rematch') + ' · J';
+      s.again.textContent = (level !== s.level ? 'Play ' + levels[level] : max(...g.games) < g.to ? 'Next game' : 'Rematch') + ' · J';
       s.again.setAttribute('aria-keyshortcuts', 'J');
     };
     s.finale = () => {
@@ -1390,16 +1391,27 @@ window.heroPictures.duo = function (HERO) {
     };
     // The level popup. It opens before the first serve, and from the pause with C.
     // `s.menu` is { panel, at: the choice lit, paused, ask: the level you are being asked about }.
-    const buttons = q => [...s.menu.panel.querySelectorAll(q)], light = i => {
-      const m = s.menu, line = m.panel.querySelector('.court-cost');
-      m.at = i;
+    const buttons = q => [...s.menu.panel.querySelectorAll(q)], cost = () => {
+      const m = s.menu, line = m.panel.querySelector('.court-cost'), lost = line && stake(s.game);
+      if (line) line.textContent = !lost ? '' : m.at !== s.level ? 'Switching ends ' + lost : s.game.to * 2 - 1 !== bestOf ? 'Best of ' + bestOf + ' from the next match' : '';
+    }, light = i => {
+      s.menu.at = i;
       buttons('[data-level]').forEach((b, n) => { b.setAttribute('aria-pressed', n === i); b.tabIndex = n === i ? 0 : -1; if (n === i) b.focus({ preventScroll: true }); });
-      if (line) line.textContent = i === s.level || !stake(s.game) ? '' : 'Switching ends ' + stake(s.game);
+      cost();
+    };
+    // The length of a match, three games or five. One being played keeps its own, unless nothing is at stake in it yet.
+    const size = n => {
+      const g = s.game;
+      window.heroPictures.bestOf = bestOf = n;
+      if (s.menu.paused && !stake(g)) g.to = (n + 1) / 2;
+      buttons('[data-best]').forEach(b => b.setAttribute('aria-checked', +b.dataset.best === n));
+      cost();
     };
     const open = paused => {
       const panel = document.createElement('div'), old = bests().score;
       panel.className = 'court-pick';
-      panel.innerHTML = '<div role="dialog" aria-modal="true" aria-labelledby="court-pick"><strong id="court-pick">Choose a level</strong><div class="court-three">'
+      panel.innerHTML = '<div role="dialog" aria-modal="true" aria-labelledby="court-pick"><div class="court-head"><strong id="court-pick">Choose a level</strong><div class="court-span" role="radiogroup" aria-label="Match length">'
+        + [3, 5].map(n => '<button type="button" role="radio" aria-checked="' + (n === bestOf) + '" tabindex="-1" data-best="' + n + '">Best of ' + n + '</button>').join('') + '<kbd>B</kbd></div></div><div class="court-three">'
         + levels.map((name, i) => '<button type="button" data-level="' + i + '"><b>' + name + '</b><kbd>' + (i + 1) + '</kbd><span>' + ABOUT[i] + '</span><small>'
           + [paused && i === s.level && 'Playing', old[i] && (margin(old[i]) > 0 ? 'Best ' : 'Closest ') + old[i].join('–')].filter(Boolean).join(' · ') + '</small></button>').join('')
         + '</div>' + (paused ? '<p class="court-cost" role="status"></p>' : '') + '<p class="court-hint">' + (paused ? '<kbd>←</kbd><kbd>→</kbd> Choose <kbd>Enter</kbd> Select <kbd>Esc</kbd> Back' : 'Click a level, or press its number <kbd>Esc</kbd> Leave') + '</p></div>';
@@ -1449,7 +1461,7 @@ window.heroPictures.duo = function (HERO) {
     function menuKey(e, key, own) {
       const m = s.menu, b = e.target.closest?.('button,input,a'), press = key === 'enter' || key === ' ', step = { a: -1, w: -1, d: 1, s: 1, tab: e.shiftKey ? -1 : 1 }[key];
       if (b && !m.panel.contains(b) && press) return;
-      if (!press && !step && !shotsByKey[key] && !['escape', '1', '2', '3'].includes(key)) return;
+      if (!press && !step && !shotsByKey[key] && !['escape', '1', '2', '3', m.ask == null && 'b'].includes(key)) return;
       own();
       if (e.type !== 'keydown' || e.repeat && !step) return;
       if (m.ask != null) {
@@ -1458,6 +1470,14 @@ window.heroPictures.duo = function (HERO) {
         else if (key === 'enter') answer(b !== pair[1]);
         else if (!(key > '0' && key < '4')) close();
       } else if (key === 'escape') m.paused ? close() : s.play.click();
+      else if (key === 'tab') {
+        // Round the popup: the length, the levels, and the page's row for two players if it is there.
+        const all = buttons('[aria-checked=true],[data-level],.court-two button'), i = all.indexOf(document.activeElement), to = all[((i < 0 ? m.at + 1 : i) + step + all.length) % all.length];
+        to.dataset.level ? light(+to.dataset.level) : to.focus({ preventScroll: true });
+      } else if (key === 'b' || step && b?.dataset.best) {
+        size(8 - bestOf);
+        if (key !== 'b') buttons('[aria-checked=true]')[0].focus({ preventScroll: true });
+      }
       else if (step) light((m.at + step + levels.length) % levels.length);
       else if (key > '0' && key < '4') choose(key - 1);
       else if (press || key === 'j') choose(m.at);
@@ -1466,6 +1486,7 @@ window.heroPictures.duo = function (HERO) {
     if (s.report && d.append && !s.duo) { s.waiting = false; open(); }
     d.onclick = e => {
       const hit = e.target.closest?.('.court-pick button, [data-menu]');
+      if (hit?.dataset.best) return size(+hit.dataset.best), light(s.menu.at);
       if (hit) return hit.dataset.level ? choose(+hit.dataset.level) : hit.dataset.go ? answer(+hit.dataset.go) : hit.dataset.menu ? restart() : open(true);
       const g = s.game, up = e.target.closest?.('[data-up]');
       if (!g?.over) return;
@@ -2028,7 +2049,7 @@ window.heroPictures.duo = function (HERO) {
   // result at each level as [you, bot]. They are kept in this browser under
   // one key. Without storage they last until the page is reloaded.
   const BEST = 'squash.best';
-  let best;
+  let best, bestOf = 3;
   function bests() {
     try {
       const o = JSON.parse(localStorage.getItem(BEST));
@@ -2038,11 +2059,12 @@ window.heroPictures.duo = function (HERO) {
     return best ||= { rally: 0, speed: 0, score: [null, null, null] };
   }
   const margin = r => r[0] - r[1];
-  // Close the game: count it towards the best of three and keep what it beat.
+  // Close the game: count it towards the match and keep what it beat.
   function settle(s, g) {
     const old = bests(), level = s.level || 0, result = [g.points, g.bot], was = old.score[level];
     g.games = g.games.map((n, i) => n + (i === +(g.bot > g.points)));
-    s.match = { level: s.level, games: g.games };
+    g.log = [...g.log, { you: g.points, bot: g.bot, secs: Math.round(g.w) }];
+    s.match = { level: s.level, games: g.games, to: g.to, log: g.log };
     const better = !was || margin(result) > margin(was) || margin(result) === margin(was) && g.points > was[0];
     g.level = level;
     g.past = s.duo ? {} : old;
@@ -2087,7 +2109,7 @@ window.heroPictures.duo = function (HERO) {
   // ball was won. The game that settles the match says MATCH and the games.
   // A win sends light out along the court lines, twice. A loss dims them.
   function verdict(P, g, v, walls) {
-    const t = g.w - g.pause, won = g.points > g.bot, colour = won ? AMBER : mint, done = max(...g.games) > 1;
+    const t = g.w - g.pause, won = g.points > g.bot, colour = won ? AMBER : mint, done = max(...g.games) >= g.to;
     const out = 1 - smooth(g.stay - .25, g.stay, t), [x, top] = P(C, front, L), foot = P(C, service, L)[1], wide = 2 * (P(W, 0, L)[0] - x);
     const zoom = c.getTransform().a / min(2, devicePixelRatio || 1);
     c.save();
@@ -2155,7 +2177,7 @@ window.heroPictures.duo = function (HERO) {
     const miss = lost > 1 ? 'Your ' + bad.toLowerCase() + ' missed ' + lost + ' of ' + tries + '.' : '';
     const f = g.shot, last = won && g.clean && 'Your ' + f.name.toLowerCase() + (f.dead ? ' into the nick' : g.rally < 12 && /Drive|Cross|Kill/.test(f.name) ? ' at ' + f.kmh + ' km/h' : '')
       + ' finished ' + (g.rally > 11 ? 'a ' + g.rally + '-shot rally.' : 'it.');
-    const lead = max(...g.games) > 1 ? 'Last game ' + max(g.points, g.bot) + '–' + min(g.points, g.bot) + '.' : won
+    const lead = max(...g.games) >= g.to ? 'Last game ' + max(g.points, g.bot) + '–' + min(g.points, g.bot) + '.' : won
       ? g.down > 3 ? 'You were ' + g.down + ' down and won it.' : g.bot > 9 ? 'Ten all, and you held on.' : g.bot < 4 ? g.bot ? 'The bot took only ' + count(g.bot, 'point').toLowerCase() + '.' : 'The bot never scored.'
         : g.past.rally && g.best > g.past.rally ? 'Your longest rally yet: ' + g.best + ' shots.' : ''
       : gap < 5 ? count(gap, 'point') + ' short.' : g.up > 3 ? 'You led by ' + g.up + '.' : g.stat[1] > 5 ? 'The bot hit ' + g.stat[1] + ' winners.' : '';
@@ -2175,11 +2197,11 @@ window.heroPictures.duo = function (HERO) {
     const result = won ? mark('Won by', gap, '', beat && margin(record), beat ? '' : record ? 'First win at ' + name : first)
       : mark('Lost by', gap, '', 0, !record ? first : beat ? 'Best win by ' + margin(record) : gap < -margin(record) ? 'Closest yet' : 'Closest ' + record.join('–'));
     const dots = (n, side) => '<i class="' + side + '" data-n="' + n + '"></i>';
-    const up = won && mine > 1 && level < 2 ? level + 1 : 0;
+    const up = won && mine >= g.to && level < 2 ? level + 1 : 0;
     // What is next: a first win at this level, then at the one above. The button to step up says it by itself.
     const aim = levels.findIndex((_, i) => i >= level && !(now.score[i]?.[0] > now.score[i]?.[1])), goal = !up && aim >= 0;
-    return '<div class="court-top"><strong' + (won ? '>You win ' : ' class="lost">Bot wins ') + (max(mine, its) > 1 ? 'the match ' + score(mine, its) : score(g.points, g.bot)) + '</strong>'
-      + '<span class="court-match">Best of three' + dots(mine, '') + dots(its, 'bot') + '<span class="sr-only">' + mine + ' to ' + its + '</span></span></div>'
+    return '<div class="court-top"><strong' + (won ? '>You win ' : ' class="lost">Bot wins ') + (max(mine, its) >= g.to ? 'the match ' + score(mine, its) : score(g.points, g.bot)) + '</strong>'
+      + '<span class="court-match" data-to="' + g.to + '">Best of ' + (g.to > 2 ? 'five' : 'three') + dots(mine, '') + dots(its, 'bot') + '<span class="sr-only">' + mine + ' to ' + its + '</span></span></div>'
       + '<p class="court-story">' + story(g) + '</p>'
       + '<div class="court-marks">' + mark('Longest rally', g.best, '', was.rally) + mark('Fastest shot', g.top, ' km/h', was.speed) + result + '</div>'
       + '<div class="court-go">' + (up ? '<button type="button" class="court-play" data-up="' + up + '">Step up to ' + levels[up] + '</button>' : '') + (goal ? '<span class="court-goal">Next: win at ' + levels[aim] + '</span>' : '') + '</div>';
@@ -2212,7 +2234,7 @@ window.heroPictures.duo = function (HERO) {
     }
     if (s.note) {
       const stage = max(g.points, g.bot) < 10 ? g.games[0] + g.games[1] ? 'Game ' + (g.games[0] + g.games[1] + 1) + ', to 11' : 'Game to 11' : g.points === g.bot ? 'Win by two'
-        : (g.games[+(g.bot > g.points)] ? 'Match' : 'Game') + ' ball for ' + (g.points > g.bot ? 'you' : 'bot');
+        : (g.games[+(g.bot > g.points)] === g.to - 1 ? 'Match' : 'Game') + ' ball for ' + (g.points > g.bot ? 'you' : 'bot');
       const label = g.pause || s.waiting ? g.server ? 'You serve' : 'Bot serves' : s.duo ? 'Two players' : levels[s.level];
       const heading = g.over ? 'Game over' : rival(s, stage + ' · ' + label);
       if (s.note.textContent !== heading) s.note.textContent = heading;
@@ -2226,6 +2248,7 @@ window.heroPictures.duo = function (HERO) {
     tag.toggleAttribute('data-hush', /(\+1| wins?)$|^(Let ·|Paused|Your serve ·)/.test(text));
     tag.dataset.serve = g.over ? '' : +!!g.server;
     highlight(s);
+    tag.dataset.to = g.to;
     tag.dataset.games = g.games[0] + g.games[1] ? g.games.join('-') : '';
     if (g.over) s.wake?.();
     else s.report?.();
@@ -2236,7 +2259,7 @@ window.heroPictures.duo = function (HERO) {
   // You serve first, from the right box. The winner of a game serves first
   // in the next, so a rematch after a loss opens with the bot's serve.
   function fresh(s, t) {
-    const m = s.match;
+    const m = s.match, on = m && m.level === s.level && max(...m.games) < (m.to || 2);
     let seed = s.seed || 1731;
     s.film = [];
     s.case = s.claim = s.reel = s.ruled = s.star = null;
@@ -2249,7 +2272,7 @@ window.heroPictures.duo = function (HERO) {
     }
     return { duo: s.duo && !s.duo.guest ? s.duo : undefined, sent: !!s.duo?.guest, duoShot: 0, breakdown2: {}, centre2: 0, volleys2: 0, dives2: 0, t, reviews: [1, 0, 0, 0], appeals: [1, 0, 0], w: 0, time: 0, ball: startBall(side), side, points: 0, bot: 0, centre: 0, played: 0, volleys: 0, gone: 0,
       server: !s.botFirst, choose: true, pause: -9, since: 0, best: 0, top: 0, fast: 0, up: 0, down: 0,
-      games: m && m.level === s.level && max(...m.games) < 2 ? m.games : [0, 0], habit: 0, stat: [0, 0, 0, 0], lets: 0, breakdown: {},
+      games: on ? m.games : [0, 0], to: on && m.to || (s.duo && !s.duo.guest && window.heroPictures.bestOf === 5 ? 3 : 2), log: on && m.log || [], habit: 0, stat: [0, 0, 0, 0], lets: 0, breakdown: {},
       ease: s.level === 2 ? 0 : s.level === 1 ? 1 : 2,
       you: s.botFirst ? player(waits(side)) : here, foe: s.botFirst ? here : player(waits(side)),
       random: () => (seed = seed * 16807 % 2147483647) / 2147483647, peek: () => seed * 16807 % 2147483647 / 2147483647 };
@@ -2689,7 +2712,7 @@ window.heroPictures.duo = function (HERO) {
       shot: f && [g.duoShot, f.name, f.args, +!g.yours, g.rally, r3((g.yours ? g.you : g.foe).hit), r3(g.force), g.hold, g.swung && [g.swung[0], r3(g.swung[1])], f.scoop ? r2(f.scoop) : 0, +!!f.frame, +g.hard || 0, g.hug ? round3(g.hug) : 0, +!!g.late, r3(g.tee || 0), r3(g.low || 0), +!!f.limp],
       knock: g.knock && !g.pause ? [round3(g.knock.p), r3(g.knock.w), +!g.knock.own] : 0,
       call: D.call,
-      score: [g.bot, g.points, [g.games[1], g.games[0]], +!g.server, g.side, +!!g.choose, +(!g.server && !!g.serving), +(!g.server && !!g.crossing), g.pause < 0 ? -9 : r3(g.pause)],
+      score: [g.bot, g.points, [g.games[1], g.games[0]], +!g.server, g.side, +!!g.choose, +(!g.server && !!g.serving), +(!g.server && !!g.crossing), g.pause < 0 ? -9 : r3(g.pause), g.to],
       over: g.over ? { stat: [g.stat[1], g.stat[0], g.stat[3], g.stat[2]], breakdown: g.breakdown2, top: g.fast, fast: g.top, centre: g.centre2, played: g.played, volleys: g.volleys2, dives: g.dives2, lets: g.lets, up: g.down, down: g.up, best: g.best, wait: g.stay } : 0,
       revs: [g.appeals.slice(0, 3), g.reviews.slice(0, 3)],
       case: D.claim ? 1 + D.claim.offer : 0,
@@ -2790,7 +2813,7 @@ window.heroPictures.duo = function (HERO) {
         s.next = null;
         s.aim = 0;
         s.dive = false;
-        if (g.over && !last.over) { Object.assign(g, { over: false, card: 0, stay: 0 }); s.match = { level: s.level, games: last.score[2] }; }
+        if (g.over && !last.over) { Object.assign(g, { over: false, card: 0, stay: 0 }); s.match = { level: s.level, games: last.score[2], to: g.to, log: g.log = g.log.slice(0, -1) }; }
         prize(s, g, c2.won, c2.reason);
         g.pick = g.preview = null;
         g.armed = false;
@@ -2803,7 +2826,8 @@ window.heroPictures.duo = function (HERO) {
       }
     }
     if (m.score) {
-      const [you, foe, games, server, side, choose, serving, crossing, pause] = m.score;
+      const [you, foe, games, server, side, choose, serving, crossing, pause, to] = m.score;
+      g.to = to === 3 ? 3 : 2;
       Object.assign(g, { points: you, bot: foe, side, choose: !!choose, server: !!server, serving: !!serving, crossing: !!crossing, pause });
       if (!last.over) g.games = games;
     }
@@ -2968,8 +2992,8 @@ window.heroPictures.duo = function (HERO) {
     const won = g.points > g.bot, [mine, its] = g.games, pair = (a, b) => max(a, b) + '–' + min(a, b);
     const mark = (label, value, unit, note) => '<div>' + label + '<b>' + value + '<i>' + unit + '</i></b><small>' + note + '</small></div>';
     const dots = (n, side) => '<i class="' + side + '" data-n="' + n + '"></i>';
-    return '<div class="court-top"><strong' + (won ? '>You win ' : ' class="lost">Bot wins ') + (max(mine, its) > 1 ? 'the match ' + pair(mine, its) : pair(g.points, g.bot)) + '<span> · Two players</span></strong>'
-      + '<span class="court-match">Best of three' + dots(mine, '') + dots(its, 'bot') + '<span class="sr-only">' + mine + ' to ' + its + '</span></span></div>'
+    return '<div class="court-top"><strong' + (won ? '>You win ' : ' class="lost">Bot wins ') + (max(mine, its) >= g.to ? 'the match ' + pair(mine, its) : pair(g.points, g.bot)) + '<span> · Two players</span></strong>'
+      + '<span class="court-match" data-to="' + g.to + '">Best of ' + (g.to > 2 ? 'five' : 'three') + dots(mine, '') + dots(its, 'bot') + '<span class="sr-only">' + mine + ' to ' + its + '</span></span></div>'
       + '<p class="court-story">' + story(g) + '</p>'
       + '<div class="court-marks">' + mark('Longest rally', g.best, '', 'shots') + mark('Fastest shot', g.top, ' km/h', 'Rival ' + g.fast) + mark(won ? 'Won by' : 'Lost by', abs(g.points - g.bot), '', 'points') + '</div><div class="court-go"></div>';
   }
@@ -5431,7 +5455,7 @@ window.heroPictures.duo = function (HERO) {
     }
     // One point from the game: said on the wall until the serve is struck.
     if (crit && (g.pause ? t2 > 0 : g.rally === 1 && g.time < .4)) {
-      board(crit === 2 ? g.points + '–' + g.bot : (g.games?.[+(crit < 0)] ? 'MATCH' : 'GAME') + ' BALL', crit === 2 ? 'Two points in a row wins it' : crit > 0 ? 'One more point wins it' : 'Save this one to stay in',
+      board(crit === 2 ? g.points + '–' + g.bot : (g.games?.[+(crit < 0)] === g.to - 1 ? 'MATCH' : 'GAME') + ' BALL', crit === 2 ? 'Two points in a row wins it' : crit > 0 ? 'One more point wins it' : 'Save this one to stay in',
         crit === 2 ? 'Win by two' : (crit > 0 ? 'You lead ' : 'Bot leads ') + max(g.points, g.bot) + '–' + min(g.points, g.bot), '', crit,
         g.pause ? 1 : 1 - smooth(.1, .4, g.time), g.pause ? t2 : 9, 1.15);
     }
@@ -5592,10 +5616,10 @@ window.heroPictures.duo = function (HERO) {
     '#intro .court-focus .court-play{box-shadow:none}',
     '#intro .court-focus .court-play:focus-visible{outline:2px solid #ffca83;outline-offset:2px}',
     '#intro .court-focus:has([data-call$=" win"],[data-call$=" wins"]) .court-help>:not(.court-sum){opacity:0;transition:opacity .3s}',
-    '#intro .is-playing[data-games*="-"] :is(.court-score,.court-bot)::after,#intro .court-match i{--o:radial-gradient(circle,#0000 2.4px,currentColor 3px 4px,#0000 4.6px);--x:radial-gradient(circle,currentColor 4px,#0000 4.6px);content:"";width:26px;height:10px;background:var(--a,var(--o)) 0 0/10px 10px no-repeat,var(--b,var(--o)) 14px 0/10px 10px no-repeat}',
+    '#intro .is-playing[data-games*="-"] :is(.court-score,.court-bot)::after,#intro .court-match i{--o:radial-gradient(circle,#0000 2.4px,currentColor 3px 4px,#0000 4.6px);--x:radial-gradient(circle,currentColor 4px,#0000 4.6px);content:"";width:26px;height:10px;background:var(--a,var(--o)) 0 0/10px 10px no-repeat,var(--b,var(--o)) 14px 0/10px 10px no-repeat,var(--c,var(--o)) 28px 0/10px 10px no-repeat}#intro .is-playing[data-games][data-to="3"] :is(.court-score,.court-bot)::after,#intro .court-match[data-to="3"] i{width:38px;margin-right:6px}',
     '#intro .is-playing[data-games*="-"] :is(.court-score,.court-bot)::after{align-self:center;margin-right:12px}',
-    '#intro .is-playing[data-games*="-"] :is([data-n="1"],[data-n="2"])::after,#intro .court-match i:is([data-n="1"],[data-n="2"]){--a:var(--x)}',
-    '#intro .is-playing[data-games*="-"] [data-n="2"]::after,#intro .court-match i[data-n="2"]{--b:var(--x)}',
+    '#intro .is-playing[data-games*="-"] :not([data-n="0"])::after,#intro .court-match i:not([data-n="0"]){--a:var(--x)}',
+    '#intro .is-playing[data-games*="-"] :is([data-n="2"],[data-n="3"])::after,#intro .court-match i:is([data-n="2"],[data-n="3"]){--b:var(--x)}#intro .is-playing [data-n="3"]::after,#intro .court-match [data-n="3"]{--c:var(--x)}',
     '#intro .court-focus .hero-field{transition:opacity .2s}',
     '#intro .court-focus .hero-field:focus-visible{outline:none}',
     '#intro .court-focus:has([data-call^=Paused]) .hero-field{opacity:.4}',
@@ -5611,8 +5635,9 @@ window.heroPictures.duo = function (HERO) {
     '@media(prefers-reduced-motion:no-preference){@keyframes court-pick{from{opacity:0;translate:0 10px}}#intro .court-pick>div{animation:court-pick .2s ease-out}#intro .court-three button{transition:background .15s,border-color .15s}}',
     '#intro .court-pick strong{display:block;margin:0 0 20px;font:600 30px/1.1 Display,Arial,sans-serif;letter-spacing:-.01em;color:#fff4e0}',
     '#intro .court-three{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}',
-    '#intro .court-three button{display:flex;flex-direction:column;gap:8px;height:auto;min-width:0;text-transform:none;letter-spacing:0;box-shadow:none;white-space:normal;margin:0;padding:18px;border:1px solid #9df4de40;border-radius:10px;background:none;color:#b9d5d9!important;font:inherit;text-wrap:balance;align-items:flex-start;justify-content:flex-start;position:relative;letter-spacing:0;text-align:left;cursor:pointer}',
-    '#intro .court-three button:hover{border-color:#9df4de}#intro .court-three [aria-pressed=true]{border-color:#ffca83;background:#2b2415;box-shadow:inset 0 0 0 1px #ffca83;color:#fff4e0!important}#intro .court-three button:focus-visible{outline:none}',
+    '#intro :is(.court-three,.court-span) button{display:flex;flex-direction:column;gap:8px;height:auto;min-width:0;text-transform:none;letter-spacing:0;box-shadow:none;white-space:normal;margin:0;padding:18px;border:1px solid #9df4de40;border-radius:10px;background:none;color:#b9d5d9!important;font:inherit;text-wrap:balance;align-items:flex-start;justify-content:flex-start;position:relative;letter-spacing:0;text-align:left;cursor:pointer}',
+    '#intro :is(.court-three,.court-span) button:hover{border-color:#9df4de}#intro :is(.court-three [aria-pressed=true],.court-span [aria-checked=true]){border-color:#ffca83;background:#2b2415;box-shadow:inset 0 0 0 1px #ffca83;color:#fff4e0!important}#intro .court-three button:focus-visible{outline:none}',
+    '#intro .court-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin:0 0 20px}#intro .court-head strong{margin:0}#intro .court-span{display:flex;align-items:center;gap:8px}#intro .court-span button{justify-content:center;padding:6px 14px;font-weight:600}#intro .court-span button:focus-visible{outline:2px solid #9df4de;outline-offset:2px}#intro .court-span kbd{margin-left:4px}',
     '#intro .court-three b{font:600 24px/28px Display,Arial,sans-serif;color:#9df4de}#intro .court-three [aria-pressed=true] b{color:#ffca83}',
     '#intro .court-three small{min-height:20px;margin-top:auto;font:600 15px/20px Display,Arial,sans-serif;color:#9df4de}#intro .court-three [aria-pressed=true] small{color:#ffca83}',
     '#intro .court-pick p{margin:16px 0 0;max-width:none;font:500 15px/20px Display,Arial,sans-serif;text-align:left}#intro .court-pick .court-cost{min-height:20px;color:#ffca83;font-weight:600}',

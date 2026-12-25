@@ -108,18 +108,19 @@ test('without a relay address the option is not on the page, and a match link do
 test('a match against the bot fetches nothing for two, and the row keeps to its own keys', async ({ page }) => {
   const seen = await prepare(page);
   await levels(page);
-  const button = name => popup(page).getByRole('button', { name });
+  const button = name => popup(page).getByRole(name === 'Best of 3' ? 'radio' : 'button', { name });
   for (const [width, height] of [[1440, 900], [1024, 600], [390, 667]]) {
     await page.setViewportSize({ width, height });
     for (const name of ['Host a match', 'Join a match']) await expect(button(name)).toBeInViewport({ ratio: 1 });
     expect(await popup(page).evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight), width + ' by ' + height).toBe(true);
   }
   await expect(button(/^Club/)).toBeFocused();
-  for (const name of [/^Competitive/, /^Pro/, 'Host a match', 'Join a match', /^Club/]) {
+  // The length of the match (best of 3 or 5) is one stop, after the row for two.
+  for (const name of [/^Competitive/, /^Pro/, 'Host a match', 'Join a match', 'Best of 3', /^Club/]) {
     await page.keyboard.press('Tab');
     await expect(button(name)).toBeFocused();
   }
-  for (const [key, name] of [['Shift+Tab', 'Join a match'], ['ArrowLeft', 'Host a match'], ['ArrowUp', /^Club/]]) {
+  for (const [key, name] of [['Shift+Tab', 'Best of 3'], ['Shift+Tab', 'Join a match'], ['ArrowLeft', 'Host a match'], ['ArrowUp', /^Club/]]) {
     await page.keyboard.press(key);
     await expect(button(name)).toBeFocused();
   }
