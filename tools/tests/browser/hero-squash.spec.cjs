@@ -24,12 +24,12 @@ async function begin(page) {
   await expect(page.locator('.court-pick')).toHaveCount(0);
 }
 
-async function match(page) {
+async function match(page, seed = 1731) {
   const controls = await court(page);
   // The bot deliberately mishits some returns. Use the unit suite's seed
-  // (1731) while the match starts, then restore normal randomness for play.
+  // (1731) or the test's own while the match starts, then restore normal randomness for play.
   const random = await page.evaluateHandle(() => Math.random);
-  await page.evaluate(() => { Math.random = () => 1730.5 / 2147483646; });
+  await page.evaluate(seed => { Math.random = () => (seed - .5) / 2147483646; }, seed);
   await controls.play.click();
   await begin(page);
   await expect(controls.field).toBeFocused();
@@ -532,7 +532,8 @@ test('a missed return awards one point, the bot serves, and a second miss pauses
 test('R shows the lost point again and V has it reviewed, once a game', async ({ page }) => {
   await page.clock.install();
   await exposed(page);
-  const { tag, dialog } = await match(page);
+  // A seed whose first return dies well away from amber, where nobody would call it not up.
+  const { tag, dialog } = await match(page, 1733);
   await expect(tag).toHaveAttribute('data-call', /Press J/);
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
   await page.keyboard.press('j');
@@ -883,7 +884,7 @@ test('the Club coach lights a key without moving the keys, and Competitive has n
   await page.locator('.squash-keys').getByRole('button', { name: 'Competitive' }).click();
   await play.click();
   await expect(dialog.locator('kbd.tip')).toHaveCount(0);
-  await expect(dialog.locator('.court-tip')).toHaveText('No coach at this level');
+  await expect(dialog.locator('.court-tip')).toHaveText('The coach picks shots at Club only');
   await botHits(page, tag);
   await expect(dialog.locator('.court-tip')).toHaveText('');
   await expect(dialog.locator('kbd.tip')).toHaveCount(0);
@@ -1099,15 +1100,49 @@ test('the first screen names the version of the match, and a click lists what ch
   await dev.click();
   await expect(dev).toHaveAttribute('aria-pressed', 'false');
   await expect(latest.locator('.squash-all')).toBeHidden();
-  // No match starts behind it, and Escape gives the focus back.
+  // No match starts behind it. A click opened it, so Escape leaves the focus on Play game.
   await page.keyboard.press('Escape');
   await expect(news).toBeHidden();
-  await expect(version).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Play game' })).toBeFocused();
   await expect(page.locator('dialog.court-focus')).toHaveCount(0);
   await version.click();
   await news.getByRole('button', { name: 'Close' }).click();
   await expect(news).toBeHidden();
   expect(bad).toEqual([]);
+});
+
+// A blind reviewer, 26 Dec 2026: What's new opened, closed, and Enter as Play game says: the same card opened again.
+test('Enter starts the match after a card is closed, and a card reached with Tab has its button back', async ({ page }) => {
+  const { play, dialog } = await court(page), version = page.locator('.squash-version'), how = page.locator('.squash-learn button'), card = page.locator('dialog[open]:not(.court-focus)');
+  // How to play takes no Escape in a page's first 300 ms: it reads as the one that has just left a step.
+  await page.waitForFunction(() => performance.now() > 500);
+  for (const open of [() => version.click(), () => how.click(), () => page.keyboard.press('h')]) {
+    await open();
+    await expect(card).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(card).toHaveCount(0);
+    await expect(play).toBeFocused();
+  }
+  // Somebody on the keys alone goes on from where he was, and Enter there is that button's.
+  await how.focus();
+  await page.keyboard.press('Tab');
+  await expect(version).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(card).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(version).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(card).toBeVisible();
+  await page.keyboard.press('Escape');
+  // The label stays dark under the mouse.
+  await play.hover();
+  await expect(play).toHaveCSS('color', 'rgb(5, 25, 35)');
+  await version.click();
+  await page.keyboard.press('Escape');
+  await expect(play).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(dialog).toBeVisible();
+  await expect(card).toHaveCount(0);
 });
 
 // The owner, 25 Dec 2026: "let players choose colour".

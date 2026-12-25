@@ -92,10 +92,13 @@ async function point(host, guest, answer, held) {
   await until(other, () => { const g = window.duoTest().s.game; return !g.pause && !g.yours && g.time > .1; });
   // A key of any kind, or two lost points without one would pause the match.
   await other.keyboard.press(answer ? 'j' : 'w');
-  if (answer) await until(other, n => window.duoTest().s.game.duoShot > n + 1, before.shot);
+  // One serve in fifteen or so cannot be returned: it dies in the corner, or the one swing misses on the wall. Then the point is just over.
+  if (answer) await until(host, n => { const g = window.duoTest().s.game; return g.duoShot > n + 1 || g.pause > 0; }, before.shot);
+  const returned = (await state(host)).shot > before.shot + 1;
   // The host keeps the match: the ball in the air there is the one nobody will play.
   if (held) await host.evaluate(held => { window.duoTest().s.game.blocked = held; }, held);
   await until(host, () => { const g = window.duoTest().s.game; return g.pause > 0 && g.w - g.pause > .3; });
+  return returned;
 }
 
 test('without a relay address the option is not on the page, and a match link does nothing', async ({ page }) => {
@@ -167,9 +170,9 @@ test('host and guest play points by the link: one score, each is You, and both s
     const who = await host.evaluate(() => window.duoTest().s.game.server) ? 'host' : 'guest';
     // A returned serve now and then, so that the serve changes hands.
     const answer = !returned.has(who === 'host' ? 'guest' : 'host') || served.size < 2;
-    await point(host, guest, answer);
+    const played = await point(host, guest, answer);
     served.add(who);
-    if (answer) returned.add(who === 'host' ? 'guest' : 'host');
+    if (played) returned.add(who === 'host' ? 'guest' : 'host');
     const { score } = await state(host);
     await expect.poll(async () => (await state(guest)).score).toEqual([score[1], score[0]]);
     // The board counts up a moment after the call.
@@ -209,8 +212,12 @@ test('a replay and a review stop both screens and start both again', async ({ br
   await reels(false);
   // That ball was simply missed: neither screen has a case to review.
   expect(await Promise.all([host, guest].map(page => page.evaluate(() => !!window.duoTest().s.case)))).toEqual([false, false]);
+  // Why depends on where the ball died: within reach of the guest the marker calls it not up, and says that instead.
+  // Asked once the serve is on, so that the prompt for it cannot take the answer's place.
+  await until(host, () => window.duoTest().s.game.serving);
+  const short = await host.evaluate(() => !!window.duoTest().s.game.short);
   await guest.keyboard.press('v');
-  await expect.poll(() => call(guest)).toBe('Nothing to review · You were not held up');
+  await expect.poll(() => call(guest)).toBe('Nothing to review · ' + (short ? 'Not up calls are final' : 'You were not held up'));
   expect([(await state(host)).reel, (await state(guest)).reel]).toEqual([false, false]);
   await point(host, guest, false, .1);
   await until(guest, () => window.duoTest().s.case && window.duoTest().s.game.reviews[0]);

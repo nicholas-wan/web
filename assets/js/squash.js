@@ -186,9 +186,12 @@
   try { heroPictures.music = localStorage['squash.music'] !== '0'; } catch { heroPictures.music = true; }
   tell();
   // The version at the foot is the loaded match's own, so a lab build says so. A click opens the list of changes.
+  // A card gives the focus back to where it was as it opened. That is Play game, so that Enter starts, but for somebody who
+  // came with Tab: his button has it again, and Enter is that button's. (e.detail: a click with the mouse.)
+  const home = e => { if (e.detail || !document.activeElement.matches(':focus-visible')) s.play.focus({ preventScroll: true }); };
   const version = intro.querySelector('.squash-version'), news = intro.querySelector('.squash-news');
   const stamp = () => { if (window.heroPictures.version) version.firstChild.textContent = 'Version ' + window.heroPictures.version; };
-  version.onclick = () => news.showModal();
+  version.onclick = e => { home(e); news.showModal(); };
   news.onclick = e => { if (e.target === news) news.close(); };
   // Developer notes: every change of a release in place of the player's few lines.
   news.querySelector('.squash-dev').onclick = e => e.target.setAttribute('aria-pressed', news.toggleAttribute('data-dev'));
@@ -229,7 +232,7 @@
   // The match opens it too (s.learn: H in its pause and its level popup), over the court, which stays paused under it.
   // Not if the match went on, or was left, while the file was on its way.
   const learning = (from, was = full) => load('game').then(ok => ok && load('how')).then(ok => ok && was === full && (!was || s.away) && window.heroPictures.how.open(from));
-  how.onclick = () => { hum(false); learning(how); };
+  how.onclick = e => { hum(false); home(e); learning(document.activeElement); };
   try { JSON.parse(localStorage['squash.how']).forEach(id => learn.querySelector('[data-id=' + id + ']')?.classList.add('seen')); } catch {}
   // Full screen and back, by F or the button, on the first screen and in a match (owner, 25 Dec 2026). Where a
   // browser has no full screen for a page, the button is not shown.

@@ -75,6 +75,19 @@ test('an error in one frame of a match for two is reported once, and the next fr
   assert.ok(text.includes('before: safe(held(glass)), after: safe(held(paint)),') && text.includes('try { reach2(s, g, m, t); } catch (e) { stumble(s, e); }'));
 });
 
+test('W, S and an early O are for the stroke of the player who pressed them', async () => {
+  const { text } = (await make()).build();
+  // The host's W used to cut off, or hold back, the stroke the guest was running to.
+  assert.ok(text.includes('if (I.cut && !auto') && text.includes('g.cut = I.cut;') && text.includes('I.cut = key ==='));
+  assert.ok(!/if \(s\.cut|g\.cut = s\.cut|if \(kept\) s\./.test(text));
+});
+
+test('a let refused reads from each player’s own side', async () => {
+  const { text } = (await make()).build(), turn = text.match(/s\.refused : (s\.refused\.replace\(.*?'the bot was'\))/)[1], told = refused => new Function('s', 'return ' + turn)({ refused });
+  for (const [mine, its] of [['No let ·|you were held up too briefly', 'No let ·|the bot was held up too briefly'], ['No let ·|you could not have reached it', 'No let ·|the bot could not have reached it']])
+    assert.deepEqual([told(mine), told(its)], [its, mine]);
+});
+
 test('whether a late shot waits for the bounce goes by the key of the player who pressed it', async () => {
   const { text } = (await make()).build();
   assert.ok(text.includes('{ ...g, pick: I.next, wait: 0, see: 1 }') && !text.includes('pick: s.next'));
@@ -83,14 +96,19 @@ test('whether a late shot waits for the bounce goes by the key of the player who
 test('the guest is told of a dying ball, and gets the same advice as the host', async () => {
   const text = read('tools/squash-duo/match.js'), sent = text.match(/^      own: \[(.*)\],$/m)[1], got = text.match(/const \[(armed, .*)\] = m\.own;/)[1].split(', ');
   // Sent and read in the same order.
-  assert.deepEqual(got, ['armed', 'on', 'only', 'snug', 'nope', 'wait', 'dying', 'again']);
+  assert.deepEqual(got, ['armed', 'on', 'only', 'snug', 'nope', 'wait', 'dying', 'again', 'cut', 'way']);
   const all = sent.split(/, (?=\+)/);
   assert.equal(all.length, got.length);
   assert.match(all[6], /g\.dying/);
   assert.match(all[7], /second\(g\)/);
-  const cue = await piece('function cue(s, serving) {', { mine2: s => s.game, soon: () => false, slipped: () => null, BACK: 'Back wall' }, 'cue');
+  assert.match(all[8], /g\.cut/);
+  assert.match(all[9], /escape\(g, true\)/);
+  const cue = await piece('function cue(s, serving) {', { mine2: s => s.game, soon: () => false, slipped: () => null, BACK: 'Back wall', escape: g => ['', 'Boast', 'Back wall'][g.way || 0] }, 'cue');
   const shot = { name: 'Serve', floor: { t: 2 }, wall: { t: .4 } }, told = dying => cue({ game: { points: 3, bot: 3, time: 1, shot, snug: 1, dying } });
   assert.deepEqual([told(1), told(0)], ['Dying length · Boast it', 'Too tight to volley · After the bounce']);
+  // The way out of a back corner reaches the guest as a number, and reads as it does for the host.
+  const deep = way => cue({ game: { points: 3, bot: 3, time: 3, shot, dying: 1, way } });
+  assert.deepEqual([deep(1), deep(2)], ['Too deep · U boasts it out', 'Too deep · O off the back wall']);
 });
 
 test('V on a point already reviewed says the same to the guest as to the host', async () => {

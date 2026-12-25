@@ -33,7 +33,7 @@ html:has(> body.page-squash), .page-squash #wrapper { background: #020912; }
 :is(#intro, .how) :is([data-off], [aria-label^=Unm], .court-voice[aria-pressed=false])::after { content: ''; position: absolute; inset: 0; width: 22px; height: 1.5px; margin: auto; border-radius: 1px; background: currentColor; rotate: 45deg; }
 #intro [title^=Full][aria-pressed=true] path { d: path('M9 4v5H4M15 4v5h5M20 15h-5v5M9 20v-5H4'); }
 #intro .court-play { all: unset; cursor: pointer; padding: 5px 12px; line-height: 24px; border-radius: 18px; background: #ffca83; color: #051923 !important; }
-#intro .court-play:hover { background: #ffdda8; }
+#intro .court-play:hover{background:#ffdda8;color:#051923!important}
 #intro .court-play:disabled { cursor: progress; background: #ffca8333; color: #ffca83 !important; }
 #intro .hero-find__caption :focus-visible, .page-squash #intro > :not(dialog) :focus-visible, .squash-home:focus-visible { outline: 2px solid #9df4de; outline-offset: 2px; }
 .page-squash #intro .squash-note { margin: 12px 0 0; font: 500 16px/1.45 var(--f); text-align: center; color: #ffca83; }

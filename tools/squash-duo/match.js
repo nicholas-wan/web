@@ -5,7 +5,7 @@
   // turned round so that the guest is "you", onto a local match and the same paint draws it.
   const named = { 'The bot': 'Your rival', 'the bot': 'your rival', Bot: 'Rival', BOT: 'RIVAL' };
   const rival = (s, text) => s.duo && text ? String(text).replace(/\bfor bot\b/, 'for your rival').replace('You made it play', 'You made them play').replace(/(?<![-"])(the )?\bbot\b(?!")/gi, m => named[m] || 'rival').replace(/^You are amber/, () => 'You are Player ' + no2(s, true) + ', amber') : text;
-  const fresh2 = () => ({ next: null, held: '', aim: 0, heldAim: 0, swap: 0, dir: null, dive: false, nope: 0, named: 0, hush: 0, press: 0, release: null, keyed: false, idle: 0, keys: new Set(), stale: 0 });
+  const fresh2 = () => ({ next: null, held: '', aim: 0, heldAim: 0, swap: 0, dir: null, dive: false, cut: 0, nope: 0, named: 0, hush: 0, press: 0, release: null, keyed: false, idle: 0, keys: new Set(), stale: 0 });
   const own = (g, o) => g.duo ? o.own : g.own;
   // An error in one frame is reported, once, and the match goes on with the next. The guest asks for everything again.
   const stumble = (s, e) => {
@@ -89,8 +89,12 @@
     I.keyed = true;
     const back = (s.away || g.ready > 0) && !s.waiting && !g.pause;
     if (s.away) resume2(s);
+    if (!back && (key === 'w' || key === 's')) I.cut = key === 's' ? -1 : 1;
     if (key === ' ' && !serving) I.dive = !back && !g.pause && g.yours;
-    else if (pick === BACK && !back && !g.pause && !(g.yours && g.glass?.on)) I.nope = g.w;
+    else if (pick === BACK && !back && !g.pause && !(g.yours && g.glass?.on)) {
+      if (g.yours && early(g, true)) Object.assign(I, { next: pick, held: '', press: g.w, release: g.w });
+      else I.nope = g.w;
+    }
     else if (pick && !back && (!g.pause || serving || pick !== BACK && key !== ' ' && g.server && (!g.shot || g.w - g.pause > .55))) {
       Object.assign(I, { next: pick, held: key, press: g.w, release: null });
       if (!g.yours && !g.pause && I.heldAim) I.aim = I.heldAim;
@@ -124,7 +128,7 @@
       warm: g.warmup ? [-(g.warmup.way || 1), +!!g.warmup.end, +!!g.warmup.count, Math.ceil(g.warmup.left || 0)] : 0,
       reel: reel ? [reel.id, reel.k ? 1 : 0, reel.best || 0, +!reel.bot, reel.k ? flipCase(reel.k, reel.turned) : 0, reel.parts.map(({ cam, a, b, rate, tail, near, hit }) => ({ cam, a: r3(a), b: r3(b), rate, tail, near: round3(near), hit: r3(hit || 0) }))] : 0,
       roll: reel && !(reel.beg > 0) ? reel.i : -1,
-      shot: f && [g.duoShot, f.name, f.args, +!g.yours, g.rally, r3((byYou(g) ? g.you : g.foe).hit), r3(g.force), g.hold, g.swung && [g.swung[0], r3(g.swung[1])], f.scoop ? r2(f.scoop) : 0, +!!f.frame, +g.hard || 0, g.hug ? round3(g.hug) : 0, +!!g.late, r3(g.tee || 0), r3(g.low || 0), +!!f.limp, +!!g.self],
+      shot: f && [g.duoShot, f.name, f.args, +!g.yours, g.rally, r3((byYou(g) ? g.you : g.foe).hit), r3(g.force), g.hold, g.swung && [g.swung[0], r3(g.swung[1])], f.scoop ? r2(f.scoop) : 0, f.frame || 0, +g.hard || 0, g.hug ? round3(g.hug) : 0, +!!g.late, r3(g.tee || 0), r3(g.low || 0), +!!f.limp, +!!g.self],
       knock: g.knock && !g.pause ? [round3(g.knock.p), r3(g.knock.w), +!g.knock.own, +!!g.knock.early] : 0,
       call: D.call,
       score: [g.bot, g.points, [g.games[1], g.games[0]], +!g.server, g.side, +!!g.choose, +(!g.server && !!g.serving), +(!g.server && !!g.crossing), g.pause < 0 ? -9 : r3(g.pause), g.to],
@@ -133,7 +137,7 @@
       revs: [g.appeals.slice(0, 3), g.reviews.slice(0, 3)],
       case: D.claim ? 1 + D.claim.offer : 0,
       pick: v ? [g.pick, v.name, v.contact ? [v.contact.p.map(r3), r3(v.contact.t)] : 0, v.landing ? v.landing.map(r3) : 0, v.risk ? [v.risk.fault, v.risk.hits[v.risk.hits.length - 1]] : 0] : 0,
-      own: [+(chase && !!g.armed), +(chase && !!g.glass?.on), +(chase && !!g.glass?.only), +(chase && !!g.snug), +!!I.nope, +(chase && !!g.wait), +(chase && !!g.dying), +(chase && !g.pick && g.whiff?.f === f && !!g.whiff.steady && !!second(g))],
+      own: [+(chase && !!g.armed), +(chase && !!g.glass?.on), +(chase && !!g.glass?.only), +(chase && !!g.snug), +!!I.nope, +(chase && !!g.wait), +(chase && !!g.dying), +(chase && !g.pick && g.whiff?.f === f && !!g.whiff.steady && !!second(g)), +(chase && g.cut || 0), +(chase && { Boast: 1, [BACK]: 2 }[escape(g, true)] || 0)],
       whiff: f && !g.pause && g.whiff?.f === f ? [+!!g.whiff.steady, r3(chaser.hit), round3(chaser.contact), r3(g.whiff.t), g.whiff.why || 0, +!!g.whiff.lost, round3(g.whiff.p || 0)] : 0,
       // Where the ball can next be played after a miss: it moves on, so it is not part of the miss itself.
       chance: chase && g.whiff?.f === f && g.whiff.on && g.whiff.next ? [g.whiff.on, round3(g.whiff.next.p), r3(g.whiff.next.t)] : 0,
@@ -214,7 +218,7 @@
       const [n, name, args, yours, rally, hit, force, hold, swung, scoop, frame, hard, hug, late, tee, low, limp, self] = m.shot, old = g.shot, hitter = !yours === !!self ? g.you : g.foe;
       g.previous = name !== 'Serve' && old && { shot: old, time: g.time };
       const shot = Object.assign(flight(...args), { name, scoop, frame, limp });
-      Object.assign(g, { duoShot: n, shot, yours: !!yours, self: !!self, rally, force, hold, swung, hard, hug, late, tee, low, impact: 0, pick: null, preview: null, glass: null, armed: false, snug: 0, dying: 0, again: 0, wait: 0, fate: 0, pause: 0, gone: 0, rung: 0, freeze: 0, cock: 0, wind: 0, bob: 0, serving: false });
+      Object.assign(g, { duoShot: n, shot, yours: !!yours, self: !!self, rally, force, hold, swung, hard, hug, late, tee, low, impact: 0, pick: null, preview: null, glass: null, armed: false, snug: 0, dying: 0, again: 0, wait: 0, cut: 0, way: 0, fate: 0, pause: 0, gone: 0, rung: 0, freeze: 0, cock: 0, wind: 0, bob: 0, serving: false });
       if (name === 'Serve') { s.film = []; s.star = false; }
       lay(g, m, null, 0, 0);
       g.from = [g.you, g.foe].map(o => [o.p, o.step]);
@@ -268,8 +272,8 @@
       g.preview = p ? { name: p[1], contact: p[2] && { p: p[2][0], t: p[2][1] }, landing: p[3], risk: p[4] && { fault: p[4][0], hits: [p[4][1]] } } : null;
     }
     if (m.own) {
-      const [armed, on, only, snug, nope, wait, dying, again] = m.own;
-      Object.assign(g, { armed: !!armed, glass: on ? { on: true, only: !!only } : null, snug, wait, dying, again, nope: nope ? g.nope || g.w : 0 });
+      const [armed, on, only, snug, nope, wait, dying, again, cut, way] = m.own;
+      Object.assign(g, { armed: !!armed, glass: on ? { on: true, only: !!only } : null, snug, wait, dying, again, cut, way, nope: nope ? g.nope || g.w : 0 });
     }
     if (m.knock) {
       g.knock = { p: m.knock[0], w: m.knock[1], own: !!m.knock[2], early: !!m.knock[3] };
