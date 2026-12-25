@@ -60,7 +60,8 @@
 
   // The court takes its size from the drawing already on the page, so nothing moves as it starts.
   function fit() {
-    if (full) return sizeCourt();
+    // A match entered by its link before the page had a size still needs one.
+    if (full && s.r > 0) return sizeCourt();
     const o = intro.getBoundingClientRect(), b = poster.getBoundingClientRect();
     s.r = Math.min(b.width / 2.1, b.height / 1.8);
     s.x = b.left - o.left + b.width / 2;
@@ -68,6 +69,7 @@
     W = Math.round(o.width);
     H = Math.round(o.height);
     DPR = Math.min(devicePixelRatio || 1, 2);
+    if (full) return sizeCourt();
     canvas.width = W * DPR;
     canvas.height = H * DPR;
     wake();
@@ -123,6 +125,8 @@
       return;
     }
     const { start } = full;
+    // No size yet: fit() wakes it when there is one.
+    if (!(s.r > 0)) return;
     drawCourt(t);
     s.duo?.frame(t);
     // The other player may just have ended the match.
@@ -351,6 +355,7 @@
   }
   function sizeCourt() {
     const { s, d } = full, w = d.clientWidth, h = d.clientHeight;
+    if (!(s.r > 0)) return;
     full.x = w / 2;
     // Leave room above the front wall for difficulty and below the glass for calls.
     full.y = (h - 14) / 2;

@@ -291,3 +291,30 @@ test('nothing the other player sends reaches the page as markup', async ({ brows
   expect(errors()).toEqual([]);
   await close();
 });
+
+// Seen live on 25 Dec 2026: a guest whose page had no size yet (a tab opened in the background) came in by the
+// link, drew nothing and threw on every frame, and stayed that way once the page was shown.
+test('a guest in by the link before the page has a size gets the court once it has one', async ({ browser }) => {
+  const open = async () => { const page = await (await browser.newContext()).newPage(); return [page, await prepare(page)]; };
+  const [[host, a], [guest, b]] = [await open(), await open()];
+  const code = await hosting(host);
+  await guest.addInitScript(() => {
+    const Real = window.ResizeObserver;
+    window.ResizeObserver = class extends Real { constructor(f) { super((...x) => window.sized && f(...x)); } };
+    document.addEventListener('DOMContentLoaded', () => document.head.insertAdjacentHTML('beforeend', '<style id="none">.squash-court svg{display:none}</style>'));
+  });
+  await guest.goto('/squash#' + code);
+  await expect(guest.getByRole('button', { name: 'Exit game' })).toBeVisible();
+  await guest.waitForTimeout(600);
+  expect(b.errors).toEqual([]);
+  await guest.evaluate(() => { window.sized = true; document.getElementById('none').remove(); window.dispatchEvent(new Event('resize')); });
+  await expect.poll(() => guest.evaluate(() => {
+    const field = document.querySelector('canvas.hero-field'), w = field.width, h = field.height;
+    // The middle of the window: the court, not the page round it.
+    return !!w && !!h && field.getContext('2d').getImageData(w * .3, h * .3, w * .4, h * .4).data.some(v => v);
+  })).toBe(true);
+  await expect.poll(() => guest.evaluate(() => !!window.duoTest?.()?.s?.game?.spot)).toBe(true);
+  await expect(guest.locator('.court-score')).toBeVisible();
+  expect([...a.errors, ...b.errors]).toEqual([]);
+  await Promise.all([host.context().close(), guest.context().close()]);
+});
