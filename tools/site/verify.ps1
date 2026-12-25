@@ -993,7 +993,10 @@ Assert-FileSizeBudget 'assets\js\hero-finds.js' 65
 # projects 268 -> 288 (26 Dec 2026): the polish pass the owner asked for ("review for polish and visual impressiveness").
 # 2.16's fixes (1.5 KB) and 2.17's end-of-match sequence (3.9 KB), with room for the rest of the pass that follows:
 # the replay camera and wipe, the live score's plate, the front wall and the light pools, a choice of colour.
-$pictureBudget = @{ work = 37; travel = 30; personal = 30; projects = 288 }
+# projects 288 -> 320 (26 Dec 2026): 2.20 left 3 KB. What the owner asked for next and its measured lab cost: a missed
+# swing that says why and a review that judges interference (4.3 KB), the first screen as an arena preview (16 KB), a
+# warm-up with music (12 KB), the show-court dressing (10 KB) and the break between games (10.6 KB), before minifying.
+$pictureBudget = @{ work = 37; travel = 30; personal = 30; projects = 320 }
 foreach ($picture in @('work', 'travel', 'personal', 'projects')) {
     Assert-FileSizeBudget "assets\js\hero-$picture.js" $pictureBudget[$picture]
     if ($picture -ne 'projects' -and -not $homeHtml.Contains("data-$picture=`"" + (Get-DistAssetRef "assets/js/hero-$picture.js") + '"')) { throw "Home must name hero-$picture.js for hero-finds.js to fetch at the first hover." }

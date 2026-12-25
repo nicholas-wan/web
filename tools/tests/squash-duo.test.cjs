@@ -55,9 +55,9 @@ const piece = async (head, needs, result) => {
 // 25 Dec 2026: the guest worked this out from data it is never sent, and its court went blank for good.
 test('after a miss the guest is told whether a second swing is on, and never works it out', async () => {
   let asked = 0;
-  const second = await piece('function second(g) {', { intercept: () => ++asked, max: Math.max }, 'second');
+  const second = await piece('function second(g) {', { retry: () => ++asked && { p: [0, 0, 0], t: 2 }, rescue: () => false, BACK: 'Back wall', max: Math.max }, 'second');
   assert.deepEqual([second({ sent: true, again: 1, time: 1, whiff: {} }), second({ sent: true, again: 0, time: 1, whiff: {} }), asked], [1, 0, 0]);
-  assert.equal(second({ time: 1, whiff: { back: 1.5 } }), true);
+  assert.ok(second({ time: 1, shot: {}, whiff: { back: 1.5, steady: true } }));
   assert.equal(asked, 1);
 });
 
@@ -88,7 +88,7 @@ test('the guest is told of a dying ball, and gets the same advice as the host', 
   assert.equal(all.length, got.length);
   assert.match(all[6], /g\.dying/);
   assert.match(all[7], /second\(g\)/);
-  const cue = await piece('function cue(s, serving) {', { mine2: s => s.game, soon: () => false, BACK: 'Back wall' }, 'cue');
+  const cue = await piece('function cue(s, serving) {', { mine2: s => s.game, soon: () => false, slipped: () => null, BACK: 'Back wall' }, 'cue');
   const shot = { name: 'Serve', floor: { t: 2 }, wall: { t: .4 } }, told = dying => cue({ game: { points: 3, bot: 3, time: 1, shot, snug: 1, dying } });
   assert.deepEqual([told(1), told(0)], ['Dying length · Boast it', 'Too tight to volley · After the bounce']);
 });

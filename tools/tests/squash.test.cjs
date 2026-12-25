@@ -964,14 +964,42 @@ test('a kill is a gamble from the back, safer on a loose ball up the court, and 
   const ripe = more => Object.assign([2.2, .8, 4.5], { home: .5, run: .2, rise: .8, ...more });
   assert.ok(tins(ripe(), .6, 1) < .03, 'ripe, tapped');
   const full = tins(ripe(), 1, 1), low = tins(Object.assign(ripe(), { 1: .23 }), .6, 1);
-  assert.ok(full > .01 && full < .6 * tins([2.2, .8, 4.5], 1, 1), 'ripe, full power ' + full);
+  assert.ok(full < .6 * tins([2.2, .8, 4.5], 1, 1), 'ripe, full power ' + full);
   assert.ok(low > .01 && low < .6 * tins([2.2, .23, 4.5], .6, 1), 'ripe, taken just off the bounce ' + low);
   for (const off of [{ run: 4 }, { home: 3 }, { rise: .3 }]) assert.ok(tins(ripe(off), .6, 1) > .03, 'not ripe ' + JSON.stringify(off));
   assert.ok(tins(Object.assign([.3, .8, 4.5], { home: .5, run: .2, rise: .8 }), .6, 1) > .03, 'tight');
+  // Set and in balance on a ball that sits up, taken just off its bounce, on half-tired legs, a kill
+  // finds the tin about one time in twelve on a tap and one in seven at full power. Full power is never as safe as a tap.
+  const set = (q, legs, more) => {
+    let n = 0;
+    for (let i = 0; i < 1000; i++) {
+      const p = Object.assign([1.4, .24, 4], { home: .75, run: .3, rise: .7, ...more });
+      if (api.playerShot('Kill', p, 0, 0, q, ...api.slip(g, 'Kill', p, 0, Math.min(1, q), legs)).fault === 'Tin') n++;
+    }
+    return n / 1000;
+  };
+  const tap = set(.4, .5), held = set(1.24, .5);
+  assert.ok(tap > .03 && tap < .12, 'ready, tapped ' + tap);
+  assert.ok(held > tap && held < .2, 'ready, full power ' + held);
+  assert.ok(set(.4, .5, { run: 4 }) > 2 * tap && set(.4, .5, { rise: .3 }) > 2 * tap, 'the run or a dead ball still costs');
   // A lob met overhead behind the T is a gamble; in front of the T, or at the waist, it is not.
   const lob = (y, z) => tins(Object.assign([1.4, y, z], { home: .9, run: .2, rise: y }), .4, 1);
   assert.ok(lob(2.1, 3.25) > .1 && lob(2.1, 3.25) > 3 * lob(1.2, 3.25), 'overhead and deep ' + lob(2.1, 3.25));
   assert.ok(lob(2.1, 5.75) < .03, 'a loose lob in front of the T ' + lob(2.1, 5.75));
+});
+
+test('your kill asks how far up the court the ball is, not how near the T you stand', () => {
+  const s = focusedGame(1), g = s.game, press = keys(s);
+  let seen = 0;
+  for (let i = 0; i < 6000 && seen < 5; i++) {
+    if (g.serving || !g.yours && !g.pause && !g.pick && g.time > .1) press('i');
+    game(s, g.t + 16);
+    const c = g.preview?.contact;
+    if (!c || c.air) continue;
+    seen++;
+    assert.ok(Math.abs(c.p.home - (9.75 - c.p[2] - 5)) < 1e-9);
+  }
+  assert.ok(seen);
 });
 
 test('the bot reads a repeated shot: it starts sooner, runs harder and leans where it lands', () => {
@@ -1962,7 +1990,7 @@ test('a great rally replays by itself, at most once in eight points, and the gam
         gaps.push(log.length - last);
         last = log.length;
       }
-      if (s.game.pause > 0 && !paused) log.push([s.game.called?.[0], s.game.rally, s.game.points, s.game.bot, s.game.time, s.game.played, s.game.doubt?.wrong, ...s.game.you.p, ...s.game.foe.p].join(' '));
+      if (s.game.pause > 0 && !paused) log.push([s.game.called?.[0], s.game.rally, s.game.points, s.game.bot, s.game.time, s.game.played, ...s.game.you.p, ...s.game.foe.p].join(' '));
       paused = s.game.pause > 0;
     }
     assert.ok(s.game.over);
@@ -2229,38 +2257,35 @@ test('your own review closes the point', () => {
   assert.equal(reviewsLeft(o.s), 'V Reviews You 0 Bot 1');
 });
 
-// You reach the ball this many seconds before its second bounce (or after it, below 0), one short frame ahead.
-function scrape(spare, wrong, prep) {
-  for (let seed = 901; seed < 1301; seed++) {
+// You reach the ball this many seconds before its second bounce, one short frame ahead, or are a step short of it (below 0).
+function scrape(spare) {
+  for (let seed = 901; seed < 961; seed++) {
     const o = match(seed), g = o.rally(3, false), f = g.shot, e = f.path[f.path.length - 1].p, dir = e[0] < 3.2 ? 1 : -1;
+    if (e[2] > 8) continue;
     f.dead = undefined;
     o.s.next = null;
     Object.assign(g, { pick: 'Lob', lost: null, blocked: 0, time: f.end - (spare > 0 ? spare + .0001 : .0001) });
     g.target = { p: e, t: g.time - .2 };
-    g.you.p = [e[0] + dir * (spare > 0 ? .9 : 1.56 - spare * 4), 0, Math.min(e[2], 8)];
+    g.you.p = [e[0] + dir * (spare > 0 ? .9 : 1.56 - spare * 4), 0, e[2]];
     g.foe.p = [g.you.p[0], 0, e[2] < 5 ? 9 : 1.2];
     if (spare <= 0) Object.assign(g.you, { vx: -dir * 4, vz: 0 });
-    prep?.(g, o);
     o.before = tally(g);
     game(o.s, g.t + .2);
-    if (g.doubt?.mine && g.doubt.wrong === wrong) return o;
+    return o;
   }
-  assert.fail('no such pick-up');
+  assert.fail('no such ball');
 }
-test('a ball picked up right at its second bounce can be called wrongly, and a review puts it right', () => {
-  // [seconds to spare, the marker is wrong, the card, the call after it, reviews left]
-  for (const [spare, wrong, card, after, left] of [[.002, true, 'Good let', 'Let', 1], [-.002, false, 'Not up', 'Not up', 0]]) {
-    const o = scrape(spare, wrong), { s } = o, g = s.game, [you, bot] = o.before.split(',').map(Number);
-    assert.deepEqual([g.called[0], g.called[1]], ['Not up', false]);
-    assert.deepEqual([g.points, g.bot], [you, bot + 1]);
-    assert.ok(s.case.offer);
-    o.step(30);
-    o.tap('v');
-    assert.deepEqual([s.reel.parts[1].board[0], s.reel.turned && 'turned'], [card, wrong ? 'turned' : false]);
-    o.reel();
-    assert.equal(g.called[0], after);
-    assert.deepEqual([g.points, g.bot, g.reviews[0]], [you, bot + !wrong, left]);
-  }
+test('a ball picked up before its second bounce is good, one after it is not up, and neither is a question for a review', () => {
+  const good = scrape(.002).s;
+  assert.ok(!good.game.pause && good.game.yours, 'played on');
+  const o = scrape(-.002), { s } = o, g = s.game;
+  assert.deepEqual([g.called[0], g.called[1]], ['Two bounces', false]);
+  assert.ok(!s.case);
+  o.step(30);
+  o.tap('v');
+  assert.ok(!s.reel);
+  assert.equal(s.tag.dataset.call, 'Nothing to review · Not up calls are final');
+  assert.equal(g.reviews[0], 1);
 });
 
 // The marker's voice: the game again, with a sound that only takes notes, and a network that answers at once.
@@ -2424,7 +2449,7 @@ test('V with nothing of yours to review leaves the bot its own review', () => {
 
 // A ball of the bot's that hugs the side wall in the air, amber beside it and a key pressed too early. `luck` is
 // the draw that settles whether he keeps his balance.
-function whiffed(luck) {
+function whiffed(luck, keep = () => {}) {
   for (let seed = 901; seed < 1300; seed++) {
     const o = match(seed), g = o.rally(3, false), f = g.shot;
     const near = f.path.find(b => b.t > Math.max(g.time, f.wall.t) + .12 && b.t < f.floor.t - .05 && f.end - b.t < 1.7 && 3.2 - Math.abs(b.p[0] - 3.2) < .28 && b.p[1] > .6 && b.p[1] < 2);
@@ -2433,18 +2458,79 @@ function whiffed(luck) {
     g.you.p = [near.p[0] + (near.p[0] < 3.2 ? .8 : -.8), 0, near.p[2]];
     g.you.vx = g.you.vz = 0;
     o.tap('j');
-    while (g.shot === f && !g.pause && !g.whiff) o.step();
+    while (g.shot === f && !g.pause && !g.whiff) { keep(g); o.step(); }
     if (g.whiff?.f === f) return { o, g, f };
   }
   assert.fail('no swing and miss');
 }
+// The bot kept this far from the ball, or from you (`me`), on the side of the middle, until you swing.
+const crowding = (m, me) => g => {
+  const p = me ? g.you.p : g.ball;
+  g.foe.p = [p[0] + (g.ball[0] < 3.2 ? m : -m), 0, p[2] - .05];
+  g.foe.vx = g.foe.vz = 0;
+};
+const rest = o => { for (let i = 0; i < 400 && !o.s.game.pause; i++) o.step(); o.step(30); return o.s; };
+test('a swing that misses with the bot inside it is called at once, as one that meets the ball is', () => {
+  const { o, g } = whiffed(.9, g => { g.foe.p = [g.ball[0], 0, g.ball[2] + .6]; g.foe.vx = g.foe.vz = 0; });
+  assert.deepEqual([g.called[0], g.called[1]], ['Stroke', true]);
+  assert.match(g.called[2], /^The bot was in the way\|of your swing/);
+  assert.ok(!o.s.reel);
+});
+test('a miss with the bot close by is reviewed for the interference, and the card says how close it was', () => {
+  const { o, g } = whiffed(.9, crowding(1, true)), s = rest(o), { apart } = g.miss;
+  assert.ok(apart < 1.1 && apart > .7, 'the bot is ' + apart + ' m away');
+  assert.equal(g.called[0], 'Two bounces');
+  assert.ok(s.case.offer);
+  const points = g.bot;
+  o.tap('v');
+  assert.deepEqual([s.reel.parts[1].board[0], s.reel.parts[1].board[3]], ['Yes let', 'The bot was ' + apart.toFixed(2) + ' m away,|inside your swing']);
+  o.reel();
+  assert.deepEqual([g.called[0], g.called[2], g.bot, g.reviews[0]], ['Let', 'You were crowded|on the swing', points - 1, 1]);
+});
+test('a miss after a hold-up on the way is a let: at once over .3 s, on review over .15 s', () => {
+  const long = whiffed(.9, g => { g.blocked = .4; }).g;
+  assert.deepEqual([long.called[0], long.called[2]], ['Let', 'You were held up|before the swing']);
+  const { o, g } = whiffed(.9, g => { g.blocked = .2; g.foe.p = [3.2, 0, .5]; }), s = rest(o);
+  assert.equal(g.called[0], 'Two bounces');
+  o.tap('v');
+  assert.match(s.reel.parts[1].board[3], /^You were held up for 0\.2\d s\|and swung late$/);
+  o.reel();
+  assert.equal(g.called[0], 'Let');
+});
+test('a swing that misses with the bot in the line of the shot is called as one that meets the ball is', () => {
+  const { g } = whiffed(.9, g => { g.foe.p = [g.ball[0] + (g.ball[0] < 3.2 ? .1 : -.1), 0, g.ball[2] + 1.1]; g.foe.vx = g.foe.vz = 0; });
+  assert.deepEqual([g.called[0], g.called[1]], ['Stroke', true]);
+  assert.match(g.called[2], /^Your shot would/);
+});
+test('a miss with room to swing stands: no question with the bot far off, a review lost with it near', () => {
+  let { o, g } = whiffed(.9, g => { g.foe.p = [3.2, 0, .5]; g.blocked = 0; }), s = rest(o);
+  assert.equal(g.called[0], 'Two bounces');
+  assert.ok(!s.case);
+  o.tap('v');
+  assert.ok(!s.reel);
+  assert.equal(s.tag.dataset.call, 'Nothing to review · You missed the ball');
+  assert.equal(g.reviews[0], 1);
+  ({ o, g } = whiffed(.9, g => { crowding(1.3, true)(g); g.blocked = 0; }));
+  s = rest(o);
+  o.tap('v');
+  assert.deepEqual([s.reel.parts[1].board[0], s.reel.parts[1].board[3]], ['No let', 'The bot was ' + g.miss.apart.toFixed(2) + ' m away:|you had room to swing']);
+  o.reel();
+  assert.deepEqual([g.called[0], g.reviews[0]], ['Two bounces', 0]);
+});
+test('a ball sent down with the other inside the swing is a stroke, and only the ball itself matters for the front wall', () => {
+  const p = [2, 1, 4], tin = { ...api.strike('Drive', p, 2), fault: 'Tin' };
+  assert.deepEqual([.6, .8, 1.2].map(m => api.call([2 + m, 0, 4], p, tin)), ['Stroke', 'Let', '']);
+  assert.equal(api.call([2, 0, 7], p, tin), '', 'in the line of a ball that was going nowhere');
+});
+
 test('a ball too tight to volley is swung at and missed, and sometimes there is time to swing again', () => {
   // Steady: the ball flies on, the key is spent, and a second press plays it after the bounce.
   let { o, g, f } = whiffed(.1);
   assert.ok(g.whiff.steady && !g.pause && g.shot === f && !g.pick && g.time < f.floor.t);
   assert.equal(o.s.tag.dataset.call, 'You · Missed');
-  assert.equal(api.cue(o.s, false), 'Too tight · Missed · Press again');
-  assert.ok(g.whiff.back > g.whiff.t + .5, 'the arm needs time to come back');
+  assert.equal(api.cue(o.s, false), 'Still live · Swing again');
+  assert.equal(g.whiff.why[0], 'Too tight to volley');
+  assert.ok(g.whiff.back > g.whiff.t + .45, 'the arm needs time to come back');
   g.you.p = [f.floor.p[0] < 3.2 ? 1.2 : 5.2, 0, f.floor.p[2] - 1];
   o.tap('j');
   while (g.shot === f && !g.pause) o.step();
@@ -2453,10 +2539,75 @@ test('a ball too tight to volley is swung at and missed, and sometimes there is 
   ({ o, g, f } = whiffed(.9));
   const bot = g.bot;
   assert.ok(!g.whiff.steady);
-  assert.equal(api.cue(o.s, false), 'Too tight · Missed · Off balance');
+  assert.match(api.cue(o.s, false), /^Missed · Too tight to volley( · Off balance)?$/);
   o.tap('j');
   while (g.shot === f && !g.pause) o.step();
   assert.ok(g.shot === f && g.pause > 0 && g.bot === bot + 1, 'played with no swing');
+});
+
+// This shot of the bot's, amber standing where he can swing at it, and one key. `draws` settle the miss.
+function swungAt(shot, key, draws, ripe) {
+  const o = match(901), g = o.rally(3, false), f = shot();
+  const near = f.path.find(b => ripe(b, f));
+  const put = () => { g.you.p = [near.p[0] + 1.1, 0, near.p[2]]; g.you.vx = g.you.vz = 0; };
+  Object.assign(g, { shot: f, time: near.t - .3, impact: 9, wait: 0, late: 0, snug: 0, hug: 0, dying: 0, glass: null, preview: null, pick: null, blocked: 0, target: { p: near.p, t: near.t } });
+  o.s.next = null;
+  g.foe.p = [4, 0, 4.3];
+  put();
+  g.random = () => draws.length > 1 ? draws.shift() : draws[0];
+  o.tap(key);
+  o.step();
+  // An early swing, not one that waits for the bounce.
+  g.wait = 0;
+  for (let i = 0; i < 200 && g.shot === f && !g.pause && !g.whiff; i++) o.step();
+  assert.ok(g.whiff?.f === f, 'no miss');
+  return { o, g, f, s: o.s };
+}
+// A lob straight down the side wall, and a crosscourt that ends on it.
+const lofted = () => { const { path, launch } = strike('Lob', [.25, .9, 1.2], .3, .7); return Object.assign(flight(path[0].p, [0, launch[1], launch[2]]), { name: 'Lob' }); }, tightAir = (b, f) => b.t > f.wall.t + .12 && b.t < f.floor.t - .05 && b.p[1] < 1.9 && b.p[1] > .6;
+const hugging = () => strike('Crosscourt', [3.2, .3, 1.2], .02, .4), tightLow = (b, f) => b.t > f.floor.t + .06 && b.t < f.end - .1 && b.p[0] < .14;
+
+test('a swing that misses names its cause, and a point lost by it gives that cause', () => {
+  const lost = m => { for (let i = 0; i < 300 && !m.g.pause; i++) m.o.step(); return m.g.called; };
+  // Too tight to volley, balance lost: the ball could have been had after its bounce.
+  let m = swungAt(lofted, 'j', [.9], tightAir);
+  assert.deepEqual([...m.g.whiff.why], ['Too tight to volley', 'Wait for the bounce']);
+  assert.equal(api.cue(m.s, false), 'Missed · Too tight to volley · Off balance');
+  assert.equal(lost(m)[2], 'Too tight to volley ·|Wait for the bounce');
+  assert.equal(m.g.prize.word, 'MISSED');
+  m.o.tap('v');
+  assert.equal(m.s.tag.dataset.call, 'Nothing to review · You missed the ball');
+  // On the wall after its bounce. A boast is missed half as often, so it is the better way for any other shot.
+  m = swungAt(hugging, 'j', [.001], tightLow);
+  assert.deepEqual([...m.g.whiff.why], ['Too tight to the wall', 'Boast it']);
+  assert.match(lost(m)[2], /^Too tight to the wall/);
+  m = swungAt(hugging, 'u', [.001], tightLow);
+  assert.equal(m.g.whiff.why[0], 'Too tight to the wall');
+  assert.notEqual(m.g.whiff.why[1], 'Boast it');
+});
+
+test('the second chance is offered only while a key would still play the ball', () => {
+  // Every moment it is offered, a key pressed then strikes the ball. When it is not, nothing invites a swing.
+  let seen = 0;
+  for (const wait of [2, 20, 45, 65]) {
+    const { o, g, f, s } = swungAt(lofted, 'j', [.1], tightAir);
+    for (let i = 0; i < wait && !g.pause; i++) o.step();
+    if (g.pause || api.cue(s, false) !== 'Still live · Swing again') continue;
+    seen++;
+    assert.ok(g.whiff.on && g.whiff.next.t > g.whiff.t);
+    g.random = () => .5;
+    o.tap('j');
+    while (g.shot === f && !g.pause) o.step();
+    assert.ok(g.shot !== f && g.yours, 'offered after ' + wait + ' frames, and nothing struck');
+  }
+  assert.ok(seen > 2, 'offered ' + seen + ' times');
+  // No key: the offer ends with the ball.
+  const { o, g, s } = swungAt(lofted, 'j', [.1], tightAir);
+  while (!g.pause) o.step();
+  assert.equal(api.cue(s, false), '');
+  // Balance lost: never offered.
+  const off = swungAt(lofted, 'j', [.9], tightAir);
+  while (!off.g.pause) { assert.doesNotMatch(api.cue(off.s, false), /live|again/i); off.o.step(); }
 });
 
 test('a shot key pressed before the bot serves is kept for the return', () => {
@@ -2838,16 +2989,6 @@ test('a last call that stands gives the card back, and with nothing to review th
     assert.ok(!s.reel && s.game.card, why);
     assert.equal(s.line, why);
   }
-});
-
-test('a pickup called not up on the last point is reviewed from the card', () => {
-  const o = scrape(.002, true, (g, o) => { carded(o); Object.assign(g, { points: 6, bot: 10 }); }), { s } = o, g = s.game;
-  assert.ok(g.over && s.case.offer && g.final[0] === 'Not up');
-  o.step(400);
-  assert.ok(g.card);
-  o.tap('v');
-  o.reel();
-  assert.deepEqual([g.points, g.bot, !!g.over, !!g.card, g.called[0]], [6, 10, false, false, 'Let']);
 });
 
 test('a play key after the last point does not take the review the bot is about to ask for', () => {

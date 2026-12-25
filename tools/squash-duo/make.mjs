@@ -87,17 +87,17 @@ const PATCHES = [
   ["const near = g.time < f.end && distance((mine ? foe : you).p, g.ball), spot", "const near = g.time < f.end && distance((g.yours ? you : foe).p, g.ball), spot"],
   ["      g.called = [reason, won, g.note ? g.note : soft", "      const tell = (won, mine, note = g.note) => [reason, won, note ? note : soft"],
   ["' was not|a good serve')];\n", "' was not|a good serve')];\n      g.called = tell(won, !g.yours);\n      if (D) {\n        g.got = (won ? you : foe).dug;\n        D.call = { n: D.calls = (D.calls || 0) + 1, pause: r3(g.w), won: reason !== 'Let' && !won, reason, called: tell(reason !== 'Let' && !won, g.yours, turnNote(g.note)), pick: !!g.pick, edge: r3(g.edge || 0), air: !!g.air, wrong: !!g.wrong, got: !!g.got, star: +!!s.star, after: +!!s.ruled, was: [g.bot, g.points] };\n        Object.assign(D.rival, { aim: 0, next: null, held: '', dive: false });\n      }\n"],
-  ["(soft ? ' picked it up|in time' : ' picked it up|on the second bounce');\n", "(soft ? ' picked it up|in time' : ' picked it up|on the second bounce');\n      if (D && g.called[2].includes(' picked it up|')) D.call.called[2] = (d.mine ? 'The bot' : 'You') + g.called[2].slice(g.called[2].indexOf(' picked'));\n"],
+  [" crowded|on the swing');\n", " crowded|on the swing');\n      if (D && soft && g.miss) D.call.called[2] = g.called[2].replace(/^You were|^The bot was/, g.miss.mine ? 'The bot was' : 'You were');\n"],
   ["const first = !s.ruled && ended(g, won, reason);\n", "const first = !s.ruled && ended(g, won, reason);\n      if (D) D.call.first = first === 'you' ? 'bot' : first === 'bot' ? 'you' : first || '';\n"],
   ["        s.claim = contests(g, k) ? k : null;\n", "        s.claim = !D && contests(g, k) ? k : null;\n        if (D) {\n          D.claim = won || reason === 'Let' ? k : null;\n          if (k) k.back.g.breakdown2 = Object.fromEntries(Object.entries(g.breakdown2).map(([k, n]) => [k, [...n]]));\n        }\n"],
-  ["      if (s.case?.get) s.case.offer = true;\n", "      if (s.case?.get) s.case.offer = true;\n      if (D?.claim) D.claim.offer = !!D.claim.get || !g.note && open(D.claim, true);\n      if (D?.claim && !D.claim.offer) D.claim = null;\n"],
+  ["      if (s.case) s.case.offer = !g.note && open(s.case);\n", "      if (s.case) s.case.offer = !g.note && open(s.case);\n      if (D?.claim) D.claim.offer = !g.note && open(D.claim, true);\n      if (D?.claim && !D.claim.offer) D.claim = null;\n"],
   // Two people play on the Pro court: its lights, cameraman and boards. Drawing only; the level they play at stays.
   ["dpr = min(2, devicePixelRatio || 1), tier = grade(s),", "dpr = min(2, devicePixelRatio || 1), tier = s.duo ? 2 : grade(s),"],
   ["!(s.case?.offer && g.reviews[0]) && standout(", "!(s.case?.offer && g.reviews[0]) && !(D?.claim?.offer && g.appeals[0]) && standout("],
   ["|| won && g.got && g.rally > 2);", "|| (won || g.duo) && g.got && g.rally > 2);"],
   ["if (won && reason === 'Two bounces' && /Drive|Cross|Lob/.test(g.shot.name) && ez < .3 && min(ex, W - ex) < .8) praise(s, g, 'Dying length');", "if ((won || D) && reason === 'Two bounces' && /Drive|Cross|Lob/.test(g.shot.name) && ez < .3 && min(ex, W - ex) < .8) praise(won ? s : D.rival, g, 'Dying length', won ? g : D.rival);"],
   ["praise = (s, g, text) => { if (!(s.hush > 0)) { s.hush = HUSH; g.named =", "praise = (s, g, text, to = g) => { if (!(s.hush > 0)) { s.hush = HUSH; to.named ="],
-  ["if (g.yours && reason !== 'Stroke' && !(s.ruled && reason === 'Not up')) g.breakdown[g.shot.name][won ? 1 : 2]++;", "if (g.yours && reason !== 'Stroke' && !(s.ruled && reason === 'Not up')) g.breakdown[g.shot.name][won ? 1 : 2]++;\n      if (D && !g.yours && reason !== 'Stroke' && !(s.ruled && reason === 'Not up')) g.breakdown2[g.shot.name][won ? 2 : 1]++;"],
+  ["if (g.yours && reason !== 'Stroke') g.breakdown[g.shot.name][won ? 1 : 2]++;", "if (g.yours && reason !== 'Stroke') g.breakdown[g.shot.name][won ? 1 : 2]++;\n      if (D && !g.yours && reason !== 'Stroke') g.breakdown2[g.shot.name][won ? 2 : 1]++;"],
   ["score(reason + (won ? ' · You win' : ' · Bot wins'));", "score(reason + (won ? ' · You win' : ' · Bot wins'), reason + (won ? ' · Bot wins' : ' · You win'));"],
   ["      score(reason + (won ? ' · You +1' : ' · Bot +1'));\n", "      score(reason + (won ? ' · You +1' : ' · Bot +1'), reason + (won ? ' · Bot +1' : ' · You +1'));\n      if (D) {\n        if (s.ruled) return;\n        // The same rule for either player: two points lost without a key touched.\n        const I = won ? D.rival : s;\n        I.lazy = I.keyed ? 0 : (I.lazy || 0) + 1;\n        s.keyed = D.rival.keyed = false;\n        if (I.lazy > 1) { I.lazy = 0; s.idle = true; s.rest?.(); }\n        return;\n      }\n"],
   ["first = !g.server && !g.bot && !s.match, roll", "human = g.server || !!D, first = !human && !g.bot && !s.match, roll"],
@@ -142,23 +142,20 @@ const PATCHES = [
   ["        if (distance(you.p, T) < 1) g.centre += step;\n", "        if (distance(you.p, T) < 1) g.centre += step;\n        if (D && distance(foe.p, T) < 1) g.centre2 += step;\n"],
   ["hit = pursue(g, a, b, step, manual && steer);", "hit = pursue(g, a, b, step, ...paths);"],
   ["const wrong = misread(g), long = !wrong && g.blocked > (!auto || g.own ? .5 : GUIDED);\n            if (long) g.win = false;\n            if (wrong && !g.win) g.note = footed(!auto, wrong);\n            if (wrong > 1) finish(auto, 'Two bounces');\n            else if (long || g.win) finish(!auto, 'Stroke');", "const wrong = misread(g), long = !wrong && g.blocked > ((D ? b.own : !auto || g.own) ? .5 : GUIDED);\n            if (long) g.win = false;\n            if (wrong && !g.win) g.note = footed(!g.yours, wrong);\n            if (wrong > 1) finish(g.yours, 'Two bounces');\n            else if (long || g.win) finish(!g.yours, 'Stroke');"],
-  ["else finish(f.fault ? !auto : auto, f.fault || (close", "else finish(f.fault ? !g.yours : g.yours, f.fault || (close"],
-  ["if (close?.called) { finish(auto, 'Not up'); break; }", "if (close?.called) { finish(g.yours, 'Not up'); break; }"],
+  ["else finish(f.fault ? !auto : auto, f.fault || 'Two", "else finish(f.fault ? !g.yours : g.yours, f.fault || 'Two"],
   ["          if (!g.yours && g.air) g.volleys++;\n", "          if (!g.yours && g.air) g.volleys++;\n          if (D && g.yours && g.air) g.volleys2++;\n"],
   ["live: true, ball: true, keyboard,", "live: true, ball: true, duo: { view, rivalKey, rivalDrop, game }, keyboard,"],
   ["    summary(g) {\n", "    summary(g, two) {\n      const hook = two ? hook2 : hook1, turn = text => two ? rival({ duo: 1 }, text) : text;\n      return turn(this.sums(g, hook));\n    },\n    sums(g, hook) {\n"],
   ["  function hook(g) {", "  function hook1(g) {"],
   ["    g.why = g.called?.[2] || '';\n", "    g.why = rival(s, g.called?.[2] || '');\n"],
-  // ---------- a dive, a hold-up and a doubtful pick-up are the same for either player ----------
+  // ---------- a dive and a hold-up are the same for either player ----------
   ["diving = g => g.armed || leaping(g.you);", "diving = g => g.armed || leaping(g.duo && g.yours ? g.foe : g.you);"],
   ["const from = g.yours ? f.floor?.t ?? 9", "const from = g.yours && !g.duo ? f.floor?.t ?? 9"],
   ["ASTRAY[+g.yours]", "ASTRAY[+(g.yours && !g.duo)]"],
   ["else { g.armed = false; g.dives = (g.dives || 0) + 1; }", "else { g.armed = false; if (g.duo && g.yours) g.dives2++; else g.dives = (g.dives || 0) + 1; }"],
-  ["const f = g.shot, auto = g.yours, over = g.time >= f.end,", "const f = g.shot, auto = g.yours && !g.duo, over = g.time >= f.end,"],
-  ["g.doubt = { mine: !auto,", "g.doubt = { mine: !g.yours,"],
   // ---------- replays and reviews on both screens ----------
   ["if (reason === 'Stroke' && !k.back.g.own &&", "if (reason === 'Stroke' && !(k.back.g.duo ? k.back.you.own : k.back.g.own) &&"],
-  ["turned = reel.turned = k.get ? upheld(k) : bot ? appeal(k) : ruling(k),", "turned = reel.turned = 'turned' in k ? k.turned : k.get ? upheld(k) : bot ? appeal(k) : held2(k, ruling(k)),"],
+  ["turned = reel.turned = bot ? appeal(k) : ruling(k),", "turned = reel.turned = 'turned' in k ? k.turned : bot ? appeal(k) : held2(k, ruling(k)),"],
   ["    if (s.film.length < 9) return;\n    if (review) speak(", "    // The guest shows what the host shows, with whatever it has of the rally.\n    if (s.film.length < (s.duo?.guest ? 1 : 9)) return;\n    if (s.duo && !review && !best) {\n      if (!s.duo.guest && g.replayed === g.pause) return;\n      g.replayed = g.pause;\n    }\n    if (review) speak("],
   ["    const pick = s.star && !s.next && !s.away && !s.reel;", "    const pick = s.star && !s.next && !s.duo?.rival?.next && !s.away && !s.reel;"],
   ["      if (k) {\n        s.case = null;\n", "      if (k) {\n        s.case = null;\n        if (D) D.claim = null;\n"],
@@ -184,6 +181,10 @@ const PATCHES = [
   // ---------- the racket on the side wall, and time to get set ----------
   ['g.knock', [
   ["own: !auto };", "own: a === you };"],
+  ]],
+  // ---------- why a swing missed, for each player on their own screen ----------
+  ['g.flub', [
+  ["won ? 'The bot did not reach|your ' + what", "won ? 'The bot ' + (slipped(g) ? 'missed' : 'did not reach') + '|your ' + what"],
   ["hand: (a.hand || 0) * (g.yours ?", "hand: (a.hand || 0) * (g.yours && !g.duo ?"],
   ]],
   // ---------- the marker says "Player 1" and "Player 2" ----------

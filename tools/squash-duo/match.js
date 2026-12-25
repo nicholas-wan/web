@@ -108,7 +108,7 @@
   const round3 = v => typeof v === 'number' ? r3(v) : Array.isArray(v) ? v.map(round3) : v;
   // A review, from the other side of it.
   const flipCase = (k, turned) => ({ won: k.reason !== 'Let' && !k.won, reason: k.reason, mine: !k.mine, swing: +!!k.swing, near: r3(k.near), far: r3(k.far), held: r3(k.held), note: turnNote(k.note), wrong: k.wrong, could: k.could, win: k.win, dead: !!k.dead,
-    get: k.get && { ...k.get, at: round3(k.get.at), mine: !k.get.mine }, turned: turned && [turned[1] !== 'Let' && !turned[0], turned[1]] });
+    miss: k.miss && { mine: !k.miss.mine, w: r3(k.miss.w), held: r3(k.miss.held), apart: r3(k.miss.apart) }, turned: turned && [turned[1] !== 'Let' && !turned[0], turned[1]] });
   // The match as the guest should see it. `fast` moves every frame, `also` only now and then. Each entry of
   // `slow` is sent only when it changes.
   function view(s) {
@@ -133,14 +133,16 @@
       case: D.claim ? 1 + D.claim.offer : 0,
       pick: v ? [g.pick, v.name, v.contact ? [v.contact.p.map(r3), r3(v.contact.t)] : 0, v.landing ? v.landing.map(r3) : 0, v.risk ? [v.risk.fault, v.risk.hits[v.risk.hits.length - 1]] : 0] : 0,
       own: [+(chase && !!g.armed), +(chase && !!g.glass?.on), +(chase && !!g.glass?.only), +(chase && !!g.snug), +!!I.nope, +(chase && !!g.wait), +(chase && !!g.dying), +(chase && !g.pick && g.whiff?.f === f && !!g.whiff.steady && !!second(g))],
-      whiff: f && !g.pause && g.whiff?.f === f ? [+!!g.whiff.steady, r3(chaser.hit), round3(chaser.contact)] : 0,
+      whiff: f && !g.pause && g.whiff?.f === f ? [+!!g.whiff.steady, r3(chaser.hit), round3(chaser.contact), r3(g.whiff.t), g.whiff.why || 0, +!!g.whiff.lost, round3(g.whiff.p || 0)] : 0,
+      // Where the ball can next be played after a miss: it moves on, so it is not part of the miss itself.
+      chance: chase && g.whiff?.f === f && g.whiff.on && g.whiff.next ? [g.whiff.on, round3(g.whiff.next.p), r3(g.whiff.next.t)] : 0,
+      flub: f && g.flub?.f === f ? [r3(g.flub.t), round3(g.flub.p), g.flub.why] : 0,
       fate: fate ? [r2(fate.t), fate.p.map(r2), +fate.miss, +fate.far, ...fate.miss ? [fate.end.map(r2), fate.from.map(r2)] : []] : 0,
       block: r3(g.blocked || 0),
       ways: both.map(o => o.way ? round3(o.way) : 0),
       glass: both.map(o => +!!o.glass),
       feel: felt.map(e => e ? [e.name, r3(e.from), min(1e7, r3(e.till))] : 0),
       named: I.named ? [I.named.text, round3(I.named.at), r3(I.named.w)] : 0,
-      doubt: g.doubt ? [r3(g.doubt.w), round3(g.doubt.at)] : 0,
       tap: g.tap?.[2] || 0,
       said: D.said,
       away: [+!!s.away, +!!s.waiting],
@@ -263,8 +265,19 @@
     }
     if (m.whiff) {
       const o = g.yours ? g.foe : g.you;
-      g.whiff = { f: g.shot, steady: m.whiff[0] };
-      [o.hit, o.contact] = m.whiff.slice(1);
+      const [steady, hit, contact, at, why, lost, p] = m.whiff;
+      g.whiff = { f: g.shot, steady, t: at, why, lost, p };
+      [o.hit, o.contact] = [hit, contact];
+      if (!s.away) s.audio?.miss?.();
+      if (!g.yours && m.chance && !s.away) s.audio?.again?.();
+    }
+    if (m.chance !== undefined && g.whiff && g.whiff.f === g.shot) {
+      const [on, p, at] = m.chance || [0];
+      g.again = g.whiff.on = on;
+      if (on) g.whiff.next = { p, t: at };
+    }
+    if (m.flub) {
+      g.flub = { f: g.shot, t: m.flub[0], p: m.flub[1], why: m.flub[2] };
       if (!s.away) s.audio?.miss?.();
     }
     if (m.fate !== undefined) {
@@ -273,7 +286,6 @@
     }
     if (m.glass) [g.you, g.foe].forEach((o, i) => { o.glass = !!m.glass[i]; });
     if (m.named !== undefined) g.named = m.named ? { text: m.named[0], at: m.named[1], w: m.named[2] } : null;
-    if (m.doubt !== undefined) g.doubt = m.doubt ? { w: m.doubt[0], at: m.doubt[1] } : null;
     if (m.tap && !s.away && !m.shot) s.audio?.hit('floor', 2);
     if (m.echo && m.echo[0] === s.duo.sent) {
       s.next = m.echo[1];
@@ -317,7 +329,7 @@
     }
     if ((m.said || m.score || m.reel === 0 || m.away) && (!s.reel || s.away)) say(s, ...(last.said || ['', false]));
     else if (m.away && s.reel) say(s, s.reel.line, !!s.reel.k);
-    if (m.pick !== undefined || m.echo || m.away || m.own || m.case !== undefined) highlight(s);
+    if (m.pick !== undefined || m.echo || m.away || m.own || m.whiff || m.flub || m.chance !== undefined || m.case !== undefined) highlight(s);
   }
 
   // The guest's frame. Returns true once the picture is the host's.
