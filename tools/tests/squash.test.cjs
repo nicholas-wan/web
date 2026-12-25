@@ -850,6 +850,16 @@ test('a kill is a gamble from the back, safer on a loose ball up the court, and 
   assert.ok(tins([2.2, .8, 1.4], 1, 1) > back);
   assert.ok(tins([2.2, .25, 4.5], .6, 1) > tins([2.2, .8, 4.5], .6, 1));
   assert.ok(tins([2.2, .8, 4.5], .6, 1.5) > tins([2.2, .8, 4.5], .6, .85));
+  // Ripe: a ball that sits up clear of the side wall, the striker standing near the T. A tap all but never finds the
+  // tin; a full swing, or a ball taken just off its bounce, still does now and then, far less than it did. On the
+  // run, away from the T, off a ball that stays down or tight to the wall, it is the gamble it was.
+  const ripe = more => Object.assign([2.2, .8, 4.5], { home: .5, run: .2, rise: .8, ...more });
+  assert.ok(tins(ripe(), .6, 1) < .03, 'ripe, tapped');
+  const full = tins(ripe(), 1, 1), low = tins(Object.assign(ripe(), { 1: .23 }), .6, 1);
+  assert.ok(full > .01 && full < .6 * tins([2.2, .8, 4.5], 1, 1), 'ripe, full power ' + full);
+  assert.ok(low > .01 && low < .6 * tins([2.2, .23, 4.5], .6, 1), 'ripe, taken just off the bounce ' + low);
+  for (const off of [{ run: 4 }, { home: 3 }, { rise: .3 }]) assert.ok(tins(ripe(off), .6, 1) > .03, 'not ripe ' + JSON.stringify(off));
+  assert.ok(tins(Object.assign([.3, .8, 4.5], { home: .5, run: .2, rise: .8 }), .6, 1) > .03, 'tight');
 });
 
 test('the bot reads a repeated shot: it starts sooner, runs harder and leans where it lands', () => {

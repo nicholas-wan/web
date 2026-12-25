@@ -2,7 +2,7 @@
 /* The hidden squash game. The field supplies its lines, its amber ball and the clock.
    Court coordinates: x across, y up, z from the glass towards the front wall.
    See docs/contracts/home.md for sources, approximations and controls. */
-window.heroPictures.version = '2.1';
+window.heroPictures.version = '2.2';
 window.heroPictures.duo = function (HERO) {
   'use strict';
   const { AMBER, COURT, PALE, SCENES, TAU, clamp, court: lens, ease, mix, rgba: ink, smooth } = HERO;
@@ -176,7 +176,8 @@ window.heroPictures.duo = function (HERO) {
   }
   // No two swings are alike. The miss grows from deep in the court, at full
   // stretch, on tired legs and at full power. A kill wants a ball above the
-  // knee. err is metres at the front wall, drift metres across the court.
+  // knee, and is far surer off a loose one with the striker set near the T (ripe).
+  // err is metres at the front wall, drift metres across the court.
   // push is your hold above a tap (0 to .6): a firm drop, a punched lob and a
   // hard boast are looser too, or their pace would be free.
   function slip(g, name, p, edge, q, legs, skill = 1, push = 0) {
@@ -188,7 +189,7 @@ window.heroPictures.duo = function (HERO) {
       return [.5 * loose * z(), .7 * loose * z()];
     }
     const d = L - p[2], hard = skill * (1 + 1.6 * edge + .8 * (1 - legs) + .05 * max(0, (g.rally || 0) - 20));
-    const base = name === 'Kill' ? .04 + .022 * max(0, d - 2.5) + .2 * max(0, .5 - p[1]) + .06 * max(0, q - .7)
+    const base = name === 'Kill' ? (.04 + .022 * max(0, d - 2.5) + .2 * max(0, .5 - p[1]) + .06 * max(0, q - .7)) * mix(1, SURE, ripe(p, edge))
       : name === 'Drop' ? .03 + .02 * max(0, d - 3.5) + .03 * push : name === 'Lob' ? .08 + .08 * push
       : name === 'Boast' ? .05 : .02 + .1 * max(0, q - .6);
     // Power costs control. A full swing strays off the wall and off its
@@ -215,7 +216,24 @@ window.heroPictures.duo = function (HERO) {
     return smooth(f.name === 'Lob' ? .9 : .6, f.name === 'Lob' ? .3 : .15, place(f, f.end)[2]) * smooth(2.7, 1.1, p[2]);
   }
   // Set for as long as is usual for you, or for the bot at its level, a shot is what it was before.
-  const gauge = (g, p, t, a) => Object.assign(p, { dead: .75 * dying(g.shot, p, t), hand: (a.hand || 0) * (g.yours && !g.duo ? [1, 1.15, 1.6][g.ease] : 2) });
+  const gauge = (g, p, t, a) => Object.assign(p, { dead: .75 * dying(g.shot, p, t), hand: (a.hand || 0) * (g.yours && !g.duo ? [1, 1.15, 1.6][g.ease] : 2), home: distance(a.p, T), run: hypot(a.vx || 0, a.vz || 0),
+    rise: g.shot.path.reduce((top, e) => e.t >= t && e.p[1] > top ? e.p[1] : top, p[1]) });
+  // How ripe a ball is for the kill, 0 to 1: a loose ball, and a striker who is near the T and set.
+  // Loose: it sits up, and is clear of the side wall, so the racket can come down on it. Sitting up is the height
+  // it is at or still rises to before its second bounce (rise), SIT m or more and not at all under LOW: the game
+  // takes a ball just off its bounce, at the shin, so the height at the strings would call nearly every ball
+  // low. A drop or a boast stays down, a drive that lands short comes up. Clear is its middle CLEAR m off the
+  // side wall, and not at all within CRAMPED.
+  // Near the T: the striker's feet within HOME m of it (not at all past AWAY). He has not been pulled out of the middle.
+  // Set: in balance, a stretch of POISED or less (not at all past REACHING), and standing or nearly, at STEADY m/s
+  // or less (not at all at RUNNING). Where nobody has measured where he stands, nothing is ripe and a kill is what it was.
+  const LOW = .35, SIT = .55, CRAMPED = .4, CLEAR = .9, HOME = 1.5, AWAY = 2.5, POISED = .1, REACHING = .45, STEADY = 1.5, RUNNING = 3.5;
+  const sitter = p => smooth(LOW, SIT, p.rise) * smooth(CRAMPED, CLEAR, C - abs(p[0] - C));
+  const planted = (p, edge) => smooth(AWAY, HOME, p.home) * smooth(REACHING, POISED, edge) * smooth(RUNNING, STEADY, p.run);
+  const ripe = (p, edge) => p.home == null ? 0 : sitter(p) * planted(p, edge);
+  // A ripe kill strays SURE as far as the same kill would otherwise. It still finds the tin now and then, about
+  // one in fifteen where it was one in six (owner: one in a hundred, at .4, "is really low"), and a full swing more often than a tap.
+  const SURE = .55;
   function scrape(f, dead = 0) {
     const p = f.path[0].p, k = f.fault || /Boast|Serve/.test(f.name) ? 0 : max(glued(p), f.name === 'Lob' ? dead / 2 : dead);
     if (k < .02) return f;
@@ -380,7 +398,8 @@ window.heroPictures.duo = function (HERO) {
         }
       }
       if (f.nick !== 'full') return swing(name, p, C + way * 2.7, q, edge, tight, dir, err, drift);
-      vy += wild * err * vz / d;
+      // The nick has its own odds, set for fun: the surer swing of a ripe kill is not counted a second time.
+      vy += wild * err / mix(1, SURE, ripe(p, edge)) * vz / d;
       vx *= 1 + .6 * wild * way * drift / room;
       return Object.assign(shoot(), { name, tried: true });
     }

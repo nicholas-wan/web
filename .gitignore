@@ -33,3 +33,6 @@ tools/scenes/**/_work/
 
 # Impeccable critique snapshots (local design-review archive).
 .impeccable/
+
+# Wrangler cache from publishing the squash game to Cloudflare Pages
+.wrangler/
