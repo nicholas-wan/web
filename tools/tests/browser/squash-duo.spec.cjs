@@ -62,6 +62,14 @@ const state = page => page.evaluate(() => {
   return { score: [g.points, g.bot], shown: [cell('.court-score'), cell('.court-bot')], names: ['.court-score', '.court-bot'].map(name => document.querySelector(name)?.textContent.match(/[A-Za-z]+/)?.[0]), away: !!s.away, reel: !!s.reel, shot: g.duoShot, mine: !!g.yours, pause: g.pause, over: !!g.over };
 });
 const until = (page, f, arg) => page.waitForFunction(f, arg, { timeout: 60000, polling: 20 });
+// A review that has reached its decision card.
+const told = page => page.evaluate(() => { const r = window.duoTest().s.reel; return !!(r?.k && r.told && r.parts[r.i].board); });
+// A tab behind another one: the page is told it is hidden and draws nothing.
+const cover = (page, on) => page.evaluate(on => {
+  Object.defineProperty(document, 'hidden', { get: () => on, configurable: true });
+  Object.defineProperty(document, 'visibilityState', { get: () => on ? 'hidden' : 'visible', configurable: true });
+  document.dispatchEvent(new Event('visibilitychange'));
+}, on);
 // Whoever serves, serves. The one who receives leaves the ball or plays it.
 async function point(host, guest, answer) {
   const before = await state(host), server = await host.evaluate(() => window.duoTest().s.game.server) ? host : guest, other = server === host ? guest : host;
@@ -177,11 +185,56 @@ test('a replay and a review stop both screens and start both again', async ({ br
   await reels(true);
   await expect.poll(() => call(guest)).toMatch(/^Player review|^Your review/);
   await expect.poll(() => call(host)).toMatch(/^Rival review/);
+  for (const page of [host, guest]) await expect.poll(() => call(page), { timeout: 20000 }).toMatch(/^(Decision stands|Overturned) · /);
+  expect(await Promise.all([host, guest].map(told))).toEqual([true, true]);
   await reels(false);
   for (const page of [host, guest]) await expect.poll(() => page.evaluate(() => { const g = window.duoTest().s.game; return g.reviews[0] + g.appeals[0]; })).toBe(1);
   await expect.poll(async () => (await state(guest)).score).toEqual((await state(host)).score.slice().reverse());
   expect((await state(host)).score[0]).toBeLessThanOrEqual(score[0]);
   await point(host, guest, false);
+  expect(errors()).toEqual([]);
+  await close();
+});
+
+// The owner, 25 Dec 2026: "reviews should be seen by two players on hosted". The guest drew a review from its
+// own pictures of the rally. A tab that was behind another during the rally, or reloaded after it, had none,
+// and showed a still court while the host's screen ran the review.
+test('a review is seen on both screens when one was covered during the rally, or reloaded after it', async ({ browser }) => {
+  test.slow();
+  const { host, guest, errors, close } = await both(browser);
+  const film = page => page.evaluate(() => window.duoTest().s.film.length);
+  const seen = async (asker, other) => {
+    for (const page of [asker, other]) await expect.poll(async () => (await state(page)).reel, { timeout: 20000 }).toBe(true);
+    await expect.poll(() => call(asker)).toMatch(/^Player review/);
+    await expect.poll(() => call(other)).toMatch(/^Rival review/);
+    for (const page of [asker, other]) await expect.poll(() => told(page), { timeout: 20000 }).toBe(true);
+    for (const page of [asker, other]) expect(await call(page)).toMatch(/^(Decision stands|Overturned) · /);
+    for (const page of [asker, other]) await expect.poll(async () => (await state(page)).reel, { timeout: 20000 }).toBe(false);
+  };
+  // One person, two tabs. The guest's is behind while the host serves, and nobody plays the serve.
+  await cover(guest, true);
+  await until(host, () => { const { s } = window.duoTest(); return s.waiting || s.game.serving && s.game.server; });
+  await host.keyboard.press('j');
+  await until(host, () => { const g = window.duoTest().s.game; return g.pause > 0 && g.w - g.pause > .3; });
+  // Over to the guest's tab, which asks. The host's is behind now, and its match goes on.
+  await cover(host, true);
+  await cover(guest, false);
+  await until(guest, () => { const { s } = window.duoTest(); return s.case && s.game.pause > 0; });
+  // The rally it never drew is there to be shown again.
+  expect(await film(guest)).toBeGreaterThan(8);
+  await guest.keyboard.press('v');
+  await expect.poll(async () => (await state(guest)).reel, { timeout: 20000 }).toBe(true);
+  await cover(host, false);
+  await seen(guest, host);
+  // The host loses the next point and the guest reloads before the host asks.
+  await point(host, guest, true);
+  await guest.reload();
+  await expect.poll(() => guest.evaluate(() => !!window.duoTest?.()?.s?.game?.spot)).toBe(true);
+  await guest.keyboard.press('w');
+  for (const page of [host, guest]) await expect.poll(async () => (await state(page)).away).toBe(false);
+  await host.keyboard.press('v');
+  await seen(host, guest);
+  for (const page of [host, guest]) await expect.poll(() => page.evaluate(() => { const g = window.duoTest().s.game; return g.reviews[0] + g.appeals[0]; })).toBe(0);
   expect(errors()).toEqual([]);
   await close();
 });

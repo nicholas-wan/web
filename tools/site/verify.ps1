@@ -979,7 +979,7 @@ Assert-FileSizeBudget 'assets\js\hero-finds.js' 65
 # (its clips are separate files), the level popup, the back wall boast, tight balls, a bot that dives and asks for
 # reviews, doubtful pick-ups, and new poses. Limits are the built size plus 2 KB, set by the lab's ship.py.
 # projects 232 -> 244 (25 Dec 2026, afternoon): 241.9 KB built (about 81 KB gzipped). A restart in the pause, serve poses, a
-# follow-through, the receiver further back, held shots, a dive that costs, safer lobs, a lit crowd and the result card.
+# follow-through, the receiver further back, the last pose held after a point, a dive that costs, safer lobs, a lit crowd and the result card.
 $pictureBudget = @{ work = 37; travel = 30; personal = 30; projects = 244 }
 foreach ($picture in @('work', 'travel', 'personal', 'projects')) {
     Assert-FileSizeBudget "assets\js\hero-$picture.js" $pictureBudget[$picture]

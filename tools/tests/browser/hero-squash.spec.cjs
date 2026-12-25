@@ -334,6 +334,20 @@ test('R in the pause restarts the match at the same level, and asks first when a
   await expect(sure).toBeVisible();
   // The second half of a double press is not an answer, so wait a moment.
   await page.clock.runFor(500);
+  // Space is a play key, and R a habit from play: only Enter says yes.
+  await page.keyboard.press('Space');
+  await expect(sure).toHaveCount(0);
+  await expect(dialog.locator('.court-bot')).toHaveText('Bot 1');
+  // In a narrow window the choices wrap, and the box grows round them.
+  await page.setViewportSize({ width: 600, height: 700 });
+  expect(await dialog.locator('.court-rest').evaluate(box => {
+    const r = box.getBoundingClientRect();
+    return r.left >= 0 && r.right <= innerWidth && [...box.children].every(e => { const k = e.getBoundingClientRect(); return k.top >= r.top && k.bottom <= r.bottom && k.right <= r.right; });
+  })).toBe(true);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.keyboard.press('r');
+  await expect(sure).toBeVisible();
+  await page.clock.runFor(500);
   await page.keyboard.press('Enter');
   await expect(sure).toHaveCount(0);
   await expect(field).toBeFocused();

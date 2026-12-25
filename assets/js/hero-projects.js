@@ -1416,7 +1416,7 @@ window.heroPictures.projects = function (HERO) {
       if (m.ask != null) {
         const pair = buttons('button');
         if (key === 'tab') pair[+(document.activeElement === pair[0])].focus();
-        else if (press) answer(b !== pair[1]);
+        else if (key === 'enter') answer(b !== pair[1]);
         else if (!(key > '0' && key < '4')) close();
       } else if (key === 'escape') m.paused ? close() : s.play.click();
       else if (step) light((m.at + step + levels.length) % levels.length);
@@ -1561,7 +1561,7 @@ window.heroPictures.projects = function (HERO) {
   const ABOUT = ['A slower bot, and a coach to help you', 'A quicker, steadier bot and no coach', 'The fastest bot, with the fewest mistakes'];
   const choosing = s => s.away && !s.waiting && !s.reel && s.game?.away && !s.game.over;
   // What a change of level would throw away.
-  const stake = g => g.points + g.bot ? 'this game · ' + g.points + '–' + g.bot : g.games[0] + g.games[1] ? 'this match · ' + g.games.join('–') : '';
+  const stake = g => (g.games[0] + g.games[1] ? ['this match · ' + g.games.join('–')] : []).concat(g.points + g.bot ? [(g.games[0] + g.games[1] ? '' : 'this game · ') + g.points + '–' + g.bot] : []).join(', ');
   const serves = { Drive: 'Serve', Lob: 'Lob', Kill: 'Hard' };
   function spaceCap(s) {
     const g = s.game, k = s.help?.querySelector('[data-dive]'), on = !g.pause && !s.away && diving(g), serving = g.server && (g.serving || g.crossing);

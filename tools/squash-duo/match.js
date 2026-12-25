@@ -288,6 +288,8 @@
     s.duo.way = undefined;
     if (m.reel && !again) {
       const [id, review, best, bot, k, parts] = m.reel, was = [s.case, g.stopped];
+      // A screen that came in after the rally still has one picture of it to show the ruling on.
+      if (!s.film.length) film(s, g);
       keep(s);
       if (k) bot ? s.claim = k : s.case = k;
       ask(s, !!review, best || undefined, review && bot ? true : undefined);
@@ -310,8 +312,15 @@
         if (D.id !== undefined) s.restart();
         D.id = m.id;
       }
-      s.game ||= fresh(s, t);
-      reach2(s, s.game, m, t);
+      const g = s.game ||= fresh(s, t);
+      reach2(s, g, m, t);
+      // A tab that was behind another draws nothing, and catches up in one frame. The rally it missed is filmed
+      // all the same: a replay or a review is shown from this screen's own film.
+      if (m !== a && g.shot && !g.pause && !g.over && !s.reel && !s.away && !m.also?.r) {
+        lay(g, m, null, 0, 0);
+        g.ball = place(g.shot, g.time);
+        film(s, g);
+      }
     }
     const g = s.game ||= fresh(s, t);
     if (!D.on && !g.over && !g.lost) {

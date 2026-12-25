@@ -143,7 +143,7 @@ const PATCHES = [
   // ---------- replays and reviews on both screens ----------
   ["if (reason === 'Stroke' && !k.back.g.own)", "if (reason === 'Stroke' && !(k.back.g.duo ? k.back.you.own : k.back.g.own))"],
   ["turned = reel.turned = k.get ? upheld(k) : bot ? appeal(k) : ruling(k),", "turned = reel.turned = 'turned' in k ? k.turned : k.get ? upheld(k) : bot ? appeal(k) : held2(k, ruling(k)),"],
-  ["    if (s.film.length < 9) return;\n    if (review) speak(", "    if (s.film.length < 9) return;\n    if (s.duo && !review && !best) {\n      if (!s.duo.guest && g.replayed === g.pause) return;\n      g.replayed = g.pause;\n    }\n    if (review) speak("],
+  ["    if (s.film.length < 9) return;\n    if (review) speak(", "    // The guest shows what the host shows, with whatever it has of the rally.\n    if (s.film.length < (s.duo?.guest ? 1 : 9)) return;\n    if (s.duo && !review && !best) {\n      if (!s.duo.guest && g.replayed === g.pause) return;\n      g.replayed = g.pause;\n    }\n    if (review) speak("],
   ["const reel = s.reel = { i: 0, t: 0,", "const reel = s.reel = { born: s.duo && performance.now(), i: 0, t: 0,"],
   ["    const pick = s.star && !s.next && !s.away && !s.reel;", "    const pick = s.star && !s.next && !s.duo?.rival?.next && !s.away && !s.reel;"],
   ["      if (k) {\n        s.case = null;\n", "      if (k) {\n        s.case = null;\n        if (D) D.claim = null;\n"],

@@ -1418,7 +1418,7 @@ window.heroPictures.duo = function (HERO) {
       if (m.ask != null) {
         const pair = buttons('button');
         if (key === 'tab') pair[+(document.activeElement === pair[0])].focus();
-        else if (press) answer(b !== pair[1]);
+        else if (key === 'enter') answer(b !== pair[1]);
         else if (!(key > '0' && key < '4')) close();
       } else if (key === 'escape') m.paused ? close() : s.play.click();
       else if (step) light((m.at + step + levels.length) % levels.length);
@@ -1576,7 +1576,7 @@ window.heroPictures.duo = function (HERO) {
   const ABOUT = ['A slower bot, and a coach to help you', 'A quicker, steadier bot and no coach', 'The fastest bot, with the fewest mistakes'];
   const choosing = s => !s.duo && s.away && !s.waiting && !s.reel && s.game?.away && !s.game.over;
   // What a change of level would throw away.
-  const stake = g => g.points + g.bot ? 'this game · ' + g.points + '–' + g.bot : g.games[0] + g.games[1] ? 'this match · ' + g.games.join('–') : '';
+  const stake = g => (g.games[0] + g.games[1] ? ['this match · ' + g.games.join('–')] : []).concat(g.points + g.bot ? [(g.games[0] + g.games[1] ? '' : 'this game · ') + g.points + '–' + g.bot] : []).join(', ');
   const serves = { Drive: 'Serve', Lob: 'Lob', Kill: 'Hard' };
   function spaceCap(s) {
     const g = mine2(s), k = s.help?.querySelector('[data-dive]'), on = !g.pause && !s.away && diving(g), serving = g.server && (g.serving || g.crossing);
@@ -2349,7 +2349,8 @@ window.heroPictures.duo = function (HERO) {
     const g = s.game, k = bot ? s.claim : s.case, end = s.film[s.film.length - 1]?.g.w, [left] = bot ? g.appeals : g.reviews;
     if (review && (bot || (k && left))) s.claim = null;
     if (review && !(k && left)) return say(s, k ? 'No review left this game' : 'Nothing to review · ' + (g.called?.[0] === 'Stroke' ? 'The call is yours' : 'Line calls stand'), true);
-    if (s.film.length < 9) return;
+    // The guest shows what the host shows, with whatever it has of the rally.
+    if (s.film.length < (s.duo?.guest ? 1 : 9)) return;
     if (s.duo && !review && !best) {
       if (!s.duo.guest && g.replayed === g.pause) return;
       g.replayed = g.pause;
@@ -2725,6 +2726,8 @@ window.heroPictures.duo = function (HERO) {
     s.duo.way = undefined;
     if (m.reel && !again) {
       const [id, review, best, bot, k, parts] = m.reel, was = [s.case, g.stopped];
+      // A screen that came in after the rally still has one picture of it to show the ruling on.
+      if (!s.film.length) film(s, g);
       keep(s);
       if (k) bot ? s.claim = k : s.case = k;
       ask(s, !!review, best || undefined, review && bot ? true : undefined);
@@ -2747,8 +2750,15 @@ window.heroPictures.duo = function (HERO) {
         if (D.id !== undefined) s.restart();
         D.id = m.id;
       }
-      s.game ||= fresh(s, t);
-      reach2(s, s.game, m, t);
+      const g = s.game ||= fresh(s, t);
+      reach2(s, g, m, t);
+      // A tab that was behind another draws nothing, and catches up in one frame. The rally it missed is filmed
+      // all the same: a replay or a review is shown from this screen's own film.
+      if (m !== a && g.shot && !g.pause && !g.over && !s.reel && !s.away && !m.also?.r) {
+        lay(g, m, null, 0, 0);
+        g.ball = place(g.shot, g.time);
+        film(s, g);
+      }
     }
     const g = s.game ||= fresh(s, t);
     if (!D.on && !g.over && !g.lost) {
