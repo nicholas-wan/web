@@ -561,7 +561,8 @@ test('a review runs once and ends on the decision card, with the panels out of t
       all++;
       if (!on) continue;
       bright++;
-      if (y < height * .2 || y > height * .8) edge++;
+      // The badge heads the card (version 2.6): it stands at the top centre, and nothing else is lit near an edge.
+      if (y > height * .8 || y < height * .2 && Math.abs(x - width / 2) > width * .08) edge++;
     }
     return { share: bright / all, edge };
   });

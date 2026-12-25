@@ -636,8 +636,9 @@ function checkScore(s, you, bot) {
 function checkStance(g) {
   // The server's outside shoe extends from .24 to .37 m out from the hips.
   const [x, , z] = (g.yours ? g.you : g.foe).p;
-  const wall = g.side > 0 ? 6.4 - x : x;
-  assert.ok(wall > .42 && wall - .24 < 1.55);
+  // From the right box he is drawn 1.05 m to the right of the game's place, the far side of the ball.
+  const wall = g.side > 0 ? 6.4 - x - 1.05 : x;
+  assert.ok(wall > .9 && wall + .24 < 1.55);
   assert.ok(z > 2.71 && z < 4.21);
 }
 
@@ -860,6 +861,10 @@ test('a kill is a gamble from the back, safer on a loose ball up the court, and 
   assert.ok(low > .01 && low < .6 * tins([2.2, .23, 4.5], .6, 1), 'ripe, taken just off the bounce ' + low);
   for (const off of [{ run: 4 }, { home: 3 }, { rise: .3 }]) assert.ok(tins(ripe(off), .6, 1) > .03, 'not ripe ' + JSON.stringify(off));
   assert.ok(tins(Object.assign([.3, .8, 4.5], { home: .5, run: .2, rise: .8 }), .6, 1) > .03, 'tight');
+  // A lob met overhead behind the T is a gamble; in front of the T, or at the waist, it is not.
+  const lob = (y, z) => tins(Object.assign([1.4, y, z], { home: .9, run: .2, rise: y }), .4, 1);
+  assert.ok(lob(2.1, 3.25) > .1 && lob(2.1, 3.25) > 3 * lob(1.2, 3.25), 'overhead and deep ' + lob(2.1, 3.25));
+  assert.ok(lob(2.1, 5.75) < .03, 'a loose lob in front of the T ' + lob(2.1, 5.75));
 });
 
 test('the bot reads a repeated shot: it starts sooner, runs harder and leans where it lands', () => {
@@ -1059,6 +1064,7 @@ test('standing in the way of a ball played off a side wall first is a let, never
 
 test('crowding the bot gives the bot the stroke', () => {
   const s = focusedGame(), g = s.game;
+  g.random = () => .5;
   keys(s)('j');
   for (let i = 0; !g.yours && i < 200; i++) game(s, g.t + 16);
   assert.ok(g.yours && !g.pause);
@@ -1668,8 +1674,8 @@ test('a great rally replays by itself, at most once in eight points, and the gam
 
 test('a player who first went the wrong way gets a let at most from a hold-up, and no let if he could not have got there', () => {
   // World Squash rules 8.8.3 and 8.6.2. The same .6 s held up, straight and wrong-footed, for you and for the bot.
-  for (const [yours, wrong, call, won, note] of [[false, 0, 'Stroke', true, ''], [false, 1, 'Let', false, 'Wrong-footed ·|let only'], [false, 2, 'Two bounces', false, 'Wrong-footed ·|no let'],
-    [true, 1, 'Let', false, 'Bot wrong-footed ·|let only'], [true, 2, 'Two bounces', true, 'Bot wrong-footed ·|no let']]) {
+  for (const [yours, wrong, call, won, note] of [[false, 0, 'Stroke', true, ''], [false, 1, 'Let', false, 'Wrong-footed, but|could still get there'], [false, 2, 'Two bounces', false, 'Wrong-footed, no let ·|could not get there'],
+    [true, 1, 'Let', false, 'Bot wrong-footed, but|could still get there'], [true, 2, 'Two bounces', true, 'Bot wrong-footed, no let ·|could not get there']]) {
     const { s, before } = twoBounces(901, yours, .6, 1.7, g => Object.assign(g, { off: 0, astray: wrong ? 1.2 : .1, able: wrong < 2 }), 1), g = s.game;
     assert.deepEqual([g.called[0], !!g.called[1], g.note], [call, won, note]);
     if (call === 'Let') assert.equal(g.points + ',' + g.bot, before.split(',').slice(0, 2).join());
@@ -2448,6 +2454,8 @@ test('a cheer joins the applause for your own nick and for a rally of 30 shots, 
     }
     const g = s.game, f = g.shot, e = f.path[f.path.length - 1], [loser, other] = mine ? [g.foe, g.you] : [g.you, g.foe];
     assert.ok(g.rally >= real && !g.pause, 'a rally is on');
+    // A point that ended on the way here (an ace, a short rally) had its own hands: only this ending's are counted.
+    played.length = 0;
     Object.assign(g, { rally: shots, pick: null, own: 0, time: f.end - .001, blocked: held, target: null });
     s.next = null;
     f.dead = nick ? f.end - .01 : undefined;

@@ -2,7 +2,7 @@
 /* The hidden squash game. The field supplies its lines, its amber ball and the clock.
    Court coordinates: x across, y up, z from the glass towards the front wall.
    See docs/contracts/home.md for sources, approximations and controls. */
-window.heroPictures.version = '2.5';
+window.heroPictures.version = '2.6';
 window.heroPictures.duo = function (HERO) {
   'use strict';
   const { AMBER, COURT, PALE, SCENES, TAU, clamp, court: lens, ease, mix, rgba: ink, smooth } = HERO;
@@ -189,7 +189,7 @@ window.heroPictures.duo = function (HERO) {
       return [.5 * loose * z(), .7 * loose * z()];
     }
     const d = L - p[2], hard = skill * (1 + 1.6 * edge + .8 * (1 - legs) + .05 * max(0, (g.rally || 0) - 20));
-    const base = name === 'Kill' ? (.04 + .022 * max(0, d - 2.5) + .2 * max(0, .5 - p[1]) + .06 * max(0, q - .7)) * mix(1, SURE, ripe(p, edge))
+    const base = name === 'Kill' ? (.04 + .022 * max(0, d - 2.5) + .2 * max(0, .5 - p[1]) + .06 * max(0, q - .7) + .16 * lofty(p)) * mix(1, SURE, ripe(p, edge))
       : name === 'Drop' ? .03 + .02 * max(0, d - 3.5) + .03 * push : name === 'Lob' ? .08 + .08 * push
       : name === 'Boast' ? .05 : .02 + .1 * max(0, q - .6);
     // Power costs control. A full swing strays off the wall and off its
@@ -230,7 +230,9 @@ window.heroPictures.duo = function (HERO) {
   const LOW = .35, SIT = .55, CRAMPED = .4, CLEAR = .9, HOME = 1.5, AWAY = 2.5, POISED = .1, REACHING = .45, STEADY = 1.5, RUNNING = 3.5;
   const sitter = p => smooth(LOW, SIT, p.rise) * smooth(CRAMPED, CLEAR, C - abs(p[0] - C));
   const planted = (p, edge) => smooth(AWAY, HOME, p.home) * smooth(REACHING, POISED, edge) * smooth(RUNNING, STEADY, p.run);
-  const ripe = (p, edge) => p.home == null ? 0 : sitter(p) * planted(p, edge);
+  // Lofty, 0 to 1: overhead, and at the T or behind it, as a good lob is met. Never ripe: the kill is a gamble.
+  const lofty = p => smooth(1.5, 2, p[1]) * smooth(4.6, 6.2, L - p[2]);
+  const ripe = (p, edge) => p.home == null ? 0 : sitter(p) * planted(p, edge) * (1 - lofty(p));
   // A ripe kill strays SURE as far as the same kill would otherwise. It still finds the tin now and then, about
   // one in fifteen where it was one in six (owner: one in a hundred, at .4, "is really low"), and a full swing more often than a tap.
   const SURE = .55;
@@ -1306,6 +1308,8 @@ window.heroPictures.duo = function (HERO) {
     // A loose ball in front and you out of place: now and then it goes for the nick.
     const nook = loose && !stretched && p[2] > short && p[1] > .6 && g.rally > 2 && (behind || abs(g.you.p[0] - C) > 1) && q < .22 + [.17, .02, 0][g.ease];
     if (nook) name = 'Kill';
+    // A lob met overhead and deep is volleyed to length, and only now and then killed.
+    if (name === 'Kill' && air && q > 1 - .5 * lofty(p)) name = fore(p) === fore(g.you.p) ? 'Crosscourt' : 'Drive';
     const pinned = glued(p);
     if (pinned > .25 && g.random() < [.6, .3, .2][g.ease] * pinned) name = 'Boast';
     if (p.dead > .25 && g.random() < p.dead * (g.shot.name === 'Lob' ? [1.4, 1.2, .5] : [.8, .6, .3])[g.ease]) {
@@ -1739,13 +1743,27 @@ window.heroPictures.duo = function (HERO) {
   const ASTRAY = [.7, .3];
   const recovers = (g, a, reach, speed) => Array.from({ length: 13 }, (_, i) => mix(g.time, g.shot.end, i / 12)).some(t => distance(a.p, place(g.shot, t)) < reach + speed * (t - g.time));
   const misread = g => !(g.astray > ASTRAY[+(g.yours && !g.duo)]) ? 0 : g.able ? 1 : 2;
-  const footed = (mine, wrong) => (mine ? 'W' : 'Bot w') + 'rong-footed ·|' + (wrong > 1 ? 'no let' : 'let only');
+  const footed = (mine, wrong) => (mine ? 'W' : 'Bot w') + 'rong-footed' + (wrong > 1 ? ', no let ·|could not get there' : ', but|could still get there');
   // A stroke for a blocked way is deserved by effort as well as by time lost: when the ball died the chaser had
   // got to within WITHIN m of reaching it. That is what the half second he lost covers at a run (3 m/s), so the
   // ball was his but for the other player. Held up as long but farther off, pinned where he started or still on
   // his way, he has a let (`afar` is its line on the wall). `far` is the chaser's distance from the ball.
   const WITHIN = 1.5, deserved = far => far < REACH + WITHIN;
-  const afar = mine => (mine ? 'F' : 'Bot f') + 'ar from the ball ·|let only';
+  const afar = mine => (mine ? 'W' : 'Bot w') + 'as held up, but|too far for a stroke';
+  // What the referee saw, for the card, in two lines (rule 8). `mine`: you had the ball to play.
+  const because = ({ get, mine, swing, held, near, far, wrong, dead, note, reason }, call, bot) => {
+    const [me, it] = mine ? ['You', 'The bot'] : ['The bot', 'You'], My = me + (mine ? 'r' : '’s'), my = My.toLowerCase(), its = it.toLowerCase(), yes = call === 'Let', was = me + (mine ? ' were ' : ' was '), slow = was + 'held up for ', s = held.toFixed(2) + ' s', away = slow + s + ', but ' + far.toFixed(1) + ' m|from the ball: too far ';
+    return get ? (get.mine ? 'You' : 'The bot') + ' reached it ' + abs(get.spare).toFixed(3) + ' s|' + (get.down ? 'after' : 'before') + ' the second bounce'
+      : yes && (swing ? note : wrong) ? me + ' went the wrong way first,|but could still get to the ball'
+      : swing && near >= (yes ? .95 : .72) ? My + ' shot would have hit ' + its + (yes ? ', but was|not going' : '|on its way') + ' straight to the front wall'
+      : swing ? it + ' stood ' + near.toFixed(2) + ' m from the ball:|' + (yes ? my + ' swing was crowded, not prevented' : 'no room for ' + my + ' swing')
+      : call === 'Stroke' ? it + ' did not clear for ' + s + ',|and ' + me.toLowerCase() + ' could have reached the ball'
+      : yes ? held > .4 && !deserved(far) ? away + 'for a stroke' : reason !== 'Let' || !mine === !bot ? slow + s + '|and could have reached the ball'
+        : held > .4 ? it + ' tried to get clear,|so a let and not a stroke'
+        : slow + 'only ' + s + ':|' + its + (mine ? ' was' : ' were') + ' getting clear'
+      : dead ? 'The ball died in the nick:|no one could have returned it' : held < .005 ? 'Nothing held ' + me.toLowerCase() + ' up|on the way to the ball' : held <= .15 || reason === 'Let' ? slow + 'only ' + s + ',|not enough for a let'
+      : wrong > 1 ? me + ' went the wrong way first|and could not have got there' : away + 'to reach it anyway';
+  };
   // Where a player is sent to go round another: 2 m along the tangent, on `side`, to a circle of r m about him.
   // Not to a point on it: `run` slows a player into the place he is sent to. Their bodies meet at .78 m.
   const skirt = (p, o, side, r) => {
@@ -2209,7 +2227,7 @@ window.heroPictures.duo = function (HERO) {
     if (g.over) s.wake?.();
     else s.report?.();
   }
-  const startBall = side => [C + (side > 0 ? 2.65 : -2.1), 1.15, 3.35];
+  const startBall = side => [C + (side > 0 ? 1.75 : -1.46), 1.15, 3.35];
   const serviceStance = side => [startBall(side)[0] - .64, 0, 3.12];
   const waits = side => [C - side * (C - COURT.box - .1), 0, short - COURT.box - .6];
   // You serve first, from the right box. The winner of a game serves first
@@ -2285,40 +2303,80 @@ window.heroPictures.duo = function (HERO) {
     Q.scale = z => k * scale(z);
     return Q;
   }
-  // In and out of a replay: a thin line crosses the court with the new picture behind it. With
-  // reduced motion the old picture fades. `s.last` is the picture as it was one frame ago.
-  const SWEEP = 280;
+  // In and out of a replay, and on to a review's card: the badge comes up over the picture and grows, through the gate of its M,
+  // until its own colour fills the screen, then an opening of its shape lets the next picture in. The reel waits GROW seconds for
+  // the first (reel.t starts at -GROW); the others grow over the still end of a part. With reduced motion the badge stands there
+  // as long and the picture cuts. `s.last` is the picture from before the replay.
+  const GROW = .4, OPENS = .24, TILE = '9,44,58';
+  // The M and its ball, `z` to a unit of the icon's box.
+  function emblem(x, y, z) {
+    c.lineCap = c.lineJoin = 'round';
+    line([[-18, 17.5], [-18, -17.5], [0, 4.5], [18, -17.5], [18, 17.5]].map(([a, b]) => [x + a * z, y + b * z]), ink(PALE), 4 * z);
+    c.beginPath();
+    c.arc(x, y - 13.5 * z, 5 * z, 0, TAU);
+    fill(null, ink(AMBER));
+  }
+  // The badge: the mark standing on a court's floor, over the name. 76 by 88 units; x, y is the middle of the M's gate.
+  function badge(x, y, k) {
+    c.save();
+    c.translate(x, y);
+    c.scale(k, k);
+    c.beginPath();
+    c.roundRect(-38, -44, 76, 88, 12);
+    fill(null, ink(TILE));
+    c.clip();
+    for (const p of [[[-40, 26], [-18, 5], [18, 5], [40, 26]], [[-28.5, 15], [28.5, 15]], [[0, 15], [0, 26]]]) line(p, ink(PALE, .55), 1.2);
+    c.fillStyle = ink(PALE);
+    c.fillRect(-38, 26, 76, 18);
+    c.fillStyle = ink('4,16,30');
+    c.textBaseline = 'alphabetic';
+    c.letterSpacing = '0px';
+    for (const [text, at, weight, align] of [['Mono', -7, 400, 'right'], ['Squash', -4.5, 750, 'left']]) {
+      c.font = weight + ' 10px Display,Arial,sans-serif';
+      c.textAlign = align;
+      c.fillText(text, at, 37.6);
+    }
+    emblem(0, -12.5, 1);
+    c.beginPath();
+    c.roundRect(-38, -44, 76, 88, 12);
+    line(null, ink(PALE), 4);
+    c.restore();
+  }
   function sweep(s, t) {
     // The page draws the ball itself, over everything: not on the card, nor on the old picture.
     const part = rolling(s) && s.reel.parts[s.reel.i], { spot: at, size: r = 3 } = s.reel?.g || {};
     s.veil = +!!(part && (part.board || part.near[1] > 1 && at && (abs(at[0] - s.x) > 1.03 * s.r - r || abs(at[1] - s.y + .1 * s.r) > .82 * s.r - r)));
     if (s.reel && !rolling(s)) return s.reel.beg > 0 && !s.away ? keep(s) : undefined;
-    const cam = s.reel ? s.reel.parts[s.reel.i].cam : 0, u = () => (t - s.swept) / SWEEP;
-    if (cam !== s.cam) { if (s.last && s.cam !== undefined) s.swept = t; s.cam = cam; }
-    if (u() < 1) {
-      const { width, height } = c.canvas, e = smooth(0, 1, u()), x = width * e, soft = calm(), m = c.getTransform(), { spot } = game(s, t);
-      if (!soft && spot && spot[0] * m.a + m.e > x) s.veil = 1;
+    const reel = rolling(s) && s.reel;
+    if (!reel && s.cam) s.swept = t;
+    s.cam = !!reel;
+    // From -1, the badge appears, through 0, the screen is covered, to 1, it is gone.
+    const left = reel && (part.b - part.a) / part.rate + part.tail - reel.t, q = !reel ? (t - s.swept) / 1e3 / OPENS : reel.t < 0 ? reel.t / GROW : left < GROW ? -left / GROW : reel.t / OPENS;
+    if (q < 1) {
+      const { width, height } = c.canvas, x = width / 2, y = height / 2, k = .0046 * min(width, height), soft = calm();
+      if (q < .6) s.veil = 1;
       c.save();
       c.setTransform(1, 0, 0, 1, 0, 0);
       c.globalAlpha = 1;
-      if (soft) c.globalAlpha = 1 - e;
-      else {
-        c.beginPath();
-        c.rect(x, 0, width, height);
-        c.clip();
+      if (reel?.t < 0 && s.last) {
         c.clearRect(0, 0, width, height);
+        c.drawImage(s.last, 0, 0);
       }
-      c.drawImage(s.last, 0, 0);
+      if (q < 0) {
+        if (!soft) c.globalAlpha = smooth(-1, -.85, q);
+        badge(x, y, soft ? k : k * mix(.8, 1, smooth(-1, -.75, q)) * (max(width / 24, height / 8) / k) ** clamp((q + .55) / .33) ** 1.3);
+      } else if (!soft) {
+        const z = 1.5 * max(width / 76, height / 88) * q * q;
+        c.beginPath();
+        c.rect(0, 0, width, height);
+        c.roundRect(x - 38 * z, y - 44 * z, 76 * z, 88 * z, 12 * z);
+        c.fillStyle = ink(TILE);
+        c.fill('evenodd');
+        line(null, ink(PALE), 2 * k);
+      }
       c.restore();
-      if (!soft) {
-        c.save();
-        c.setTransform(1, 0, 0, 1, 0, 0);
-        c.fillStyle = ink(mint, .9);
-        c.fillRect(x - 1, 0, 2 * min(2, devicePixelRatio || 1), height);
-        c.restore();
-      }
       if (s.game.over || s.game.serving) s.wake?.();
-    } else if (s.reel || s.star) keep(s);
+    } else if (s.star) keep(s);
   }
   function keep(s) {
     const { canvas } = c, { width, height } = canvas, copy = s.last ||= canvas.cloneNode?.();
@@ -2434,17 +2492,16 @@ window.heroPictures.duo = function (HERO) {
       g.replayed = g.pause;
     }
     if (review) speak(s, [[asked(k, arguments[3])]]);
-    const reel = s.reel = { i: 0, t: 0, was: s.tag.dataset.call, parts: [decisive(s, .3)] };
+    const reel = s.reel = { i: 0, t: -GROW, was: s.tag.dataset.call, parts: [decisive(s, .3)] };
     if (best) { reel.best = best; if (g.got) reel.parts = [decisive(s, .9)]; }
     if (review) {
       const call = (won, reason) => reason === 'Let' ? 'Yes let' : reason !== 'Stroke' ? 'No let' : 'Stroke to ' + (won ? 'you' : 'the bot');
       const { won, reason, near } = k, turned = reel.turned = 'turned' in k ? k.turned : k.get ? upheld(k) : bot ? appeal(k) : held2(k, ruling(k)), to = turned || [won, reason];
       k.close = near < (reason === 'Let' ? .95 : .72);
-      const why = k.note || k.wrong && '' + ruling({ ...k, wrong: 0 }) !== '' + turned && footed(k.mine, k.wrong);
       reel.k = k;
       reel.say = (turned ? 'Overturned' : 'Decision stands') + ' · ' + call(...to) + (to[1] !== 'Let' && to[1] !== 'Stroke' ? ' · Point to ' + (to[0] ? 'you' : 'the bot') : '');
       const shown = evidence(s, k);
-      reel.parts = [shown, { ...shown, a: shown.b, rate: 1, tail: 1.8, board: [call(...to), to[0], (why ? why.split(' ·')[0] : turned ? 'Call overturned' : 'Call stands') + (turned ? ' · review kept' : ' · review used')] }];
+      reel.parts = [shown, { ...shown, a: shown.b, rate: 1, tail: 1.8, board: [call(...to), to[0], 'Call ' + (turned ? 'overturned · review kept' : 'stands · review used')] }];
     }
     if (review && k.get) {
       const { at, w, down } = k.get, a = max(s.film[0].g.w, w - .5), b = w + .12, turned = reel.turned, to = turned ? turned[0] : k.won;
@@ -2452,7 +2509,8 @@ window.heroPictures.duo = function (HERO) {
       reel.say = (turned ? 'Overturned' : 'Decision stands') + ' · ' + call + ' · ' + (turned?.[1] === 'Let' ? 'Replay the point' : 'Point to ' + (to ? 'you' : 'the bot'));
       reel.parts = [shown, { ...shown, a: b, rate: 1, tail: 1.8, board: [call + (turned?.[1] === 'Let' ? ' let' : ''), to, 'Call ' + (turned ? 'overturned · review kept' : 'stands · review used')] }];
     }
-    if (reel.bot = bot) reel.parts[1].board[2] = 'Bot’s review ' + (reel.turned ? 'kept' : 'used');
+    if (review) reel.parts[1].board[3] = because(k, (reel.turned || [0, k.reason])[1], bot);
+    if (reel.bot = bot) reel.parts[1].board[2] = reel.parts[1].board[2].replace('review', 'Bot’s review');
     reel.line = bot ? 'Bot review' + (' · ' + who2(s, false)).slice(0, -3) : review ? 'Player review' + (' · ' + who2(s, true)).slice(0, -3) : best ? '' : 'Replay';
     if (review) { reel.beg = BEG.s; BEG.o = reel.bot ? g.foe : g.you; BEG.u = 0; }
     say(s, reel.line, review);
@@ -2472,7 +2530,7 @@ window.heroPictures.duo = function (HERO) {
       r.t = r.at = 0;
       if (++r.i >= r.parts.length) return;
     }
-    const p = r.parts[r.i], w = min(p.b, p.a + r.t * p.rate), all = s.film;
+    const p = r.parts[r.i], w = min(p.b, p.a + max(0, r.t) * p.rate), all = s.film;
     if (p.board && r.i && !r.told) {
       say(s, r.told = r.say, true);
       rule(s, g, r);
@@ -2488,7 +2546,7 @@ window.heroPictures.duo = function (HERO) {
       const o = first ? { ...A[k] } : r.g[k], { p, vx, vz, step, hit, contact, aim, next, legs, dive, way, glass } = A[k], n = B[k];
       return Object.assign(o, { vx, vz, hit, contact, aim, legs, way: n.dive > dive ? n.way : way, fumble: n.fumble, met: n.met, glass, dive: n.dive > dive ? mix(dive, n.dive, u) : dive, p: between(p, n.p, u), step: mix(step, n.step, u), next: abs(n.next - next) < .1 ? mix(next, n.next, u) : next });
     });
-    r.g = Object.assign(r.g || {}, A.g, { you, foe, w, time, dt: first ? 0 : dt * p.rate, ball: place(f, time), charge: same ? mix(A.g.charge, B.g.charge, u) : A.g.charge });
+    r.g = Object.assign(r.g || {}, A.g, { you, foe, w, time, dt: first || r.t < 0 ? 0 : dt * p.rate, ball: place(f, time), charge: same ? mix(A.g.charge, B.g.charge, u) : A.g.charge });
     // Where one player was held against the other on the last shot.
     r.held = f === all[all.length - 1].g.shot ? mix(A.g.blocked, same ? B.g.blocked : A.g.blocked, u) : 0;
     if (r.held && B.g.blocked > A.g.blocked) r.at = [...between(you.p, foe.p, .5), w];
@@ -3143,9 +3201,9 @@ window.heroPictures.duo = function (HERO) {
       const f = g.shot, what = f.name.toLowerCase(), soft = reason === 'Let';
       const near = g.time < f.end && distance((g.yours ? you : foe).p, g.ball), spot = f.hits[f.hits.length - 1];
       const tell = (won, mine, note = g.note) => [reason, won, note ? note : soft || reason === 'Stroke'
-        ? near === false ? mine ? 'The bot blocked|your way to the ball' : 'You blocked the bot’s|way to the ball'
+        ? near === false ? soft ? (mine ? 'You were' : 'The bot was') + ' held up|on the way to the ball' : mine ? 'The bot blocked|your way to the ball' : 'You blocked the bot’s|way to the ball'
           : near < (soft ? .95 : .72) ? (mine ? 'The bot was ' : 'You were ') + (soft ? 'too close|to ' : 'in the way|of ') + (mine ? 'your swing' : 'the bot’s swing')
-          : (mine ? 'Your shot ' : 'The bot’s shot ') + (soft ? 'might' : 'would') + '|have hit ' + (mine ? 'the bot' : 'you')
+          : (mine ? 'Your ' : 'The bot’s ') + (soft ? 'angled ' : '') + 'shot would|have hit ' + (mine ? 'the bot' : 'you')
         : reason === 'Two bounces' && f.dead ? (won ? 'Your ' : 'The bot’s ') + what + ' died|where wall meets floor'
         : reason === 'Two bounces' ? won ? 'The bot did not reach|your ' + what : 'You did not ' + (g.pick ? 'reach' : 'play') + '|the bot’s ' + what
         : (won ? 'The bot’s ' : 'Your ') + what + (f.frame ? ' came|off the frame' : reason === 'Tin' ? ' hit|the front wall too low' : reason === 'Out' ? ' went above|the out line'
@@ -3245,7 +3303,7 @@ window.heroPictures.duo = function (HERO) {
       const near = () => 2 * g.random() - 1, human = g.server || !!D, first = !human && !g.bot && !s.match, roll = first || g.random();
       const q = human ? kind === 'Lob' ? 0 : kind === 'Kill' ? 1 : .5 : first ? .3 : roll < [.6, .5, .35][g.ease] ? 0 : roll > .85 ? 1 : .5;
       // Where it is aimed, metres from the middle. Past about 2.5 the ball meets the side wall first.
-      const width = first ? .64 : q ? q < 1 ? (human ? 2.35 : 2.35 - .4 * g.ease) + .5 * near() : human ? 2 + .3 * near() : 1.1 + .4 * near() : 2.85 + .3 * near();
+      const width = first ? .64 : q ? q < 1 ? (human ? 2.35 : 2.43 - .4 * g.ease) + .5 * near() : human ? 2.08 + .3 * near() : 1.18 + .4 * near() : 2.85 + .3 * near();
       // Your length serve is safe. The hard one can dip under the service line, about one in twelve.
       // The lob is the safe serve: it drifts over the out line now and then, least often at Pro.
       const miss = q !== .5 && !first && (human || g.random() < [.3, .8, 1][g.ease]) && g.random() < (q ? .08 : g.server ? [.02, .03, .04][g.ease] : .05) ? (q ? -1 : 1) * (.32 + .2 * g.random()) : 0;
@@ -4044,11 +4102,10 @@ window.heroPictures.duo = function (HERO) {
   // the other side of the ball, his feet turned SHUT past the side wall so that with the shoulders coiled the chest
   // faces the back of the court at the address and through the backswing. The lob from the right box is played
   // from the same feet and the same turn (OPEN[1]): a serve picked at the last moment has no time to walk round the ball.
-  // STEP2 is level with the held ball, a little behind the strike and as far to the right of it as the wall
-  // allows, so that the ball is met low and in front. The front foot steps GAIT towards the T (TOT) as the racket comes
+  // STEP2 is level with the held ball, a little behind the strike and an arm's length to the right of it, so that the ball is met low and in front. The front foot steps GAIT towards the T (TOT) as the racket comes
   // through, the back foot staying in the box until the ball has gone, and from the strike he walks on to the game's own
   // place by the T, at TREK metres a second at most. (STEP was round one's place; it is not used.)
-  const STRIKE = [.64, 1.15, .23], HELD = [[.44, 1.02, .28], [.5, 1, .1]], STEP = [.78, -.29], OPEN = [1, 1], STEP2 = [.93, .16], GAIT = .42, TOT = [-.94, .33], SHUT = .4, TREK = 3.2;
+  const STRIKE = [.64, 1.15, .23], HELD = [[.44, 1.02, .28], [.5, 1, .1]], STEP = [.78, -.29], OPEN = [1, 1], STEP2 = [1.05, .16], GAIT = .42, TOT = [-.94, .33], SHUT = .4, TREK = 3.2;
   const ADDRESS = [[0, .36, -.4, -.1, .3, .7, -.62, .8, -.6, -.36, -.5, .2, .2, .08, .2, -.95],
     [0, .14, -.42, .3, .8, .3, .5, .3, .3, -.3, -.45, .3, .75, .04, .08, -1],
     [0, .14, -.42, .3, .8, .3, .5, .3, .3, -.3, -.45, .3, .75, .04, .08, -1]];
@@ -5034,8 +5091,9 @@ window.heroPictures.duo = function (HERO) {
       oval(mark, P.scale(z) * .085, P.scale(z) * .02, ink(HOT, lit));
     }
     // Your power is a gauge on the floor round your feet. It fills from left to
-    // right while the key is held, and its last third, marked in red, is a full
-    // swing: fast and loose. A plain tap shows nothing, and neither does a ball
+    // right while the key is held, over colours that keep their place: cream to
+    // orange, then red and wider past two thirds, a full swing: fast and loose.
+    // A plain tap shows nothing, and neither does a ball
     // you will not reach. At the hit it opens out and is gone in .15 s.
     const swing = g.pick && !g.yours ? g.preview?.contact ? g.charge : 0 : g.yours && g.swung ? g.swung[1] : 0;
     const gone = g.yours ? smooth(0, .15, g.now) : 0, there = g.pause ? 0 : smooth(.22, .36, swing) * (1 - gone);
@@ -5057,10 +5115,8 @@ window.heroPictures.duo = function (HERO) {
         c.ellipse(...at, r, r * .42, 0, from - sweep * u, from - sweep * w, true);
         line(null, colour, width);
       };
-      const full = swing >= 2 / 3;
       c.globalAlpha = v * (there || 1);
       c.lineCap = 'butt';
-      if (full) glow(at, r * 1.7, r * .8, RED, .5);
       arc(0, 1, ink(navy, .85), thick * 2.1);
       arc(0, 1, ink(HOT, .28), thick);
       if (rise) arc(0, rise, ink(mint), thick);
@@ -5068,9 +5124,7 @@ window.heroPictures.duo = function (HERO) {
         glow(at, r * 1.8, r * .85, AMBER, .6);
         oval(at, r, r * .42, ink(AMBER), thick * 1.5);
       } else {
-        arc(2 / 3, 1, ink(RED, .6), thick);
-        arc(0, swing, ink(full ? RED : HOT), thick);
-        arc(.655, .678, ink(full ? HOT : RED), thick * 2.4);
+        for (let u = 0; u < swing; u += .02) arc(u, swing, ink([255, max(50, 244 - 190 * u - 120 * max(0, u - 2 / 3)), max(45, 224 - 400 * u)]), thick * (1 + 2 * max(0, u - 2 / 3)));
       }
       c.lineCap = 'round';
       c.globalAlpha = lit;
@@ -5373,8 +5427,8 @@ window.heroPictures.duo = function (HERO) {
     }
     // The ruling, on a card of its own: a small heading between two red rules, the ruling in a light and a
     // heavy weight, for a stroke whose it is, and what the review cost.
-    function decision(call, yours, note, t) {
-      const x = s.x, span = 2.1 * s.r, y = s.y - px(24), u = still ? 1 : smooth(0, .2, t), [first, rest, who] = /^Stroke/.test(call) ? ['', 'STROKE', call.slice(7)] : /^Good/.test(call) ? ['', 'GOOD', call[4] ? 'Replay the point' : 'Point to ' + (yours ? 'you' : 'the bot')] : [...call.toUpperCase().split(' '), /^No/.test(call) ? 'Point to ' + (yours ? 'you' : 'the bot') : ''], tint = /^Yes|^Good let/.test(call) ? HOT : yours ? AMBER : mint;
+    function decision(call, yours, note, why, t) {
+      const x = s.x, span = 2.1 * s.r, y = s.y - px(8), u = 1, [first, rest, who] = /^Stroke/.test(call) ? ['', 'STROKE', call.slice(7)] : /^Good/.test(call) ? ['', 'GOOD', call[4] ? 'Replay the point' : 'Point to ' + (yours ? 'you' : 'the bot')] : [...call.toUpperCase().split(' '), /^No/.test(call) ? 'Point to ' + (yours ? 'you' : 'the bot') : ''], tint = /^Yes|^Good let/.test(call) ? HOT : yours ? AMBER : mint;
       const face = (weight, size, space = 0) => { c.font = weight + ' ' + size + 'px Display,Arial,sans-serif'; c.letterSpacing = space + 'px'; };
       c.save();
       c.globalAlpha = v * u;
@@ -5390,6 +5444,9 @@ window.heroPictures.duo = function (HERO) {
       face(600, cap, cap * .22);
       c.fillStyle = ink(HOT, .85);
       c.fillText('OFFICIAL DECISION', x + cap * .11, top - cap * .95);
+      // As large as the room above the rules allows.
+      const free = top - cap * 2.6 + m.f / m.a, scale = min(px(1.5), (free - px(24)) / 95);
+      badge(x, top - cap * 2.6 - 51 * scale, scale);
       face(250, big);
       const a = first && c.measureText(first + ' ').width;
       face(800, big);
@@ -5401,9 +5458,14 @@ window.heroPictures.duo = function (HERO) {
       c.fillText(first, from, y + big * .5);
       c.textAlign = 'center';
       if (who) { face(600, px(46)); c.fillStyle = ink(tint); c.fillText(rival(s, who), x, y + big * .5 + px(64)); }
-      face(500, px(24));
-      c.fillStyle = ink(HOT, .62);
-      c.fillText(rival(s, note), x, y + big * .5 + px(who ? 112 : 58));
+      // What became of the call and the review, then the reason.
+      face(600, 100);
+      const lines = why.split('|'), size = min(px(24), 330 * s.r / max(...lines.map(text => c.measureText(text).width)));
+      [note, ...lines].forEach((note, i) => {
+        face(i ? 600 : 500, i ? size : px(20));
+        c.fillStyle = ink(HOT, i ? 1 : .62);
+        c.fillText(rival(s, note), x, y + big * .5 + px((who ? 106 : 52) + 31 * i + (i && 6)));
+      });
       c.restore();
     }
     // A reel says what it is, and a review marks its evidence.
@@ -5428,15 +5490,17 @@ window.heroPictures.duo = function (HERO) {
           ring(other.p, .45);
         }
       }
-      const size = px(17), y = s.y - .78 * s.r, name = s.duo && k ? (reel.bot ? 'Rival reviews' : 'Your review') + ' · Player ' + no2(s, !reel.bot) : reel.bot ? 'Bot reviews' : k ? 'Review' : 'Replay', label = reel.best || shown;
+      const size = min(px(17), .12 * s.r), y = s.y - .78 * s.r, name = s.duo && k ? (reel.bot ? 'Rival reviews' : 'Your review') + ' · Player ' + no2(s, !reel.bot) : reel.bot ? 'Bot reviews' : k ? 'Review' : 'Replay', label = reel.best || shown;
       c.font = '600 ' + size + 'px Display,Arial,sans-serif';
-      const a = c.measureText(name).width + size * 1.2, from = s.x + .97 * s.r - a;
+      const a = c.measureText(name).width + size * 2.7, from = s.x + .97 * s.r - a;
       c.beginPath();
       c.roundRect(from, y - size * 1.12, a, size * 1.55, size * .4);
-      fill(null, ink(reel.bot ? mint : AMBER));
+      fill(null, ink(navy, .9));
+      line(null, ink(mint, .5), px(1));
       c.textAlign = 'left';
-      c.fillStyle = ink(navy);
-      c.fillText(name, from + size * .6, y);
+      c.fillStyle = ink(reel.bot ? mint : AMBER);
+      c.fillText(name, from + size * 2.1, y);
+      emblem(from + size * 1.15, y - size * .345, size * .028);
       write(label, from - size * .6, y, size, ink(HOT), 'right');
     }
     // The point itself: a "+1" leaves the wall, dips under the words and flies

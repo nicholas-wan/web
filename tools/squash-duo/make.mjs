@@ -96,7 +96,7 @@ const PATCHES = [
   ["      score(reason + (won ? ' · You +1' : ' · Bot +1'));\n", "      score(reason + (won ? ' · You +1' : ' · Bot +1'), reason + (won ? ' · Bot +1' : ' · You +1'));\n      if (D) {\n        if (s.ruled) return;\n        // The same rule for either player: two points lost without a key touched.\n        const I = won ? D.rival : s;\n        I.lazy = I.keyed ? 0 : (I.lazy || 0) + 1;\n        s.keyed = D.rival.keyed = false;\n        if (I.lazy > 1) { I.lazy = 0; s.idle = true; s.rest?.(); }\n        return;\n      }\n"],
   ["first = !g.server && !g.bot && !s.match, roll", "human = g.server || !!D, first = !human && !g.bot && !s.match, roll"],
   ["      const q = g.server ? kind === 'Lob'", "      const q = human ? kind === 'Lob'"],
-  ["const width = first ? .64 : q ? q < 1 ? (g.server ? 2.35 : 2.35 - .4 * g.ease) + .5 * near() : g.server ? 2", "const width = first ? .64 : q ? q < 1 ? (human ? 2.35 : 2.35 - .4 * g.ease) + .5 * near() : human ? 2"],
+  ["const width = first ? .64 : q ? q < 1 ? (g.server ? 2.35 : 2.43 - .4 * g.ease) + .5 * near() : g.server ? 2", "const width = first ? .64 : q ? q < 1 ? (human ? 2.35 : 2.43 - .4 * g.ease) + .5 * near() : human ? 2"],
   ["q !== .5 && !first && (g.server || g.random()", "q !== .5 && !first && (human || g.random()"],
   // Between points the server's own keys count, whoever serves.
   ["      const wait = g.w - g.pause, beat = wait + g.lag, a = g.server", "      const S = D && !g.server ? D.rival : s, human = g.server || !!D;\n      const wait = g.w - g.pause, beat = wait + g.lag, a = g.server"],
