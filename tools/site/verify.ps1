@@ -980,7 +980,9 @@ Assert-FileSizeBudget 'assets\js\hero-finds.js' 65
 # reviews, doubtful pick-ups, and new poses. Limits are the built size plus 2 KB, set by the lab's ship.py.
 # projects 232 -> 244 (25 Dec 2026, afternoon): 242.6 KB built (about 81 KB gzipped). A restart in the pause, serve poses, a
 # follow-through, the receiver further back, the last pose held after a point, a dive that costs, safer lobs, a lit crowd and the result card.
-$pictureBudget = @{ work = 37; travel = 30; personal = 30; projects = 244 }
+# projects 244 -> 246 (25 Dec 2026, afternoon): 243.3 KB built (about 81 KB gzipped). Version 1.6 and 1.7: the version, a serve seldom
+# swung at and missed, steering counted by time held, a truthful "Press again", and four cheers that rotate.
+$pictureBudget = @{ work = 37; travel = 30; personal = 30; projects = 246 }
 foreach ($picture in @('work', 'travel', 'personal', 'projects')) {
     Assert-FileSizeBudget "assets\js\hero-$picture.js" $pictureBudget[$picture]
     if ($picture -ne 'projects' -and -not $homeHtml.Contains("data-$picture=`"" + (Get-DistAssetRef "assets/js/hero-$picture.js") + '"')) { throw "Home must name hero-$picture.js for hero-finds.js to fetch at the first hover." }

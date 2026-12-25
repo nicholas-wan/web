@@ -2004,7 +2004,7 @@ test('recorded applause follows a long rally and the end of a game, and nothing 
     await o.step(20);
     assert.ok(s.game.pause > 0, 'the point is over');
     if (replay) { o.tap('r'); assert.ok(s.reel, 'the replay runs'); await o.step(240); }
-    return { call: s.game.called[0], claps, files: log.fetched.filter(url => /crowd/.test(url)) };
+    return { call: s.game.called[0], claps, files: log.fetched.filter(url => /crowd\/(club|comp|pro)/.test(url)) };
   };
   const club = 'assets/audio/crowd/club.mp3', end = 'assets/audio/crowd/club-end.mp3';
   // 14 shots at Club: one clap, at half under the call, and a replay does not start it again.
@@ -2408,6 +2408,92 @@ test('after a review the marker always says the ruling and the reviews left, and
     assert.ok(next && next.from - said.to < 200, name + ': the next call did not follow');
   }
   assert.ok(over > 3 && late > 1, over + ' serves and ' + late + ' ends of a point during a call');
+});
+
+test('a cheer joins the applause for your own nick and for a rally of 30 shots, and for nothing else: four takes, never one twice running', async () => {
+  const TAKES = ['cheer-a', 'cheer-b', 'cheer-b2', 'cheer-c'];
+  // A rally said to be `shots` long ends on two bounces: the bot's shot with you `far` from it, or yours (`mine`) with
+  // the bot as far. `nick` makes that last shot one that died where wall meets floor. Held up for `held` s (a let from .3).
+  // `real` shots are really played first (the takes are fetched one a shot). `on` plays it in an earlier rally's match.
+  const rally = async (shots, { mine, nick, held = 0, far = 3, prep, replay, set, on, seed = 902, real = 3 } = {}) => {
+    const o = on || voiced(seed, prep), { s, log } = o, played = [];
+    s.audio.clap = (clip, wait, gain, under) => { played.push([path.basename(clip.file, '.mp3'), gain, under > wait]); return () => {}; };
+    if (!on) {
+      s.waiting = true;
+      await o.step(3);
+      s.waiting = false;
+    }
+    for (let i = 0; i < 9000; i++) {
+      const g = s.game;
+      if (!g.pause) set?.(s);
+      if (g.serving || !g.pause && !g.yours && g.time > .4 && !g.pick) o.tap('j');
+      await o.step();
+      if (!s.game.pause && s.game.rally >= real && !s.game.yours === !mine && s.game.time > .3 && !s.game.shot.fault) break;
+    }
+    const g = s.game, f = g.shot, e = f.path[f.path.length - 1], [loser, other] = mine ? [g.foe, g.you] : [g.you, g.foe];
+    assert.ok(g.rally >= real && !g.pause, 'a rally is on');
+    Object.assign(g, { rally: shots, pick: null, own: 0, time: f.end - .001, blocked: held, target: null });
+    s.next = null;
+    f.dead = nick ? f.end - .01 : undefined;
+    loser.p = [e.p[0] + (e.p[0] < 3.2 ? far : -far), 0, e.p[2]];
+    other.p = [loser.p[0], 0, loser.p[2] < 5 ? 9 : 1];
+    loser.vx = loser.vz = 0;
+    const [yours, bots] = [g.points, g.bot];
+    await o.step(20);
+    assert.ok(s.game.pause > 0, 'the point is over');
+    if (replay) { o.tap('r'); assert.ok(s.reel, 'the replay runs'); await o.step(240); }
+    return { o, call: s.game.called[0], over: !!s.game.over, won: [s.game.points - yours, s.game.bot - bots], played, keys: played.map(c => c[0]), crowd: log.fetched.filter(url => /crowd/.test(url)).map(url => path.basename(url, '.mp3')) };
+  };
+  const cheered = (r, hands) => assert.ok(r.keys.length === 2 && r.keys[0] === hands && TAKES.includes(r.keys[1]), 'not ' + hands + ' and one cheer: ' + r.keys);
+  // Your nick in a short rally at Club: the hands and one cheer, the cheer the quieter, both held under the call.
+  // A replay starts neither again. The cheers are fetched after the applause, in turn, and they are files that exist.
+  const nick = await rally(4, { mine: true, nick: true, replay: true, real: 6 });
+  assert.deepEqual([nick.call, nick.won], ['Two bounces', [1, 0]]);
+  cheered(nick, 'club');
+  assert.ok(nick.played[1][1] < nick.played[0][1] && nick.played.every(c => c[2]), 'under the hands, and under the call');
+  assert.deepEqual(nick.crowd, ['club', ...TAKES]);
+  for (const key of nick.crowd) assert.ok(fs.existsSync(path.join(__dirname, '../../assets/audio/crowd', key + '.mp3')), 'no clip ' + key);
+  // The bot's nick: the hands only.
+  const bots = await rally(4, { nick: true });
+  assert.deepEqual([bots.won, bots.keys], [[0, 1], ['club']]);
+  // 30 shots, whoever wins it. 29: the hands only.
+  cheered(await rally(30), 'club');
+  cheered(await rally(30, { mine: true }), 'club');
+  assert.deepEqual((await rally(29)).keys, ['club']);
+  // One long rally after another in one match: never the same take twice running, all four come, and the take that is
+  // eight layers deep is played lower than the others.
+  const heard = [], level = {};
+  for (let at = { o: null }, i = 0; i < 12; i++) {
+    at = await rally(30, { on: at.o, real: 6, set: s => { s.game.points = s.game.bot = 0; } });
+    cheered(at, 'club');
+    heard.push(at.keys[1]);
+    level[at.keys[1]] = at.played[1][1];
+  }
+  assert.ok(heard.every((key, i) => key !== heard[i - 1]), 'twice running: ' + heard);
+  assert.deepEqual(Object.keys(level).sort(), TAKES, 'not all four: ' + heard);
+  assert.ok(level['cheer-a'] === level['cheer-b'] && level['cheer-b'] === level['cheer-b2'] && level['cheer-c'] < level['cheer-a'], JSON.stringify(level));
+  // Pro's end of a game is cut from the recording two of the takes are cut from: there, one of the other two.
+  // (A 30-shot rally: a nick that ends a game has no cheer at any level, the game has no server by then.)
+  // The point before it, at Pro: the hands and any take.
+  const pro = (s, at) => { s.level = 2; s.wake ||= () => {}; if (s.game) s.game.points = at; };
+  const ends = [];
+  for (const seed of [902, 903, 904, 905, 906, 907]) {
+    const last = await rally(30, { mine: true, seed, real: 6, prep: s => pro(s, 10), set: s => pro(s, 10) });
+    assert.deepEqual([last.won, last.over, last.keys[0], last.keys.length], [[1, 0], true, 'pro-end', 2]);
+    ends.push(last.keys[1]);
+  }
+  assert.ok(ends.every(key => key === 'cheer-a' || key === 'cheer-c'), 'over pro-end: ' + ends);
+  const nearly = await rally(4, { mine: true, nick: true, prep: s => pro(s, 5), set: s => pro(s, 5) });
+  assert.equal(nearly.over, false);
+  cheered(nearly, 'pro');
+  // A let, however long the rally: nothing.
+  const again = await rally(30, { held: .35, far: 1.7 });
+  assert.deepEqual([again.call, again.keys], ['Let', []]);
+  // The slider at nothing, the game muted or no match on: no cheer, and nothing fetched.
+  for (const prep of [(s, sound) => { sound.vol = 0; }, s => { s.silent = true; }, s => { s.report = undefined; }]) {
+    const quiet = await rally(30, { prep });
+    assert.deepEqual([quiet.keys, quiet.crowd], [[], []]);
+  }
 });
 
 test('the page, its list of changes and both builds of the match name one version', () => {

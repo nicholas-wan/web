@@ -2,7 +2,7 @@
 /* The hidden squash game. The field supplies its lines, its amber ball and the clock.
    Court coordinates: x across, y up, z from the glass towards the front wall.
    See docs/contracts/home.md for sources, approximations and controls. */
-window.heroPictures.version = '1.6';
+window.heroPictures.version = '1.7';
 window.heroPictures.duo = function (HERO) {
   'use strict';
   const { AMBER, COURT, PALE, SCENES, TAU, clamp, court: lens, ease, mix, rgba: ink, smooth } = HERO;
@@ -539,13 +539,19 @@ window.heroPictures.duo = function (HERO) {
     if (!aloud(s) || s.away) return;
     gallery.get(s, gallery.key(s));
     if (max(g.points, g.bot) > 8) gallery.get(s, gallery.key(s, true));
+    const due = gallery.clips[gallery.key(s)] && Object.keys(SHOUTS).find(key => !gallery.clips[key]);
+    if (due) gallery.get(s, due);
   }
   // The hands start just after the call does, and are held down until the marker has finished.
   function applaud(s, g) {
     const tier = s.level || 0, clip = gallery.clips[gallery.key(s, g.over)];
     if (!clip || !aloud(s) || s.away || s.ruled || !g.over && g.rally < EARNED[tier] && !(g.shot?.dead && g.rally > 1)) return;
     gallery.stop?.();
-    gallery.stop = s.audio.clap(clip, TRAIL, HANDS[tier] * (g.over ? ENCORE : 1), voice.now ? (voice.until - performance.now()) / 1000 : 0);
+    const under = voice.now ? (voice.until - performance.now()) / 1000 : 0, hands = s.audio.clap(clip, TRAIL, HANDS[tier] * (g.over ? ENCORE : 1), under);
+    const ready = (g.rally >= ROUSING || g.server && g.yours && g.shot?.dead && g.rally > 1) ? Object.keys(SHOUTS).filter(key => gallery.clips[key] && key !== gallery.shout && !(g.over && tier === 2 && PROS.includes(key))) : [];
+    const take = gallery.shout = ready[g.peek() * ready.length | 0] || gallery.shout;
+    const voices = ready.length && s.audio.clap(gallery.clips[take], TRAIL, VOICES[tier] * SHOUTS[take], under);
+    gallery.stop = voices ? () => { hands(); voices(); } : hands;
   }
   // Pause, Exit, the mute button and a hidden tab stop them as they stop the marker. So does the next serve.
   const quiet = sound.hush;
@@ -554,6 +560,10 @@ window.heroPictures.duo = function (HERO) {
     gallery.stop?.();
     gallery.stop = null;
   };
+  // A cheer joins the hands for your own nick, and for a rally of 30 shots whoever wins it: quieter than the
+  // hands and quietest in the smallest gallery. Four takes, each with its own level, never the same one twice
+  // running. Two of them are the first seconds of the recording Pro's end of a game is cut from: not over that.
+  const ROUSING = 30, VOICES = [.061, .102, .143], SHOUTS = {'cheer-a': 1, 'cheer-b': 1, 'cheer-b2': 1, 'cheer-c': .79}, PROS = ['cheer-b', 'cheer-b2'];
   function dial(s) {
     if (!s.mute || s.vol?.isConnected) return;
     const v = s.vol = document.createElement('input');

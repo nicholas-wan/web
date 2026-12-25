@@ -43,7 +43,7 @@
   - **Keys.** Space has its own cap, "Dive" (owner: "space also should have its legend").
   - **Poses.** New drawings for waiting, receiving, the backhand and the dive. After a call or the last point the players react (owner: "for bad decisions ... dejected pose. for good decisions ... happy pose", "same for the final point", "have a few poses so it doesnt look boring"). An ordinary point and a plain let get none.
   - **Not proven:** Safari, a real phone, and nobody but the owner has listened to the voice.
-  - **Size.** `hero-projects.js` is 242.6 KB built, about 81 KB gzipped (it was 164.2 and 56); the limit is 244. Its tests look for the rallies they need instead of naming seeds, since every change to the game moves them.
+  - **Size.** `hero-projects.js` is 243.3 KB built, about 81 KB gzipped (it was 164.2 and 56); the limit is 246. Its tests look for the rallies they need instead of naming seeds, since every change to the game moves them.
 
 - 25 Dec 2026. **Squash: Space dives, one replay with a decision card, stands, rebuilt sound and panels.** Trials built one at a time in `lab/squash-realism`, each with its notes and measurements in `reviews/` there. Where an older entry below disagrees, this one holds.
   - **Space dives** (owner: "the lunge didnt have noticeable effect, so i wanted to try a dive"). This replaces Space as a second Drive key, and the lunge tried after it. Space during the bot's shot arms a dive and the game picks the take-off. It saves most balls a run would miss by up to about a metre. A shot key chooses the shot, Space alone lobs, a kill becomes a drive, and there is no power in it. At the serve Space still serves.
