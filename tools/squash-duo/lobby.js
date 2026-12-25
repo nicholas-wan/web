@@ -228,9 +228,32 @@ window.heroPictures.lobby = function (frame) {
     drop();
     last = [as, code];
     show(as === 'host' ? 'Host a match' : 'Join a match', wait('Connecting…') + go(button('close', 'Cancel', true)));
-    let gone = '';
+    let gone = '', theirs = null, due = 0, opens = null;
+    // Two builds of the match would not play the same game, so each says which it is before the court opens
+    // (owner, 25 Dec 2026: "two games on different version shouldnt be allowed to play"). A page from before
+    // this rule says nothing, and after four seconds counts as older.
+    const own = String(window.heroPictures.version || ''), same = () => theirs === own;
+    const apart = () => 'The two games are different versions: yours is ' + own + (theirs ? ', the other player’s ' + theirs : ', the other player’s is older') + '. '
+      + (theirs && parseFloat(theirs) > parseFloat(own) ? 'Reload this page and start again.' : 'Ask the other player to reload the page, then start again.');
+    const settle = () => {
+      clearTimeout(due);
+      if (line !== mine || !opens) return;
+      if (theirs === null) return due = setTimeout(() => { theirs = ''; settle(); }, 4000);
+      const begin = opens;
+      opens = null;
+      if (same()) return begin();
+      drop();
+      address();
+      notice('Match for two', apart());
+    };
     const mine = line = connect(as, code, m => {
       if (line && line !== mine) return;
+      if (!m.sys && 'ver' in m) {
+        theirs = String(m.ver).slice(0, 40);
+        if (opens) settle();
+        else if (end && !same()) { end.ending = apart(); exit(); }
+        return;
+      }
       if (!m.sys) {
         if (m.bye && as === 'guest' && end) { end.ending = 'The other player left.'; return exit(); }
         return end?.hear(m);
@@ -245,15 +268,17 @@ window.heroPictures.lobby = function (frame) {
         box.close();
         play(D);
       };
+      const meet = () => { mine.send({ ver: own }); if (!end) { opens = begin; settle(); } };
       if (m.sys === 'in') {
         if (as === 'guest') address(m.code);
+        if (m.other) meet();
         if (end) { end.on = m.other; end.fresh(); }
         else if (as === 'host') invite(m.code);
-        else if (m.other) begin();
-        else show('Join a match', wait('Waiting for the other player…') + go(button('close', 'Cancel', true)));
+        else if (!m.other) show('Join a match', wait('Waiting for the other player…') + go(button('close', 'Cancel', true)));
       } else if (m.sys === 'joined') {
+        theirs = null;
+        meet();
         if (end) { end.on = true; end.fresh(); }
-        else begin();
       } else if (m.sys === 'left' || m.sys === 'lost') {
         if (!end) return;
         gone = m.sys;

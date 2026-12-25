@@ -2,7 +2,7 @@
 /* The hidden squash game. The field supplies its lines, its amber ball and the clock.
    Court coordinates: x across, y up, z from the glass towards the front wall.
    See docs/contracts/home.md for sources, approximations and controls. */
-window.heroPictures.version = '1.8';
+window.heroPictures.version = '1.9';
 window.heroPictures.duo = function (HERO) {
   'use strict';
   const { AMBER, COURT, PALE, SCENES, TAU, clamp, court: lens, ease, mix, rgba: ink, smooth } = HERO;
@@ -1442,7 +1442,6 @@ window.heroPictures.duo = function (HERO) {
       const hit = e.target.closest?.('.court-pick button, [data-menu]');
       if (hit) return hit.dataset.level ? choose(+hit.dataset.level) : hit.dataset.go ? answer(+hit.dataset.go) : hit.dataset.menu ? restart() : open(true);
       const g = s.game, up = e.target.closest?.('[data-up]');
-      if (s.reel?.best && !s.duo && e.target === canvas) s.reel.t = 99;
       if (!g?.over) return;
       if (!g.card) { if (e.target === canvas) skip(); return; }
       if (up) picks()[up.dataset.up].click();
@@ -1457,8 +1456,7 @@ window.heroPictures.duo = function (HERO) {
       const own = () => { e.preventDefault(); e.stopPropagation(); }, reel = s.reel;
       if (s.menu) return menuKey(e, key, own);
       if (down && (key === 'c' || key === 'r') && choosing(s)) { own(); return key === 'c' ? open(true) : restart(); }
-      // Two at one court: neither player can cut a replay or a review short. It plays to its end on both screens
-      // (owner, 25 Dec 2026: "replays and reviews shouldnt be able to be skipped by either player").
+      // No key ends a replay or a review, or hurries one along: each plays to its end, on both screens.
       // The guest's court keys still go to the host, who keeps track of what is held.
       if (s.duo?.guest && reel) {
         const court = !!shotsByKey[key] || ['w', 'a', 's', 'd'].includes(key), press = e.target !== canvas && (key === ' ' || key === 'enter');
@@ -1468,18 +1466,12 @@ window.heroPictures.duo = function (HERO) {
           return;
         }
       }
-      if (down && !e.repeat && !s.duo && reel?.beg > 0 && !s.away) reel.beg = 0;
       // The Escape that ended a replay, still held down, does not leave as well.
       if (down && key === 'escape' && e.repeat) return own();
       const press = e.target !== canvas && (key === ' ' || key === 'enter'), play = !press && (!!shotsByKey[key] || ['w', 'a', 's', 'd'].includes(key));
-      const cut = down && !s.duo && reel?.best && rolling(s) && !press && !e.repeat && !/^(tab|shift|capslock)$/.test(key);
-      if (cut) {
-        reel.t = 99;
-        if (!play) return own();
-      }
-      if (down && reel && !cut) {
+      if (down && reel) {
         // A key pressed during a replay is for the replay and nothing else.
-        if (!rolling(s)) {
+        if (!rolling(s) && !(reel.beg > 0 && !s.away)) {
           if (play) {
             own();
             full.resume?.();
@@ -1490,11 +1482,6 @@ window.heroPictures.duo = function (HERO) {
           }
         } else if (play || !press && ['escape', 'enter', ' ', 'r', 'v'].includes(key)) {
           own();
-          const last = reel.parts.length - 1;
-          if (e.repeat || s.duo) return;
-          // Any key in a review goes to the decision. Otherwise the reel is over.
-          reel.t = reel.k && reel.i < last ? 0 : 99;
-          reel.i = last;
           return;
         }
       }
@@ -2394,8 +2381,7 @@ window.heroPictures.duo = function (HERO) {
       reel.parts = [shown, { ...shown, a: b, rate: 1, tail: 1.8, board: [call + (turned?.[1] === 'Let' ? ' let' : ''), to, 'Call ' + (turned ? 'overturned · review kept' : 'stands · review used')] }];
     }
     if (reel.bot = bot) reel.parts[1].board[2] = 'Bot’s review ' + (reel.turned ? 'kept' : 'used');
-    reel.line = bot ? 'Bot review · ' + who2(s, false) + 'Any key skips' : review ? 'Player review · ' + who2(s, true) + 'Any key skips' : best ? '' : 'Replay · Any key skips';
-    if (s.duo) reel.line = reel.line.replace(/ · Any key skips$/, '');
+    reel.line = bot ? 'Bot review' + (' · ' + who2(s, false)).slice(0, -3) : review ? 'Player review' + (' · ' + who2(s, true)).slice(0, -3) : best ? '' : 'Replay';
     if (review) { reel.beg = BEG.s; BEG.o = reel.bot ? g.foe : g.you; BEG.u = 0; }
     say(s, reel.line, review);
     if (review && s.audio && heard(s)) voice.get(s, ruled(g, reel));
@@ -4032,7 +4018,7 @@ window.heroPictures.duo = function (HERO) {
   }
 
   // The one asking (BEG.o) turns to the back glass, free arm straight up with a finger out, racket low.
-  // The match stands still for it, for BEG.s seconds (reel.beg counts down): a key goes on at once.
+  // The match stands still for it, for BEG.s seconds (reel.beg counts down), and no key hurries it.
   const BEG = { s: .9, o: null, u: 0 }, RAISED = [0, .44, -.52, .06, .2, -.96, .1, .8, -.6, -.27, .72, .03, 0, .02, 0, -1.2], EASY = [0, .4, -.54, .06, .2, -.96, .1, .8, -.6, -.36, -.56, .1, 0, .02, .05, -1.1];
   const begs = o => BEG.o === o ? BEG.u : 0, toRef = o => o.p[0] < C ? -1 : 1;
   // Each pose: hand, racket, elbow, free hand, shoulders, lean, knees (as STROKES), then `spin` how far the
@@ -5286,7 +5272,6 @@ window.heroPictures.duo = function (HERO) {
       c.fillStyle = ink(navy);
       c.fillText(name, from + size * .6, y);
       write(label, from - size * .6, y, size, ink(HOT), 'right');
-      if (reel.best && !s.duo) write('Any key skips', s.x, part.near[1] > 1 ? s.y + .72 * s.r - px(14) : P(C, 0, 0)[1] + px(32), px(17), ink(mint, .6));
     }
     // The point itself: a "+1" leaves the wall, dips under the words and flies
     // to the score, which changes as it lands. The score sits in the page, so its place is turned
@@ -5713,9 +5698,32 @@ window.heroPictures.lobby = function (frame) {
     drop();
     last = [as, code];
     show(as === 'host' ? 'Host a match' : 'Join a match', wait('Connecting…') + go(button('close', 'Cancel', true)));
-    let gone = '';
+    let gone = '', theirs = null, due = 0, opens = null;
+    // Two builds of the match would not play the same game, so each says which it is before the court opens
+    // (owner, 25 Dec 2026: "two games on different version shouldnt be allowed to play"). A page from before
+    // this rule says nothing, and after four seconds counts as older.
+    const own = String(window.heroPictures.version || ''), same = () => theirs === own;
+    const apart = () => 'The two games are different versions: yours is ' + own + (theirs ? ', the other player’s ' + theirs : ', the other player’s is older') + '. '
+      + (theirs && parseFloat(theirs) > parseFloat(own) ? 'Reload this page and start again.' : 'Ask the other player to reload the page, then start again.');
+    const settle = () => {
+      clearTimeout(due);
+      if (line !== mine || !opens) return;
+      if (theirs === null) return due = setTimeout(() => { theirs = ''; settle(); }, 4000);
+      const begin = opens;
+      opens = null;
+      if (same()) return begin();
+      drop();
+      address();
+      notice('Match for two', apart());
+    };
     const mine = line = connect(as, code, m => {
       if (line && line !== mine) return;
+      if (!m.sys && 'ver' in m) {
+        theirs = String(m.ver).slice(0, 40);
+        if (opens) settle();
+        else if (end && !same()) { end.ending = apart(); exit(); }
+        return;
+      }
       if (!m.sys) {
         if (m.bye && as === 'guest' && end) { end.ending = 'The other player left.'; return exit(); }
         return end?.hear(m);
@@ -5730,15 +5738,17 @@ window.heroPictures.lobby = function (frame) {
         box.close();
         play(D);
       };
+      const meet = () => { mine.send({ ver: own }); if (!end) { opens = begin; settle(); } };
       if (m.sys === 'in') {
         if (as === 'guest') address(m.code);
+        if (m.other) meet();
         if (end) { end.on = m.other; end.fresh(); }
         else if (as === 'host') invite(m.code);
-        else if (m.other) begin();
-        else show('Join a match', wait('Waiting for the other player…') + go(button('close', 'Cancel', true)));
+        else if (!m.other) show('Join a match', wait('Waiting for the other player…') + go(button('close', 'Cancel', true)));
       } else if (m.sys === 'joined') {
+        theirs = null;
+        meet();
         if (end) { end.on = true; end.fresh(); }
-        else begin();
       } else if (m.sys === 'left' || m.sys === 'lost') {
         if (!end) return;
         gone = m.sys;

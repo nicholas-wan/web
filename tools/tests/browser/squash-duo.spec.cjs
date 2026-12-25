@@ -336,6 +336,23 @@ test('a guest joins by code; wrong, short and full codes are said, and Escape go
   await Promise.all([host, guest, third].map(page => page.context().close()));
 });
 
+// The owner, 25 Dec 2026: "two games on different version shouldnt be allowed to play".
+test('two pages on different versions of the match are told which is older, and no court opens', async ({ browser }) => {
+  const [host, guest] = await Promise.all([0, 1].map(async () => { const page = await (await browser.newContext()).newPage(); await prepare(page); return page; }));
+  const code = await hosting(host);
+  await levels(guest);
+  await popup(guest).getByRole('button', { name: 'Join a match' }).click();
+  await expect(lobby(guest).getByLabel('Match code')).toBeFocused();
+  // The guest's page is an older build: it has not been reloaded since the last release.
+  await guest.evaluate(() => { window.heroPictures.version = '0.9'; });
+  await lobby(guest).getByLabel('Match code').fill(code);
+  await guest.keyboard.press('Enter');
+  await expect(lobby(guest).getByRole('alert')).toHaveText(/^The two games are different versions: yours is 0\.9, the other player’s [\d.]+\. Reload this page and start again\.$/);
+  await expect(lobby(host).getByRole('alert')).toHaveText(/^The two games are different versions: yours is [\d.]+, the other player’s 0\.9\. Ask the other player to reload the page, then start again\.$/);
+  for (const page of [host, guest]) expect(await page.evaluate(() => !!window.duoTest?.()?.s?.game)).toBe(false);
+  await Promise.all([host, guest].map(page => page.context().close()));
+});
+
 test('when the relay does not answer the lobby says so and offers another try', async ({ page }) => {
   // Nothing listens on port 9 of this machine.
   const seen = await prepare(page, 'ws://127.0.0.1:9');

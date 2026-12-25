@@ -488,21 +488,30 @@ test('R shows the lost point again and V has it reviewed, once a game', async ({
   await page.clock.runFor(320);
   await expect(offer.locator('kbd')).toHaveText(['R', 'V']);
   await expect(dialog.locator('.court-score')).toHaveText('You 0');
-  // A replay changes nothing, and the key that ends it does nothing else.
+  // The owner, 25 Dec 2026: "reviews and replays cannot skip even in solo". Each plays to its end, whatever is pressed.
+  const reach = async call => {
+    for (let i = 0; i < 400 && !(typeof call === 'string' ? await tag.getAttribute('data-call') === call : call.test(await tag.getAttribute('data-call'))); i++) await page.clock.fastForward(80);
+    await expect(tag).toHaveAttribute('data-call', call);
+  };
+  // A replay changes nothing, and a key pressed during it does nothing.
   await page.keyboard.press('r');
   await page.clock.runFor(160);
-  await expect(tag).toHaveAttribute('data-call', /^Replay · /);
-  await page.keyboard.press('j');
-  await page.clock.runFor(160);
-  await expect(tag).toHaveAttribute('data-call', 'Two bounces · Bot +1');
+  await expect(tag).toHaveAttribute('data-call', 'Replay');
+  for (const key of ['j', 'Escape', 'Enter']) {
+    await page.keyboard.press(key);
+    await page.clock.runFor(160);
+    await expect(tag).toHaveAttribute('data-call', 'Replay');
+  }
+  await reach('Two bounces · Bot +1');
   await expect(dialog.locator('.court-left')).toHaveText('V Reviews You 1 Bot 1');
   // Nobody was in the way of this ball: the call stands and the review is spent.
   await page.keyboard.press('v');
   await page.clock.runFor(160);
-  await expect(tag).toHaveAttribute('data-call', /^Player review · /);
+  await expect(tag).toHaveAttribute('data-call', 'Player review');
   await page.keyboard.press('Escape');
   await page.clock.runFor(160);
-  await expect(tag).toHaveAttribute('data-call', /^Decision stands · No let/);
+  await expect(tag).toHaveAttribute('data-call', 'Player review');
+  await reach(/^Decision stands · No let/);
   await advanceToCall(page, tag, 'Two bounces · Bot +1');
   await expect(offer.locator('kbd')).toHaveText(['R']);
   await expect(dialog.locator('.court-left')).toHaveText('V Reviews You 0 Bot 1');
@@ -521,7 +530,7 @@ test('a review runs once and ends on the decision card, with the panels out of t
   await page.clock.runFor(1000);
   await page.keyboard.press('v');
   await page.clock.runFor(160);
-  await expect(tag).toHaveAttribute('data-call', 'Player review · Any key skips');
+  await expect(tag).toHaveAttribute('data-call', 'Player review');
   // Untouched, one pass of about five seconds, then the card.
   const card = /^(Decision stands|Overturned) · (Yes let|No let · Point to (you|the bot)|Stroke to (you|the bot))$/;
   let ms = 160;

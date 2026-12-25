@@ -1319,7 +1319,8 @@ function stage(o, yours, held, far, prep, own = 0) {
   o.before = tally(g);
 }
 
-test('R shows the point again and leaves the match exactly as it was', () => {
+// The owner, 25 Dec 2026: "reviews and replays cannot skip even in solo". No key ends one or hurries it along.
+test('R shows the point again, no key ends it, and it leaves the match exactly as it was', () => {
   const o = twoBounces(901, false, 0, 3), s = o.s;
   o.step(20);
   assert.ok(s.game.pause > 0);
@@ -1327,9 +1328,9 @@ test('R shows the point again and leaves the match exactly as it was', () => {
     const was = state(s.game), line = s.tag.dataset.call;
     o.tap('r');
     assert.ok(s.reel, 'the replay runs');
-    if (end) { o.step(90); o.tap(end); }
-    const secs = o.reel();
-    assert.ok(end ? secs < .1 : secs > 3 && secs < 17.2, 'ran ' + secs + ' s');
+    if (end) { o.step(90); o.tap(end); o.step(2); assert.ok(s.reel, end + ' does not end it'); }
+    const secs = o.reel() + (end ? 92 / 60 : 0);
+    assert.ok(secs > 3 && secs < 17.2, 'ran ' + secs + ' s');
     assert.equal(state(s.game), was);
     assert.equal(s.tag.dataset.call, line);
     assert.equal(s.next, null);
@@ -1592,7 +1593,7 @@ test('a review plays once and ends on a decision that says what the call became'
   }
 });
 
-test('any key takes a review to its decision and the next one back to the game, and a call that went your way is not reviewed', () => {
+test('a review goes to its decision and back to the game by itself, whatever is pressed, and a call that went your way is not reviewed', () => {
   for (const key of ['j', ' ', 'escape', 'v']) {
     const o = twoBounces(901, false, 0, 3), s = o.s;
     o.step(60);
@@ -1601,9 +1602,14 @@ test('any key takes a review to its decision and the next one back to the game, 
     assert.equal(s.reel.i, 0);
     o.tap(key);
     o.step(2);
-    assert.ok(s.reel?.i === 1 && /^Decision stands/.test(s.tag.dataset.call), key);
+    assert.equal(s.reel?.i, 0, key + ' does not jump to the decision');
+    let n = 0;
+    while (s.reel?.i === 0 && n++ < 1500) o.step();
+    assert.ok(s.reel?.i === 1 && /^Decision stands/.test(s.tag.dataset.call), key + ': ' + s.tag.dataset.call);
     o.tap(key);
     o.step(2);
+    assert.ok(s.reel, key + ' does not end it');
+    o.reel();
     assert.ok(!s.reel && !s.next, key);
   }
   const o = match(1), { s } = o;

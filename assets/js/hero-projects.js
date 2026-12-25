@@ -1,7 +1,7 @@
 /* The hidden squash game. The field supplies its lines, its amber ball and the clock.
    Court coordinates: x across, y up, z from the glass towards the front wall.
    See docs/contracts/home.md for sources, approximations and controls. */
-window.heroPictures.version = '1.8';
+window.heroPictures.version = '1.9';
 window.heroPictures.projects = function (HERO) {
   'use strict';
   const { AMBER, COURT, PALE, SCENES, TAU, clamp, court: lens, ease, mix, rgba: ink, smooth } = HERO;
@@ -1440,7 +1440,6 @@ window.heroPictures.projects = function (HERO) {
       const hit = e.target.closest?.('.court-pick button, [data-menu]');
       if (hit) return hit.dataset.level ? choose(+hit.dataset.level) : hit.dataset.go ? answer(+hit.dataset.go) : hit.dataset.menu ? restart() : open(true);
       const g = s.game, up = e.target.closest?.('[data-up]');
-      if (s.reel?.best && e.target === canvas) s.reel.t = 99;
       if (!g?.over) return;
       if (!g.card) { if (e.target === canvas) skip(); return; }
       if (up) picks()[up.dataset.up].click();
@@ -1455,18 +1454,13 @@ window.heroPictures.projects = function (HERO) {
       const own = () => { e.preventDefault(); e.stopPropagation(); }, reel = s.reel;
       if (s.menu) return menuKey(e, key, own);
       if (down && (key === 'c' || key === 'r') && choosing(s)) { own(); return key === 'c' ? open(true) : restart(); }
-      if (down && !e.repeat && reel?.beg > 0 && !s.away) reel.beg = 0;
+      // No key ends a replay or a review, or hurries one along: each plays to its end.
       // The Escape that ended a replay, still held down, does not leave as well.
       if (down && key === 'escape' && e.repeat) return own();
       const press = e.target !== canvas && (key === ' ' || key === 'enter'), play = !press && (!!shotsByKey[key] || ['w', 'a', 's', 'd'].includes(key));
-      const cut = down && reel?.best && rolling(s) && !press && !e.repeat && !/^(tab|shift|capslock)$/.test(key);
-      if (cut) {
-        reel.t = 99;
-        if (!play) return own();
-      }
-      if (down && reel && !cut) {
+      if (down && reel) {
         // A key pressed during a replay is for the replay and nothing else.
-        if (!rolling(s)) {
+        if (!rolling(s) && !(reel.beg > 0 && !s.away)) {
           if (play) {
             own();
             full.resume?.();
@@ -1477,11 +1471,6 @@ window.heroPictures.projects = function (HERO) {
           }
         } else if (play || !press && ['escape', 'enter', ' ', 'r', 'v'].includes(key)) {
           own();
-          const last = reel.parts.length - 1;
-          if (e.repeat) return;
-          // Any key in a review goes to the decision. Otherwise the reel is over.
-          reel.t = reel.k && reel.i < last ? 0 : 99;
-          reel.i = last;
           return;
         }
       }
@@ -2357,7 +2346,7 @@ window.heroPictures.projects = function (HERO) {
       reel.parts = [shown, { ...shown, a: b, rate: 1, tail: 1.8, board: [call + (turned?.[1] === 'Let' ? ' let' : ''), to, 'Call ' + (turned ? 'overturned · review kept' : 'stands · review used')] }];
     }
     if (reel.bot = bot) reel.parts[1].board[2] = 'Bot’s review ' + (reel.turned ? 'kept' : 'used');
-    reel.line = bot ? 'Bot review · Any key skips' : review ? 'Player review · Any key skips' : best ? '' : 'Replay · Any key skips';
+    reel.line = bot ? 'Bot review' : review ? 'Player review' : best ? '' : 'Replay';
     if (review) { reel.beg = BEG.s; BEG.o = reel.bot ? g.foe : g.you; BEG.u = 0; }
     say(s, reel.line, review);
     if (review && s.audio && heard(s)) voice.get(s, ruled(g, reel));
@@ -3543,7 +3532,7 @@ window.heroPictures.projects = function (HERO) {
   }
 
   // The one asking (BEG.o) turns to the back glass, free arm straight up with a finger out, racket low.
-  // The match stands still for it, for BEG.s seconds (reel.beg counts down): a key goes on at once.
+  // The match stands still for it, for BEG.s seconds (reel.beg counts down), and no key hurries it.
   const BEG = { s: .9, o: null, u: 0 }, RAISED = [0, .44, -.52, .06, .2, -.96, .1, .8, -.6, -.27, .72, .03, 0, .02, 0, -1.2], EASY = [0, .4, -.54, .06, .2, -.96, .1, .8, -.6, -.36, -.56, .1, 0, .02, .05, -1.1];
   const begs = o => BEG.o === o ? BEG.u : 0, toRef = o => o.p[0] < C ? -1 : 1;
   // Each pose: hand, racket, elbow, free hand, shoulders, lean, knees (as STROKES), then `spin` how far the
@@ -4796,7 +4785,6 @@ window.heroPictures.projects = function (HERO) {
       c.fillStyle = ink(navy);
       c.fillText(name, from + size * .6, y);
       write(label, from - size * .6, y, size, ink(HOT), 'right');
-      if (reel.best) write('Any key skips', s.x, part.near[1] > 1 ? s.y + .72 * s.r - px(14) : P(C, 0, 0)[1] + px(32), px(17), ink(mint, .6));
     }
     // The point itself: a "+1" leaves the wall, dips under the words and flies
     // to the score, which changes as it lands. The score sits in the page, so its place is turned
