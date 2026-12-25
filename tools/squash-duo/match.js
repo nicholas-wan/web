@@ -4,7 +4,7 @@
   // the bot was. The guest never simulates: pull() lays the host's snapshots, already
   // turned round so that the guest is "you", onto a local match and the same paint draws it.
   const named = { 'The bot': 'Your rival', 'the bot': 'your rival', Bot: 'Rival', BOT: 'RIVAL' };
-  const rival = (s, text) => s.duo && text ? String(text).replace(/\bfor bot\b/, 'for your rival').replace('You made it play', 'You made them play').replace(/(?<![-"])(the )?\bbot\b(?!")/gi, m => named[m] || 'rival') : text;
+  const rival = (s, text) => s.duo && text ? String(text).replace(/\bfor bot\b/, 'for your rival').replace('You made it play', 'You made them play').replace(/(?<![-"])(the )?\bbot\b(?!")/gi, m => named[m] || 'rival').replace(/^You are amber/, () => 'You are Player ' + no2(s, true) + ', amber') : text;
   const fresh2 = () => ({ next: null, held: '', aim: 0, heldAim: 0, swap: 0, dir: null, dive: false, nope: 0, named: 0, hush: 0, press: 0, release: null, keyed: false, idle: 0, keys: new Set(), stale: 0 });
   const own = (g, o) => g.duo ? o.own : g.own;
   // What the host's marker found time to say after a rally, the guest's says too: -1 is nothing.
@@ -13,19 +13,18 @@
     if (D) D.way = undefined;
     return n < 0 ? [] : keys && keys.length && keys.every(k => voice.clips[k]) && keys;
   };
-  // A ruling is longer with "your rival" in it than with "you". Both sides leave room for the longer one, so that both
-  // say how many reviews are left, or neither does.
-  const twin2 = keys => keys.map(k => k.replace(/^(left-)?(you|rival)(?=-)/, (_, a = '', w) => a + (w === 'you' ? 'rival' : 'you')));
-  const both2 = (s, keys) => s.duo ? [...new Set([...keys, ...twin2(keys)])] : keys;
-  const span2 = (s, keys) => { const other = s.duo && twin2(keys); return max(voice.lasts(keys), other && other.every(k => voice.clips[k]) ? voice.lasts(other) : 0); };
   // The match as this screen may show it: nothing of what the rival has chosen, or could.
   const mine2 = s => { const g = s.game; return g.duo && g.yours ? Object.assign(Object.create(g), { pick: null, preview: null, glass: null, armed: false }) : g; };
   // A let after a wrong-footed chase, from the other side. (footed)
   const turnNote = note => !note ? '' : /^Bot /.test(note) ? 'W' + note.slice(5) : 'Bot w' + note.slice(1);
   // As in play: held up by a player whose feet were the guide's is a let at most.
   const held2 = (k, r) => k.back?.g.duo && r && r[1] === 'Stroke' && !k.back.foe.own ? k.reason !== 'Let' && [false, 'Let'] : r;
-  // The marker's phrases about the bot were said again for a person, in the same voice.
-  const names2 = (s, keys) => s.duo ? keys.map(key => key.replace('bot', 'rival')) : keys;
+  // The host is Player 1 and the guest Player 2, on both screens. The guest's match is turned round, so its "you" is 2.
+  const no2 = (s, mine) => !mine === !!s.duo.guest ? 1 : 2;
+  // The marker names both by number, as she would at a real court: the same clip on both screens, and no "you".
+  const names2 = (s, keys) => s.duo ? keys.map(key => key.replace(/you|bot/, who => 'p' + no2(s, who === 'you'))) : keys;
+  // A review says whose it is by number too, since that is what the marker calls.
+  const who2 = (s, mine) => s.duo ? (mine ? 'You are Player ' : 'Player ') + no2(s, mine) + ' · ' : '';
 
   // Keys held by one player, as somewhere to walk to.
   function steer2(I, o, free) {

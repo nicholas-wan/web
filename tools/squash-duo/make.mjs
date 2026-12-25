@@ -150,7 +150,8 @@ const PATCHES = [
   ["if (!won && s.case && g.reviews[0]) g.stay += s.case.wait = .5;", "if (!won && s.case && g.reviews[0]) g.stay += s.case.wait = .5;\n    if (won && s.duo?.claim && g.appeals[0]) g.stay += s.duo.claim.wait = .5;"],
   ["c.fillText(who, x, y + big", "c.fillText(rival(s, who), x, y + big"],
   ["c.fillText(note, x, y + big", "c.fillText(rival(s, note), x, y + big"],
-  ["name = reel.bot ? 'Bot reviews'", "name = reel.bot ? rival(s, 'Bot reviews')"],
+  ["name = reel.bot ? 'Bot reviews'", "name = s.duo && k ? (reel.bot ? 'Rival reviews' : 'Your review') + ' · Player ' + no2(s, !reel.bot) : reel.bot ? 'Bot reviews'"],
+  ["reel.line = bot ? 'Bot review · Any key skips' : review ? 'Player review · Any key skips' :", "reel.line = bot ? 'Bot review · ' + who2(s, false) + 'Any key skips' : review ? 'Player review · ' + who2(s, true) + 'Any key skips' :"],
   // The base's own fault: the first dive of a match, seen again in a replay, had no direction in its first frame.
   { either: [["legs, way, glass, dive: n.dive > dive ?", "legs, way: n.dive > dive ? n.way : way, glass, dive: n.dive > dive ?"],
     ["legs, way: n.dive > dive ? n.way : way, glass, dive: n.dive > dive ?", "legs, way: n.dive > dive ? n.way : way, glass, dive: n.dive > dive ?"],
@@ -170,12 +171,12 @@ const PATCHES = [
   ["own: !auto };", "own: a === you };"],
   ["hand: (a.hand || 0) * (g.yours ?", "hand: (a.hand || 0) * (g.yours && !g.duo ?"],
   ]],
-  // ---------- the marker says "your rival" ----------
+  // ---------- the marker says "Player 1" and "Player 2" ----------
   ['const voice = {', [
   // Both hear the same choice of words. A call is never cut and nothing waits for one, so there is no time to leave for it.
   ["way.every(k => voice.clips[k]));\n    if (keys) voice.say(s, keys);", "way.every(k => voice.clips[k])));\n    if (keys && s.duo?.call && s.duo.call.way === undefined) s.duo.call.way = ways.findIndex(way => names2(s, way.flat().filter(Boolean)) + '' === keys + '');\n    if (keys?.length) voice.say(s, keys);"],
   ["voice.get(s, WORDS)", "voice.get(s, s.duo ? WORDS.concat('ask-bot-yes', 'ask-bot-no', 'ask-bot-stroke') : WORDS)", 2],
-  ["get: (s, keys) => Promise.all(keys.map(", "get: (s, keys) => Promise.all(both2(s, names2(s, keys)).map("],
+  ["get: (s, keys) => Promise.all(keys.map(", "get: (s, keys) => Promise.all(names2(s, keys).map("],
   ["const keys = heard(s) && s.audio && ways.map(way => way.flat().filter(Boolean)).find(", "const keys = heard(s) && s.audio && (same2(s, ways) || ways.map(way => names2(s, way.flat().filter(Boolean))).find("],
   ["if (!keys.every(k => voice.clips[k])) return;", "if (!names2(s, keys).every(k => voice.clips[k])) return;"],
   ]],

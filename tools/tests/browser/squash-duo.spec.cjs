@@ -15,8 +15,10 @@ test.afterAll(() => relay?.stop());
 
 // The page as built, with another address for the relay in its one place. '' is the option switched off.
 async function prepare(page, address = 'ws://127.0.0.1:' + relay.port) {
-  const seen = { files: [], sockets: [], errors: [] };
+  const seen = { files: [], sockets: [], errors: [], missing: [] };
   page.on('request', r => seen.files.push(new URL(r.url()).pathname));
+  // A phrase of the marker's that is asked for and is not there.
+  page.on('response', r => { const file = new URL(r.url()).pathname; if (/\/audio\/marker\//.test(file) && !r.ok()) seen.missing.push(file); });
   page.on('websocket', socket => seen.sockets.push(socket.url()));
   page.on('pageerror', e => seen.errors.push(e.message));
   await page.addInitScript(at => new MutationObserver((_, watch) => {
@@ -25,11 +27,11 @@ async function prepare(page, address = 'ws://127.0.0.1:' + relay.port) {
     intro.dataset.relay = at;
     watch.disconnect();
   }).observe(document, { childList: true, subtree: true }), address);
-  // The match itself, for the tests only: which side this is, and the court it draws.
+  // The match itself, for the tests only: which side this is, the court it draws, and each phrase the marker says.
   await page.route('**/squash-duo.js*', async route => {
-    const from = await route.fetch(), text = await from.text(), mark = 'let line, end, last;';
-    expect(text.split(mark)).toHaveLength(2);
-    await route.fulfill({ response: from, body: text.replace(mark, mark + ' window.duoTest = () => end;') });
+    const from = await route.fetch(), text = await from.text(), mark = 'let line, end, last;', says = 'say(s, keys) {';
+    for (const piece of [mark, says]) expect(text.split(piece)).toHaveLength(2);
+    await route.fulfill({ response: from, body: text.replace(mark, mark + ' window.duoTest = () => end;').replace(says, says + ' (window.duoSaid ||= []).push(...keys);') });
   });
   return seen;
 }
@@ -55,12 +57,14 @@ async function both(browser) {
   const code = await hosting(host);
   await guest.goto('/squash#' + code);
   for (const page of [host, guest]) await expect.poll(() => page.evaluate(() => !!window.duoTest?.()?.s?.game?.spot)).toBe(true);
-  return { host, guest, code, errors: () => [...a.errors, ...b.errors], close: () => Promise.all([host.context().close(), guest.context().close()]) };
+  return { host, guest, code, errors: () => [...a.errors, ...b.errors], asked: () => [a, b].map(seen => seen.files.filter(file => /\/audio\/marker\//.test(file))), missing: () => [...a.missing, ...b.missing], close: () => Promise.all([host.context().close(), guest.context().close()]) };
 }
 const state = page => page.evaluate(() => {
   const { s } = window.duoTest(), g = s.game, cell = name => +document.querySelector(name)?.textContent.match(/\d+/)?.[0];
   return { score: [g.points, g.bot], shown: [cell('.court-score'), cell('.court-bot')], names: ['.court-score', '.court-bot'].map(name => document.querySelector(name)?.textContent.match(/[A-Za-z]+/)?.[0]), away: !!s.away, reel: !!s.reel, shot: g.duoShot, mine: !!g.yours, pause: g.pause, over: !!g.over };
 });
+// What the marker has said on this screen that names a player.
+const named = page => page.evaluate(() => (window.duoSaid || []).filter(key => /p[12]|you|bot|rival/.test(key)));
 const until = (page, f, arg) => page.waitForFunction(f, arg, { timeout: 60000, polling: 20 });
 // A review that has reached its decision card.
 const told = page => page.evaluate(() => { const r = window.duoTest().s.reel; return !!(r?.k && r.told && r.parts[r.i].board); });
@@ -120,7 +124,7 @@ test('a match against the bot fetches nothing for two, and the row keeps to its 
   await expect(popup(page)).toHaveCount(0);
   await page.keyboard.press('j');
   await expect.poll(() => call(page)).toMatch(/Your serve|Bot ·/);
-  expect(seen.files.filter(file => /squash-duo|rival/.test(file))).toEqual([]);
+  expect(seen.files.filter(file => /squash-duo|rival|marker\/[\w-]*p[12]/.test(file))).toEqual([]);
   expect(seen.sockets).toEqual([]);
   expect(seen.errors).toEqual([]);
 });
@@ -137,9 +141,12 @@ test('a phone is told about the keyboard, with or without a match link', async (
 
 test('host and guest play points by the link: one score, each is You, and both serve and return', async ({ browser }) => {
   test.slow();
-  const { host, guest, errors, close } = await both(browser);
-  await expect.poll(() => call(host)).toMatch(/^You are amber.*Press J to serve$/);
-  await expect.poll(() => call(guest)).toBe('You are amber · Rival serves first');
+  const { host, guest, errors, asked, missing, close } = await both(browser);
+  // The host is Player 1 and the guest Player 2, and each screen says which its player is.
+  await expect.poll(() => call(host)).toMatch(/^You are Player 1, amber.*Press J to serve$/);
+  await expect.poll(() => call(guest)).toBe('You are Player 2, amber · Rival serves first');
+  // The marker opens with the same words on both: "Player 1 to serve, best of three games, love all."
+  for (const page of [host, guest]) await expect.poll(() => named(page)).toEqual(['startp1']);
   // Only the server starts.
   await guest.keyboard.press('j');
   await guest.waitForTimeout(300);
@@ -162,13 +169,20 @@ test('host and guest play points by the link: one score, each is You, and both s
   }
   expect([...served].sort()).toEqual(['guest', 'host']);
   expect([...returned].sort()).toEqual(['guest', 'host']);
+  // Nobody is "you", "the bot" or "your rival" to the marker here, and every phrase she was asked for is there.
+  for (const files of asked()) {
+    expect(files.length).toBeGreaterThan(20);
+    expect(files.filter(file => /you|bot|rival/.test(file))).toEqual([]);
+    for (const who of ['p1', 'p2']) expect(files).toContain('/assets/audio/marker/' + who + '.mp3');
+  }
+  expect(missing()).toEqual([]);
   expect(errors()).toEqual([]);
   await close();
 });
 
 test('a replay and a review stop both screens and start both again', async ({ browser }) => {
   test.slow();
-  const { host, guest, errors, close } = await both(browser);
+  const { host, guest, errors, missing, close } = await both(browser);
   const reels = async on => { for (const page of [host, guest]) await expect.poll(async () => (await state(page)).reel, { timeout: 20000 }).toBe(on); };
   await point(host, guest, false);
   await guest.keyboard.press('r');
@@ -183,14 +197,23 @@ test('a replay and a review stop both screens and start both again', async ({ br
   const { score } = await state(host);
   await guest.keyboard.press('v');
   await reels(true);
-  await expect.poll(() => call(guest)).toMatch(/^Player review|^Your review/);
-  await expect.poll(() => call(host)).toMatch(/^Rival review/);
+  await expect.poll(() => call(guest)).toBe('Player review · You are Player 2 · Any key skips');
+  await expect.poll(() => call(host)).toBe('Rival review · Player 2 · Any key skips');
   for (const page of [host, guest]) await expect.poll(() => call(page), { timeout: 20000 }).toMatch(/^(Decision stands|Overturned) · /);
   expect(await Promise.all([host, guest].map(told))).toEqual([true, true]);
   await reels(false);
   for (const page of [host, guest]) await expect.poll(() => page.evaluate(() => { const g = window.duoTest().s.game; return g.reviews[0] + g.appeals[0]; })).toBe(1);
   await expect.poll(async () => (await state(guest)).score).toEqual((await state(host)).score.slice().reverse());
   expect((await state(host)).score[0]).toBeLessThanOrEqual(score[0]);
+  // The owner: "i need audio for player 1 or player 2 as well. player 1 has no reviews remaining". The guest asked, so
+  // on both screens the marker says Player 2's review, the ruling, and how many reviews Player 2 has left.
+  const heard = await named(host);
+  expect(heard[0]).toBe('startp1');
+  expect(heard.filter(key => /^ask-/.test(key))).toEqual([expect.stringMatching(/^ask-p2-(yes|no|stroke)$/)]);
+  expect(heard.filter(key => /^left-/.test(key))).toEqual([expect.stringMatching(/^left-p2-[01]$/)]);
+  expect(heard.filter(key => /you|bot|rival/.test(key))).toEqual([]);
+  expect(await named(guest)).toEqual(heard);
+  expect(missing()).toEqual([]);
   await point(host, guest, false);
   expect(errors()).toEqual([]);
   await close();
@@ -205,8 +228,9 @@ test('a review is seen on both screens when one was covered during the rally, or
   const film = page => page.evaluate(() => window.duoTest().s.film.length);
   const seen = async (asker, other) => {
     for (const page of [asker, other]) await expect.poll(async () => (await state(page)).reel, { timeout: 20000 }).toBe(true);
-    await expect.poll(() => call(asker)).toMatch(/^Player review/);
-    await expect.poll(() => call(other)).toMatch(/^Rival review/);
+    const n = asker === host ? 1 : 2;
+    await expect.poll(() => call(asker)).toBe('Player review · You are Player ' + n + ' · Any key skips');
+    await expect.poll(() => call(other)).toBe('Rival review · Player ' + n + ' · Any key skips');
     for (const page of [asker, other]) await expect.poll(() => told(page), { timeout: 20000 }).toBe(true);
     for (const page of [asker, other]) expect(await call(page)).toMatch(/^(Decision stands|Overturned) · /);
     for (const page of [asker, other]) await expect.poll(async () => (await state(page)).reel, { timeout: 20000 }).toBe(false);
