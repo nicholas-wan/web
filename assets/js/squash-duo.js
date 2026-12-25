@@ -2,7 +2,7 @@
 /* The hidden squash game. The field supplies its lines, its amber ball and the clock.
    Court coordinates: x across, y up, z from the glass towards the front wall.
    See docs/contracts/home.md for sources, approximations and controls. */
-window.heroPictures.version = '2.12';
+window.heroPictures.version = '2.13';
 window.heroPictures.duo = function (HERO) {
   'use strict';
   const { AMBER, COURT, PALE, SCENES, TAU, clamp, court: lens, ease, mix, rgba: ink, smooth } = HERO;
@@ -3759,10 +3759,10 @@ window.heroPictures.duo = function (HERO) {
       to.clearRect(x, y, w, h);
       return to;
     };
-    // What a level adds beyond the far end of the stands: a board from Competitive, a camera tower at Pro.
+    // What a level adds beyond the far end of the stands: a board from Competitive.
     const type = (to, size) => { to.font = '600 ' + size + 'px Display,Arial,sans-serif'; to.textAlign = 'center'; to.textBaseline = 'middle'; };
     const room = to => {
-      const [x, y, z] = [-1.9, 1.5, L + 1], k = P.scale(z) * m.a, [a, b] = [put(W + 1.5, 2.62, z), put(W + 3.5, 2, z)], box = [...a, b[0] - a[0], b[1] - a[1]];
+      const z = L + 1, k = P.scale(z) * m.a, [a, b] = [put(W + 1.5, 2.62, z), put(W + 3.5, 2, z)], box = [...a, b[0] - a[0], b[1] - a[1]];
       const run = (wide, ...p) => { to.beginPath(); p.forEach((q, i) => to[i ? 'lineTo' : 'moveTo'](...put(...q))); to.lineWidth = wide * k; to.strokeStyle = shade(.3); to.stroke(); };
       for (const i of [1.7, 3.3]) run(.04, [W + i, 0, z], [W + i, 2, z]);
       to.fillStyle = 'rgb(6,20,29)';
@@ -3772,10 +3772,6 @@ window.heroPictures.duo = function (HERO) {
       type(to, .23 * k);
       to.fillStyle = tier > 1 ? ink(AMBER) : shade(.7);
       to.fillText(tier > 1 ? 'NORVANE OPEN' : 'LEAGUE NIGHT', ...put(W + 2.5, 2.31, z));
-      if (tier < 2) return;
-      run(.05, [x - .6, 0, z], [x - .6, y, z], [x + .7, y, z], [x + .7, 0, z], [x - .6, y, z]);
-      fan(to, { x, y, z, k, way: 1, a: .5, b: .5, d: .5, tall: 1, turn: -.85, tone: .42, lit: 1 }, put, [1, 0, 0]);
-      run(.035, [x + .2, y, z - .1], [x + .4, y + 1.3, z - .3], [x + .65, y, z - .35]);
     };
     // Everyone in this box, the farthest first. Each half of the picture has a sheet of its own.
     const draw = (n, x, y, w, h) => {
@@ -3920,20 +3916,23 @@ window.heroPictures.duo = function (HERO) {
         c.drawImage(arena[1].canvas, width - w - half, y, w, h, width - w, y, w, h);
       }
     }
-    // The camera on the tower follows the ball, slowly.
+    // At Pro a cameraman sits low outside the side glass near the back, his back to us. The camera at his shoulder
+    // follows the ball, slowly.
     if (tier > 1) {
-      const eye = [-1.5, 2.9, L + .7], pull = 1 - exp(-2.45 * min(.1, abs(g.w - (arena.at ?? g.w)))), aim = arena.aim = still ? [C, 1, 5] : (arena.aim || g.ball).map((n, i) => n + pull * (g.ball[i] - n));
+      const eye = [-.3, .86, 2.8], pull = 1 - exp(-2.45 * min(.1, abs(g.w - (arena.at ?? g.w)))), aim = arena.aim = still ? [C, 1, 5] : (arena.aim || g.ball).map((n, i) => n + pull * ((i > 1 ? max(g.ball[i], 5) : g.ball[i]) - n));
       arena.at = g.w;
       const far = hypot(...aim.map((n, i) => n - eye[i])), at = u => put(...eye.map((n, i) => n + (aim[i] - n) * u / far));
+      c.globalAlpha = seen;
       c.lineCap = 'butt';
       for (const [u, w, wide] of [[-.22, .2, .2], [.2, .36, .11]]) {
         c.beginPath();
         c.moveTo(...at(u));
         c.lineTo(...at(w));
         c.lineWidth = wide * P.scale(eye[2]) * m.a;
-        c.strokeStyle = shade(.6);
+        c.strokeStyle = shade(.9 * light);
         c.stroke();
       }
+      fan(c, { x: -.55, z: 2.6, k: P.scale(2.6) * m.a, y: 0, way: 1, a: .5, b: .5, d: .7, tall: .85, turn: 1.35, tone: .5, lit: light }, put, [0, 1, 0]);
     }
     // The row behind the front wall never brightens.
     const [, top] = put(0, service, L), tall = put(0, tin, L)[1] - top | 0;
