@@ -1,7 +1,7 @@
 /* The hidden squash game. The field supplies its lines, its amber ball and the clock.
    Court coordinates: x across, y up, z from the glass towards the front wall.
    See docs/contracts/home.md for sources, approximations and controls. */
-window.heroPictures.version = '2.29';
+window.heroPictures.version = '2.30';
 window.heroPictures.projects = function (HERO) {
   'use strict';
   const { AMBER, COURT, PALE, SCENES, TAU, clamp, court: lens, ease, mix, rgba: ink, smooth } = HERO;
@@ -4208,14 +4208,12 @@ window.heroPictures.projects = function (HERO) {
     return f < .2 ? [] : { x: way > 0 ? -x : W + x, y: .35 + .48 * row, z: L + 1.5 + .8 * row, way, row, a, b, d, tall: .95 + .1 * e, turn: -TAU / 4, tone: (.34 - .03 * row) * (1 - .07 * n) * (.62 + .6 * d), wear: WEAR[e * 6 | 0], skin: SKIN[a * 4 | 0] };
   })));
   // Someone in a seat, jointed in metres and seen through the same camera as the court, so from behind one shoulder.
-  // `rise` and `arms` go from 0 to 1, or to -1: leaning forward, and clapping before the chest.
+  // `rise` and `arms` go from 0 to 1, `arms` also to -1: clapping before the chest.
   // `step`, for one who walks, is how far the near foot is ahead, in metres.
-  // `eye` is how far the head is after the ball, 1 to the front wall, -1 to the back.
-  const fan = (c, o, put, [rise, arms, clap, eye = 0], step) => {
-    const lean = max(0, -rise), high = arms > 0 && o.d < .6;
-    rise = max(0, rise);
+  const fan = (c, o, put, [rise, arms, clap], step) => {
+    const high = arms > 0 && o.d < .6;
     arms = abs(arms);
-    const { k, way, a, b, d } = o, t = o.tone * o.lit, up = .42 * rise, hip = .5 + up, keen = way ? max(b > .84 ? 1 - rise : 0, lean) : 0, top = hip + .5 - .13 * keen, l = .02 + .06 * a + .13 * keen;
+    const { k, way, a, b, d } = o, t = o.tone * o.lit, up = .42 * rise, hip = .5 + up, keen = way && b > .84 ? 1 - rise : 0, top = hip + .5 - .13 * keen, l = .02 + .06 * a + .13 * keen;
     const face = way ? [way * cos(o.turn), sin(o.turn)] : [0, -1], side = way ? [way * face[1], -way * face[0]] : [1, 0];
     // `f` metres ahead of the seat, `h` to the side nearer the eye, `y` up.
     const at = (f, h, y) => put(o.x + face[0] * f + side[0] * h, o.y + y * o.tall, o.z + face[1] * f + side[1] * h);
@@ -4237,18 +4235,18 @@ window.heroPictures.projects = function (HERO) {
     };
     if (arms) arm(-.2);
     // Shoulders and back.
-    const sway = -.07 * eye, bend = -.17 * eye, back = [at(l, sway - .18, top - .08), at(l, sway + .19, top - .08), at(-.02, .14, hip), at(-.02, -.12, hip)];
+    const back = [at(l, -.18, top - .08), at(l, .19, top - .08), at(-.02, .14, hip), at(-.02, -.12, hip)];
     col = o.wear;
     path(.17, t, ...back, back[0]);
     c.fillStyle = shade(t, col);
     c.fill();
     // The light of the court along the shoulders.
-    path(.045, 1.9 * t, at(l + .07, sway - .16, top - .02), at(l + .07, sway + .17, top - .02));
+    path(.045, 1.9 * t, at(l + .07, -.16, top - .02), at(l + .07, .17, top - .02));
     arm(.2);
     // The head turns more than the shoulders do. Hair covers what faces away.
-    const turn = way ? o.turn + (d > .8 ? -1.1 : .35 * (a - .3)) + .5 * eye : 0, ahead = way ? [way * cos(turn), sin(turn)] : [0, -1];
-    const [x, y] = at(l + .05, bend, top + .15), [u, w] = put(o.x + face[0] * (l + .05) + side[0] * bend + ahead[0] * .1, o.y + (top + .15) * o.tall, o.z + face[1] * (l + .05) + side[1] * bend + ahead[1] * .1), far = ahead[1] > 0;
-    path(.1, t * 1.3, at(l, sway, top - .04), [x, y]);
+    const turn = way ? o.turn + (d > .8 ? -1.1 : .35 * (a - .3)) : 0, ahead = way ? [way * cos(turn), sin(turn)] : [0, -1];
+    const [x, y] = at(l + .05, 0, top + .15), [u, w] = put(o.x + face[0] * (l + .05) + ahead[0] * .1, o.y + (top + .15) * o.tall, o.z + face[1] * (l + .05) + ahead[1] * .1), far = ahead[1] > 0;
+    path(.1, t * 1.3, at(l, 0, top - .04), [x, y]);
     const round = (m, r, tone) => { c.beginPath(); c.ellipse(x + (u - x) * m, y + (w - y) * m - (tone === hair) * .02 * k, r * k, r * 1.2 * k, 0, 0, TAU); c.fillStyle = shade(tone, tone === skin ? o.skin : HAIR); c.fill(); };
     const hair = t * (.35 + 1.5 * a ** 5), skin = t * 2.5;
     for (const [m, r, tone] of far ? [[.25, .094, skin], [-.22, .1, hair]] : [[-.25, .1, hair], [.2, .092, skin]]) round(m, r, tone);
@@ -4312,15 +4310,15 @@ window.heroPictures.projects = function (HERO) {
   // there already, light on them (at first, and up), and time for the lamps.
   const HALL = [
     { there: .7, dark: .7, lit: .95, air: .34 },
-    { there: .45, dark: .28, lit: .95, air: .42 },
-    { there: .36, dark: .42, lit: .98, air: .5 },
-    { there: .34, dark: .34, lit: .5, air: .05 }
+    { there: .7, dark: .28, lit: .95, air: .42 },
+    { there: .68, dark: .42, lit: .98, air: .5 },
+    { there: .67, dark: .34, lit: .5, air: .05 }
   ], FULL = 7.6;
   function hallOf(s, g, tier) {
     const f = s.fill, now = g.t, ago = at => at ? max(0, now - at) / 1000 : 0;
     if (!f) return null;
     const n = max(tier, min(3, s.level || 0)), h = HALL[n], still = calm(), u = still ? 99 : ago(f.since[s.level || 0]);
-    if (g.shot && !g.warmup && !s.demo) f.cut ||= now;
+    if (g.shot && !s.demo) f.cut ||= now;
     // Start pressed: the light of the look round goes down to the light of play.
     const v = 1 - (f.out ? still ? 1 : smooth(0, .9, ago(f.out)) : 0), cut = f.cut ? still ? 1 : smooth(0, .5, ago(f.cut)) : 0;
     if (!v && (u > FULL || cut === 1)) return s.fill = null;
@@ -4666,10 +4664,10 @@ window.heroPictures.projects = function (HERO) {
       [one, 1.05, .6, .46, .66, 0, .1], [title, 2.92, .72, .34, .62, 1, .1], [two, 4.61, .56, .46, .66, 0, .1], [one, 6.3, .7, .34, .62, 1, .1], [title, 8.3, .6, .46, .66, 0, .1]
     ], { width, height } = c.canvas, champ = s.level > 2, u = P.scale(L), [left, top] = put(0, front, L), [right, foot] = put(W, 0, L);
     const x0 = max(0, put(0, 0, 0)[0] | 0), span = min(width, Math.ceil(put(W, 0, 0)[0])) - x0, tall = min(height, Math.ceil(max(put(0, .3, .5)[1], put(C, 0, L - 1.7)[1])));
-    const dt = min(.1, abs(g.w - (arena.clock ?? g.w))), fades = (was, on) => limit(+on, (was ?? +on) - dt / .12, (was ?? +on) + dt / .6);
+    const dt = min(.1, abs(g.w - (arena.clock ?? g.w))), fades = (was, on) => limit(+on, (was ?? +on) - dt / .6, (was ?? +on) + dt / .6);
     arena.clock = g.w;
     // The clock of a match stands still before its first serve.
-    arena.back = s.waiting && (!g.warmup || g.warmup.count) ? 1 : fades(arena.back, !!(g.pause || g.serving || g.over));
+    arena.back = s.waiting && (!g.warmup || g.warmup.count) ? 1 : fades(arena.back, !!(g.pause && (!g.warmup || g.warmup.end) || g.serving || g.over));
     if (span < 1 || tall < 1) {
       arena.under = () => {};
       return arena.under;
@@ -4859,38 +4857,34 @@ window.heroPictures.projects = function (HERO) {
     const hall = hallOf(s, g, tier), moving = hall && fillUp(hall, people, P, m.a, s.demo);
     if (!hall && people.fed) { for (const o of people) o.walk = null; people.fed = false; arena.key = ''; }
     // How many clap, by the length of the rally. In a replay and with motion reduced nobody moves.
-    const good = max(g.rally || 0, g.shot?.dead ? 14 : 0), long = min(1.2, good / 20), say = min(.8, .14 + .045 * good) * (g.called?.[1] ? 1 : .75), yours = g.points > g.bot;
+    const good = max(g.rally || 0, g.shot?.dead ? 14 : 0), long = min(.25, good / 80), say = min(.22, .1 + .01 * good) * (tier > 1 ? 1 : 1.5) * (g.called?.[1] ? 1 : .75), yours = g.points > g.bot;
     const live = !still && !rolling(s) && beat >= 0 && (g.over || !!g.prize && g.called && g.called[0] !== 'Let');
-    // In play each follows the ball with his head, one a little later than the next, and now and then one shifts in his seat:
-    // not by the front wall, where you look. Between points one in twenty gets up for a moment, or leans over to a neighbour.
+    // In play, and while the next serve is made ready, nobody moves: the stands are beside the ball (owner, 26 Dec 2026: "too distracting").
     const quiet = o => {
       if (still || rolling(s) || !o.way) return;
-      const u = g.w / 2.6 + 9 * o.b, lot = luck((u | 0) * 7.7 + 99 * o.a), some = lot > .78 && g.pause, wave = some ? sin(TAU / 2 * (u % 1)) ** 2 : 0;
       const step = limit(g.w - (o.seen ?? g.w), 0, .5), on = n => 1 - exp(-step / n);
       o.seen = g.w;
-      o.eye = mix(o.eye || 0, g.pause ? wave * (lot > .87 ? 1 : -1) : limit(o.z > L ? o.way * (g.ball[0] - o.x) / 7 : (g.ball[2] - o.z) / 4, -1, 1), on(.08 + .3 * o.b));
-      // Before a game ball more of them get up between the points.
-      const [up, arms] = live ? roused(o) : [g.pause ? wave * (lot > (brink(g) ? .86 : .95) ? .9 : .14) : o.a > .34 ? -.9 * smooth(7 + 5 * o.b, 13 + 5 * o.b, g.rally) : 0, 0];
-      o.up = mix(o.up || 0, up, on(live ? .14 : g.pause ? .25 : 1));
+      const [up, arms] = live ? roused(o) : [0, 0];
+      o.up = mix(o.up || 0, up, on(.14));
       o.arms = mix(o.arms || 0, arms, on(.12));
     };
     const pose = o => {
       quiet(o);
-      const { up = 0, eye = 0, arms = 0 } = still || rolling(s) ? {} : o;
-      return [up, arms, abs(arms) > .8 && (o.d >= .6 || arms < 0) ? +(sin(7 * beat + 9 * o.a) > 0) : 0, eye];
+      const { up = 0, arms = 0 } = still || rolling(s) ? {} : o;
+      return [up, arms, abs(arms) > .8 && (o.d >= .6 || arms < 0) ? +(sin(7 * beat + 9 * o.a) > 0) : 0];
     };
     // What a point does to one of them: how far he gets up, and his hands.
     const roused = o => {
       // At the end of a match they rise in a wave, from the front wall back. If you lost it they stay in their seats.
-      const last = isFinal(g), late = last ? 1.2 + g.done + .11 * (L - o.z) + .12 * o.b : .45 * o.b, arms = o.b < (g.over ? yours ? .5 : .2 : say) ? (g.over || o.a < good / 26 ? 1 : -1) * smooth(.1 + late, .4 + late, beat) * (1 - (g.over ? smooth(5, 6, beat - o.a - (last && 1.3)) : smooth(1.3, 1.8, beat - .5 * o.a - long))) : 0;
-      // The better the rally the more of them are on their feet, the front row first; they sit as the server walks to his box.
-      return [!g.over ? o.a < (good - 5) / 22 ? smooth(late, late + .4, beat) * (1 - smooth(1.2, 1.7, beat - .5 * o.b - long)) : 0 : g.over && o.a < .86 && (yours || !last) ? smooth(late, late + (last ? .4 : 1.1), beat) * (1 - smooth(late, late + .9, g.out || 0)) : 0, arms];
+      const last = isFinal(g), late = last ? 1.2 + g.done + .11 * (L - o.z) + .12 * o.b : .45 * o.b, arms = o.b < (g.over ? yours ? .5 : .2 : say) ? (last ? 1 : -1) * smooth(.1 + late, .6 + late, beat) * (1 - (g.over ? smooth(5, 6, beat - o.a - (last && 1.3)) : smooth(1, 1.6, beat - .2 * o.a - long))) : 0;
+      // After a truly long rally a few get up, far from you; they sit as the server walks to his box.
+      return [!g.over ? good > 17 && o.a < .1 && o.z > 5 ? smooth(late, late + .6, beat) * (1 - smooth(1, 1.7, beat - long)) : 0 : g.over && o.a < .86 && (yours || !last) ? smooth(late, late + (last ? .4 : 1.1), beat) * (1 - smooth(late, late + .9, g.out || 0)) : 0, arms];
     };
-    const mark = p => p.map((n, i) => Math.round(n * [12, 6, 1, 6][i])).join();
+    const mark = p => p.map((n, i) => Math.round(n * [12, 6, 1][i])).join();
     // The light on them: a hint in play, up for the applause, and up to stay at the end of a game.
     // At the end of a match it all goes, then comes up again behind the wave, but not for a match you lost.
     const last = isFinal(g), lamps = hall ? hall.edge : last ? 1 - .8 * finalCue(g, 0, .2) * (yours ? 1 - finalCue(g, .9, 1.25) : 1) : 1, turn = last ? finalCue(g, .9, 1.6) : 0;
-    const DIM = LIT[tier] * (tier > 1 ? mix(.7, 1, arena.back ?? 1) : 1), light = hall ? mix(DIM, hall.up, hall.v) : last ? mix(DIM * mix(1 - .6 * SHADE, .2, finalCue(g, 0, .2)), .95, yours ? finalCue(g, 1.3, 2.2) : 0) : DIM * (1 - .6 * veil(g)) * (1 - .4 * (g.dusk || 0)) + (live && (g.over ? (.95 - DIM) * smooth(.2, 1.2, beat) * (1 - (g.dusk || 0)) : (.86 - DIM) * smooth(.05, .4, beat) * (1 - smooth(1.5, 2.1, beat - long))));
+    const DIM = LIT[tier] * (tier > 1 ? mix(.7, .85, arena.back ?? 1) : 1), light = hall ? mix(DIM, hall.up, hall.v) : last ? mix(DIM * mix(1 - .6 * SHADE, .2, finalCue(g, 0, .2)), .95, yours ? finalCue(g, 1.3, 2.2) : 0) : DIM * (1 - .6 * veil(g)) * (1 - .4 * (g.dusk || 0)) + (live && (g.over ? (.95 - DIM) * smooth(.2, 1.2, beat) * (1 - (g.dusk || 0)) : .12 * smooth(.05, .7, beat) * (1 - smooth(1.2, 2.1, beat))));
     const half = Math.ceil(width / 2), sheet = (name, x = 0, y = 0, w = width, h = height, from = 0, wide = width, tall = height) => {
       const to = arena[name] ||= document.createElement('canvas').getContext('2d');
       if (to.canvas.width !== wide || to.canvas.height !== tall) { to.canvas.width = wide; to.canvas.height = tall; }
@@ -4940,7 +4934,7 @@ window.heroPictures.projects = function (HERO) {
         }
         for (const o of all) if (o.walk != null) o.walk && fan(to, o.walk, put, o.walk.pose, o.walk.step);
         else if (o.k && o.X + o.k >= x && o.X - o.k <= x + w && o.Y + .1 * o.k >= y && o.Y - 2.2 * o.k <= y + h) {
-          if (o.at && o.sign === '0,0,0,0') to.drawImage(arena.still.canvas, ...o.at, o.X - .72 * o.k | 0, o.Y - 1.5 * o.k | 0, o.at[2], o.at[3]);
+          if (o.at && o.sign === '0,0,0') to.drawImage(arena.still.canvas, ...o.at, o.X - .72 * o.k | 0, o.Y - 1.5 * o.k | 0, o.at[2], o.at[3]);
           else fan(to, o, put, o.pose);
         }
         // Behind the front wall only heads and shoulders show, above the tin.
@@ -5031,9 +5025,9 @@ window.heroPictures.projects = function (HERO) {
       // A few are drawn one by one. When many move they all move together, drawn a sixth of the picture a frame.
       const [l, r] = [front1[0], width - front2[0]], cuts = [0, .42 * l, .74 * l, l + 2, width - r - 2, width - .74 * r, width - .42 * r, width].map(Math.round);
       arena.tick = (arena.tick || 0) + 1;
-      if (!arena.turn && (hall || light) && arena.tick % (live || s.demo ? 3 : 12) === 0) {
+      if (!arena.turn && (hall || light) && (live || arena.tick % 12 === 0)) {
         const moved = people.filter(o => o.k && (o.next = mark(o.now = pose(o))) !== o.sign), all = moved.length > (live ? 12 : 2);
-        for (const o of all ? moved : moved.slice(0, 1)) {
+        for (const o of all ? moved : moved.slice(0, 4)) {
           const tall = 1.45 + .45 * max(o.pose[0], o.now[0]) + .35 * max(o.pose[1], o.now[1]);
           [o.pose, o.sign] = [o.now, o.next];
           if (!all) for (const n of [0, 1]) draw(n, o.X - .75 * o.k | 0, o.Y - tall * o.k | 0, 1.5 * o.k | 0, (tall + .1) * o.k | 0);

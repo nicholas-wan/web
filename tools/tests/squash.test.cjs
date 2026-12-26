@@ -3589,7 +3589,7 @@ test('before a match the hall fills: they walk in and sit, and the stands are th
     // Not there yet, on the way, in a seat.
     return { s, g, at(ms) { g.t = 1000 + ms; own.api.stands(s, g, 1); const all = own.api.arena.fans[Math.min(2, level)]; return [all.filter(o => o.walk === 0).length, all.filter(o => o.walk).length, all.filter(o => o.walk == null).length]; } };
   };
-  for (const [level, all, come] of [[0, 11, 2], [1, 32, 12], [2, 115, 60], [3, 115, 60]]) {
+  for (const [level, all, come] of [[0, 11, 2], [1, 32, 6], [2, 115, 30], [3, 115, 30]]) {
     const h = hall(level, false), [out, , there] = h.at(0);
     assert.equal(out + there, all);
     assert.ok(out >= come, 'level ' + level + ': ' + out + ' still to come');
@@ -3632,6 +3632,32 @@ test('a match is played in the hall its first screen showed, and the marks stand
   for (let w = 3; w < 5; w += .1) rally = strength({ w, pause: 0, serving: false, rally: 3 });
   assert.ok(Math.abs(rest - 1) < .01 && Math.abs(rally - .6) < .01, [rest, rally].join());
 });
+// The owner, 26 Dec 2026: "spectators moving too much on side. too distracting".
+test('the stands keep still in play, a point brings a few seated hands, and all is still again before the serve', () => {
+  const own = {}, plain = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
+  const sheet = () => new Proxy({ canvas: { width: 1440, height: 900 }, getTransform: () => plain }, { get: (o, n) => n in o ? o[n] : () => stop, set: (o, n, v) => (o[n] = v, true) });
+  own.api = vm.runInNewContext(setup, { window: { heroPictures: {}, matchMedia: () => ({ matches: false }) }, matchMedia: () => ({ matches: false }), pen: sheet(), devicePixelRatio: 1, Path2D: class {}, Date: { now: () => 2 }, document: { createElement: () => ({ getContext: sheet }), querySelector() {} } });
+  for (const level of [1, 2, 3]) for (const [rally, least, most, feet] of [[4, .06, .33, 0], [24, .15, .5, .1]]) {
+    const s = Object.assign(reviewScene(902), { level, x: 720, y: 450, r: 300 }), g = own.api.game(s, 0);
+    // How many are not as they sit at rest, and how many of them stand, from one second to another.
+    const watch = (from, to, over) => {
+      const moved = new Set(), up = new Set();
+      for (let w = from; w < to; w += 1 / 60) {
+        Object.assign(g, { rally, w, ball: [3.2, 1, 5 + 4 * Math.sin(3 * w)] }, over);
+        own.api.stands(s, g, 1);
+        for (const o of own.api.arena.fans[Math.min(2, level)]) if (o.sign !== '0,0,0') { moved.add(o); if (o.pose[0] > .5) up.add(o); }
+      }
+      const { length } = own.api.arena.fans[Math.min(2, level)];
+      return [moved.size / length, up.size / length];
+    };
+    const name = 'level ' + level + ', a rally of ' + rally, point = { pause: 14, prize: {}, called: ['Winner', true] };
+    assert.deepEqual(watch(10, 14, { pause: 0, serving: false }), [0, 0], name);
+    const [hands, stood] = watch(14, 16.4, point);
+    assert.ok(hands >= least && hands <= most && stood <= feet, [name, hands, stood].join());
+    assert.deepEqual(watch(16.45, 17, point), [0, 0], name + ': still before the serve');
+  }
+});
+
 test('the crowd grows with the level: a handful, half a house, every seat', () => {
   // The stands are drawn, so this copy of the game has a canvas of a real size.
   const own = {}, plain = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
