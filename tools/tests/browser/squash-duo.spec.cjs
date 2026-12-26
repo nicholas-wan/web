@@ -337,13 +337,13 @@ test('the guest can leave and come back by the same link; when the host leaves t
   test.slow();
   const { host, guest, code, errors, close } = await both(browser);
   await point(host, guest, false);
-  const { score } = await state(host);
+  const { score } = await state(host), notes = 'Version ' + await host.evaluate(() => window.heroPictures.version) + ' What’s new';
   await guest.getByRole('button', { name: 'Exit game' }).click();
   await expect(guest.getByRole('button', { name: 'Play game' })).toBeFocused();
   await expect(guest.locator('.hero-find__caption small')).toHaveText('First to 11 against the bot');
   expect(new URL(guest.url()).hash).toBe('');
   await expect.poll(() => call(host)).toBe('Paused · The other player left. The link still works');
-  await expect(host.locator('.court-rest')).toHaveText('PausedThe other player left. The link still worksGLow graphicsQExit game');
+  await expect(host.locator('.court-rest')).toHaveText('PausedThe other player left. The link still worksGLow graphics: offQExit gameN' + notes);
   await host.keyboard.press('j');
   await host.waitForTimeout(300);
   expect((await state(host)).away).toBe(true);
@@ -356,7 +356,7 @@ test('the guest can leave and come back by the same link; when the host leaves t
   // Escape pauses both and Escape again takes both on, whoever presses it.
   for (const [one, two] of [[host, host], [guest, guest], [host, guest], [guest, host]]) {
     await one.keyboard.press('Escape');
-    for (const page of [host, guest]) await expect(page.locator('.court-rest')).toHaveText('PausedJEscResumeGLow graphicsQExit game');
+    for (const page of [host, guest]) await expect(page.locator('.court-rest')).toHaveText('PausedJEscResumeGLow graphics: offQExit gameN' + notes);
     await host.waitForTimeout(500);
     await two.keyboard.press('Escape');
     for (const page of [host, guest]) await expect.poll(async () => (await state(page)).away).toBe(false);
@@ -364,7 +364,26 @@ test('the guest can leave and come back by the same link; when the host leaves t
     expect((await state(host)).score).toEqual(score);
   }
   await host.keyboard.press('Escape');
-  for (const page of [host, guest]) await expect(page.locator('.court-rest')).toHaveText('PausedJEscResumeGLow graphicsQExit game');
+  for (const page of [host, guest]) await expect(page.locator('.court-rest')).toHaveText('PausedJEscResumeGLow graphics: offQExit gameN' + notes);
+  // The notes are on the screen of whoever opened them. When the other one goes on, they close.
+  for (const [one, two] of [[host, guest], [guest, host]]) {
+    await one.keyboard.press('n');
+    await expect(one.locator('.squash-latest .squash-all')).toBeVisible();
+    await expect(two.locator('.squash-news')).toBeHidden();
+    await one.keyboard.press('Escape');
+    await expect(one.locator('.squash-news')).toBeHidden();
+    for (const page of [host, guest]) expect((await state(page)).away).toBe(true);
+    await one.keyboard.press('n');
+    await expect(one.locator('.squash-news')).toBeVisible();
+    await two.waitForTimeout(400);
+    await two.keyboard.press('Escape');
+    for (const page of [host, guest]) await expect.poll(async () => (await state(page)).away).toBe(false);
+    await expect(one.locator('.squash-news')).toBeHidden();
+    await one.waitForTimeout(400);
+    await two.keyboard.press('Escape');
+    for (const page of [host, guest]) await expect.poll(async () => (await state(page)).away).toBe(true);
+    await one.waitForTimeout(400);
+  }
   // A click on Resume is the J key, for the guest too.
   await guest.locator('.court-rest').getByRole('button', { name: 'Resume' }).click();
   for (const page of [host, guest]) await expect.poll(async () => (await state(page)).away).toBe(false);

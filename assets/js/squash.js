@@ -165,6 +165,8 @@
     if (!(s.r > 0)) return;
     drawCourt(t);
     s.duo?.frame(t);
+    // The other player has ended the pause: the notes are not left over a match in play.
+    if (news.open && !s.away) news.close();
     // The other player may just have ended the match.
     if (!full) return;
     // Keep the zoom and rallies at display speed. The pre-serve breathing
@@ -200,9 +202,18 @@
   const version = intro.querySelector('.squash-version'), news = intro.querySelector('.squash-news');
   const stamp = () => { if (window.heroPictures.version) version.firstChild.textContent = 'Version ' + window.heroPictures.version; };
   version.onclick = e => { home(e); news.showModal(); };
+  // From a pause (s.news) it opens on the developer notes, and closing it gives the keys back to the paused court.
+  const notes = from => {
+    const was = news.hasAttribute('data-dev');
+    lines(true);
+    news.onclose = () => { news.onclose = null; lines(was); from.focus(); };
+    news.showModal();
+    news.scrollTop = 0;
+  };
   news.onclick = e => { if (e.target === news) news.close(); };
   // Developer notes: every change of a release in place of the player's few lines.
-  news.querySelector('.squash-dev').onclick = e => e.target.setAttribute('aria-pressed', news.toggleAttribute('data-dev'));
+  const dev = news.querySelector('.squash-dev'), lines = on => dev.setAttribute('aria-pressed', news.toggleAttribute('data-dev', on));
+  dev.onclick = () => lines();
   // The mute of the match and of How to play is one.
   const sound = { get off() { return muted; }, set off(v) { if (v !== muted) full ? s.mute.click() : muted = v; } };
   const fetching = {};
@@ -340,6 +351,7 @@
       wipe();
     }
     s.duo = duo;
+    s.news = notes;
     s.learn = !duo && learning;
     s.low = lower;
     // A match opens on a warm-up, with this file as its music ('' for none).
@@ -555,6 +567,7 @@
     canvas.style.cursor = '';
     canvas.setAttribute('aria-hidden', 'true');
     for (const a of ['tabindex', 'aria-label', 'aria-describedby']) canvas.removeAttribute(a);
+    news.close();
     d.close();
     court.after(canvas, s.tag);
     d.remove();
@@ -587,7 +600,7 @@
 
   window.addEventListener('blur', pauseCourt);
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && full && !document.querySelector('.how[open]')) { e.preventDefault(); if (!e.repeat) escapeCourt(true); }
+    if (e.key === 'Escape' && full && !document.querySelector('.how[open], .squash-news[open]')) { e.preventDefault(); if (!e.repeat) escapeCourt(true); }
   });
   document.addEventListener('visibilitychange', wake);
   motion.addEventListener('change', wake);

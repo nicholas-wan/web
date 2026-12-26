@@ -148,6 +148,13 @@ test('a phone held upright plays the match: Play, a level, a serve, the stick, e
   await expect(page.locator('#court-help').getByText('Paused', { exact: true })).toBeVisible();
   await expect(buttons.drive).toBeHidden();
   expect((await game()).away).toBe(true);
+  // The version is in the card's corner, and a tap on it opens the developer notes over the pause.
+  const news = page.getByRole('dialog', { name: 'What’s new' });
+  await page.getByRole('button', { name: /^Version [\d.]+ What’s new$/ }).tap();
+  await expect(news.locator('.squash-latest .squash-all')).toBeVisible();
+  await news.getByRole('button', { name: 'Close' }).tap();
+  await expect(news).toBeHidden();
+  expect((await game()).away).toBe(true);
   await page.getByRole('button', { name: 'Resume' }).tap();
   await expect.poll(async () => (await game()).away).toBe(false);
   await expect(buttons.drive).toBeVisible();

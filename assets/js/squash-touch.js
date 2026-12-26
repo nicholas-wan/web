@@ -26,7 +26,7 @@
     [/Space dives for those/, 'Dive for those'], [/^Recover to the T\. Release the move keys$/, 'Recover to the T. Let go of the stick'],
     [/ Let go of the move keys$/, ' Let go of the stick'],
     [/^Coach: J is the safe serve\.\nL and I can miss$/, 'Coach: the plain serve is the safe one.\nLob and hard can miss'],
-    [/^J serves safely to length$/, 'The plain serve is the safe one'], [/J drives it back/, 'Drive it back'], [/ Drive it with J$/, ' Drive it'],
+    [/^J serves safely to length$/, 'The plain serve is the safe one'], [/J (?:drives|sends) it back/, 'Drive it back'], [/ Drive it with J$/, ' Drive it'],
     [/J drives deep/, 'Drive it deep'], [/L buys time/, 'A lob buys time'], [/J is safer/, 'A drive is safer'], [/^Tap O\. /, 'Do not hold it. ']
   ];
   const words = text => text && WORDS.reduce((t, [from, to]) => t.replace(from, to), text);
@@ -389,6 +389,8 @@
     '#intro .court-focus.is-touch .court-rest:not(:empty){top:50%;left:50%;display:grid;grid-template-columns:1fr 1fr;gap:10px;width:min(340px,90vw);height:auto;min-height:0;margin:0;padding:22px 20px 20px;box-shadow:0 20px 60px #000a}#intro .court-focus.is-touch .court-rest b{grid-column:1/-1;margin:0 0 4px;text-align:center}',
     '#intro .court-focus.is-touch .court-rest [data-menu]{justify-content:center;min-height:56px;margin:0;border-radius:28px;box-shadow:inset 0 0 0 1.5px #9df4de80;font:600 16px/20px Display,Arial,sans-serif;color:#9df4de!important}',
     '#intro .court-focus.is-touch .court-rest [data-menu=j]{grid-column:1/-1;background:#ffca83;box-shadow:none;font-size:19px;color:#051923!important}#intro .court-focus.is-touch .court-rest [data-menu=g]{grid-column:1/-1}#intro .court-focus.is-touch .court-rest [data-menu=q]{grid-column:1/-1;min-height:48px;box-shadow:none;color:#b9d5d9!important}',
+    // The version, in the card's corner: a phone on its side has no height left for a line more.
+    '#intro .court-focus.is-touch .court-rest [data-menu=n]{top:8px;right:8px;bottom:auto;left:auto;transform:none;flex-direction:column;gap:0;width:92px;min-height:48px;box-shadow:none;font-size:13px;line-height:17px;color:#8fa9ae!important}',
     // The levels, the length and the colour. The court stays where it is behind them.
     '#intro .court-focus.is-touch .hero-field{translate:none}',
     '#intro .is-touch .court-pick{inset:calc(var(--st) + 64px) 0 var(--sb)}#intro .is-touch .court-span button{min-height:48px;padding:6px 16px}#intro .is-touch .court-hues button{width:44px;height:44px}#intro .is-touch .court-go .court-play{box-sizing:border-box;min-height:52px;padding:13px 24px!important;border-radius:26px}',

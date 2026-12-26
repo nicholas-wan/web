@@ -298,6 +298,41 @@ test('the first screen picks the arena and starts nothing; Play game goes straig
   await lit('Competitive');
 });
 
+// The owner, 26 Dec 2026: "there is no undo for low graphics". Where the window was narrow its button was hidden while it was on.
+test('Low graphics, once on, is turned off again on the first screen and in a match, in a window of any size', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.addInitScript(() => localStorage['squash.low'] = 1);
+  const low = page.locator('.squash-low'), says = () => low.evaluate(b => b.textContent + getComputedStyle(b, '::after').content.replaceAll('"', ''));
+  const picture = () => page.evaluate(() => { const c = document.querySelector('canvas.hero-field'); return c.getContext('2d').getImageData(0, 0, c.width, c.height).data.reduce((a, v, i) => i % 97 ? a : (a * 31 + v) % 1e9, 7); });
+  const moves = async () => { const now = await picture(); await page.waitForTimeout(300); return now !== await picture(); };
+  for (const [width, height] of [[1366, 650], [500, 700], [390, 844], [340, 700]]) {
+    await page.setViewportSize({ width, height });
+    const { play, dialog } = await court(page);
+    expect(await says()).toBe('Low graphics: on');
+    await expect(low).toBeInViewport({ ratio: 1 });
+    // Nothing lies on it, and it lies on nothing.
+    const boxes = await page.locator('.squash-top button, .squash-home svg').evaluateAll(all => all.map(e => e.getBoundingClientRect().toJSON()).filter(b => b.width).sort((a, b) => a.left - b.left));
+    boxes.forEach((b, i) => expect(b.left, width + ' wide').toBeGreaterThanOrEqual(i ? boxes[i - 1].right : 0));
+    await expect.poll(moves).toBe(false);
+    await low.click();
+    // The two on the court play again at once.
+    await expect.poll(moves).toBe(true);
+    expect(await says()).toBe('Low graphics: off');
+    expect(await page.evaluate(() => [window.heroPictures.low, localStorage['squash.low']].join())).toBe('false,0');
+    await page.evaluate(() => localStorage['squash.low'] = 1);
+    await page.reload();
+    await expect(play).toBeEnabled();
+    await play.click();
+    await begin(page);
+    await page.keyboard.press('Escape');
+    const rest = dialog.locator('.court-rest [data-menu=g]');
+    await expect(rest).toContainText('Low graphics: on');
+    await rest.click();
+    await expect(rest).toContainText('Low graphics: off');
+    expect(await page.evaluate(() => window.heroPictures.low)).toBe(false);
+  }
+});
+
 // The owner, 26 Dec 2026: "starting screen too static... should have 2 bots playing with each other".
 test('two bots play behind the first screen: they rest behind a dialog and without motion, and leave nothing behind', async ({ page }) => {
   const errors = [];
@@ -978,7 +1013,7 @@ test('Escape pauses, Escape again resumes the same rally with the same score, an
   for (let i = 0; i < 2; i++) {
     await press();
     await expect(tag).toHaveAttribute('data-call', /^Paused/);
-    await expect(card).toHaveText('PausedJEscResumeCChange levelRRestartHHow to playGLow graphicsQExit game');
+    await expect(card).toHaveText('PausedJEscResumeCChange levelRRestartHHow to playGLow graphics: offQExit gameNVersion ' + await page.evaluate(() => window.heroPictures.version) + ' What’s new');
     await same();
     // On again, after the count of three, with nobody's shot picked.
     await press(100);
@@ -1025,6 +1060,50 @@ test('Escape pauses, Escape again resumes the same rally with the same score, an
   await expect(page.getByRole('button', { name: 'Play game' })).toBeFocused();
 });
 
+// The owner, 26 Dec 2026: "when pressing esc i want to see the version number and dev notes".
+test('the pause names the version, N opens the developer notes over it, and Escape there goes back to the pause', async ({ page }) => {
+  const { tag, dialog, field } = await match(page), news = page.getByRole('dialog', { name: 'What’s new' }), all = news.locator('.squash-latest .squash-all');
+  await botHits(page, tag);
+  await page.keyboard.press('n');
+  await expect(news).toBeHidden();
+  await page.keyboard.press('Escape');
+  const link = dialog.locator('.court-rest').getByRole('button', { name: 'What’s new' }), paused = () => expect(tag).toHaveAttribute('data-call', /^Paused/);
+  await expect(link).toContainText('Version ' + await page.evaluate(() => window.heroPictures.version));
+  const rally = await dialog.locator('.court-rally').textContent();
+  for (const [open, close] of [
+    [() => page.keyboard.press('n'), () => page.keyboard.press('Escape')],
+    [() => link.click(), () => news.getByRole('button', { name: 'Close' }).click()],
+    [() => link.click(), () => page.mouse.click(5, 5)]
+  ]) {
+    await open();
+    await expect(all).toBeVisible();
+    await expect(news.getByRole('button', { name: 'Developer notes' })).toHaveAttribute('aria-pressed', 'true');
+    await close();
+    await expect(news).toBeHidden();
+    await expect(field).toBeFocused();
+    await paused();
+    await expect(dialog.locator('.court-rally')).toHaveText(rally);
+  }
+  // Two quick Escapes in the notes are one: the second is not a resume.
+  await page.keyboard.press('n');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await expect(news).toBeHidden();
+  await paused();
+  await page.waitForTimeout(400);
+  await page.keyboard.press('Escape');
+  await expect(tag).not.toHaveAttribute('data-call', /^Paused/);
+  // On the first screen the same box still opens on the short list.
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(400);
+  await page.keyboard.press('q');
+  if (await page.getByRole('dialog', { name: 'Exit the match?' }).isVisible()) { await page.waitForTimeout(500); await page.keyboard.press('Enter'); }
+  await expect(dialog).toHaveCount(0);
+  await page.locator('.squash-version').click();
+  await expect(news).toBeVisible();
+  await expect(all).toBeHidden();
+});
+
 test('Space dives, the arrows move, and Escape and J end a pause', async ({ page }) => {
   const { tag, dialog, field } = await match(page);
   await expect(tag).toHaveAttribute('data-call', /Press J/);
@@ -1039,11 +1118,12 @@ test('Space dives, the arrows move, and Escape and J end a pause', async ({ page
   await expect(tag).toHaveAttribute('data-call', 'Paused · Any play key or Esc resumes · C changes level · R restarts · Q exits');
   await expect(field).toBeFocused();
   // A click on Resume is the J key, and the keys are back on the court.
-  await expect(dialog.locator('.court-rest button')).toHaveCount(6);
+  await expect(dialog.locator('.court-rest button')).toHaveCount(7);
   // Low graphics, by its button and by G: it stays paused, and the choice is kept.
   const low = dialog.locator('.court-rest').getByRole('button', { name: 'Low graphics' }), kept = () => page.evaluate(() => [window.heroPictures.low, localStorage['squash.low']].join());
   await low.click();
   await expect(low).toHaveAttribute('aria-pressed', 'true');
+  await expect(low).toContainText('Low graphics: on');
   await expect(tag).toHaveAttribute('data-call', /^Paused/);
   expect(await kept()).toBe('true,1');
   await page.keyboard.press('g');
@@ -1197,7 +1277,7 @@ test('the marker speaks from the site’s own clips, and Voice turns it off for 
   const voice = dialog.getByRole('button', { name: 'Voice' });
   await expect(voice).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(() => clips.length).toBeGreaterThan(10);
-  expect(clips.every(file => /^\/assets\/audio\/(marker|crowd)\/[\w-]+\.mp3$/.test(file))).toBe(true);
+  expect(clips.every(file => /^\/assets\/audio\/(marker|crowd|court)\/[\w-]+\.mp3$/.test(file))).toBe(true);
   expect(bad).toEqual([]);
   await voice.click();
   await expect(voice).toHaveAttribute('aria-pressed', 'false');
@@ -1211,7 +1291,7 @@ test('the marker speaks from the site’s own clips, and Voice turns it off for 
   await expect(tag).toHaveAttribute('data-call', 'Your serve');
   await page.waitForTimeout(1500);
   // The applause is not the marker's: it is still fetched with only the Voice off.
-  expect(clips.filter(file => !/\/audio\/crowd\//.test(file))).toEqual([]);
+  expect(clips.filter(file => !/\/audio\/(crowd|court)\//.test(file))).toEqual([]);
 });
 
 test('the first screen links to the voice credit, and Enter pressed with Play game does no harm', async ({ page }) => {

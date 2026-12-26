@@ -59,10 +59,14 @@ body:has(.court-focus) .how .how-play { display: none; }
 .page-squash #intro .squash-top { position: absolute; top: 12px; right: 20px; z-index: 2; display: flex; align-items: center; gap: 8px; }
 .page-squash #intro .squash-top button { all: unset; display: block; position: relative; box-sizing: border-box; min-width: 34px; padding: 0 12px; border: 1px solid #9df4de4d; border-radius: 22px; background: #04121e; font: 500 13.5px/32px var(--f); text-align: center; white-space: nowrap; color: #cfe9e6 !important; cursor: pointer; }
 .page-squash #intro .squash-low[aria-pressed=true] { border-color: #ffca83; background: #2b2415; color: #ffca83 !important; }
-/* Room for it: the way back is its arrow alone. A mouse in a very narrow window has it in the pause only. */
+/* It says which it is: amber alone did not read as on (owner, 26 Dec 2026: "there is no undo for low graphics"). */
+.page-squash #intro .squash-low::after { content: ": off"; }
+.page-squash #intro .squash-low[aria-pressed=true]::after { content: ": on"; }
+/* Room for it: the way back is its arrow alone. Where there is none it is in the pause only, but once on it always shows,
+   in the place of the version. */
 @media (max-width: 799px) { .page-squash #intro a.squash-home { font-size: 0; } }
-@media (max-width: 379px) { .page-squash #intro .squash-top { right: 12px; gap: 4px; } }
-@media (max-width: 359px), (max-width: 569px) and (hover: hover) and (pointer: fine) { .page-squash #intro .squash-top .squash-low { display: none; } }
+@media (max-width: 419px) { .page-squash #intro .squash-top { right: 12px; gap: 4px; } .page-squash #intro .squash-top :is(.squash-version, .squash-low) { padding: 5px 9px !important; font-size: 12.5px; } }
+@media (max-width: 359px), (max-width: 569px) and (hover: hover) and (pointer: fine) { .page-squash #intro .squash-top :is(.squash-low[aria-pressed=false], :has(~ .squash-low[aria-pressed=true]).squash-version) { display: none; } }
 .page-squash #intro .squash-version span { font-weight: 700; color: #ffca83; }
 .page-squash #intro .squash-top button:hover { border-color: #9df4de; background: #9df4de22; }
 .page-squash #intro .squash-top :is(.squash-music, .squash-full) { padding: 0 6px; font-size: 0; }
@@ -161,8 +165,8 @@ body:has(.court-focus) .how .how-play { display: none; }
 /* A low window keeps the court large: the keys of the match are in How to play and under the court in play. */
 @media (max-height: 639px) { .page-squash #intro { --foot: 176px; } .page-squash #intro .squash-how { display: none; } }
 /* The credit stands in the corner: under everything else where the rows reach it. And the name clears the buttons at the top. */
-@media (max-width: 1199px) { .page-squash #intro { --foot: 226px; padding-bottom: 34px; } .page-squash #intro .squash-how { margin-bottom: 0; } .page-squash #intro h1 { bottom: calc(var(--foot) + 1.29 * var(--r)); } }
-@media (max-width: 1199px) and (max-height: 639px) { .page-squash #intro { --foot: 196px; } }
+@media (max-width: 1339px) { .page-squash #intro { --foot: 226px; padding-bottom: 34px; } .page-squash #intro .squash-how { margin-bottom: 0; } .page-squash #intro h1 { bottom: calc(var(--foot) + 1.29 * var(--r)); } }
+@media (max-width: 1339px) and (max-height: 639px) { .page-squash #intro { --foot: 196px; } }
 @media (max-width: 819px) {
   .page-squash #intro { --foot: 234px; }
   .page-squash #intro .squash-keys button { width: 126px; }

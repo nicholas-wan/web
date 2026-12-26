@@ -9,7 +9,7 @@ const { createHash } = require('node:crypto');
 const hero = name => fs.readFileSync(path.join(__dirname, '../../assets/js/hero-' + name + '.js'), 'utf8');
 const common = hero('finds');
 const source = hero('projects').replace('  SCENES.projects =', `
-  return { game, flight, strike, playerShot, COURT, R, blocks, call, restitution, place, rebound, run, scoreBar, player, court, keyboard, reply, recover, clearSpot, fold, T, REACH, slip, advise, pace, tire, plantFeet, figure, intercept, stretch, sound, volleyAt, stands, arena, hook, paint, cue, dying, wipe, gauge, counsel, clip, arrive, LAW, EYE, eye, judged, because, stepOff, heeded, choose, risen, hunt, offWall, veil, music, tuned };
+  return { game, flight, strike, playerShot, lucky, COURT, R, blocks, call, restitution, place, rebound, run, scoreBar, player, court, keyboard, reply, recover, clearSpot, fold, T, REACH, slip, advise, pace, tire, plantFeet, figure, intercept, stretch, sound, volleyAt, stands, arena, hook, paint, cue, dying, wipe, gauge, counsel, clip, arrive, LAW, EYE, eye, judged, because, stepOff, heeded, choose, risen, hunt, offWall, veil, music, tuned };
   SCENES.projects =`);
 const setup = [
   common.match(/const COURT = .*;/)[0],
@@ -581,6 +581,34 @@ test('a pause does not advance the rally', () => {
   assert.equal(s.tag.dataset.call, 'Bot serves');
 });
 
+// The owner, 26 Dec 2026: "when pressing esc i want to see the version number and dev notes".
+test('the pause card names the version, and N or a click there asks the page for its notes, with the match still paused', () => {
+  for (const page of [true, false]) {
+    const s = reviewScene(901), d = { querySelectorAll: () => [] }, canvas = { focus() { s.focused = true; } }, asked = [], rest = { innerHTML: '', style: { setProperty() {} }, get firstChild() { return this.innerHTML || null; } };
+    let i = 0;
+    s.help = { querySelectorAll: () => [], querySelector: q => q === '.court-rest' || q === '[data-menu=n]' && rest.innerHTML.includes('data-menu="n"') ? rest : null };
+    if (page) s.news = from => asked.push(from);
+    api.keyboard({ s, d, keys: new Set() }, canvas);
+    const step = n => { while (n--) game(s, ++i * 1000 / 60); }, key = (key, repeat = false) => d.onkeydown({ key, repeat, type: 'keydown', target: canvas, preventDefault() {}, stopPropagation() {} });
+    step(120);
+    key('n');
+    assert.equal(asked.length, 0, 'nothing in play');
+    s.away = true;
+    step(2);
+    // A page with no such list has no button, and N is nothing there.
+    assert.equal(rest.innerHTML.includes('Version ' + hero('projects').match(/version = '([\d.]+)'/)[1] + '</span> <span>What’s new'), page);
+    key('n');
+    key('n', true);
+    d.onclick({ target: { closest: q => page && q.includes('[data-menu]') ? { dataset: { menu: 'n' }, matches: () => false } : null } });
+    assert.equal(asked.length, page ? 2 : 0);
+    assert.ok(s.away);
+    s.focused = false;
+    asked[0]?.focus();
+    assert.equal(s.focused, page);
+    assert.ok(s.away);
+  }
+});
+
 test('in a pause a click on Resume does what J does, and a click on Exit game leaves', () => {
   function paused() {
     const s = reviewScene(901), d = { querySelectorAll: () => [] }, canvas = { focus() { s.focused = true; } };
@@ -1042,7 +1070,7 @@ test('a set kill from the front seldom finds the tin, a stretched or very low on
 });
 
 // The owner, 26 Dec 2026: "i dont think it should be so easy to find a nick, unless really in a very good position. game might not be that fun if cannot defend".
-test('a held kill across the court finds the nick about one time in four or three from a really good position, one in ten or less from any other', () => {
+test('a held kill across the court finds the nick about one time in four from a really good position, one in ten from an ordinary one, hardly ever at a stretch', () => {
   // An even generator (mulberry32): the plain one's draws hang together and put a cell of 9.5% at 11.
   let seed = 99;
   const g = { random: () => { let n = seed = seed + 0x6D2B79F5 | 0; n = Math.imul(n ^ n >>> 15, n | 1); n ^= n + Math.imul(n ^ n >>> 7, n | 61); return ((n ^ n >>> 14) >>> 0) / 4294967296; } };
@@ -1055,16 +1083,19 @@ test('a held kill across the court finds the nick about one time in four or thre
     return n / 4000;
   };
   const best = nicks(0);
-  assert.ok(best > .18 && best < .38, 'set, sits up ' + best);
+  assert.ok(best > .18 && best < .33, 'set, sits up ' + best);
+  // No cliff on the way down: an ordinary ball at the knee, then a step short of set, then a reach.
+  const plain = nicks(0, { 1: .65, rise: .7 }), barely = nicks(.12);
+  assert.ok(plain > .06 && plain < .16 && plain < .7 * best, 'set, an ordinary ball ' + plain);
+  assert.ok(barely > .01 && barely < .09 && barely < .7 * plain, 'barely reaching ' + barely);
   for (const z of [6.9, 7.75, 8.15, 8.55]) for (const edge of [.2, .5, .9]) {
-    // At most 9.5% of 100,000 draws; the rest is room for 4,000.
+    // 1% on average, 4 at most, from close in; the rest is room for 4,000 draws.
     const n = nicks(edge, { 2: z, run: 2 });
-    assert.ok(n < .11, 'reaching ' + edge + ' from ' + (9.75 - z) + ': ' + n);
+    assert.ok(n < .06, 'reaching ' + edge + ' from ' + (9.75 - z) + ': ' + n);
   }
   for (const [name, more] of Object.entries({ low: { 1: .3 }, dead: { rise: .3 }, tight: { 0: .4 }, 'on the run': { run: 3.5 }, deep: { 2: 4.4, home: .35 } })) {
-    // A set kill off a tight ball is at the limit itself, 9.9% of 10,000: room for the draw.
     const n = nicks(0, more);
-    assert.ok(n < .11, name + ' ' + n);
+    assert.ok(n < .06, name + ' ' + n);
   }
 });
 
@@ -2272,7 +2303,7 @@ test('O is lit for a ball that will end up deep, and plays it off the back wall 
 });
 
 test('O with nothing to play off the back wall says so and leaves the shot already chosen', () => {
-  const o = match(904), g = o.rally(3, false);
+  const o = match(906), g = o.rally(3, false);
   while (g.glass?.on) o.step();
   g.glass = { f: g.shot, pick: null, t: 9, on: false, only: false };
   o.tap('k');
@@ -2356,6 +2387,70 @@ test('a straight shot off a ball on the side wall is scooped: slower and shorter
   }
 });
 
+// The owner, 26 Dec 2026: "character still moves very close to side wall and hits mostly bad shots when its tight".
+test('at a ball on a side wall the striker stands a metre off it, however he got there', () => {
+  let tight = 0;
+  for (const keys of ['none', 'ball', 'wall']) for (const seed of [31, 32]) {
+    const o = match(seed), g = o.s.game, down = new Set(), hold = (key, on) => { if (on !== down.has(key)) { o.press(key, on ? 'keydown' : 'keyup'); down[on ? 'add' : 'delete'](key); } };
+    let f = g.shot, n = 0;
+    for (let i = 0; i < 9000; i++) {
+      const g = o.s.game, coming = !g.serving && !g.pause && !g.yours, b = g.shot?.floor?.p;
+      if (g.serving && i % 20 === 0) o.tap('j');
+      // He walks at the ball, or at the wall behind it, until the ball is about down, and only then asks for the shot.
+      const to = coming && b && !g.pick && keys !== 'none' ? keys === 'wall' ? b[0] < 3.2 ? 0 : 6.4 : b[0] : g.you.p[0];
+      hold('a', to < g.you.p[0] - .05);
+      hold('d', to > g.you.p[0] + .05);
+      if (coming && !g.pick && g.time > (keys === 'none' ? .1 : (g.shot.floor?.t || 1) - .1)) o.tap('j');
+      o.step();
+      if (o.s.game.shot === f) continue;
+      f = o.s.game.shot;
+      const p = f.path[0].p, a = o.s.game.yours ? o.s.game.you : o.s.game.foe, off = x => 3.2 - Math.abs(x - 3.2);
+      if (off(p[0]) > .3 || f.name === 'Serve' || f.name === 'Toss' || a.dive) continue;
+      tight++;
+      assert.ok(off(a.p[0]) >= .8 && (a.p[0] - p[0]) * (3.2 - p[0]) > 0, keys + ' ' + seed + ': ' + off(a.p[0]).toFixed(2) + ' m off the wall, ball ' + off(p[0]).toFixed(2));
+    }
+  }
+  assert.ok(tight > 60, tight + ' tight balls');
+});
+
+test('his own steps stop beside a ball that comes to a side wall, never on it or past it', () => {
+  for (const side of [-1, 1]) for (const room of [.15, .7, 1.3]) {
+    const o = match(3), g = o.rally(3, false), x = 3.2 + side * (3.2 - room);
+    Object.assign(g, { pick: null, target: { p: [x, .5, 2], t: 9 } });
+    g.you.p = [3.2 + side * .4, 0, 2.24];
+    Object.assign(g.foe, { p: [3.2, 0, 7], vx: 0, vz: 0 });
+    const f = g.shot;
+    f.end = f.dead = 99;
+    o.press(side < 0 ? 'a' : 'd');
+    for (let i = 0; i < 90 && g.shot === f && !g.pause; i++) { g.time = .5; o.step(); }
+    const off = side * (x - g.you.p[0]);
+    assert.ok(off > .75 && off < 1.05, room + ' m: stopped ' + off.toFixed(2) + ' m from the ball');
+  }
+});
+
+test('from the right distance a drive off a ball on the wall goes back down it to a length, and from too near or in a rush it does not', () => {
+  const play = ({ hand = .5, off = 1.05, room = .12, pick = 'Drive' } = {}) => {
+    let bad = 0, deep = 0, n = 0;
+    for (const side of [-1, 1]) for (let i = 0; i < 100; i++) {
+      let r = 1 + 97 * i;
+      const random = () => (r = r * 16807 % 2147483647) / 2147483647, w = d => 3.2 + side * (3.2 - d), p = [w(room), .5, 2], a = { p: [w(off), 0, 2.2], vx: 0, vz: 0, hand, legs: 1 };
+      const g = { rank: 1, ease: 1, yours: false, random, rally: 4, shot: { name: 'Drive', path: [{ t: 0, p }], floor: { t: 0, p }, end: 2 } };
+      api.gauge(g, p, .1, a);
+      const f = api.playerShot(pick, p, 0, api.stretch(a, p), .5, ...api.slip(g, pick, p, 0, .5, 1));
+      n++;
+      // Down, or off the wall by the time it is level with the T.
+      if (f.fault || 3.2 - Math.abs(f.path.find(e => e.t > f.wall.t && e.p[2] < 5.2).p[0] - 3.2) > 1.1) bad++;
+      else deep += f.floor.p[2] < 3.2;
+      assert.ok(f.fault || f.kmh < 90, 'slower than off an open ball ' + f.kmh);
+    }
+    return [bad / n, deep / n];
+  };
+  const [bad, deep] = play(), [, hurried] = play({ hand: 0 }), [, jammed] = play({ off: .3 }), [kills] = play({ pick: 'Kill' });
+  assert.ok(bad < .25 && deep > .75, 'set: ' + [bad, deep]);
+  assert.ok(hurried < .1 && jammed < .1, 'rushed or jammed: ' + [hurried, jammed]);
+  assert.ok(kills > bad + .1, 'a kill is still a gamble there: ' + kills);
+});
+
 test('your three serves are three different balls, no two of a kind are the same, and the bot mixes its own', () => {
   const wide = f => !!f.hits.find(h => h.axis === 0 && h.t > f.wall?.t && h.t < f.floor?.t);
   const mine = (key, seed) => {
@@ -2375,9 +2470,9 @@ test('your three serves are three different balls, no two of a kind are the same
     assert.ok(new Set(good(key).map(f => f.floor.p.join())).size > 5, key + ' is always the same ball');
   }
   assert.equal(good('j').length, 20, 'the safe serve is safe');
-  // The lob is high and comes off the side wall, the hard one is quick and goes straight at the receiver.
+  // The lob is high and two in three come off the side wall, the hard one is quick and goes straight at the receiver.
   assert.ok(mean('l', f => f.wall.p[1]) > mean('j', f => f.wall.p[1]) + .5);
-  assert.ok(mean('l', wide) > .85 && mean('i', wide) < .15);
+  assert.ok(mean('l', wide) > .5 && mean('i', wide) < .15);
   assert.ok(mean('i', f => f.kmh) > mean('j', f => f.kmh) + 10 && mean('i', f => f.kmh) > mean('l', f => f.kmh) + 10);
   // The bot, from its second point on.
   const his = [];
@@ -2813,7 +2908,7 @@ test('the marker calls the score from clips that exist, and a serve does not cut
   }
   assert.ok(points > 2 && served && log.said.length >= points, [points, served, log.said.length].join());
   for (const url of log.fetched) {
-    assert.match(url, /^assets\/audio\/(marker|crowd)\/[\w-]+\.mp3$/);
+    assert.match(url, /^assets\/audio\/(marker|crowd|court)\/[\w-]+\.mp3$/);
     assert.ok(fs.existsSync(path.join(__dirname, '../..', url)), 'no clip ' + url);
   }
   // Only what the next rally can call for, never the whole set, and each once.
@@ -2832,7 +2927,7 @@ test('with the voice off, the sound at nothing, the game muted or no match on, t
     }
     assert.ok(s.game.points + s.game.bot > 1, name + ': points were played');
     // The applause is not the marker's: with only the voice off, its clips are still fetched.
-    assert.deepEqual([log.fetched.filter(url => name !== 'voice off' || !/crowd/.test(url)).length, log.said.length], [0, 0], name);
+    assert.deepEqual([log.fetched.filter(url => name !== 'voice off' || !/crowd|court/.test(url)).length, log.said.length], [0, 0], name);
   }
 });
 
@@ -2955,7 +3050,7 @@ test('a swing that misses with the bot inside it is called at once, as one that 
   assert.ok(!o.s.reel);
 });
 test('a miss with the bot close by is reviewed for the interference, and the card says how close it was', () => {
-  const { o, g } = whiffed(.9, g => { const { ball: b, you, foe } = g; foe.p = [b[0] + .56 * (you.p[0] - b[0]), 0, b[2] - .92]; foe.vx = foe.vz = 0; }), s = rest(o), { apart } = g.miss;
+  const { o, g } = whiffed(.9, g => { const { ball: b, you, foe } = g; foe.p = [b[0] + .8 * (you.p[0] - b[0]), 0, b[2] - .92]; foe.vx = foe.vz = 0; }), s = rest(o), { apart } = g.miss;
   assert.ok(apart < 1.1 && apart > .7, 'the bot is ' + apart + ' m away');
   assert.equal(g.called[0], 'Two bounces');
   assert.ok(s.case.offer);
@@ -3944,14 +4039,14 @@ test('the stands keep still in play, a point brings a few seated hands, and all 
 });
 
 // The owner, 26 Dec 2026: "can we have a button for reduced graphics / low cpu mode?".
-test('Low graphics draws the same match, shot for shot, over one still picture of the hall', () => {
+test('Low graphics draws the same match, shot for shot, over one still picture of the court', () => {
   const plain = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
   const play = (low, level) => {
     const laid = [], heroPictures = { low }, own = {}, log = [];
     const sheet = main => () => new Proxy({ canvas: { width: 1440, height: 900 }, getTransform: () => plain, drawImage(from) { if (main) laid.push(from); } }, { get: (o, n) => n in o ? o[n] : () => stop, set: (o, n, v) => (o[n] = v, true) });
     own.api = vm.runInNewContext(setup, { window: { heroPictures }, matchMedia: () => ({ matches: false }), pen: sheet(true)(), performance, innerWidth: 1440, innerHeight: 900, devicePixelRatio: 2, Path2D: class {}, Date: { now: () => 2 }, document: { createElement: () => ({ getContext: sheet() }), querySelector() {} } });
     for (const key in SIGHT) own.api.EYE[key] = 0;
-    const s = Object.assign(reviewScene(902), { level, x: 720, y: 450, r: 300 }), d = { querySelectorAll: () => [] }, target = {};
+    const s = Object.assign(reviewScene(906), { level, x: 720, y: 450, r: 300 }), d = { querySelectorAll: () => [] }, target = {};
     own.api.keyboard({ s, d, keys: new Set() }, target);
     const tap = key => { for (const type of ['keydown', 'keyup']) d['on' + type]({ key, target, type, preventDefault() {}, stopPropagation() {} }); };
     let most = 0;
@@ -4004,7 +4099,9 @@ test('Low graphics never lays on the picture of another level, size, view or eve
   };
   check('Pro');
   for (const level of [3, 0, 1, 2]) { s.level = level; check('level ' + level); }
-  assert.equal(new Set([0, 1, 2, 3].map(n => seen['level ' + n])).size, 4, 'each level has a court of its own');
+  assert.equal(new Set([0, 1, 2, 3].map(n => seen['level ' + n])).size, 3, 'Pro and Champion have a court of their own; Club and Competitive share the plain one');
+  // The court alone: no crowd, no stands, no hall and no lamps are ever made ready.
+  assert.deepEqual([0, 1, 'still', 'scene', 'key', 'court'].filter(name => arena[name]), []);
   assert.equal(seen.Pro, seen['level 2']);
   page.canvas.width = 1200; s.x = 600;
   assert.notEqual(check('narrower'), seen.Pro);
@@ -4271,6 +4368,57 @@ test('the racket meets the side wall only for a ball that clings to it after the
   assert.ok(knocks > 3 && spoiled > knocks / 2, knocks + ' knocks, ' + spoiled + ' spoiled');
 });
 
+// The owner, 26 Dec 2026: "lob serves should be slightly less perfect and have slightly lower risks of out".
+test('a lob serve seldom goes out, less often the higher the level, and about one in three floats in short of the side wall where they can be hit', () => {
+  for (const [level, most] of [[0, .05], [3, .03]]) for (const bot of [false, true]) {
+    let out = 0, open = 0, all = 0;
+    for (let seed = 1; all < 700; seed++) {
+      const s = Object.assign(scene(), { level, seed: 104729 * seed ** 2 % 2147483647, botFirst: bot, match: { level, games: [0, 0], to: 2 } }), g = game(s, 0);
+      if (!bot) {
+        keys(s)('l');
+        for (let i = 1; !g.shot && i < 60; i++) game(s, i * 16);
+      }
+      if (g.kind !== 0) continue;
+      const f = g.shot, wall = f.hits.find(h => h.axis === 0);
+      all++;
+      if (f.fault) out++;
+      else if (!wall || wall.t > f.floor.t) open++;
+    }
+    assert.ok(out / all > .005 && out / all < most, 'level ' + level + (bot ? ' bot' : ' you') + ' out ' + out / all);
+    assert.ok(open / all > .27 && open / all < .45, 'level ' + level + (bot ? ' bot' : ' you') + ' open ' + open / all);
+  }
+});
+
+// The owner, the same day: "some shots where a drop from the back, held with a bit of power, is a great shot that hits the nick".
+test('a drop from the back, held a little by a player set for it, rolls out of the nick about one time in eight, and hardly ever otherwise', () => {
+  let seed = 99;
+  const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const nicks = (charge, { x = 1, y = .6, z = 2.4, run = 0, reach = .8, hand = 1, bot = false, rank = 0, dir = 0 } = {}) => {
+    let n = 0;
+    for (let i = 0; i < 1500; i++) {
+      const p = [x, y, z], a = { p: [x + reach, 0, z], vx: run, vz: 0, hand, legs: 1 };
+      const g = { random, rank, ease: [0, 1, 2, 0][rank], yours: bot, rally: 5, shot: { name: 'Drive', path: [{ t: 0, p }, { t: .2, p: [x, .8, z] }], floor: { t: 0, p }, end: 2 } };
+      api.gauge(g, p, .1, a);
+      const edge = api.stretch(a, p), q = .4 + .6 * charge, f = bot ? api.strike('Drop', p, .52, .5, 0, true, 0, ...api.slip(g, 'Drop', p, edge, .5, 1)) : api.playerShot('Drop', p, dir, edge, q, ...api.slip(g, 'Drop', p, edge, q, 1, 1, q - .4));
+      const w = api.lucky(g, f, bot ? .25 : charge);
+      if (w.nick === 'full') {
+        n++;
+        assert.ok(!w.fault && w.name === 'Drop' && w.dead && w.floor.p[2] > 8, 'in the front corner ' + w.floor.p);
+        assert.ok(Math.abs(w.kmh - f.kmh) < 9, 'at its own pace ' + w.kmh + ' ' + f.kmh);
+      } else assert.equal(w, f, 'else the drop it was');
+    }
+    return n / 1500;
+  };
+  for (const rank of [0, 1, 2, 3]) for (const dir of [-1, 1]) {
+    const n = nicks(.45, { rank, dir });
+    assert.ok(n > .09 && n < .165, [rank, dir, n].join());
+  }
+  for (const charge of [0, .13, .2, .7, 1]) assert.ok(nicks(charge) < .01, 'held ' + charge);
+  for (const how of [{ reach: 1.5 }, { run: 4 }, { hand: 0 }, { y: .2 }, { x: .1 }, { z: 5 }]) assert.ok(nicks(.45, how) < .01, JSON.stringify(how));
+  const bot = [0, 1, 2, 3].map(rank => nicks(0, { bot: true, rank }));
+  assert.ok(bot[2] < .01 && [0, 1, 3].every(rank => bot[rank] > .02 && bot[rank] < .06), 'bot ' + bot);
+});
+
 test('a good lob from the front passes over a player on the T and dies in the corner, and a held one is flatter', () => {
   for (const x of [.6, 3.2, 5.8]) for (const side of [-1, 1]) for (const z of [7, 7.8]) {
     const lob = q => api.playerShot('Lob', [x, .4, z], side, 0, q), f = lob(.1), over = f => f.path.find(e => e.t > f.wall.t && e.p[2] <= api.COURT.short).p[1];
@@ -4397,7 +4545,7 @@ test('a cheer joins the applause for your own nick and for a rally of 30 shots, 
   // One long rally after another in one match: never the same take twice running, all four come, and the take that is
   // eight layers deep is played lower than the others.
   const heard = [], level = {};
-  for (let at = { o: null }, i = 0; i < 12; i++) {
+  for (let at = { o: null }, i = 0; i < 20; i++) {
     at = await rally(30, { on: at.o, real: 6, set: s => { s.game.points = s.game.bot = 0; } });
     cheered(at, 'club');
     // A nick of yours on the way here was cheered too, and counts in the order.
@@ -4405,7 +4553,7 @@ test('a cheer joins the applause for your own nick and for a rally of 30 shots, 
     level[at.keys[1]] = at.played[1][1];
   }
   assert.ok(heard.every((key, i) => key !== heard[i - 1]), 'twice running: ' + heard);
-  assert.deepEqual(Object.keys(level).sort(), TAKES, 'not all four: ' + heard);
+  assert.deepEqual(Object.keys(level).sort(), TAKES, 'not all four in twenty: ' + heard);
   assert.ok(level['cheer-a'] === level['cheer-b'] && level['cheer-b'] === level['cheer-b2'] && level['cheer-c'] < level['cheer-a'], JSON.stringify(level));
   // Pro's end of a game is cut from the recording two of the takes are cut from: there, one of the other two.
   // (A 30-shot rally: a nick that ends a game has no cheer at any level, the game has no server by then.)

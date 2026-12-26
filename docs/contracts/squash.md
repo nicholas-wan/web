@@ -2,6 +2,127 @@
 
 The squash match on its own page, `/squash`: `squash.html`, `squash.css`, `squash.js` and the match in `hero-projects.js`. What the match itself does, and why, is dated in [home.md](home.md), where it lived until 25 December 2026. New decisions about the match go here.
 
+- 26 Dec 2026. **Version 2.34: a bang off the back glass, room to swing at the side
+  wall, a nick only from a really good position, a held drop that can find it, a
+  kinder lob serve, a Low graphics button that says its state, and
+  the version in the pause.**
+  Owner's words: of the back wall boast, "back wall boast needs this sound", and
+  after an audition of four, "use the glass bang version first"; "i dont think it
+  should be so easy to find a nick, unless really in a very good position", then
+  "dont need to take my word for it at 10%"; "character still moves very close to side
+  wall and hits mostly bad shots when its tight"; playing 2.33, "there is no undo for
+  low graphics". Rules:
+  - **The bang of the back wall.** A ball struck straight into the back wall plays a
+    recording, `assets/audio/court/back-wall.mp3` (`boom` in `sound()`, 2,880 bytes),
+    where it was the front wall's knock 15% lower and quiet. The speed into the wall
+    parts the two: over 9 m/s it is struck into it (a boast goes in at 13 to 20), and
+    anything that only comes off it (6 m/s at most in 800 test drives and lobs) keeps
+    the soft knock. Until the clip is there, the built sound plays. Through the game,
+    tap and full: -16.6 and -15.5 dB(A), from -25.5 for both; a racket hit is -24.2 to
+    -17.9. Fetched like the applause, in a match with the sound on; **Voice** off does
+    not stop it. The clip is three recordings laid over each other: a window pane
+    (799447 by copyc4t, CC BY 4.0), a racquetball on wood and a squash ball in a hall
+    (both CC0). Keep its `LICENSE.txt` and the "Wall: credits" link: the first asks for
+    it. No recording of a squash ball on a glass back wall was found under a free
+    licence, and the sound of the video the owner named was not copied.
+    `lab/squash-realism/reviews/bwsound.md`.
+  - **Room at the side wall.** `OFF` is 1.05 m, an arm and a racket: nobody's place
+    for a ball is nearer a side wall, whether the game runs him, he volleys, he takes
+    the last step or the keys are held. Balls met within 1.6 m of a wall: held keys stop
+    on the open side of the ball, where he will swing from, never on top of it; along
+    the court they are free. The limit now also holds while the bot is hitting. `p.set`
+    (0 to 1: right distance from ball and wall, half a second to spare, the ball not
+    dying): set, a straight drive off a tight ball lands about 2.6 to 2.9 m from the back
+    wall (was 3.3 to 3.7) at 71 to 77 km/h (64 to 71), and clips the wall less. Rushed or
+    cramped it is weak as before, and cramped it loses the wall too. "Tight to the
+    wall" is written only under a reply that sits up. The coach says "Tight. J sends it
+    back down the wall" (phone "Drive it back down the wall"), not "Boast it". Bodies
+    are drawn 1.25 m off, the leading shoe .75. Both players, one rule; the flights
+    of lob, drop, kill and boast are untouched. Balls within .3 m of the wall, 50 games
+    a cell on 2.32: feet under .95 m from it 7 to 39% of the time, now 0 to 2; weak
+    replies 44 to 69%, now 23 to 40 (when set 32 to 53, now 8 to 19); down, out, missed,
+    loose or killed 8 to 25%, now 8 to 21. The bot's weak ones 64 to 66%, now 45 to 56.
+    Rallies .4 to 5 strokes longer. 1.05 m is OUR OWN CHOICE: no source gives a distance
+    in metres. `lab/squash-realism/reviews/wallgap34.md`.
+  - **The nick, in tiers.** Two changes to the rule of 2.33. `prime` falls from the
+    first bit of reach (it was full up to .1), and the poorer the position the smaller
+    the window in the join that makes a nick, down to `SNUG` (.3) of it. That
+    amends "do not tighten it to the paper" in [home.md](home.md): from the best
+    position the window is as wide as ever, and only a kill's is narrowed. The bot's
+    kills too. A kill held across the court, full nicks only, 1,000 draws a place, mean
+    (highest single place), 2.32, 2.33, 2.34:
+    - best, set, ball .8 to 1.1 m high: 47 (58), 26 (41), 26 (41)%
+    - set, ball .65 m: 22 (24), 10 (13), 11 (13); ball .5 m: 10 (13), 4 (6), 2 (3)
+    - stretch .05: 38 (47), 24 (32), 16 (22); barely reaching, .12: 5 (11), 17 (22), 4 (6)
+    - stretch .2: 3 (9), 3 (11), 1 (4); .5: 1 (3), 3 (8), 1 (3)
+    - jogging, 2.2 m/s: 46 (58), 11 (16), 8 (11); running, 3.5 m/s: 46 (58), 4 (10), 1 (4)
+    - .4 m off the side wall: 46 (53), 8 (13), 3 (4)
+
+    In whole games most nicks are not kills: of an ordinary scripted player's 125 in
+    200 games, 88 were boasts and 2 kills. The boast has odds of its own (`lucky`): if
+    nicks still feel common, that is the lever. `lab/squash-realism/reviews/killtin.md`,
+    last section.
+  - **The held drop.** Owner: "we should also have some shots where a drop from the
+    back, held with a bit of power, is a great shot that hits the nick". From behind the
+    short line (none within 5 m of the front wall, in full past 5.5), K held about .14 to
+    .27 s (some odds from .09 to .30: the gauge shows and is not yet red), the player set,
+    the ball struck at .45 m or higher: 1 in 8 (`ROLLS`), straight or across. Measured
+    12 to 13% at every level; tapped, held in full, stretched, running, low, on the wall
+    or in front of the T, 0 to .3%. Its price against a tap: down 2.2% (1.6), and it
+    bounces 1.00 m out (.81). Three in ten of the bot's drops count as held so; at Club
+    it is never set enough, above that about one a game in ten. In a match for two both
+    go by the hold. 1 in 8 is OUR OWN CHOICE.
+  - **The lob serve.** Owner: "lob serves should be slightly less perfect and have
+    slightly lower risks of out". Every lob met the side wall and landed in the same
+    place. Now one in three comes in short of the wall, where it can be hit, and none
+    into the join of floor and wall, the hardest to dig out. Outs, yours: 5.0 to 3.3% at
+    Club, 4.1 to 2.7 at Competitive, 3.1 to 2.1 at Pro and Champion; the bot's 6.1 to
+    4.1, 5.0 to 3.5, 2.6 to 1.7. Weak returns of yours 33 to 36%, now 24 to 26.
+    `lab/squash-realism/reviews/lobdrop.md` for both.
+  - **Low graphics is the court alone.** Owner, seeing 2.33 live: "low graphics looks
+    super bad the gcrowd. just take out everything outside the court". In this mode
+    nothing is drawn outside the court: no crowd, seats, hall, lamps, side screens,
+    banners or photographers, no "FINAL" over Champion's wall, no shading round it. Kept: floor,
+    lines, tin, the tint of the glass, Champion's lit edges, the event's name on the front
+    wall and tin, the pale sponsor marks, the towel boxes. Club and Competitive so look
+    the same in it, but for the level's name. The applause still plays: the sound is not
+    touched. Drawing only; as fast as 2.33's. This replaces 2.33's still hall and crowd.
+  - **Low graphics says on or off.** Found: the first screen hid the button under 570
+    px with a mouse, and under 360 px on any device, even while the mode was on, and the
+    label did not say its state (amber on the first screen, a tick in the pause). A switch
+    that fails to turn off could not be reproduced. Now "Low graphics: on" or "Low
+    graphics: off" in both places; the first screen's tooltip ends "Press again to turn it off".
+    While on, the button always shows; where there is no room it takes the version
+    button's place. Under 420 px the top row's text is a little smaller. This replaces
+    2.33's "the switch is in the pause only" for a window that narrow.
+  - **The version in the pause.** Owner: "when pressing esc i want to see the version
+    number and dev notes". A quiet line at the foot of the pause card (its top right
+    corner on a touch screen): "N  Version 2.34  What's new". N, a click or a tap opens the
+    What's new box over the paused match with Developer notes already open; from the
+    first screen it still opens on the short list. Escape, Close or a click outside goes
+    back to the pause, never into play, and a second quick Escape does nothing. In a
+    match for two only the screen that opened it shows it, and it closes if the other
+    player resumes.
+  - **First screen.** With a third credit the line in the corner ran over the key list
+    from 1200 to 1325 px wide: the layout that puts it under the rows now starts at
+    1339 px (was 1199).
+  - **Lessons.** Recorded again: the drop, the boast and the dive show other rallies, as
+    the new spacing changed how the old ones went. The drop's step has a note: "From the
+    back, held: sometimes a nick".
+  - **Size.** `hero-projects.js` 379 to 381 KB, `squash.js` 20 to 21 KB, the new clip 4 KB
+    (dated comments in `tools/site/verify.ps1`).
+  - **Balance.** Not reset. On the joined build only one cell: Competitive, an ordinary
+    scripted player, 20 games, before the spacing, the held drop and the lob serve and
+    after: share 51.2 (6.9) to 58.2 (5.3), a shift inside the error; nicks a game, yours
+    .65 to .35, the bot's .30 to .45. Measure 50 games a level before touching the bot. The spacing alone, on
+    2.32, moved a scripted player's share by -2.3 to +3.1 points, within the error of a
+    difference (2 to 3), but for +5.3 at Pro for one who steers and presses late. The kill and nick
+    rules alone, on 2.32, 50 games a level, Club to Champion: rallies that end on a ball
+    nobody could reach, 16, 18, 18, 22% for a script that goes for the nick at every
+    chance (2.32: 23, 19, 21, 22) and 11, 14, 18, 20% for an ordinary one (the same in
+    2.32).
+  Not checked: the bang by ear, by whoever built it (levels and pitch are measured);
+  a real phone; Safari and Firefox; a live match for two.
 - 26 Dec 2026. **Version 2.33: front-court kills that tin less, a warm-up that
   shares the ball and walks the change of sides, one choice of box a serve, and a
   Low graphics switch.**
@@ -22,8 +143,10 @@ The squash match on its own page, `/squash`: `squash.html`, `squash.css`, `squas
     stretch 54 to 36 (186), set 2.5 to 2.4 (145). Middle of the court 10.2 to 10.0
     (1,380), back 28.2 both (4,975). The square and the 4 m are OUR OWN CHOICE.
     `lab/squash-realism/reviews/killtin.md`, last section.
-  - **The nick is for a really good position.** The rule above let a reaching held
-    kill find the nick up to 32% of the time. Owner, on hearing it: "lower the nick
+  - **The nick is for a really good position.** [Tiers since 2.34: see above.] The
+    rule above let a reaching held kill find the nick more often. [Corrected 26 Dec: the
+    "up to 32%" given here, and to the owner, counted half nicks, low and slow but still
+    playable, with the full ones.] Owner, on hearing it: "lower the nick
     chance to 10% or less"; and "i dont think it should be so easy to find a nick,
     unless really in a very good position. game might not be that fun if cannot
     defend". `prime` (0 to 1) asks for a ripe ball, no reach, struck above the knee,
@@ -72,7 +195,8 @@ The squash match on its own page, `/squash`: `squash.html`, `squash.css`, `squas
   - **Low graphics.** Owner: "can we have a button for reduced graphics / low cpu
     mode? optional for some computers / phones that cannot handle it"; shown the
     trial: "Add to 2.33". One switch, off by default and remembered (`squash.low`):
-    top right of the first screen, in the pause card, and G while paused. The hall,
+    top right of the first screen, in the pause card, and G while paused. [Since 2.34 the
+    court alone is drawn, with no hall or crowd: see above.] The hall,
     the crowd, the glass and the lines are drawn once for each view and reused
     (`fixed`; its key holds all the picture is drawn from: the view, the level, the
     event's lot or the match's code), and pixels are capped at 1.25 a CSS pixel (2
@@ -86,7 +210,7 @@ The squash match on its own page, `/squash`: `squash.html`, `squash.css`, `squas
     times, Club to Champion: rally on the phone layout 58, 64, 70, 75 to 16, 13, 17,
     16; laptop 52, 48, 49, 58 to 20, 14, 17, 16; a phone replay 63, 84, 117, 121 to
     17, 12, 16, 16. Under 360 px wide, or with a mouse under 570 px, the switch is in
-    the pause only. Not taken: a hint that offers it after slow play.
+    the pause only [since 2.34 only while it is off]. Not taken: a hint that offers it after slow play.
   - **Size.** The limit on `hero-projects.js` goes from 377 to 379 KB (dated comment
     in `tools/site/verify.ps1`).
   - **Balance.** Not reset, and not measured on the joined build. The kill change
@@ -154,7 +278,8 @@ The squash match on its own page, `/squash`: `squash.html`, `squash.css`, `squas
     stay up after a game's last point at Pro and Champion. A stroke given TO you
     still cannot be reviewed: the call is yours (42 of 51 strokes in 320 scripted
     games). `reviews/vcheck.md`.
-  - **Standing off the side wall.** While the ball is coming your own steps stop
+  - **Standing off the side wall.** [Since 2.34: 1.05 m, for everyone, and drawn
+    further off: see above.] While the ball is coming your own steps stop
     .8 m from a side wall. Cramped when the key is pressed, he steps off first and
     then swings, if the ball will still be there; not for a volley, a dive or a
     ball off the back wall. On a tight ball both players are drawn with the body
@@ -211,7 +336,8 @@ The squash match on its own page, `/squash`: `squash.html`, `squash.css`, `squas
     1 to 2% now). The bot follows the same rule at Pro and Champion. Research:
     `lab/squash-realism/reviews/volley-research.md` (tour volleys 14 to 25% of
     shots); counts in `reviews/volley-measure.md`.
-  - **Tight balls.** The usual result of a shot off a ball close to the side wall
+  - **Tight balls.** [Since 2.34 a player who is set sends it deeper: see above.] The
+    usual result of a shot off a ball close to the side wall
     is a slower, shorter push back down the same wall, not a scoop to the middle;
     outright errors are rarer and rise evenly by level. Bad shots remain.
   - **Kick-outs.** A drive's sideways error is signed (it was always away from the
