@@ -1047,7 +1047,8 @@ if (-not $squashHtml.Contains('data-how="' + (Get-DistAssetRef 'assets/js/squash
 # connection. Nobody fetches it before hosting, joining or opening a match link. 303 KB built, about 95 KB gzipped.
 # It follows hero-projects.js, so its limit is that file's plus 65.
 # + 65 -> + 75 (26 Dec 2026, 2.23): the second player's warm-up strokes and the break for two.
-Assert-FileSizeBudget 'assets\js\squash-duo.js' ($pictureBudget.projects + 75)
+# + 75 -> + 78 (26 Dec 2026, 2.31): the guest's E to volley, the warm-up side and the review tag named for each screen, the volley count.
+Assert-FileSizeBudget 'assets\js\squash-duo.js' ($pictureBudget.projects + 78)
 if (-not $squashHtml.Contains('data-duo="' + (Get-DistAssetRef 'assets/js/squash-duo.js') + '"') -or $squashHtml -match '<(?:script|link)[^>]*squash-duo') { throw 'Squash must name squash-duo.js for squash.js, and never load it by itself.' }
 if ($squashHtml -notmatch ' data-relay="(?:wss://[a-z0-9.-]+)?"') { throw 'data-relay in squash.html is empty (no two-player option) or the wss:// address of the relay, with nothing after the host.' }
 # 6 -> 7 (25 Dec 2026, afternoon): the same list's box.

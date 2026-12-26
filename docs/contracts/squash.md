@@ -2,6 +2,61 @@
 
 The squash match on its own page, `/squash`: `squash.html`, `squash.css`, `squash.js` and the match in `hero-projects.js`. What the match itself does, and why, is dated in [home.md](home.md), where it lived until 25 December 2026. New decisions about the match go here.
 
+- 26 Dec 2026. **Version 2.31: drives bounce before you hit them, tight balls go
+  back down the wall, and some drives kick out off the side wall.** Owner's words,
+  playing 2.28 to 2.30: "i still see J always hitting volleys"; "more drives need
+  to wait for the bounce... i didnt even press W"; "even slightly looser shots
+  going straight or more towards the middle, wait for back wall, then do a good
+  drop"; "volleys usually happen before the T or only slightly after. can happen
+  more when looser"; "the number of bad shots i hit from the bots close tight shots
+  is too many... there should still be bad shots"; "maybe some can be returned
+  along the side wall, just slower and not too deep"; "is there some error margin
+  where drives... hit the side wall too early, and bounce out?"; "boast tutorial
+  the shot too hard to boast and boast not coming properly"; "i liked the before
+  blue tint - but with greyer crowds". Rules, all his:
+  - **Keys.** W, A, S, D only move the player: walking never causes a volley
+    (before, a W tap volleyed 86 to 95% of the bot's drives). E after picking a
+    shot volleys on purpose. On a phone a fresh stick-up after picking still
+    volleys.
+  - **When the ball is met.** J, K, L, I let drives and crosscourts bounce, and
+    wait for the back wall when the ball will come off it (about 31% of the
+    bot's drives, from 12 to 20%). A volley by default only on a loose ball in
+    front of the T or just behind it, more often the looser it is; never on a
+    tight ball. A ball is no longer struck right on its bounce (19 to 26% before,
+    1 to 2% now). The bot follows the same rule at Pro and Champion. Research:
+    `lab/squash-realism/reviews/volley-research.md` (tour volleys 14 to 25% of
+    shots); counts in `reviews/volley-measure.md`.
+  - **Tight balls.** The usual result of a shot off a ball close to the side wall
+    is a slower, shorter push back down the same wall, not a scoop to the middle;
+    outright errors are rarer and rise evenly by level. Bad shots remain.
+  - **Kick-outs.** A drive's sideways error is signed (it was always away from the
+    wall), so a drive hit under pressure sometimes clips the side wall early and
+    kicks out toward the middle, for both players, more at lower levels.
+  - **Look.** The walls keep their blue tint; the crowd's clothes, skin and hair
+    are 40% nearer grey. Do not quieten the walls. The lamp cones no longer sway
+    after a game (it cost 71 ms a picture on a slow phone; orchestrator's call).
+  - **Boast lesson.** Feeds a ball .88 m off the side wall and 2.5 m from the back
+    wall (it was 4 cm off the wall, which cannot be boasted), and ticks only a
+    ball that goes side wall then front wall. The lab's re-record script refuses
+    a clip whose demonstration does not show its shot.
+  - **Rulings and credit.** A review counts as won only if the asker's outcome
+    improved. A let after a long hold-up is judged like any other. A let after
+    your own tin is treated as the bot's is. When the bot misses a ball within
+    about .22 m of the wall the player's shot is the winner; "BOT MISSED" is for
+    a ball that was easy. The match card counts volleys ("Volleys 7 of 31").
+  - **Match for two.** The guest's warm-up wall names the side he is on; the
+    review tag names the rival; `make.mjs` fails on a missing marker.
+  - **Balance.** Reset once on the joined build (`logic_balance31.py`). The bot's
+    speed is one number a level and in order: Club 3.57, Competitive 3.64, Pro
+    3.68, Champion 4.05 (Pro had run at 3.60, under Competitive's 3.73; `EASED`
+    is gone). In a long rally of length the player with time goes short, so
+    rallies are meant to end sooner (NOT achieved for a J-only player at Champion:
+    48 rallies over 60 shots in 50 games, longest 123). Measured, 50 games a level,
+    share with its 95% margin: standard script 64.4 (3.3), 54.3 (4.0), 37.4 (4.2),
+    17.8 (3.1); J only 67.2 (3.8), 39.7 (3.7), 30.7 (3.0), 18.9 (2.7). Of the
+    bot's drives, J only: volleyed 11 to 13%, after the bounce 55 to 60%, off the
+    back wall 27 to 34%. Bad shots off tight balls a game: 3.8, 5.9, 6.7, 8.7.
+  Not checked: a real phone, other browsers, two live screens on the joined build.
 - 26 Dec 2026. **Version 2.30: a crowd that sits still while you play.** Owner, playing 2.28: "spectators moving too much on side. too distracting". The motion added in 2.24 and 2.27 (after his "audience also doesnt move much" and low reviewer scores) overshot. THE RULE NOW: during a rally the side stands do not move at all: no heads following the ball, no shifting in seats, no leaning forward in a long rally. After a point 12 to 28% of people clap, seated, ending about 2.4 s in (it was up to 80%); after a rally of 18 shots or more a few far seats rise, arms down; ovations only at the end of a game (clapping) and of the match (arms up). The stands' light after a point rises .35 to .54, not to .86, and does not pulse in the warm-up; the marks and glass fade over .6 s at the serve (was .12) and stay dim in the warm-up. First screen: half as many people walk in. Measured change per frame in the stands (0 to 255), Pro: rally .031 to .004, a short point .135 to .059, a long rally's end .178 to .067, first screen seated .097 to 0. Drawing only: seeded matches identical at four levels; frame cost no higher; 993 bytes smaller. Do not let reviewers' scores for a "static" crowd bring motion back without the owner's word. Not checked: reduced motion in a browser; Competitive on a phone.
 - 26 Dec 2026. **Version 2.29: a music level, and Escape twice resumes (the owner's notes after playing 2.28).** ESCAPE, REPLACING THE OLDER RULE WHEREVER IT IS WRITTEN BELOW ("a second Escape leaves"): Escape pauses, Escape again resumes (owner: "pressing esc twice should resume the game"). It plays no shot and serves nothing; a double tap within 0.3 s stays paused and a held key is one press. Leave by the Exit game button, or Q on the pause card, which asks first when a score would be lost (not in a match for two, where it leaves at once). Escape leaves only from a finished match's card. Between games Escape opens the card, then the next game paused, then resumes. In a replay or review Escape still does nothing (25 Dec decision). In full screen it pauses and resumes and stays in full screen. In a match for two either player's Escape pauses and resumes both screens, and does nothing while the other player is missing. The phone's own Back still pauses, then leaves. MUSIC (owner: "cannot adjust music level. too soft"): the music played at a fixed tenth of the master level, the first screen had only on/off, the one slider moved everything together and was hidden on phones. Now a level of its own, kept (`squash.musicvol`): a slider beside the note on the first screen and in the warm-up (zero is off), and on a phone or a window under 760 px a tap steps through Mid, High, Off, Low. Default loudness -26.5 to -19.9 LUFS (a wall knock -15.9, applause -29 to -24), the slider's top -14.0; everything at maximum peaks at .72, with loud music held back above the default Volume to stay clean. In the match the Music control heads the top-right row and goes after the warm-up; the first screen's top buttons have a dark backing. Music still plays only before a match. Nobody but the owner has heard it. Stylesheet limit 18 to 20 KB. Not checked: Firefox, Safari, a real phone.
 - 26 Dec 2026, overnight. **Version 2.28: twelve fixes, seven known and five from a fifth blind review (a newcomer on 2.27; `lab/squash-realism/reviews/play-review/r5`).** FAULTS IN 2.27 ITSELF, FIXED THE SAME NIGHT: the handshake's hands did not meet and one was missing (the handshake reused the hold-up marker `g.meet`, which also gave both players impossible poses and made the rackets vanish at about 15 frames a second); hands now clasp with rackets in the left hand, and the players fade to 30% behind a card so its numbers read (the card stays see-through, owner's choice). The full-frame replay ended with the deciding ball at the bottom edge (beyond 85% of the way to the edge in 33% of replays, now under 1%) and was a cropped strip on an upright phone (now the court's full width); replays also stopped up to 9 px short of the window's sides in every hall (now 0). ESCAPE: a first Escape left the match before a game's first serve and on the cards between games; it now always pauses (the rule stands: first pauses, second leaves). Escape in replays is untouched (25 Dec decision). BACK-CORNER ADVICE: three rules took turns and "only O" came too late, so the line changed on 25 to 40% of such balls for a slow player; it is now one message per ball (changed on 1 to 3%), a late move to O is said as what changed, and waiting for the rebound is worded apart from the O shot so the lit keys and the words agree; Club's Tight to the wall tip and its key stay or go together. WORDS: the wall says BOT MISSED, not DRIVE WINNER, when the bot let an easy ball bounce twice (it was credited as a winner on about one such win in five at Club); a replayed point says so; no "Next: win" mid-match; the decision card fits a phone held sideways. The stands stay faintly lit at game ball (two dimmings were stacking); the match end still goes dark. PLAY (the lessons were re-recorded): the bot lets good length go by more at the top (volleys 17.2 to 12.2% of its hits at Pro, 19.0 to 13.2% at Champion; a reviewer counted about 10% in a real final), and good length is met a little less deep (player 84-89% behind the box to 78-85%, bot 67-71% to 62-67%); the film's 43% needs the half-volleys 2.26 removed at the owner's complaint, so it stops here. The two ship together (the trim alone costs 3.4 points at Pro). Share of points, 50 games: Club 65.0, Competitive 46.8 (margin 4.9), Pro 35.3, Champion 19.7. Review 5's scores: first screen, keys, shots, court picture and phone 8; menus and cards 5; overall 7; a newcomer won a Club match 11-9, 6-11, 11-3. Not checked: a guest's Escape before a serve in a match for two, real phones, the automatic clip on its own.

@@ -19,6 +19,10 @@ const PATCHES = [
   ['window.heroPictures.projects = function', 'window.heroPictures.duo = function'],
   // The launch travels to the guest instead of the path.
   ["return { path, hits, wall, floor, fault, nick, dead, end: t, launch, kmh:", "return { args: [origin, launch, slice, serve], path, hits, wall, floor, fault, nick, dead, end: t, launch, kmh:"],
+  // The guest's court is not turned round, so its own side is the other one.
+  ["'Your side: ' + (warm.way > 0 ? 'right' : 'left')", "'Your side: ' + (warm.way > 0 === !g.sent ? 'right' : 'left')"],
+  // The call as it was given, in the corner of a review.
+  ["stood.won ? 'Stroke to you' : 'Stroke to bot'", "stood.won ? 'Stroke to you' : rival(s, 'Stroke to bot')"],
   // Movement: both players are chased and cleared by the human rules.
   ['const p = b.p, other = a.p, up =', 'const p = b.p, other = a.p, yours = g.yours || g.duo, up ='],
   // Covering the front after a boast is the bot's own choice: a person goes there on his own keys. Stepping off the line is for both.
@@ -59,7 +63,7 @@ const PATCHES = [
   ["cell.innerHTML = (won ? 'You ' : 'Bot ')", "cell.innerHTML = (won ? 'You ' : rival(s, 'Bot '))"],
   ["    function board(word, why, second, tag, who, show, t, swell) {\n", "    function board(word, why, second, tag, who, show, t, swell) {\n      [word, why, second, tag] = [word, why, second, tag].map(text => rival(s, text));\n"],
   // A match against a person.
-  ["return { t, reviews: [1, 0, 0, 0],", "if (s.duo && !s.duo.guest) {\n      s.duo.id = (s.duo.id || 0) + 1;\n      s.duo.rival = fresh2();\n      s.duo.call = s.duo.claim = 0;\n    }\n    return { duo: s.duo && !s.duo.guest ? s.duo : undefined, sent: !!s.duo?.guest, duoShot: 0, breakdown2: {}, centre2: 0, volleys2: 0, dives2: 0, t, reviews: [1, 0, 0, 0],"],
+  ["return { t, reviews: [1, 0, 0, 0],", "if (s.duo && !s.duo.guest) {\n      s.duo.id = (s.duo.id || 0) + 1;\n      s.duo.rival = fresh2();\n      s.duo.call = s.duo.claim = 0;\n    }\n    return { duo: s.duo && !s.duo.guest ? s.duo : undefined, sent: !!s.duo?.guest, duoShot: 0, breakdown2: {}, centre2: 0, dives2: 0, t, reviews: [1, 0, 0, 0],"],
   ["    const g = game(s, t), { time, w, dt, ball, you, foe } = g, l = late(g);\n", "    const g = game(s, t), { time, w, dt, ball, you, foe } = g, l = late(g);\n    // What the other player has chosen is theirs to know.\n    if (g.duo && g.yours && !g.pause && !g.hid && (g.pick || g.armed)) {\n      const { pick, preview, charge, armed } = g;\n      Object.assign(g, { hid: { pick, armed }, pick: null, preview: null, charge: 0, armed: false });\n      held(draw)(s, t);\n      return Object.assign(g, { pick, preview, charge, armed, hid: 0 });\n    }\n"],
   ["row('Bot <small>[' + levels[g.level] + ']</small>',", "row(g.duo || g.sent ? 'Rival' : 'Bot <small>[' + levels[g.level] + ']</small>',"],
   // The length of a match is the host's choice in the popup, which is the other game's. The guest is told it with the score.
@@ -86,7 +90,10 @@ const PATCHES = [
   ["const meeting = g.target && (yours ? g.target.p", "const meeting = g.target && (yours && !D ? g.target.p"],
   ["      score(name === 'Serve' ? yours ? 'Your serve' : 'Bot serves' : (yours ? 'You' : 'Bot') + ' · ' + (hitter.dive === AIR ? 'Diving ' + name.toLowerCase() : flew ? 'Volley ' + name.toLowerCase() : name));\n", "      const told = mine => name === 'Serve' ? mine ? 'Your serve' : 'Bot serves' : (mine ? 'You' : 'Bot') + ' · ' + (hitter.dive === AIR ? 'Diving ' + name.toLowerCase() : flew ? 'Volley ' + name.toLowerCase() : name);\n      score(told(yours), told(!yours));\n"],
   ["if (!yours && g.wait && !g.late) g.target = risen", "if ((D || !yours) && g.wait && !g.late) g.target = risen"],
-  ["const met = wait => !yours && !shot.fault", "const met = wait => (D || !yours) && !shot.fault"],
+  ["const met = (wait, target = g.target) => !yours && !shot.fault", "const met = (wait, target = g.target) => (D || !yours) && !shot.fault"],
+  ["const spot = !yours && !shot.fault && cutoff", "const spot = (D || !yours) && !shot.fault && cutoff"],
+  ["if (!yours && !shot.fault && !keen && !g.late && (g.easy", "if ((D || !yours) && !shot.fault && !keen && !g.late && (g.easy"],
+  ["if (!yours && keen) g.target = spot;", "if ((D || !yours) && keen) g.target = spot;"],
   ["const f = g.shot, what = f.name.toLowerCase(), mine = !g.yours, soft", "const f = g.shot, what = f.name.toLowerCase(), soft"],
   ["const near = g.time < f.end && distance((mine ? foe : you).p, g.ball), spot", "const near = g.time < f.end && distance((g.yours ? you : foe).p, g.ball), spot"],
   ["      g.called = [reason, won, g.note ? g.note : soft", "      const tell = (won, mine, note = g.note) => [reason, won, note ? note : soft"],
@@ -164,7 +171,6 @@ const PATCHES = [
   ["hit = pursue(g, a, b, step, manual && steer);", "hit = pursue(g, a, b, step, ...paths);"],
   ["guided: !mine && !g.own,", "guided: D ? !(mine ? foe : you).own : !mine && !g.own,"],
   ["finish(f.fault ? !auto : auto, f.fault || 'Two", "finish(f.fault ? !g.yours : g.yours, f.fault || 'Two"],
-  ["          if (!g.yours && g.air) g.volleys++;\n", "          if (!g.yours && g.air) g.volleys++;\n          if (D && g.yours && g.air) g.volleys2++;\n"],
   ["live: true, ball: true, keyboard,", "live: true, ball: true, duo: { view, rivalKey, rivalDrop, game }, keyboard,"],
   ["    summary(g) {\n", "    summary(g, two) {\n      const hook = two ? hook2 : hook1, turn = text => two ? rival({ duo: 1 }, text) : text;\n      return turn(this.sums(g, hook));\n    },\n    sums(g, hook) {\n"],
   ["  function hook(g) {", "  function hook1(g) {"],
@@ -204,7 +210,8 @@ const PATCHES = [
   ]],
   // ---------- why a swing missed, for each player on their own screen ----------
   ['g.flub', [
-  ["won ? erred(g) ? 'The bot swung and missed|your ' + what : 'The bot did not reach|your ' + what", "won ? 'The bot ' + (slipped(g) ? 'missed' : 'did not reach') + '|your ' + what"],
+  { either: [["won ? erred(g) ? 'The bot swung and missed|your ' + what : 'The bot did not reach|your ' + what", "won ? 'The bot ' + (slipped(g) ? 'missed' : 'did not reach') + '|your ' + what"],
+    ["won ? g.whiff?.f === f ? 'The bot swung and missed|your ' + what : 'The bot did not reach|your ' + what", "won ? 'The bot ' + (slipped(g) ? 'missed' : 'did not reach') + '|your ' + what"]] },
   ["hand: (a.hand || 0) * (g.yours ?", "hand: (a.hand || 0) * (g.yours && !g.duo ?"],
   // Both people keep a straight shot on the wall as you do.
   ["(g.yours ? 1.4 : 1)", "(g.yours && !g.duo ? 1.4 : 1)"],
@@ -254,12 +261,15 @@ const PATCHES = [
   ["if (beat > 2.45 + (!g.server && brink(g) ? .35 : 0) &&", "if (beat > 2.45 + ((D || !g.server) && brink(g) ? .35 : 0) &&"],
 ];
 
+// The markers of groups whose feature the game no longer has. Any other that is not found stops the build.
+const RETIRED = [];
+
 export function build(base = read(GAME)) {
   const moved = [], parts = {}, has = ([from]) => base.includes(from), one = e => e.either ? e.either.find(has) || e.either[0] : e;
   let text = base;
-  // A [marker, list] group is for one feature of the game: skipped when the game does not have that feature at
-  // all, and as strict as the rest when it does. { either: [...] } is one line as two builds have it.
+  // A [marker, list] group is for one feature of the game: skipped only when its marker is RETIRED, and as strict as the rest when it is there. { either: [...] } is one line as two builds have it.
   const all = PATCHES.flatMap(e => e.either || !Array.isArray(e[1]) ? [one(e)] : has(e) ? e[1].map(one) : []);
+  for (const e of PATCHES) if (!e.either && Array.isArray(e[1]) && !has(e) && !RETIRED.includes(e[0])) moved.push('no marker, so ' + e[1].length + ' pieces are left out: ' + e[0]);
   for (const [from, to, times = 1] of all) {
     const n = text.split(from).length - 1;
     if (n !== times) moved.push('found ' + n + ' of ' + times + ': ' + from.slice(0, 160).replace(/\n/g, '⏎'));

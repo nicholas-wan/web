@@ -14,21 +14,25 @@ test.beforeAll(async ({}, info) => {
 test.afterAll(() => relay?.stop());
 
 // The page as built, with another address for the relay in its one place. '' is the option switched off.
-async function prepare(page, address = 'ws://127.0.0.1:' + relay.port) {
+async function prepare(page, address = 'ws://127.0.0.1:' + relay.port, warm = false) {
   const seen = { files: [], sockets: [], errors: [], missing: [] };
   page.on('request', r => seen.files.push(new URL(r.url()).pathname));
   // A phrase of the marker's that is asked for and is not there.
   page.on('response', r => { const file = new URL(r.url()).pathname; if (/\/audio\/marker\//.test(file) && !r.ok()) seen.missing.push(file); });
   page.on('websocket', socket => seen.sockets.push(socket.url()));
   page.on('pageerror', e => seen.errors.push(e.message));
-  await page.addInitScript(at => new MutationObserver((_, watch) => {
+  await page.addInitScript(() => {
+    const draw = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function (text) { (window.duoWall ||= new Set()).add(text); return draw.apply(this, arguments); };
+  });
+  await page.addInitScript(([at, warm]) => new MutationObserver((_, watch) => {
     const intro = document.getElementById('intro');
     if (!intro) return;
     intro.dataset.relay = at;
-    // Straight to the first serve. The warm-up has a test of its own in hero-squash.
-    intro.removeAttribute('data-warmup');
+    // Straight to the first serve, but for the test of the warm-up.
+    if (!warm) intro.removeAttribute('data-warmup');
     watch.disconnect();
-  }).observe(document, { childList: true, subtree: true }), address);
+  }).observe(document, { childList: true, subtree: true }), [address, warm]);
   // The match itself, for the tests only: which side this is, the court it draws, and each phrase the marker says.
   await page.route('**/squash-duo.js*', async route => {
     const from = await route.fetch(), text = await from.text(), mark = 'let line, end, last;', says = 'say(s, keys) {';
@@ -53,12 +57,12 @@ async function hosting(page) {
   return code.textContent();
 }
 // Host and guest at one court, the guest in through the link.
-async function both(browser, hues = []) {
+async function both(browser, hues = [], warm = false) {
   const open = async hue => {
     const page = await (await browser.newContext()).newPage();
     // A colour picked on an earlier visit.
     if (hue) await page.addInitScript(hue => { localStorage['squash.colour'] ??= hue; }, hue);
-    return [page, await prepare(page)];
+    return [page, await prepare(page, undefined, warm)];
   };
   const [[host, a], [guest, b]] = [await open(hues[0]), await open(hues[1])];
   const code = await hosting(host);
@@ -96,7 +100,7 @@ async function point(host, guest, answer, held) {
   if (answer) await until(host, n => { const g = window.duoTest().s.game; return g.duoShot > n + 1 || g.pause > 0; }, before.shot);
   const returned = (await state(host)).shot > before.shot + 1;
   // The host keeps the match: the ball in the air there is the one nobody will play.
-  if (held) await host.evaluate(held => { window.duoTest().s.game.blocked = held; }, held);
+  if (held) await host.evaluate(held => { Object.assign(window.duoTest().s.game, held > 0 ? { blocked: held } : held); }, held);
   await until(host, () => { const g = window.duoTest().s.game; return g.pause > 0 && g.w - g.pause > .3; });
   return returned;
 }
@@ -245,6 +249,39 @@ test('a replay and a review stop both screens and start both again', async ({ br
   expect(await named(guest)).toEqual(heard);
   expect(missing()).toEqual([]);
   await point(host, guest, false);
+  expect(errors()).toEqual([]);
+  await close();
+});
+
+// A review of 26 Dec 2026: the guest read "Your side: right" on the left, and the reverse after the swap.
+test('in the warm-up for two each screen names the side its player is on, before and after the sides change', async ({ browser }) => {
+  const { host, guest, errors, close } = await both(browser, [], true);
+  // Where this player stands and the side his wall has named.
+  const side = page => page.evaluate(() => [window.duoTest().s.game.you.p[0] > 3.2 ? 'right' : 'left', [...window.duoWall].filter(text => /^Your side/.test(text)).join()]);
+  const wall = (word, ...sides) => Promise.all([host, guest].map((page, i) => expect.poll(() => side(page), { timeout: 40000 }).toEqual([sides[i], 'Your side: ' + sides[i]]).then(() => expect.poll(() => page.evaluate(word => window.duoWall.has(word), word)).toBe(true))));
+  await wall('WARM-UP', 'right', 'left');
+  // The words are off the wall again before the sides change.
+  for (const page of [host, guest]) await until(page, () => { const g = window.duoTest().s.game; return g.w - g.warmup.at > 3.5 && !window.duoWall.clear(); });
+  await host.evaluate(() => { const k = window.duoTest().s.game.warmup; k.left = k.all / 2; k.tried = true; });
+  await wall('SWAP SIDES', 'left', 'right');
+  expect(errors()).toEqual([]);
+  await close();
+});
+
+test('a review of a stroke given to the other player names the rival, and no word on either court is about a bot', async ({ browser }) => {
+  test.slow();
+  const { host, guest, errors, close } = await both(browser), server = await host.evaluate(() => window.duoTest().s.game.server) ? host : guest;
+  // Whoever receives was held up for a second and would have got there: his stroke, and the server asks.
+  await point(host, guest, false, { blocked: 1, could: 1, spare: 1 });
+  expect((await call(server))).toMatch(/^Stroke/);
+  await until(server, () => window.duoTest().s.case?.offer);
+  await server.keyboard.press('v');
+  await expect.poll(() => told(server), { timeout: 20000 }).toBe(true);
+  const [mine, other] = await Promise.all([server, server === host ? guest : host].map(page => page.evaluate(() => [...window.duoWall])));
+  expect(mine).toContain('ORIGINAL DECISION');
+  expect(mine).toContain('TO RIVAL');
+  expect(other).toContain('TO YOU');
+  expect([...mine, ...other].filter(text => /\bbot\b/i.test(text))).toEqual([]);
   expect(errors()).toEqual([]);
   await close();
 });

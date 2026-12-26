@@ -4,7 +4,7 @@ const { test, expect } = require('./fixtures.cjs');
 const PHONE = { isMobile: true, hasTouch: true, deviceScaleFactor: 2, reducedMotion: 'no-preference' };
 
 // The Club card, Play, and Skip in the warm-up, by touch. `finger` holds any number of touches down at once.
-async function open(browser, viewport) {
+async function open(browser, viewport, warm) {
   const context = await browser.newContext({ ...PHONE, viewport }), page = await context.newPage(), errors = [];
   page.on('pageerror', e => errors.push(e.message));
   // The match's own state, for the test only, and the same bot in every run.
@@ -29,6 +29,7 @@ async function open(browser, viewport) {
   await page.locator('.squash-keys').getByRole('button', { name: /Club/ }).tap();
   await page.getByRole('button', { name: 'Play game' }).tap();
   const buttons = Object.fromEntries(['drive', 'drop', 'lob', 'dive'].map(n => [n, page.locator('.t-' + n)]));
+  if (warm) return { context, page, errors, finger, middle, tap, game, buttons };
   // Start match ends the warm-up: three, two, one and the serve.
   await expect(buttons.dive).toHaveClass(/gone/);
   await page.getByRole('button', { name: 'Start match' }).tap();
@@ -116,7 +117,7 @@ test('a phone held upright plays the match: Play, a level, a serve, the stick, e
     expect(await game()).toMatchObject({ pick: shot });
     await expect(buttons[name]).toHaveClass(/lit/);
   }
-  // With a shot picked, a new push of the stick up volleys and down waits. One held up since before the pick does neither.
+  // With a shot picked, a new push of the stick up volleys. One held up since before the pick does not, and down only walks.
   const cut = () => page.evaluate(() => window.squashTest.game.cut);
   await expect(async () => {
     await incoming();
@@ -131,7 +132,7 @@ test('a phone held upright plays the match: Play, a level, a serve, the stick, e
     for (const [dx, dy] of [[0, 0], [0, 40], [0, -40]]) { await finger.move(2, x + dx, y + dy); await page.waitForTimeout(30); seen.push(await cut()); }
     await finger.up(1);
     await finger.up(2);
-    expect(seen).toEqual([0, 0, -1, 1]);
+    expect(seen).toEqual([0, 0, 0, 1]);
   }).toPass({ timeout: 60000 });
   // A dive, at a ball put out of reach on foot.
   await expect.poll(async () => {
@@ -164,6 +165,23 @@ test('a phone held upright plays the match: Play, a level, a serve, the stick, e
   await next.tap();
   await expect(next).toHaveCount(0);
   await expect(page.locator('.court-focus')).toHaveClass(/t-play/);
+  expect(errors).toEqual([]);
+  await context.close();
+});
+
+// "Letting it bounce · stick up to volley" is said in the warm-up too, and the stick did nothing there.
+test('in the warm-up the stick volleys as it does in the match', async ({ browser }) => {
+  const { context, page, errors, finger, middle, tap, game, buttons } = await open(browser, { width: 390, height: 844 }, true), [x, y] = await middle(page.locator('.t-base'));
+  const cut = () => page.evaluate(() => window.squashTest.game.cut);
+  await expect(async () => {
+    await expect.poll(async () => { const g = await game(); return !!g && !g.pause && !g.yours && !!g.shot && g.shot !== 'Toss' && g.time > .1 && g.time < .5; }, { timeout: 20000, intervals: [30] }).toBe(true);
+    await tap(buttons.drive);
+    await finger.down(2, x, y);
+    const seen = [];
+    for (const dy of [40, 0, -40]) { await finger.move(2, x, y + dy); await page.waitForTimeout(30); if (dy) seen.push(await cut()); }
+    await finger.up(2);
+    expect(seen).toEqual([0, 1]);
+  }).toPass({ timeout: 60000 });
   expect(errors).toEqual([]);
   await context.close();
 });

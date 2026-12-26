@@ -484,7 +484,13 @@ test('only keys start play and the last selected shot wins', async ({ page }) =>
   // A ball that hugs the wall may be swung at and missed. Then the next one is played.
   for (let ball = 1, call = ''; call !== 'You · Drop'; ball++) {
     expect(ball).toBeLessThan(7);
-    await advanceToCall(page, tag, /^Bot (· (?!Missed)|serves)/);
+    // A point you win leaves the serve with you, and it waits for J (2.31: more rallies end on the first exchange).
+    for (let serve = 0; serve < 4; serve++) {
+      await advanceToCall(page, tag, /^Bot (· (?!Missed)|serves)|^Your serve/);
+      if (!/^Your serve/.test(await tag.getAttribute('data-call'))) break;
+      await page.keyboard.press('j');
+      await page.clock.runFor(32);
+    }
     // Keep the ball in flight while Playwright reads each armed key.
     await page.keyboard.press('j');
     await page.clock.runFor(32);
@@ -779,6 +785,7 @@ test('a whole game against the bot ends on the card without an error', async ({ 
   // The match goes on, so no goal at a level is named yet.
   await expect(dialog.locator('.court-goal')).toHaveCount(0);
   await expect(dialog.locator('.court-sum')).toContainText(/Dives\s\d+/);
+  await expect(dialog.locator('.court-sum')).toContainText(/Volleys\s*\d+ of \d+\s*\d+ of \d+/);
   // Escape goes on to the next game, which is paused; it does not throw the match away.
   await page.evaluate(() => clearInterval(window.robot));
   await page.keyboard.press('Escape');
@@ -870,7 +877,9 @@ test('desktop keys aim a drive across the court and change sides before contact'
     // It may end in a call instead, as when the bot is in the way.
     await expect(tag).toHaveAttribute('data-call', /^You · | · (You|Bot) \+1$|^Let/);
     call = await tag.getAttribute('data-call');
-    if (/^You · (?!Missed|Hit)/.test(call)) expect(call).toBe('You · ' + shot);
+    // A loose crosscourt met in front of the T is volleyed, and the call says so (2.31).
+    if (/^You · (?!Missed|Hit)/.test(call)) expect(call.replace(/^You · Volley (\w)/, (_, c) => 'You · ' + c.toUpperCase())).toBe('You · ' + shot);
+    if (/^You · Volley /.test(call)) call = 'You · ' + shot;
   }
   await expect(dialog.locator('.armed')).toHaveCount(0);
 });
@@ -1550,4 +1559,54 @@ test('How to play opens on a grouped list beside one court, shows a step once an
   await page.keyboard.press('Enter');
   await expect(page.locator('.hero-find__caption').last()).toHaveAttribute('data-call', /Press J/, { timeout: 15000 });
   expect(errors).toEqual([]);
+});
+
+// Owner, 26 Dec 2026: "boast tutorial the shot too hard to boast and boast not coming properly". Its ball was 4 cm off the side wall and dying: the
+// racket clipped the wall, and the ball drifted to the front wall under the name of a boast. The path is looked at here, not the name.
+test('The boast lesson feeds a ball to boast, and U sends it into the side wall, on to the front wall and down short', async ({ page }) => {
+  test.setTimeout(120000);
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('/squash');
+  await expect(page.locator('.court-play')).toBeEnabled();
+  await page.keyboard.press('h');
+  const box = page.locator('dialog.how[open]');
+  await page.waitForFunction(() => window.heroPictures.how?.state().ready, null, { timeout: 30000 });
+  // The recorded moment, by its script (no press) and by a learner's U at ten moments up to a fifth of a second before the ball is met.
+  const seen = await page.evaluate(async () => {
+    const data = await fetch(document.querySelector('#intro').dataset.lessons).then(r => r.json()), c = data.more.find(s => s.id === 'boast').clip;
+    const court = window.heroPictures.how.Court(document.createElement('canvas'), [64, 55, 1]);
+    const play = press => {
+      court.reset(press == null ? c : { ...c, keys: c.keys.filter(k => k[0] < c.from) }).to(c.from);
+      const base = court.g.shot;
+      let fed = base;
+      while (court.n < c.to + 60) {
+        if (press != null && court.n === c.from + press) court.key('u', true);
+        if (press != null && court.n === c.from + press + 6) court.key('u', false);
+        press == null ? court.tick() : court.free();
+        const f = court.g.shot;
+        if (f === fed) continue;
+        if (!court.g.yours) { fed = f; continue; }
+        const p = f.path[0].p, meet = fed.path.reduce((a, b) => Math.hypot(...b.p.map((v, i) => v - p[i])) < Math.hypot(...a.p.map((v, i) => v - p[i])) ? b : a);
+        return { at: court.n - c.from, name: f.name, fault: f.fault || '', path: f.hits.map(h => h.axis === 1 ? 'floor' : h.axis ? 'front' : 'side').slice(0, 2).join(), short: f.floor ? 9.75 - f.floor.p[2] : 99,
+          fed: fed.name, off: 3.2 - Math.abs(p[0] - 3.2), room: p[2], bounced: !!fed.floor && meet.t > fed.floor.t, wall: fed.hits.some(h => h.axis === 2 && h.p[2] < 3.2 && h.t < meet.t) };
+      }
+      return { name: 'no shot' };
+    };
+    const demo = play(null);
+    return { demo, hands: Array.from({ length: 10 }, (_, i) => play(Math.round((demo.at - 12) * i / 9))) };
+  });
+  for (const shot of [seen.demo, ...seen.hands]) {
+    expect(shot, JSON.stringify(seen)).toMatchObject({ name: 'Boast', fault: '', path: 'side,front' });
+    expect(shot.short).toBeLessThan(4);
+  }
+  // The ball: a drive that has bounced, a racket's length off the side wall, with room behind it, and not off the back wall.
+  expect(seen.demo).toMatchObject({ fed: 'Drive', bounced: true, wall: false });
+  expect(seen.demo.off).toBeGreaterThan(.45);
+  expect(seen.demo.room).toBeGreaterThan(1.7);
+  // And on the page: U on the learner's turn earns the tick.
+  await box.locator('.how-tile[data-id=boast]').click();
+  await expect(box.locator('.how-name')).toHaveText(/^Boast/);
+  await page.keyboard.press('u');
+  await expect(box.locator('.how-turn')).toHaveText('Your turn');
+  await expect(box.locator('.how-keys.ok')).toBeVisible({ timeout: 20000 });
 });

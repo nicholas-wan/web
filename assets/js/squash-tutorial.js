@@ -254,6 +254,8 @@ window.heroPictures.how = function (HERO) {
     const g = court.g, shot = g.shot;
     if (s.need === 'move') return held >= 30;
     if (!shot || shot === base || !g.yours || shot.fault) return false;
+    // Off a racket that clipped the wall the ball only floats to the front wall, and the match still calls it a boast.
+    if (s.want === 'Boast' && !(shot.hits[0]?.axis === 0 && shot.wall)) return false;
     if (s.need === 'aim') return !!aimed;
     if (s.need === 'power') return (g.swung?.[1] || 0) >= .9;
     if (s.need === 'dive') return /Diving/.test(court.says().call);

@@ -21,6 +21,15 @@ test('a game that lost a piece stops the build and names the piece', async () =>
   assert.deepEqual(moved, ['found 0 of 1: live: true, ball: true, keyboard,']);
 });
 
+// A group whose marker was renamed in the game was left out of the match for two without a word.
+test('a group of pieces whose marker is gone from the game stops the build and is named', async () => {
+  const { build } = await make(), game = read('assets/js/hero-projects.js');
+  for (const marker of ['g.whiff', "' TO BOT'", 'g.knock', 'g.flub', 'function feeding(', 'const voice = {', 'court-pick', 'let BODY = {']) {
+    assert.ok(game.includes(marker), marker);
+    assert.ok(build(game.split(marker).join('@')).moved.some(line => line.startsWith('no marker') && line.endsWith(': ' + marker)), marker);
+  }
+});
+
 // The owner, 25 Dec 2026: "i need audio for player 1 or player 2 as well. player 1 has no reviews remaining. for hosted games".
 test('every phrase the marker has about you or the bot is there for Player 1 and for Player 2, and "your rival" is gone', () => {
   const clips = fs.readdirSync(path.join(root, 'assets/audio/marker')).filter(file => file.endsWith('.mp3')), named = clips.filter(file => /you|bot/.test(file));
@@ -75,10 +84,13 @@ test('an error in one frame of a match for two is reported once, and the next fr
   assert.ok(text.includes('before: safe(held(glass)), after: safe(held(paint)),') && text.includes('try { reach2(s, g, m, t); } catch (e) { stumble(s, e); }'));
 });
 
-test('W, S and an early O are for the stroke of the player who pressed them', async () => {
+test('E and an early O are for the stroke of the player who pressed them, and the guest’s E is heard', async () => {
   const { text } = (await make()).build();
-  // The host's W used to cut off, or hold back, the stroke the guest was running to.
-  assert.ok(text.includes('if (I.cut && !auto') && text.includes('g.cut = I.cut;') && text.includes('I.cut = key ==='));
+  // The host's key used to cut off the stroke the guest was running to.
+  assert.ok(text.includes('if (I.cut && !auto') && text.includes('g.cut = I.cut;') && text.includes("if (!back && key === 'e') I.cut = 1;"));
+  assert.ok(text.match(/const KEYS = new Set\(\[\.\.\.'(\w+) '/)[1].includes('e'));
+  // Volleys and strokes are counted by who struck, not by whether a bot did.
+  assert.ok(text.includes('const by = +g.yours; g.volleys[by]') && text.includes('volleys: [1, 0, 3, 2]'));
   assert.ok(!/if \(s\.cut|g\.cut = s\.cut|if \(kept\) s\./.test(text));
 });
 
@@ -96,7 +108,7 @@ test('whether a late shot waits for the bounce goes by the key of the player who
 test('the guest is told of a dying ball, and gets the same advice as the host', async () => {
   const text = read('tools/squash-duo/match.js'), sent = text.match(/^      own: \[(.*)\],$/m)[1], got = text.match(/const \[(armed, .*)\] = m\.own;/)[1].split(', ');
   // Sent and read in the same order.
-  assert.deepEqual(got, ['armed', 'on', 'only', 'snug', 'nope', 'wait', 'dying', 'again', 'cut', 'way']);
+  assert.deepEqual(got, ['armed', 'on', 'only', 'snug', 'nope', 'wait', 'dying', 'again', 'cut', 'way', 'easy', 'may']);
   const all = sent.split(/, (?=\+|chase)/);
   assert.equal(all.length, got.length);
   assert.match(all[6], /g\.dying/);
@@ -106,7 +118,7 @@ test('the guest is told of a dying ball, and gets the same advice as the host', 
   const cue = await piece('function cue(s, serving) {', { mine2: s => s.game, soon: () => false, slipped: () => null, early: () => false, BACK: 'Back wall', escape: g => { g.told = { say: g.way }; return g.way || ''; } }, 'cue');
   const shot = { name: 'Serve', floor: { t: 2 }, wall: { t: .4 } }, told = (way, on = true) => cue({ game: { points: 3, bot: 3, time: 1, shot, snug: 1, dying: way ? 1 : 0, way, glass: { f: shot, on } } });
   // The words of the advice reach the guest as they are, and come before the others.
-  assert.deepEqual([told('Dying length · Boast it'), told('Too deep · O off the back wall'), told(0)], ['Dying length · Boast it', 'Too deep · O off the back wall', 'Too tight to volley · After the bounce']);
+  assert.deepEqual([told('Dying length · Boast it'), told('Too deep · O off the back wall'), told(0)], ['Dying length · Boast it', 'Too deep · O off the back wall', 'Tight · Let it bounce']);
   // 2.28: nothing is said before the ball's mark on the glass is up (the guest is sent `on`), so the line never shows a guess.
   assert.equal(told('Dying length · Boast it', false), '');
 });

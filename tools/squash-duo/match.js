@@ -91,7 +91,7 @@
     I.keyed = true;
     const back = (s.away || g.ready > 0) && !s.waiting && !g.pause;
     if (s.away) resume2(s);
-    if (!back && (key === 'w' || key === 's')) I.cut = key === 's' ? -1 : 1;
+    if (!back && key === 'e') I.cut = 1;
     if (key === ' ' && !serving) I.dive = !back && !g.pause && g.yours;
     else if (pick === BACK && !back && !g.pause && !(g.yours && g.glass?.on)) {
       if (g.yours && early(g, true)) Object.assign(I, { next: pick, held: '', press: g.w, release: g.w });
@@ -114,7 +114,7 @@
   const round3 = v => typeof v === 'number' ? r3(v) : Array.isArray(v) ? v.map(round3) : v;
   // A review, from the other side of it.
   const flipCase = (k, turned) => ({ won: k.reason !== 'Let' && !k.won, reason: k.reason, mine: !k.mine, swing: +!!k.swing, near: r3(k.near), far: r3(k.far), held: r3(k.held), line: r3(k.line), spare: r3(k.spare), effort: r3(k.effort), guided: k.guided, note: turnNote(k.note), wrong: k.wrong, could: k.could, win: k.win, dead: !!k.dead,
-    miss: k.miss && { mine: !k.miss.mine, w: r3(k.miss.w), held: r3(k.miss.held), apart: r3(k.miss.apart) }, turned: turned && [turned[1] !== 'Let' && !turned[0], turned[1]] });
+    miss: k.miss && { mine: !k.miss.mine, w: r3(k.miss.w), held: r3(k.miss.held), apart: r3(k.miss.apart), clear: k.miss.clear }, turned: turned && [turned[1] !== 'Let' && !turned[0], turned[1]] });
   // The match as the guest should see it. `fast` moves every frame, `also` only now and then. Each entry of
   // `slow` is sent only when it changes.
   function view(s) {
@@ -135,11 +135,11 @@
       call: D.call,
       score: [g.bot, g.points, [g.games[1], g.games[0]], +!g.server, g.side, +!!g.choose, +(!g.server && !!g.serving), +(!g.server && !!g.crossing), g.pause < 0 ? -9 : r3(g.pause), g.to],
       log: g.log.map(e => [e.bot, e.you, e.secs]),
-      over: g.over ? { stat: [g.stat[1], g.stat[0], g.stat[3], g.stat[2]], breakdown: g.breakdown2, top: g.fast, fast: g.top, centre: g.centre2, played: g.played, volleys: g.volleys2, dives: g.dives2, lets: g.lets, up: g.down, down: g.up, best: g.best, wait: g.stay } : 0,
+      over: g.over ? { stat: [g.stat[1], g.stat[0], g.stat[3], g.stat[2]], breakdown: g.breakdown2, top: g.fast, fast: g.top, centre: g.centre2, played: g.played, volleys: [1, 0, 3, 2].map(i => g.volleys[i]), dives: g.dives2, lets: g.lets, up: g.down, down: g.up, best: g.best, wait: g.stay } : 0,
       revs: [g.appeals.slice(0, 3), g.reviews.slice(0, 3)],
       case: D.claim ? 1 + D.claim.offer : 0,
       pick: v ? [g.pick, v.name, v.contact ? [v.contact.p.map(r3), r3(v.contact.t)] : 0, v.landing ? v.landing.map(r3) : 0, v.risk ? [v.risk.fault, v.risk.hits[v.risk.hits.length - 1]] : 0] : 0,
-      own: [+(chase && !!g.armed), +(chase && !!g.glass?.on), +(chase && !!g.glass?.only), +(chase && !!g.snug), +!!I.nope, +(chase && !!g.wait), +(chase && !!g.dying), +(chase && !g.pick && g.whiff?.f === f && !!g.whiff.steady && !!second(g)), +(chase && g.cut || 0), chase && escape(g, true) && g.told.say || 0],
+      own: [+(chase && !!g.armed), +(chase && !!g.glass?.on), +(chase && !!g.glass?.only), +(chase && !!g.snug), +!!I.nope, +(chase && !!g.wait), +(chase && !!g.dying), +(chase && !g.pick && g.whiff?.f === f && !!g.whiff.steady && !!second(g)), +(chase && g.cut || 0), chase && escape(g, true) && g.told.say || 0, +(chase && !!g.easy), +(chase && !!g.may)],
       whiff: f && !g.pause && g.whiff?.f === f ? [+!!g.whiff.steady, r3(chaser.hit), round3(chaser.contact), r3(g.whiff.t), g.whiff.why || 0, +!!g.whiff.lost, round3(g.whiff.p || 0)] : 0,
       // Where the ball can next be played after a miss: it moves on, so it is not part of the miss itself.
       chance: chase && g.whiff?.f === f && g.whiff.on && g.whiff.next ? [g.whiff.on, round3(g.whiff.next.p), r3(g.whiff.next.t)] : 0,
@@ -176,7 +176,7 @@
       const was2 = o.p;
       o.p = [blend(i) + (m ? 0 : on * n[i + 2]), 0, blend(i + 1) + (m ? 0 : on * n[i + 3])];
       // Coming in, or after a gap: the drawn body starts afresh there, with nothing left of the old pose.
-      if (was2 && distance(was2, o.p) > .8) for (const key of ['feet', 'pose', 'facing', 'about', 'up', 'low', 'set', 'idle', 'lifted', 'sunk']) delete o[key];
+      if (was2 && distance(was2, o.p) > .8) for (const key of ['feet', 'pose', 'facing', 'about', 'up', 'low', 'set', 'idle', 'lifted', 'sunk', 'tread', 'sole', 'slip']) delete o[key];
       o.vx = blend(i + 2);
       o.vz = blend(i + 3);
       o.step = blend(i + 4);
@@ -274,8 +274,8 @@
       g.preview = p ? { name: p[1], contact: p[2] && { p: p[2][0], t: p[2][1] }, landing: p[3], risk: p[4] && { fault: p[4][0], hits: [p[4][1]] } } : null;
     }
     if (m.own) {
-      const [armed, on, only, snug, nope, wait, dying, again, cut, way] = m.own;
-      Object.assign(g, { armed: !!armed, glass: on ? { on: true, only: !!only } : null, snug, wait, dying, again, cut, way, nope: nope ? g.nope || g.w : 0 });
+      const [armed, on, only, snug, nope, wait, dying, again, cut, way, easy, may] = m.own;
+      Object.assign(g, { armed: !!armed, glass: on ? { on: true, only: !!only } : null, snug, wait, dying, again, cut, way, easy, may, nope: nope ? g.nope || g.w : 0 });
     }
     if (m.knock) {
       g.knock = { p: m.knock[0], w: m.knock[1], own: !!m.knock[2], early: !!m.knock[3] };

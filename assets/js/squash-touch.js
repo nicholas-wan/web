@@ -13,7 +13,7 @@
   };
   // The match's lines that name a key, said for a thumb.
   const WORDS = [
-    [/^Y · Start the match$/, 'Tap Start match when you are ready'], [/^Y starts the match$/, 'Tap Start match'], [/^Cross it over when you like · A$/, 'Cross it over when you like · Slide left'], [/^Cross it over when you like · D$/, 'Cross it over when you like · Slide right'], [/^Letting it bounce · W volleys$/, 'Letting it bounce · stick up to volley'], [/^W volleys · S waits for the bounce$/, 'Stick up volleys · down waits'], [/ · S waits for the bounce$/, ' · stick down waits'], [/^Paused, you were away.*/, 'Paused, you were away'], [/^Paused · .*/, 'Paused'],
+    [/^Y · Start the match$/, 'Tap Start match when you are ready'], [/^Y starts the match$/, 'Tap Start match'], [/^Cross it over when you like · A$/, 'Cross it over when you like · Slide left'], [/^Cross it over when you like · D$/, 'Cross it over when you like · Slide right'], [/ · E volleys$/, ' · stick up to volley'], [/^Paused, you were away.*/, 'Paused, you were away'], [/^Paused · .*/, 'Paused'],
     [/ · Press J to serve$/, ' · Tap a box'], [/ · Press J to start$/, ' · Tap Start'],
     [/^A or D to choose your box$/, ''], [/^A\/D picks the box · J to queue a serve$/, 'Tap a box to serve from it'],
     [/^J to queue a serve$/, 'Tap Serve when you are ready'],
@@ -107,7 +107,7 @@
     const change = (h, k) => { const { press } = s; key(k, true); s.press = press; h.key = k; };
     const open = () => s && s.game && !s.menu && !s.game.over && !s.reel && (!s.away || s.waiting);
     const serving = g => !g.warmup && g.server && (g.serving || g.crossing || s.waiting);
-    const live = g => !g.warmup && !!g.shot && !g.pause && !g.yours && !s.away;
+    const coming = g => !!g.shot && !g.pause && !g.yours && !s.away, live = g => !g.warmup && coming(g);
     // The game foresees no contact on foot.
     const beyond = g => live(g) && !g.shot.fault && !g.you.dive && !g.armed && g.pick && g.preview && !g.preview.contact;
     const aim = dir => {
@@ -186,13 +186,13 @@
         // Sixteen ways, so that a thumb at rest is one way and not a shake.
         const a = Math.round(Math.atan2(-y, x) / (Math.PI / 8)) * Math.PI / 8;
         s.dir = far < 11 ? [0, 0] : [+Math.cos(a).toFixed(3), +Math.sin(a).toFixed(3)];
-        // A new push once a shot is picked, as a fresh W or S: up volleys, down waits for the bounce. A stick held that way
-        // since before the pick is no new push: it has to come back, or turn well aside, first.
-        const g = s.game, v = Math.abs(y), h = Math.abs(x), push = v > 26 && v > 1.7 * h ? -Math.sign(y) : 0;
+        // A new push up once a shot is picked is E on the keys: it volleys the ball. A stick held up
+        // since before the pick is no new push: it has to come back, or turn well aside, first. Pulled down it only walks.
+        const g = s.game, v = Math.abs(y), h = Math.abs(x), push = y < -26 && v > 1.7 * h;
         if (push && push !== way) {
           way = push;
-          if (live(g) && g.pick && !g.armed && g.time < g.shot.floor?.t) { s.cut = way; nudge(5); }
-        } else if (v < 14 || h > 1.2 * v) way = 0;
+          if (coming(g) && g.pick && !g.armed && g.time < g.shot.floor?.t) { s.cut = 1; nudge(5); }
+        } else if (y > -14 || h > 1.2 * v) way = false;
       });
       const up = e => {
         if (e.pointerId !== id) return;
