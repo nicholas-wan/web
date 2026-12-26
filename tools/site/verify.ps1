@@ -584,6 +584,13 @@ foreach ($detail in @('sp-complete', 'lg-beams', 'lgab-grid')) {
 $personal = Read-PageMarkup 'personal.html'
 $house = Read-PageMarkup 'house.html'
 $prewed = Read-PageMarkup 'prewed.html'
+foreach ($card in @{ house = $house; prewed = $prewed }.GetEnumerator()) {
+    $image = "images/personal/$($card.Key)/share-1200.jpg"
+    if (!$card.Value.Contains('<meta property="og:image" content="https://nicholaswan.me/' + $image + '" />') -or
+        !(Test-Path -LiteralPath (Join-Path $dist $image) -PathType Leaf)) {
+        throw "$($card.Key) must publish its own album link preview."
+    }
+}
 # Byte-copied runtime assets must match their sources, or dist predates the
 # working tree and every self-consistent hash check below would tell us nothing.
 foreach ($copiedAsset in @('assets/css/icons.css', 'assets/css/main.css', 'assets/css/noscript.css',
@@ -1000,7 +1007,11 @@ Assert-FileSizeBudget 'assets\js\hero-finds.js' 65
 # walls with the choice of volley or bounce and the wall knock, and the mishit drive came to 7.4 KB built and left 1.3 KB.
 # The room is for the court's look the owner is choosing in the lab (dressing, back glass wall, clothes, sponsor marks,
 # event names and halls: about 22 KB before minifying). The match is fetched on its own page only, after Play.
-$pictureBudget = @{ work = 37; travel = 30; personal = 30; projects = 352 }
+# projects 352 -> 362 (26 Dec 2026, 2.26): tighter drives and length let go by, higher lobs and the way out of a dead back
+# corner, and a bot that covers the front, steps aside and errs under pressure. 355.5 KB built, with 6 KB of room.
+# projects 362 -> 372 (26 Dec 2026, 2.27): a crowd of people with reactions (4.5 KB), the review's original decision and
+# overhead cut (2 KB), the handshake (1.3 KB), back-corner advice held, boast quality, level steps (2.6 KB).
+$pictureBudget = @{ work = 37; travel = 30; personal = 30; projects = 372 }
 foreach ($picture in @('work', 'travel', 'personal', 'projects')) {
     Assert-FileSizeBudget "assets\js\hero-$picture.js" $pictureBudget[$picture]
     if ($picture -ne 'projects' -and -not $homeHtml.Contains("data-$picture=`"" + (Get-DistAssetRef "assets/js/hero-$picture.js") + '"')) { throw "Home must name hero-$picture.js for hero-finds.js to fetch at the first hover." }
@@ -1020,7 +1031,9 @@ if ($homeHtml -notmatch "location\.hash==='#squash'" -or $homeHtml -notmatch "lo
 Assert-FileSizeBudget 'assets\js\squash.js' 20
 # The match by touch (26 Dec 2026): the stick, the buttons and their styles, for a touch screen only, so that a
 # keyboard never pays for them. 24.2 KB built, about 8.2 KB gzipped.
-Assert-FileSizeBudget 'assets\js\squash-touch.js' 25
+# 25 -> 27 (26 Dec 2026, 2.24): the stick's push up to volley and down to wait (0.4 KB) and the warm-up's Start match
+# pill and hint (0.2 KB) took it to 25.5 KB. It is fetched on touch screens only.
+Assert-FileSizeBudget 'assets\js\squash-touch.js' 27
 if (-not $squashHtml.Contains('data-touch="' + (Get-DistAssetRef 'assets/js/squash-touch.js') + '"') -or $squashHtml -match '<(?:script|link)[^>]*squash-touch') { throw 'Squash must name squash-touch.js for squash.js, and never load it by itself.' }
 # How to play: fetched only when opened, with its lessons.
 # 18 -> 25 (25 Dec 2026, night): it opens on a grid of small replays to pick from, a step names its technique apart
@@ -1046,7 +1059,8 @@ if ($squashHtml -notmatch ' data-relay="(?:wss://[a-z0-9.-]+)?"') { throw 'data-
 # 12 -> 15 (25 Dec 2026, evening): the How to play card beside the court and its folded form.
 # 15 -> 16 (26 Dec 2026): the layout fixes of 2.16 for windows of 820 px and narrower.
 # 16 -> 18 (26 Dec 2026): the first screen as the arena, with its settings row. About 17.6 KB built.
-Assert-FileSizeBudget 'assets\css\squash.css' 18
+# 18 -> 20 (26 Dec 2026, 2.29): the music level's slider on the first screen, and the dark backing of its top buttons.
+Assert-FileSizeBudget 'assets\css\squash.css' 20
 if (-not $homeHtml.Contains('data-finds="' + (Get-DistAssetRef 'assets/js/hero-finds.js') + '"') -or $canvasJs -notmatch "getAttribute\('data-finds'\)") { throw 'Home must fetch hero-finds.js after load from the canvas script''s data-finds.' }
 foreach ($find in [regex]::Matches($heroFindsJs, "sub: '[^']+', href: '([a-z]+)(?:#([a-z-]+))?'")) {
     $findPage = Join-Path $dist ($find.Groups[1].Value + '.html')

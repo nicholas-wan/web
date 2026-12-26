@@ -501,7 +501,18 @@ $journalBySlug = @{}
 $tripLabels = @{}
 # Per-page share/preview image; pages not listed fall back to the hero.
 $defaultOgImage = "images/travel/2025_japan/day8_amanohashidate/kyoto4-800.jpg"
+$albumCards = @{
+    house = @{
+        Title = 'The Wan Residence'
+        Description = 'Our home just after the renovation, from the curved shelves to the kitchen.'
+    }
+    prewed = @{
+        Title = 'Nicholas &amp; Yingxian &#183; Pre-wedding'
+        Description = 'Our pre-wedding album, photographed on 26 February 2024.'
+    }
+}
 $ogImages = @{ "travel" = "images/travel/2026_guangzhou/day5/canton-tower-couple.webp"; "projects" = "images/projects/share.jpg"; "squash" = "images/squash/share.jpg" }
+foreach ($album in $albumCards.Keys) { $ogImages[$album] = "images/personal/$album/share-1200.jpg" }
 foreach ($journal in $journalManifest) {
     if ($journalBySlug.ContainsKey($journal.slug)) { throw "Duplicate travel journal slug: $($journal.slug)" }
     $journalBySlug[$journal.slug] = $journal
@@ -1652,6 +1663,8 @@ foreach ($page in $pages) {
     # Jul 2026): scrapers show a text-only card rather than the travel default.
     # Projects has its own picture of the four demos instead (owner, 14 Nov 2026: "Yes, add it").
     $shareImageMeta = if ($slug -eq 'work') { '' } else { "    <meta property=`"og:image`" content=`"__OGIMAGE__`" />`n    <meta name=`"twitter:card`" content=`"summary_large_image`" />" }
+    $cardTitle = if ($albumCards[$slug]) { $albumCards[$slug].Title } else { $title }
+    $cardDescription = if ($albumCards[$slug]) { $albumCards[$slug].Description } else { $description }
     $introLine = if ($intro) { "    $intro" } else { "" }
     $canvasMarkup = if ($slug -eq 'index') { '    <canvas id="nokey" width="800" height="800" aria-hidden="true"></canvas>' } else { '' }
     $bodyFontPreloadPages = @('work', '404')
@@ -1745,8 +1758,8 @@ $earlyScript
     <meta name="theme-color" content="$themeColor" />
     <link rel="canonical" href="__CANONICAL__" />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="$title" />
-    <meta property="og:description" content="$description" />
+    <meta property="og:title" content="$cardTitle" />
+    <meta property="og:description" content="$cardDescription" />
     <meta property="og:url" content="__CANONICAL__" />
 $shareImageMeta
 $preloadMarkup

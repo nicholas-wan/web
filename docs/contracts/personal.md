@@ -1,5 +1,7 @@
 # Personal contracts
 
+- 26 Dec 2026. House and Pre-wedding share their respective entrance and reservoir photos with album-specific text. Preserve the titles inside the site.
+
 - 22 Dec 2026. House keeps the original grid icon in the mobile header and numbers alone under all ten Index thumbnails. On portrait phones up to 736px wide, the short cover caption uses 13px type with a 19px line height. The Kitchen (06–08) and Bedroom (09–10) headings sit beside the notes on wide screens. Through 736px they sit 13px above the balanced copy with 30px before the photos. Print keeps its previous layout.
 
 - 21 Dec 2026. House review and implementation. These details supersede the corresponding 20 Dec notes below. Keep the ten original gallery photographs, their order, the approved words, and the cats caption with the bedroom detail.
