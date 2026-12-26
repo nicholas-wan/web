@@ -24,14 +24,15 @@ function Invoke-SiteTests([bool]$UseClean, [string]$BrowserCommand) {
     # Every part runs to the end; any failure fails the task afterwards.
     $browserDir = Join-Path $PSScriptRoot 'tests\browser'
     $side = Start-Job -ScriptBlock {
-        param($root, $verify, $browserDir)
+        param($root, $verify, $browserDir, $testMode)
         $ErrorActionPreference = 'Stop'
         Set-Location $root
         & $verify
         Set-Location $browserDir
-        npm run test:unit
+        if ($testMode -eq 'quick') { npm run test:unit:quick }
+        else { npm run test:unit }
         if ($LASTEXITCODE -ne 0) { throw 'Unit tests failed.' }
-    } -ArgumentList (Split-Path $PSScriptRoot -Parent), $verifyScript, $browserDir
+    } -ArgumentList (Split-Path $PSScriptRoot -Parent), $verifyScript, $browserDir, $BrowserCommand
     $browserFailed = $false
     Push-Location $browserDir
     try {

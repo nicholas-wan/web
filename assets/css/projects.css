@@ -490,9 +490,9 @@ to{box-shadow:0 0 0 12px transparent}
 .f-hint.f-bad{color:var(--r)}
 .pj-play[hidden],.page-projects .app-rail{display:none}
 .page-projects .app-why{font:400 1.05rem/1.62 Archivo,system-ui,sans-serif;color:#c5cad2;text-wrap:pretty}
-.page-projects :is(.pj-try,.mf-toggle,.pj-game__go){display:flex;align-items:center;gap:.65rem;height:44px;min-height:44px;padding:0 1rem;border:1px solid color-mix(in srgb,var(--app) 32%,transparent);border-radius:9px;box-shadow:none;background:color-mix(in srgb,var(--app) 6%,transparent);color:var(--app)!important;font:550 max(.9rem,14px) Archivo,sans-serif;letter-spacing:0;text-transform:none}
+.page-projects :is(.pj-try,.mf-toggle,.pj-game__go,.pj-game__map:not([hidden])){display:flex;align-items:center;gap:.65rem;height:44px;min-height:44px;padding:0 1rem;border:1px solid color-mix(in srgb,var(--app) 32%,transparent);border-radius:9px;box-shadow:none;background:color-mix(in srgb,var(--app) 6%,transparent);color:var(--app)!important;font:550 max(.9rem,14px) Archivo,sans-serif;letter-spacing:0;text-transform:none}
 .pj-try::after,.pj-game__go::after{content:"→";font:17px Arial}
-.page-projects :is(.pj-try,.mf-toggle,.pj-game__go):is(:hover,:focus-visible){background:color-mix(in srgb,var(--app) 13%,transparent);border-color:var(--app)}
+.page-projects :is(.pj-try,.mf-toggle,.pj-game__go,.pj-game__map):is(:hover,:focus-visible){background:color-mix(in srgb,var(--app) 13%,transparent);border-color:var(--app)}
 /* Squash, 25 Dec 2026: the match has a page of its own, so it is one band under the demos with a link, not a fifth
    demo. It stays outside .app-rail and .app-grid, whose children are the four tabs and cards. */
 /* 26 Dec 2026: Mono Squash is the fifth project (until then a strip under the demos). It has no phone demo:
@@ -501,6 +501,39 @@ to{box-shadow:0 0 0 12px transparent}
 .page-projects .pj-game__go{text-decoration:none}
 .page-projects .pj-game__clip{display:block;width:100%;max-width:640px;margin-top:.9rem;aspect-ratio:640/538;border-radius:12px;overflow:hidden;background:#020912;box-shadow:0 0 0 1px #ffffff14,0 30px 60px -28px #000}
 .page-projects .pj-game__clip video{display:block;width:100%;height:100%;object-fit:cover}
+.page-projects .app-card--game .app-card__foot{justify-content:flex-start;flex-wrap:wrap}
+.page-projects .pj-game__map[hidden]{display:none}
+.page-projects .app-card--game .pj-game__map{color:#eef5f8!important;background-color:transparent}
+.page-projects .app-card--game .pj-game__map::before{content:"";width:16px;height:12px;border:1px solid var(--app);background:linear-gradient(var(--app),var(--app)) 43% 0/1px 100% no-repeat,linear-gradient(var(--app),var(--app)) left center/43% 1px no-repeat}
+.pj-clear{width:min(1040px,96vw);max-width:none;max-height:94vh;max-height:94dvh;margin:auto;padding:clamp(12px,2.5vw,28px);border:1px solid #37505d;border-radius:18px;background:#07131c;color:#f3f7f5;font:400 15px/1.45 Archivo,system-ui,sans-serif;overscroll-behavior:contain}
+.pj-clear::backdrop{background:#010712db}
+.pj-clear :is(.pc-top,.pc-bar,.pc-controls){display:flex;align-items:center;justify-content:space-between;gap:10px}
+.pj-clear h2{margin:0;color:inherit;font:650 clamp(20px,3vw,30px)/1.12 Archivo,sans-serif;letter-spacing:-.025em;text-transform:none}
+.pj-clear p{margin:12px 0 0;color:#c1d0d8;font:inherit}
+.pj-clear p b,.pj-clear .pc-bar span{color:#ffc178}
+.pj-clear p b+b,.pj-clear .pc-bar .pc-safe{color:#91eed5}
+.pj-clear .pc-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:18px 0}
+.pj-clear .pc-pair>div{border:1px solid #274352;border-radius:12px;background:#0b202d;padding:12px}
+.pj-clear .pc-bar{font-size:16px}
+.pj-clear .pc-bar strong{color:#f3f7f5}
+.pj-clear .pc-bar span{font-size:14px;font-weight:550}
+.pj-clear svg{width:100%;height:auto;display:block;margin-top:8px}
+.pj-clear .pc-pair p{margin:6px 0 0;font-size:14px}
+.page-projects .pj-clear button{box-shadow:none;cursor:pointer;padding:0 14px;border-radius:9px;border:1px solid #496878;height:42px;background:#102632;color:#fff!important;font:550 14px Archivo,sans-serif;text-transform:none;letter-spacing:0}
+.page-projects .pj-clear .pc-controls button:first-child{min-width:109px;background:#91eed5;color:#07131c!important}
+.page-projects .pj-clear button:hover{border-color:#91eed5}
+.pj-clear .pc-controls{flex-wrap:wrap;background:#07131c}
+.pj-clear input[type=range]{flex:1;min-width:100px;cursor:pointer;accent-color:#91eed5;height:30px;margin:0}
+.pj-clear .pc-controls span{font-variant-numeric:tabular-nums}
+@media(max-width:680px){
+.pj-clear .pc-pair{grid-template-columns:1fr;gap:10px;margin:12px 0 0}
+.pj-clear .pc-top,.pj-clear .pc-controls{position:sticky;background:#07131c;z-index:1}
+.pj-clear .pc-top{top:-17px;padding:6px 0}
+.pj-clear .pc-controls{bottom:-17px;padding:10px 0;gap:6px;font-size:13px}
+.pj-clear .pc-controls input{order:3;flex-basis:100%}
+.page-projects .pj-clear button{padding:0 8px;font-size:13px}
+.page-projects .pj-clear .pc-controls button:first-child{min-width:93px}
+}
 @media(min-width:981px){
 .page-projects #main{display:grid;grid:auto auto auto auto/auto minmax(0,1fr) 40px;column-gap:1.4rem;padding:0 2rem}
 .page-projects .portfolio-overview,.page-projects .app-card__body,.page-projects .app-card__demo{display:contents}

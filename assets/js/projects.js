@@ -968,14 +968,39 @@ document.querySelectorAll('.app-more').forEach(s => {
 (() => {
 	const clip = document.querySelector('.pj-game__clip video');
 	if (!clip) return;
-	let near = false, on = false;
+	const map = document.querySelector('.pj-game__map');
+	let near = false, on = false, diagram;
 	const run = () => {
 		if (near && !clip.poster) clip.poster = clip.dataset.poster;
-		if (on && !pjStill.matches) {
+		if (on && !pjStill.matches && !diagram?.open) {
 			if (!clip.src) clip.src = clip.dataset.src + '#t=.35';
 			const playing = clip.play();
 			if (playing) playing.catch(() => {});
 		} else if (!clip.paused) clip.pause();
+	};
+	map.hidden = false;
+	map.onclick = async () => {
+		if (map.disabled) return;
+		map.disabled = true;
+		map.textContent = 'Loading…';
+		try {
+			if (!diagram) {
+				const module = await import(new URL(map.dataset.module, document.baseURI));
+				diagram = module.default();
+				diagram.addEventListener('close', run);
+			}
+			map.textContent = 'Court movement';
+			if (!map.closest('[hidden],[inert]') && !diagram.open) {
+				map.disabled = false;
+				map.focus({ preventScroll:true });
+				diagram.showModal();
+				run();
+			}
+		} catch {
+			map.textContent = 'Retry diagram';
+		} finally {
+			map.disabled = false;
+		}
 	};
 	new IntersectionObserver(entries => { near = near || entries.some(entry => entry.isIntersecting); run(); }, { rootMargin: '600px' }).observe(clip);
 	new IntersectionObserver(entries => { on = entries[entries.length - 1].isIntersecting; run(); }, { threshold: .35 }).observe(clip);
