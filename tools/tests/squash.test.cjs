@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
+const { createHash } = require('node:crypto');
 const hero = name => fs.readFileSync(path.join(__dirname, '../../assets/js/hero-' + name + '.js'), 'utf8');
 const common = hero('finds');
 const source = hero('projects').replace('  SCENES.projects =', `
@@ -1017,6 +1018,56 @@ test('a kill is a gamble from the back, safer on a loose ball up the court, and 
   assert.ok(lob(2.1, 5.75) < .03, 'a loose lob in front of the T ' + lob(2.1, 5.75));
 });
 
+// The owner, 26 Dec 2026: "front court kills also tend to tin a bit too much". A stretch cost a kill as much from 2 m as from the back.
+test('a set kill from the front seldom finds the tin, a stretched or very low one more often, but not most of the time', () => {
+  let seed = 99;
+  const g = { random: () => (seed = seed * 16807 % 2147483647) / 2147483647 };
+  const tins = (edge, more, q = .4) => {
+    let n = 0;
+    for (let i = 0; i < 1000; i++) {
+      const p = Object.assign([1.8, .4, 7.8], { home: -3, run: edge ? 4 : .5, rise: .7, ...more });
+      if (api.playerShot('Kill', p, 0, edge, q, ...api.slip(g, 'Kill', p, edge, q, .7)).fault === 'Tin') n++;
+    }
+    return n / 1000;
+  };
+  const set = tins(0), low = tins(0, { 1: .2, rise: .25 }), reaching = tins(.4), full = tins(.9), held = tins(.4, {}, 1);
+  assert.ok(set < .08, 'set, sits up ' + set);
+  assert.ok(low > .05 && low > 2 * set && low < .4, 'set, very low ' + low);
+  assert.ok(reaching > set && reaching < .2, 'reaching ' + reaching);
+  assert.ok(full > 1.5 * reaching && full > .1 && full < .45, 'full stretch ' + full);
+  assert.ok(held > reaching && held < .4, 'reaching, full power ' + held);
+  // The same stretch costs more from further back, and from in front a swing without error clears the tin.
+  assert.ok(tins(.4, { 2: 5.2 }) > 1.3 * reaching);
+  for (const [z, q] of [[7, .4], [7.8, .4], [7.8, 1], [8.4, 1]]) assert.notEqual(api.playerShot('Kill', [1.8, .4, z], 0, .9, q).fault, 'Tin', z + ' ' + q);
+});
+
+// The owner, 26 Dec 2026: "i dont think it should be so easy to find a nick, unless really in a very good position. game might not be that fun if cannot defend".
+test('a held kill across the court finds the nick about one time in four or three from a really good position, one in ten or less from any other', () => {
+  // An even generator (mulberry32): the plain one's draws hang together and put a cell of 9.5% at 11.
+  let seed = 99;
+  const g = { random: () => { let n = seed = seed + 0x6D2B79F5 | 0; n = Math.imul(n ^ n >>> 15, n | 1); n ^= n + Math.imul(n ^ n >>> 7, n | 61); return ((n ^ n >>> 14) >>> 0) / 4294967296; } };
+  const nicks = (edge, more) => {
+    let n = 0;
+    for (let i = 0; i < 4000; i++) {
+      const p = Object.assign([1.8, .9, 7.75], { home: -3, run: .3, rise: .9, hand: .5, ...more });
+      if (api.playerShot('Kill', p, 1, edge, 1.24, ...api.slip(g, 'Kill', p, edge, 1, .7, 1, .84)).nick === 'full') n++;
+    }
+    return n / 4000;
+  };
+  const best = nicks(0);
+  assert.ok(best > .18 && best < .38, 'set, sits up ' + best);
+  for (const z of [6.9, 7.75, 8.15, 8.55]) for (const edge of [.2, .5, .9]) {
+    // At most 9.5% of 100,000 draws; the rest is room for 4,000.
+    const n = nicks(edge, { 2: z, run: 2 });
+    assert.ok(n < .11, 'reaching ' + edge + ' from ' + (9.75 - z) + ': ' + n);
+  }
+  for (const [name, more] of Object.entries({ low: { 1: .3 }, dead: { rise: .3 }, tight: { 0: .4 }, 'on the run': { run: 3.5 }, deep: { 2: 4.4, home: .35 } })) {
+    // A set kill off a tight ball is at the limit itself, 9.9% of 10,000: room for the draw.
+    const n = nicks(0, more);
+    assert.ok(n < .11, name + ' ' + n);
+  }
+});
+
 test('your kill asks how far up the court the ball is, not how near the T you stand', () => {
   const s = focusedGame(1), g = s.game, press = keys(s);
   let seen = 0;
@@ -1102,7 +1153,8 @@ test('a new server picks the box with A or D, and a server who holds serve must 
   assert.ok(!g.serving && g.side === -1);
   // The scene's own box, which places the caption, is not touched.
   assert.equal(typeof s.box, 'object');
-  for (let i = 0; !g.serving && i < 200; i++) game(s, g.t + 16);
+  assert.ok(!g.choose, 'the one change is spent');
+  for (let i = 0; !g.serving && i < 250; i++) game(s, g.t + 16);
   assert.ok(g.serving && g.you.p[0] < 3.2 && g.foe.p[0] > 3.2);
   press('j');
   for (let i = 0; i < 30; i++) game(s, g.t + 16);
@@ -1174,12 +1226,73 @@ test('serve choices survive a box change, including two keys in one frame', () =
     press('l');
     press('l', 'keyup');
     press('k');
-    for (let i = 0; !g.shot && i < 120; i++) game(s, g.t + 16);
+    for (let i = 0; !g.shot && i < 250; i++) game(s, g.t + 16);
     assert.equal(g.shot?.name, 'Serve');
     assert.ok(g.shot.wall.p[1] > 4 && g.shot.floor.p[0] > 3.2);
     assert.ok(g.you.p[0] < 3.2 && !s.next && !g.crossing);
     assert.deepEqual([...g.breakdown.Serve], [1, 0, 0]);
   }
+});
+
+// The owner, 26 Dec 2026: "players shouldnt be get to keep switching, change once and thats it. need to give opponent time to prepare".
+test('the box is changed once, at a walk, and the serve waits until the receiver has been in place for a moment', () => {
+  for (const early of [true, false]) {
+    const s = scene();
+    Object.assign(s, { botFirst: false, level: 1 });
+    const g = game(s, 0), press = keys(s), tap = key => { press(key); press(key, 'keyup'); };
+    const line = () => api.cue(s, true);
+    game(s, 16);
+    // The box he stands in is no change.
+    tap('d');
+    game(s, g.t + 16);
+    assert.ok(g.choose && g.side === 1 && !g.fixed);
+    assert.equal(line(), 'Your serve · A or D picks the box, once · J serves');
+    tap('a');
+    game(s, g.t + 16);
+    assert.ok(!g.choose && g.side === -1 && g.crossing);
+    assert.equal(line(), 'Your opponent is getting ready · J to queue a serve');
+    // Back again: refused, and said for a moment.
+    tap('d');
+    game(s, g.t + 16);
+    assert.equal(g.side, -1);
+    assert.equal(line(), 'Box chosen · One change a serve');
+    if (early) { tap('j'); assert.equal(s.next, 'Drive'); }
+    let fast = 0, stood = 0, n = 0;
+    const from = g.w, at = side => 3.2 - side * 1.5;
+    for (; !g.shot && n < 400; n++) {
+      const was = [...g.you.p];
+      game(s, g.t + 1000 / 60);
+      if (g.shot) break;
+      fast = Math.max(fast, Math.hypot(g.you.p[0] - was[0], g.you.p[2] - was[2]) / g.dt);
+      if (Math.abs(g.foe.p[0] - at(-1)) < .1) stood += g.dt;
+      if (n === 100) tap('d');
+      if (early && n === 60) { assert.equal(line(), 'Serve queued · Your opponent is getting ready'); }
+      if (!early && g.serving && !s.next) { assert.ok(stood > .85, 'asked for after ' + stood); g.fixed = 0; assert.equal(line(), 'Your serve · Press J'); tap('j'); }
+    }
+    assert.equal(g.shot.name, 'Serve');
+    assert.ok(g.side === -1 && g.you.p[0] < 3.2 && g.shot.floor.p[0] > 3.2);
+    assert.ok(fast < 2.8, 'a walk: ' + fast);
+    assert.ok(stood > .85 && stood < 2.1, 'the receiver stood for ' + stood);
+    assert.ok(g.w - from > 2 && g.w - from < 3.6, 'struck after ' + (g.w - from));
+    assert.ok(!g.moved && !g.set, 'and the next serve starts afresh');
+  }
+});
+
+test('no serve is struck before the receiver has stood in his place for a moment, whoever serves', () => {
+  let serves = 0;
+  for (const seed of [901, 902]) {
+    const o = match(seed), { s } = o;
+    let stood = 0;
+    for (let i = 0; i < 60 * 90 && !s.game.over; i++) {
+      const g = s.game, b = g.server ? g.foe : g.you, p = (b.real || b).p;
+      stood = g.pause && Math.hypot(p[0] - (3.2 - g.side * 1.5), p[2] - 2.06) < .1 ? stood + g.dt : 0;
+      if (g.serving) { o.tap('j'); }
+      const was = g.pause > 0;
+      o.step();
+      if (was && s.game === g && !g.pause && g.shot.name === 'Serve') { serves++; assert.ok(stood > .8, 'stood for ' + stood); }
+    }
+  }
+  assert.ok(serves > 5, serves + ' serves');
 });
 
 test('the shot table separates winners, errors and strokes, and Club explains a miss', () => {
@@ -2587,7 +2700,8 @@ test('a ball left alone goes by and the next is fed: a minute for a player, side
       assert.ok(plays || !g.yours || g.shot.name === 'Toss', 'no press, no stroke');
       if (g.shot && g.shot !== last) { last = g.shot; if (last.name !== 'Toss' && g.rally === 1) { balls++; sides += last.floor.p[0] > 3.2 ? 'R' : 'L'; } }
     } });
-    assert.match(sides, plays ? /^R{4,}L{4,}$/ : /^R{4,}$/, 'to your forehand side, then to the other: ' + balls);
+    // One goes to the bot: he who played had just had three running, and then let it go.
+    assert.match(sides, plays ? /^RL?R{4,}L{4,}$/ : /^R{4,}$/, 'to your forehand side, then to the other: ' + balls);
     assert.ok(plays ? t > 60000 && t < 70000 : t > 20000 && t < 29000, 'took ' + t);
     assert.deepEqual([s.waiting, s.away, s.game.server, s.game.warmup], [true, true, !botFirst, undefined]);
   }
@@ -2611,6 +2725,54 @@ test('after a warm-up, watched, played or skipped with Y, the match is the one t
   } });
   assert.ok(count > 110 && count < 125, 'three, two, one takes about two seconds: ' + count + ' frames');
   assert.equal(opening(skipped.s), without);
+});
+
+// The owner, 26 Dec 2026: "give a hint to let your opponent have the ball. swapping sides during warmup is messy".
+test('in the warm-up three to yourself bring a line that asks you to cross the ball, and it goes when you do', () => {
+  const said = /^Give your opponent a turn · Hold A, press J$/;
+  let own = 0, last = null, shown = 0, crossed = 0, after = 0;
+  warmed(1, { until: g => g.warmup.way < 0 || crossed > 1, at(g, s, press) {
+    if (g.pause || !g.rally) { if (g.pause) { if (own >= 3) own = 0; last = null; } return; }
+    if (g.shot !== last) {
+      last = g.shot;
+      if (g.yours !== !!g.self && g.rally > 1) { own = g.self || g.shot.fault ? own + 1 : 0; if (!own && shown) { crossed++; shown = 0; } }
+    }
+    const line = api.cue(s, false);
+    if (own >= 3 && !g.whiff) { assert.match(line, said, own + ' to yourself'); shown++; }
+    if (own < 3) { assert.doesNotMatch(line, said, own + ' to yourself'); after += crossed > 0; }
+    if (!g.yours && !g.pick && !s.next && g.time > .25) {
+      const over = own >= 4;
+      if (over) press('a', 'keydown', { stopPropagation() {} });
+      for (const type of ['keydown', 'keyup']) press('j', type, { stopPropagation() {} });
+      if (over) press('a', 'keyup', { stopPropagation() {} });
+    }
+  } });
+  assert.ok(crossed > 1 && after > 20, crossed + ' crossed');
+});
+
+test('in the warm-up the sides change at a walk, one behind the other, and whoever had less of the ball gets the next', () => {
+  for (const level of [0, 3]) {
+    let near = 9, fast = 0, from = 0, till = 0, gap = 0, ball, fed;
+    warmed(level, { until: () => !!fed, at(g, s, press) {
+      const k = g.warmup;
+      hits(g, s, press, 'j');
+      if (k.way > 0 || k.end) return;
+      if (g.pause && k.front) {
+        from ||= g.w;
+        near = Math.min(near, Math.hypot(g.you.p[0] - g.foe.p[0], g.you.p[2] - g.foe.p[2]));
+        if (g.dt) fast = Math.max(fast, Math.hypot(g.you.vx, g.you.vz), Math.hypot(g.foe.vx, g.foe.vz));
+        // Once caught it is in a hand, or on its way to one: it never jumps.
+        if (k.got && ball) gap = Math.max(gap, Math.hypot(...g.ball.map((n, i) => n - ball[i])));
+        ball = k.got && [...g.ball];
+      } else if (g.shot.name === 'Toss') till ||= g.w;
+      else if (g.rally === 1) fed = g.shot.floor.p[0] > 3.2 ? 'bot' : 'you';
+    } });
+    assert.ok(near > 1.3, 'they pass ' + near + ' m apart');
+    assert.ok(fast < 2.6, 'at ' + fast + ' m/s');
+    assert.ok(till - from > 2 && till - from < 4.5, 'it takes ' + (till - from));
+    assert.ok(gap < .2, 'the ball moves by ' + gap);
+    assert.equal(fed, 'bot', 'you had it to yourself');
+  }
 });
 
 test('a warm-up is for a level newly chosen, stands still in a pause, and is not there unless the page asks', () => {
@@ -3779,6 +3941,92 @@ test('the stands keep still in play, a point brings a few seated hands, and all 
     assert.ok(hands >= least && hands <= most && stood <= feet, [name, hands, stood].join());
     assert.deepEqual(watch(16.45, 17, point), [0, 0], name + ': still before the serve');
   }
+});
+
+// The owner, 26 Dec 2026: "can we have a button for reduced graphics / low cpu mode?".
+test('Low graphics draws the same match, shot for shot, over one still picture of the hall', () => {
+  const plain = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
+  const play = (low, level) => {
+    const laid = [], heroPictures = { low }, own = {}, log = [];
+    const sheet = main => () => new Proxy({ canvas: { width: 1440, height: 900 }, getTransform: () => plain, drawImage(from) { if (main) laid.push(from); } }, { get: (o, n) => n in o ? o[n] : () => stop, set: (o, n, v) => (o[n] = v, true) });
+    own.api = vm.runInNewContext(setup, { window: { heroPictures }, matchMedia: () => ({ matches: false }), pen: sheet(true)(), performance, innerWidth: 1440, innerHeight: 900, devicePixelRatio: 2, Path2D: class {}, Date: { now: () => 2 }, document: { createElement: () => ({ getContext: sheet() }), querySelector() {} } });
+    for (const key in SIGHT) own.api.EYE[key] = 0;
+    const s = Object.assign(reviewScene(902), { level, x: 720, y: 450, r: 300 }), d = { querySelectorAll: () => [] }, target = {};
+    own.api.keyboard({ s, d, keys: new Set() }, target);
+    const tap = key => { for (const type of ['keydown', 'keyup']) d['on' + type]({ key, target, type, preventDefault() {}, stopPropagation() {} }); };
+    let most = 0;
+    for (let i = 0; i < 1400; i++) {
+      const g = own.api.game(s, i * 1000 / 60);
+      if (g.serving || !g.pause && !g.yours && g.time > .4 && !g.pick) tap('jlk'[i % 3]);
+      laid.length = 0;
+      own.api.paint(s, i * 1000 / 60);
+      if (i > 2) most = Math.max(most, laid.length);
+      log.push(state(g, ['size', 'flat', 'seen', 'plain', 'drawn', 'bat', 'shoe']));
+      // Switched in the middle of a rally, and back.
+      if (low === 'now and then' && i % 90 === 0) heroPictures.low = !(i % 180);
+    }
+    return { log, most, score: tally(s.game) };
+  };
+  for (const level of [0, 3]) {
+    const full = play(false, level), low = play(true, level);
+    assert.ok(/[1-9]/.test(full.score.slice(0, 3)), 'points were played: ' + full.score);
+    assert.equal(low.log.findIndex((line, i) => line !== full.log[i]), -1, 'level ' + level);
+    if (level) assert.equal(play('now and then', level).log.findIndex((line, i) => line !== full.log[i]), -1, 'switched, level ' + level);
+    assert.ok(low.most === 1 && full.most > 4, [low.most, full.most].join());
+  }
+});
+
+// The still picture of Low graphics after everything that can change it, against the same view drawn anew.
+test('Low graphics never lays on the picture of another level, size, view or event', () => {
+  const own = {}, heroPictures = { low: true }, view = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }, laid = [];
+  let now = 2;
+  // A canvas keeps what was drawn on it, other canvases by what is on them. A new width clears it.
+  const sheet = main => {
+    const canvas = { on: '', wide: 1440, height: 900, get width() { return this.wide; }, set width(n) { this.wide = n; this.on = ''; } };
+    const put = (...a) => { if (a[0] === 'clearRect') canvas.on = ''; if (!main && !/^(create|measure)/.test(a[0])) canvas.on = createHash('md5').update(canvas.on + a.join()).digest('hex'); };
+    return new Proxy({ canvas, getTransform: () => ({ ...view }), drawImage(from, ...at) { if (main) laid.push(from); put(from.on, ...at); } },
+      { get: (o, n) => n in o ? o[n] : (...a) => { put(n, ...a.map(v => typeof v === 'object' ? '' : v)); return stop; }, set: (o, n, v) => (o[n] = v, put(n, typeof v === 'object' ? '' : v), true) });
+  };
+  const page = sheet(true);
+  own.api = vm.runInNewContext(setup, { window: { heroPictures }, matchMedia: () => ({ matches: false }), pen: page, performance, innerWidth: 1440, innerHeight: 900, devicePixelRatio: 1, Path2D: class {}, Date: { now: () => now }, document: { createElement: () => ({ getContext: () => sheet() }), querySelector() {} } });
+  const { arena } = own.api, s = Object.assign(reviewScene(902), { level: 2, x: 720, y: 450, r: 300 }), seen = {};
+  let t = 0;
+  const frame = () => { laid.length = 0; own.api.game(s, t += 16); own.api.paint(s, t); };
+  const check = name => {
+    frame(); frame();
+    assert.equal(laid.length, 1, name);
+    const used = laid[0].on, event = arena.event.join();
+    arena.fixed = '';
+    frame();
+    assert.equal(used, laid[0].on, name);
+    assert.equal(event, arena.event.join(), name);
+    return seen[name] = used;
+  };
+  check('Pro');
+  for (const level of [3, 0, 1, 2]) { s.level = level; check('level ' + level); }
+  assert.equal(new Set([0, 1, 2, 3].map(n => seen['level ' + n])).size, 4, 'each level has a court of its own');
+  assert.equal(seen.Pro, seen['level 2']);
+  page.canvas.width = 1200; s.x = 600;
+  assert.notEqual(check('narrower'), seen.Pro);
+  view.a = view.d = 1.5;
+  assert.notEqual(check('sharper'), seen.narrower);
+  view.a = view.d = 1; page.canvas.width = 1440; s.x = 720;
+  assert.equal(check('as it was'), seen.Pro);
+  // Off, a match and the way back with the next event drawn by lot, and on again.
+  heroPictures.low = false;
+  s.report = {}; frame(); s.report = null; now = 2 + 42; frame();
+  heroPictures.low = true;
+  assert.notEqual(check('the next event'), seen.Pro);
+  // Two matches for two, one after the other: the event goes by the code, and the marks by who is the guest.
+  s.report = {};
+  for (const code of ['AAAA', 'AABC']) { s.duo = { code }; check(code); }
+  assert.notEqual(seen.AAAA, seen.AABC);
+  // With nothing changed it is not drawn again.
+  const { on } = arena.plain.canvas;
+  arena.plain.canvas.on = 'kept';
+  frame();
+  assert.equal(arena.plain.canvas.on, 'kept');
+  assert.ok(on);
 });
 
 // The cones swayed, and with them everything on their picture was drawn anew in each frame: 71 ms on a slowed phone, 17 without.

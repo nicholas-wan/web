@@ -343,7 +343,7 @@ test('the guest can leave and come back by the same link; when the host leaves t
   await expect(guest.locator('.hero-find__caption small')).toHaveText('First to 11 against the bot');
   expect(new URL(guest.url()).hash).toBe('');
   await expect.poll(() => call(host)).toBe('Paused · The other player left. The link still works');
-  await expect(host.locator('.court-rest')).toHaveText('PausedThe other player left. The link still worksQExit game');
+  await expect(host.locator('.court-rest')).toHaveText('PausedThe other player left. The link still worksGLow graphicsQExit game');
   await host.keyboard.press('j');
   await host.waitForTimeout(300);
   expect((await state(host)).away).toBe(true);
@@ -356,7 +356,7 @@ test('the guest can leave and come back by the same link; when the host leaves t
   // Escape pauses both and Escape again takes both on, whoever presses it.
   for (const [one, two] of [[host, host], [guest, guest], [host, guest], [guest, host]]) {
     await one.keyboard.press('Escape');
-    for (const page of [host, guest]) await expect(page.locator('.court-rest')).toHaveText('PausedJEscResumeQExit game');
+    for (const page of [host, guest]) await expect(page.locator('.court-rest')).toHaveText('PausedJEscResumeGLow graphicsQExit game');
     await host.waitForTimeout(500);
     await two.keyboard.press('Escape');
     for (const page of [host, guest]) await expect.poll(async () => (await state(page)).away).toBe(false);
@@ -364,7 +364,7 @@ test('the guest can leave and come back by the same link; when the host leaves t
     expect((await state(host)).score).toEqual(score);
   }
   await host.keyboard.press('Escape');
-  for (const page of [host, guest]) await expect(page.locator('.court-rest')).toHaveText('PausedJEscResumeQExit game');
+  for (const page of [host, guest]) await expect(page.locator('.court-rest')).toHaveText('PausedJEscResumeGLow graphicsQExit game');
   // A click on Resume is the J key, for the guest too.
   await guest.locator('.court-rest').getByRole('button', { name: 'Resume' }).click();
   for (const page of [host, guest]) await expect.poll(async () => (await state(page)).away).toBe(false);

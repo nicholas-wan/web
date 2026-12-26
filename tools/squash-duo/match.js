@@ -127,13 +127,13 @@
     if (reel) reel.id ||= D.reels = (D.reels || 0) + 1;
     return { fast, also, slow: {
       id: D.id,
-      warm: g.warmup ? [-(g.warmup.way || 1), +!!g.warmup.end, +!!g.warmup.count, Math.ceil(g.warmup.left || 0)] : 0,
+      warm: g.warmup ? [-(g.warmup.way || 1), +!!g.warmup.end, +!!g.warmup.count, Math.ceil(g.warmup.left || 0), +!!(g.warmup.who !== undefined && hogs(g, false)), +!!(g.warmup.way < 0 && g.warmup.got) + 2 * !!(g.pause && g.warmup.front)] : 0,
       reel: reel ? [reel.id, reel.k ? 1 : 0, reel.best || 0, +!reel.bot, reel.k ? flipCase(reel.k, reel.turned) : 0, reel.parts.map(({ cam, a, b, rate, tail, near, hit }) => ({ cam, a: r3(a), b: r3(b), rate, tail, near: round3(near), hit: r3(hit || 0) }))] : 0,
       roll: reel && !(reel.beg > 0) ? reel.i : -1,
       shot: f && [g.duoShot, f.name, f.args, +!g.yours, g.rally, r3((byYou(g) ? g.you : g.foe).hit), r3(g.force), g.hold, g.swung && [g.swung[0], r3(g.swung[1])], f.scoop ? r2(f.scoop) : 0, f.frame || 0, +g.hard || 0, g.hug ? round3(g.hug) : 0, +!!g.late, r3(g.tee || 0), r3(g.low || 0), +!!f.limp, +!!g.self],
       knock: g.knock && !g.pause ? [round3(g.knock.p), r3(g.knock.w), +!g.knock.own, +!!g.knock.early] : 0,
       call: D.call,
-      score: [g.bot, g.points, [g.games[1], g.games[0]], +!g.server, g.side, +!!g.choose, +(!g.server && !!g.serving), +(!g.server && !!g.crossing), g.pause < 0 ? -9 : r3(g.pause), g.to],
+      score: [g.bot, g.points, [g.games[1], g.games[0]], +!g.server, g.side, g.moved ? 2 : +!!g.choose, +(!g.server && !!g.serving), +(!g.server && !!g.crossing), g.pause < 0 ? -9 : r3(g.pause), g.to],
       log: g.log.map(e => [e.bot, e.you, e.secs]),
       over: g.over ? { stat: [g.stat[1], g.stat[0], g.stat[3], g.stat[2]], breakdown: g.breakdown2, top: g.fast, fast: g.top, centre: g.centre2, played: g.played, volleys: [1, 0, 3, 2].map(i => g.volleys[i]), dives: g.dives2, lets: g.lets, up: g.down, down: g.up, best: g.best, wait: g.stay } : 0,
       revs: [g.appeals.slice(0, 3), g.reviews.slice(0, 3)],
@@ -205,7 +205,7 @@
     }
     if (m.warm !== undefined) {
       const was = g.warmup;
-      g.warmup = m.warm ? { way: -m.warm[0], end: !!m.warm[1], count: !!m.warm[2], left: m.warm[3], at: was?.way === -m.warm[0] ? was.at : g.w } : 0;
+      g.warmup = m.warm ? { way: -m.warm[0], end: !!m.warm[1], count: !!m.warm[2], left: m.warm[3], who: true, kept: m.warm[4] ? HOG : 0, got: m.warm[5] & 1, front: m.warm[5] & 2, at: was?.way === -m.warm[0] ? was.at : g.w } : 0;
       plate(g, s.tag.querySelector('small'));
       if (m.warm) g.called ||= 0;
       const start = s.help.querySelector('.court-start');
@@ -263,7 +263,7 @@
     if (m.score) {
       const [you, foe, games, server, side, choose, serving, crossing, pause, to] = m.score;
       g.to = to === 3 ? 3 : 2;
-      Object.assign(g, { points: you, bot: foe, side, choose: !!choose, server: !!server, serving: !!serving, crossing: !!crossing, pause });
+      Object.assign(g, { points: you, bot: foe, side, choose: choose === 1, moved: choose > 1, server: !!server, serving: !!serving, crossing: !!crossing, pause });
       if (!last.over) g.games = games;
     }
     if (m.revs) [g.reviews, g.appeals] = m.revs;
@@ -411,6 +411,7 @@
     const next = a && b && b.f[0] >= a.f[0] ? b : null;
     if (a) lay(g, a, next, next ? u : 0, still || b ? 0 : on);
     if (g.nope && (g.glass?.on || g.w - g.nope > 1.6)) { g.nope = 0; highlight(s); }
+    if (g.fixed && g.w - g.fixed > 1.5) { g.fixed = 0; highlight(s); }
     if (g.shot && !g.pause) {
       g.ball = place(g.shot, g.time);
       meets(s, g);
@@ -421,6 +422,7 @@
       if (g.due && beat > .78) land(s, g);
       if (!g.rung && beat > 1.55 && brink(g)) s.audio?.brink?.(g.rung = brink(g));
       @@GONE@@
+      if (g.warmup?.got) g.gone = 0;
     }
     return after(s, g, dt);
   }

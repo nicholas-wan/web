@@ -106,7 +106,7 @@ const PATCHES = [
   ["        s.claim = contests(g, k) ? k : null;\n", "        s.claim = !D && contests(g, k) ? k : null;\n        if (D) {\n          D.claim = won || reason === 'Let' ? k : null;\n          if (k) k.back.g.breakdown2 = Object.fromEntries(Object.entries(g.breakdown2).map(([k, n]) => [k, [...n]]));\n        }\n"],
   ["      if (s.case) s.case.offer = open(s.case);\n", "      if (s.case) s.case.offer = open(s.case);\n      if (D?.claim) D.claim.offer = open(D.claim, true);\n      if (D?.claim && !D.claim.offer) D.claim = null;\n"],
   // Two people play on the Pro court: its lights, cameraman and boards. Drawing only; the level they play at stays.
-  ["dpr = min(2, devicePixelRatio || 1), tier = grade(s),", "dpr = min(2, devicePixelRatio || 1), tier = s.duo ? 2 : grade(s),"],
+  ["dpr = dots(), tier = grade(s),", "dpr = dots(), tier = s.duo ? 2 : grade(s),"],
   ["s.case && g.reviews[0] ? THINK : 0;", "(s.case && g.reviews[0] || D?.claim && g.appeals[0]) ? THINK : 0;"],
   ["if (g.think && (s.next || !s.case)) g.think", "if (g.think && (D?.claim && !s.case ? D.rival.next : s.next || !s.case)) g.think"],
   ["!(s.case?.offer && g.reviews[0]) && standout(", "!(s.case?.offer && g.reviews[0]) && !(D?.claim?.offer && g.appeals[0]) && standout("],
@@ -125,7 +125,7 @@ const PATCHES = [
   // A shot picked late waits for the bounce, or not, by the key of the player who picked it.
   ["const swing = { ...g, pick: s.next, wait: 0, see: 1 }", "const swing = { ...g, pick: I.next, wait: 0, see: 1 }"],
   // The page asks for its next frame after the picture, so an error in one would stop the court for good.
-  ["before: held(glass), after: held(paint),", "before: safe(held(glass)), after: safe(held(paint)),"],
+  ["before: held(() => {}), after: held(paint),", "before: safe(held(() => {})), after: safe(held(paint)),"],
   // The card's button while the other player is still to come to theirs.
   ["'#intro .court-sum .court-go{display:contents}", "'#intro .court-help .court-go .court-play:not([aria-keyshortcuts]):not([data-up]){background:none;box-shadow:none;outline:1px solid #9df4de55;color:#b9d5d9!important}#intro .court-sum .court-go{display:contents}"],
   // Between points the server's own keys count, whoever serves.

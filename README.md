@@ -375,8 +375,9 @@ The previous pointer gestures could turn several different shots into drops and 
 | Arrow keys | Move like WASD |
 | R / V between points | Replay the point / have the call reviewed |
 | A / D | Aim any shot left / right. Aim J across the court for a crosscourt. |
-| WASD | Move early to set up the return or recover. A or D picks the service box when you win the serve back |
+| WASD | Move early to set up the return or recover. A or D picks the service box, once, when you win the serve back |
 | Escape | Pause a live rally. Press again to leave |
+| G while paused | Low graphics, for a slow phone or computer |
 
 Choose once per incoming ball. Tap A or D before or after picking a shot, or hold a direction across returns. You can change either choice until contact. The circle marks the incoming bounce. A red diamond previews the first bounce of your return using the same flight model. It can shift on a late reach or disappear if the bot volleys. The [Pro Squash Series controls](https://squashtour.itch.io/pro-squash-series) inspired directional aiming and the target. Assisted footwork closes on the ball, with a longer reach just before the second bounce. Moving or clicking the mouse has no effect on shots. Leaving keyboard focus pauses the match. Return to the court and press a play key to resume.
 

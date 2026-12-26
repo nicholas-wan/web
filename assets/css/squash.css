@@ -58,6 +58,11 @@ body:has(.court-focus) .how .how-play { display: none; }
 /* The version beside it, and the list of changes it opens. */
 .page-squash #intro .squash-top { position: absolute; top: 12px; right: 20px; z-index: 2; display: flex; align-items: center; gap: 8px; }
 .page-squash #intro .squash-top button { all: unset; display: block; position: relative; box-sizing: border-box; min-width: 34px; padding: 0 12px; border: 1px solid #9df4de4d; border-radius: 22px; background: #04121e; font: 500 13.5px/32px var(--f); text-align: center; white-space: nowrap; color: #cfe9e6 !important; cursor: pointer; }
+.page-squash #intro .squash-low[aria-pressed=true] { border-color: #ffca83; background: #2b2415; color: #ffca83 !important; }
+/* Room for it: the way back is its arrow alone. A mouse in a very narrow window has it in the pause only. */
+@media (max-width: 799px) { .page-squash #intro a.squash-home { font-size: 0; } }
+@media (max-width: 379px) { .page-squash #intro .squash-top { right: 12px; gap: 4px; } }
+@media (max-width: 359px), (max-width: 569px) and (hover: hover) and (pointer: fine) { .page-squash #intro .squash-top .squash-low { display: none; } }
 .page-squash #intro .squash-version span { font-weight: 700; color: #ffca83; }
 .page-squash #intro .squash-top button:hover { border-color: #9df4de; background: #9df4de22; }
 .page-squash #intro .squash-top :is(.squash-music, .squash-full) { padding: 0 6px; font-size: 0; }
@@ -180,7 +185,7 @@ body:has(.court-focus) .how .how-play { display: none; }
   .page-squash #intro .squash-keys button { box-sizing: border-box; min-height: 56px; justify-content: center; text-align: center; }
   .page-squash #intro .squash-set { flex-wrap: nowrap; justify-content: center; width: auto; gap: 4px; }
   .page-squash #intro :is(.squash-set span, .squash-set kbd, .squash-full kbd) { display: none; }
-  .page-squash #intro .squash-top .squash-version { margin-top: -5px; padding: 5px 14px; }
+  .page-squash #intro .squash-top :is(.squash-version, .squash-low) { margin-top: -5px; padding: 5px 14px; }
   .page-squash #intro .squash-set button { min-height: 40px; border-radius: 20px; }
   .page-squash #intro .squash-hues button { width: min(40px, (100vw - 206px) / 5); min-height: 0; height: auto; aspect-ratio: 1; }
   .page-squash #intro .squash-note { margin-top: 4px; font-size: 13.5px; color: #8da8ad; }

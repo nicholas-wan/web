@@ -808,8 +808,11 @@ test('a serve picked on the way to the other box and a buffered return both play
   await page.clock.runFor(160);
   await expect(tag).toHaveAttribute('data-call', /Left box/);
   await page.keyboard.press('j');
-  await expect(cue).toHaveText('Serve queued');
-  await page.clock.runFor(1000);
+  await expect(cue).toHaveText('Serve queued · Your opponent is getting ready');
+  // Not yet: the walk, and then a moment for the receiver.
+  await page.clock.runFor(1500);
+  await expect(tag).toHaveAttribute('data-call', /Left box/);
+  await page.clock.runFor(1500);
   await expect(tag).toHaveAttribute('data-call', 'Your serve');
   await page.keyboard.press('k');
   await expect(cue).toHaveText('Drop queued');
@@ -975,7 +978,7 @@ test('Escape pauses, Escape again resumes the same rally with the same score, an
   for (let i = 0; i < 2; i++) {
     await press();
     await expect(tag).toHaveAttribute('data-call', /^Paused/);
-    await expect(card).toHaveText('PausedJEscResumeCChange levelRRestartHHow to playQExit game');
+    await expect(card).toHaveText('PausedJEscResumeCChange levelRRestartHHow to playGLow graphicsQExit game');
     await same();
     // On again, after the count of three, with nobody's shot picked.
     await press(100);
@@ -1036,7 +1039,16 @@ test('Space dives, the arrows move, and Escape and J end a pause', async ({ page
   await expect(tag).toHaveAttribute('data-call', 'Paused · Any play key or Esc resumes · C changes level · R restarts · Q exits');
   await expect(field).toBeFocused();
   // A click on Resume is the J key, and the keys are back on the court.
-  await expect(dialog.locator('.court-rest button')).toHaveCount(5);
+  await expect(dialog.locator('.court-rest button')).toHaveCount(6);
+  // Low graphics, by its button and by G: it stays paused, and the choice is kept.
+  const low = dialog.locator('.court-rest').getByRole('button', { name: 'Low graphics' }), kept = () => page.evaluate(() => [window.heroPictures.low, localStorage['squash.low']].join());
+  await low.click();
+  await expect(low).toHaveAttribute('aria-pressed', 'true');
+  await expect(tag).toHaveAttribute('data-call', /^Paused/);
+  expect(await kept()).toBe('true,1');
+  await page.keyboard.press('g');
+  await expect(low).toHaveAttribute('aria-pressed', 'false');
+  expect(await kept()).toBe('false,0');
   await dialog.locator('.court-rest').getByRole('button', { name: 'Resume' }).click();
   await expect(tag).not.toHaveAttribute('data-call', /Paused/);
   await expect(field).toBeFocused();

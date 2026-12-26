@@ -81,7 +81,7 @@ test('an error in one frame of a match for two is reported once, and the next fr
   assert.equal(torn, 2);
   assert.equal(thrown.length, 1);
   assert.throws(thrown[0], /bad/);
-  assert.ok(text.includes('before: safe(held(glass)), after: safe(held(paint)),') && text.includes('try { reach2(s, g, m, t); } catch (e) { stumble(s, e); }'));
+  assert.ok(text.includes('before: safe(held(() => {})), after: safe(held(paint)),') && text.includes('try { reach2(s, g, m, t); } catch (e) { stumble(s, e); }'));
 });
 
 test('E and an early O are for the stroke of the player who pressed them, and the guest’s E is heard', async () => {

@@ -67,7 +67,7 @@ window.heroPictures.how = function (HERO) {
     const me = { canvas, lit: () => lit, held: () => held, get s() { return s; }, get g() { return s.game; }, get n() { return n; }, get T() { return T; } };
 
     me.size = () => {
-      const [w, h, r] = fixed || [canvas.clientWidth, canvas.clientHeight, Math.min(devicePixelRatio || 1, 2)];
+      const [w, h, r] = fixed || [canvas.clientWidth, canvas.clientHeight, Math.min(devicePixelRatio || 1, window.heroPictures.low ? 1.25 : 2)];
       DPR = r;
       if (!w || !h) return;
       canvas.width = Math.round(w * DPR);
@@ -232,7 +232,7 @@ window.heroPictures.how = function (HERO) {
   try { seen = new Set(JSON.parse(localStorage.getItem(SEEN)) || []); } catch {}
   const cap = k => k === ' ' ? 'Space' : k.toUpperCase();
   // The court of the list: drawn at one size and fitted to its place by the page. Its size, and its pixels.
-  const SMALL = [720, 621, Math.min(devicePixelRatio || 1, 2)];
+  const SMALL = [720, 621, Math.min(devicePixelRatio || 1, window.heroPictures.low ? 1.25 : 2)];
   // The groups of the list, in order: a name, a few words, the steps. A step that is in none joins the last.
   const GROUPS = [['Basics', 'Start here', 'move serve hit'], ['Attack', 'Win the point', 'aim power drop kill'], ['Defend', 'Buy time', 'lob boast dive']].map(g => [g[0], g[1], g[2].split(' ')]);
   // What a step is for, on its row. A step named "Drop: short, to the front" says it in its name.

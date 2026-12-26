@@ -62,6 +62,7 @@
 
   // The court takes its size from the drawing already on the page, so nothing moves as it starts.
   function fit() {
+    DPR = Math.min(devicePixelRatio || 1, window.heroPictures.low ? 1.25 : 2);
     // A match entered by its link before the page had a size still needs one.
     if (full && s.r > 0) return sizeCourt();
     const o = intro.getBoundingClientRect(), b = poster.getBoundingClientRect();
@@ -70,7 +71,6 @@
     s.y = b.top - o.top + b.height / 2 + .02 * s.r;
     W = Math.round(o.width);
     H = Math.round(o.height);
-    DPR = Math.min(devicePixelRatio || 1, 2);
     if (full) return sizeCourt();
     canvas.width = W * DPR;
     canvas.height = H * DPR;
@@ -184,6 +184,15 @@
   const HERO = { AMBER, COURT, PALE, TAU, clamp, court: lens, cx, ease, mix, rgba, smooth, trace };
   const SCENES = { game: { projects: {} }, duo: { projects: {} } };
   window.heroPictures = {};
+  // Low graphics, for a slow phone or computer (owner, 26 Dec 2026): off until it is asked for, and kept. The match reads heroPictures.low.
+  const few = intro.querySelector('.squash-low');
+  function lower(on = !window.heroPictures.low) {
+    few.setAttribute('aria-pressed', window.heroPictures.low = on);
+    try { localStorage['squash.low'] = +on; } catch {}
+    fit();
+  }
+  few.onclick = e => { lower(); home(e); };
+  try { if (+localStorage['squash.low']) lower(true); } catch {}
   // The version at the foot is the loaded match's own, so a lab build says so. A click opens the list of changes.
   // A card gives the focus back to where it was as it opened. That is Play game, so that Enter starts, but for somebody who
   // came with Tab: his button has it again, and Enter is that button's. (e.detail: a click with the mouse.)
@@ -332,6 +341,7 @@
     }
     s.duo = duo;
     s.learn = !duo && learning;
+    s.low = lower;
     // A match opens on a warm-up, with this file as its music ('' for none).
     s.warmup = intro.dataset.warmup;
     // The lessons are keys: no How to play by touch.

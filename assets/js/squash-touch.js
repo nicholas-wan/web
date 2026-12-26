@@ -13,12 +13,12 @@
   };
   // The match's lines that name a key, said for a thumb.
   const WORDS = [
-    [/^Y · Start the match$/, 'Tap Start match when you are ready'], [/^Y starts the match$/, 'Tap Start match'], [/^Cross it over when you like · A$/, 'Cross it over when you like · Slide left'], [/^Cross it over when you like · D$/, 'Cross it over when you like · Slide right'], [/ · Press E to volley$/, ' · stick up to volley'], [/^Paused, you were away.*/, 'Paused, you were away'], [/^Paused · .*/, 'Paused'],
+    [/^Y · Start the match$/, 'Tap Start match when you are ready'], [/^Y starts the match$/, 'Tap Start match'], [/^(Give your opponent a turn) · Hold A, press J$/, '$1 · Slide Drive left'], [/^(Give your opponent a turn) · Hold D, press J$/, '$1 · Slide Drive right'], [/ · Press E to volley$/, ' · stick up to volley'], [/^Paused, you were away.*/, 'Paused, you were away'], [/^Paused · .*/, 'Paused'],
     [/ · Press J to serve$/, ' · Tap a box'], [/ · Press J to start$/, ' · Tap Start'],
-    [/^A or D to choose your box$/, ''], [/^A\/D picks the box · J to queue a serve$/, 'Tap a box to serve from it'],
-    [/^J to queue a serve$/, 'Tap Serve when you are ready'],
+    [/^A or D to choose your box, once$/, ''], [/^A\/D picks the box, once · J to queue a serve$/, 'Tap a box to serve from it'],
+    [/^J to queue a serve$/, 'Tap Serve when you are ready'], [/ · J to queue a serve$/, ''],
     [/^Press J as the ball comes$/, 'Tap Drive as the ball comes'], [/^Your serve · Press J$/, 'Your serve · Tap Serve'],
-    [/^Your serve · A or D picks the box · J serves$/, 'Your serve · Tap a box'], [/^Your serve · .*J serve.*/, 'Your serve ·'],
+    [/^Your serve · A or D picks the box, once · J serves$/, 'Your serve · Tap a box'], [/^Your serve · .*J serve.*/, 'Your serve ·'],
     [/O hits the back wall/, 'Hit the back wall'], [/U boasts it out/, 'Boast it out'],
     [/^A or D to aim · You can still change your mind$/, 'Slide the button to aim'],
     [/, then J or L$/, ', then Drive or Lob'], [/Press again/, 'Tap again'],
@@ -388,7 +388,7 @@
     // The pause.
     '#intro .court-focus.is-touch .court-rest:not(:empty){top:50%;left:50%;display:grid;grid-template-columns:1fr 1fr;gap:10px;width:min(340px,90vw);height:auto;min-height:0;margin:0;padding:22px 20px 20px;box-shadow:0 20px 60px #000a}#intro .court-focus.is-touch .court-rest b{grid-column:1/-1;margin:0 0 4px;text-align:center}',
     '#intro .court-focus.is-touch .court-rest [data-menu]{justify-content:center;min-height:56px;margin:0;border-radius:28px;box-shadow:inset 0 0 0 1.5px #9df4de80;font:600 16px/20px Display,Arial,sans-serif;color:#9df4de!important}',
-    '#intro .court-focus.is-touch .court-rest [data-menu=j]{grid-column:1/-1;background:#ffca83;box-shadow:none;font-size:19px;color:#051923!important}#intro .court-focus.is-touch .court-rest [data-menu=q]{grid-column:1/-1;min-height:48px;box-shadow:none;color:#b9d5d9!important}',
+    '#intro .court-focus.is-touch .court-rest [data-menu=j]{grid-column:1/-1;background:#ffca83;box-shadow:none;font-size:19px;color:#051923!important}#intro .court-focus.is-touch .court-rest [data-menu=g]{grid-column:1/-1}#intro .court-focus.is-touch .court-rest [data-menu=q]{grid-column:1/-1;min-height:48px;box-shadow:none;color:#b9d5d9!important}',
     // The levels, the length and the colour. The court stays where it is behind them.
     '#intro .court-focus.is-touch .hero-field{translate:none}',
     '#intro .is-touch .court-pick{inset:calc(var(--st) + 64px) 0 var(--sb)}#intro .is-touch .court-span button{min-height:48px;padding:6px 16px}#intro .is-touch .court-hues button{width:44px;height:44px}#intro .is-touch .court-go .court-play{box-sizing:border-box;min-height:52px;padding:13px 24px!important;border-radius:26px}',
