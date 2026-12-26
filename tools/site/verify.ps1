@@ -584,6 +584,13 @@ foreach ($detail in @('sp-complete', 'lg-beams', 'lgab-grid')) {
 $personal = Read-PageMarkup 'personal.html'
 $house = Read-PageMarkup 'house.html'
 $prewed = Read-PageMarkup 'prewed.html'
+foreach ($card in @{ house = $house; prewed = $prewed }.GetEnumerator()) {
+    $image = "images/personal/$($card.Key)/share-1200.jpg"
+    if (!$card.Value.Contains('<meta property="og:image" content="https://nicholaswan.me/' + $image + '" />') -or
+        !(Test-Path -LiteralPath (Join-Path $dist $image) -PathType Leaf)) {
+        throw "$($card.Key) must publish its own album link preview."
+    }
+}
 # Byte-copied runtime assets must match their sources, or dist predates the
 # working tree and every self-consistent hash check below would tell us nothing.
 foreach ($copiedAsset in @('assets/css/icons.css', 'assets/css/main.css', 'assets/css/noscript.css',
