@@ -11725,6 +11725,23 @@ body.album-residence{
 }
 @media(prefers-reduced-motion:reduce){.mast:before{transition:none}}
 
+/* Photo 04 alone spans the portrait phone. Reserve its full height even
+   while the edges open. Direct jumps and the viewer return stay still. */
+@media screen and (max-width:736px) and (orientation:portrait){
+ #photographs #frame-1{width:calc(100% + 2 * var(--inset));margin-inline:calc(-1 * var(--inset))}
+ @media(prefers-reduced-motion:no-preference){
+  @supports (animation-timeline:view()) and (animation-range:cover 22vh cover 66vh){
+   #photographs #frame-1{opacity:1;transition:none}
+   #photographs #frame-1:not(:target,.selected){
+    animation:room-edges 1s ease-in-out both;
+    animation-timeline:view();
+    animation-range:cover 22vh cover 66vh
+   }
+   @keyframes room-edges{from{clip-path:inset(0 5%)}to{clip-path:inset(0)}}
+  }
+ }
+}
+
 /* Two even phone rows, two justified tablet rows and one desktop strip.
    Reserve the final ratios before the lazy images reach the network. */
 .photo-index{padding:53px 0 clamp(40px,4.5vw,72px);color:var(--muted)}
