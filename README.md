@@ -143,6 +143,7 @@ Root HTML files are legacy content sources; `tools/site/build.ps1` generates `di
 ### Checks and output
 
 - Album links previously shared the Kyoto fallback. House and Pre-wedding now use their own titles, descriptions and 1200px JPEGs for chat previews. Run `tools/site.ps1 check` and check the generated `og:image` paths under `images/personal/house` and `images/personal/prewed`. The site titles and Work's text-only card stay the same.
+- On a 390px portrait phone scroll past House photo 03. The living room (04) now opens to 390px, with the hallway (05) still at 351px. Check the static full width under reduced motion and after an Index jump. Rotate or use a desktop to check the original grid.
 
 - The build fails on any generated reference to an `images/` path missing from both `images/` and `images-webp/`; it alone covers CSS `url()`, script strings and `data-poster`.
 - `verify.ps1` checks HTML attributes and fails on any `<img>` without `alt`.
