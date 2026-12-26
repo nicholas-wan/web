@@ -8,7 +8,7 @@ const path = require('node:path');
 const hero = name => fs.readFileSync(path.join(__dirname, '../../assets/js/hero-' + name + '.js'), 'utf8');
 const common = hero('finds');
 const source = hero('projects').replace('  SCENES.projects =', `
-  return { game, flight, strike, playerShot, COURT, R, blocks, call, restitution, place, rebound, run, scoreBar, player, court, keyboard, reply, recover, clearSpot, fold, T, REACH, slip, advise, pace, tire, plantFeet, figure, intercept, stretch, sound, volleyAt, stands, arena, hook, paint, cue, dying, wipe, gauge, counsel, clip, arrive, LAW, EYE, eye, judged, stepOff, heeded, choose, risen, veil };
+  return { game, flight, strike, playerShot, COURT, R, blocks, call, restitution, place, rebound, run, scoreBar, player, court, keyboard, reply, recover, clearSpot, fold, T, REACH, slip, advise, pace, tire, plantFeet, figure, intercept, stretch, sound, volleyAt, stands, arena, hook, paint, cue, dying, wipe, gauge, counsel, clip, arrive, LAW, EYE, eye, judged, stepOff, heeded, choose, risen, veil, music, tuned };
   SCENES.projects =`);
 const setup = [
   common.match(/const COURT = .*;/)[0],
@@ -20,7 +20,7 @@ const setup = [
 // A canvas that draws nothing.
 const stop = { addColorStop() {} };
 const pen = new Proxy({}, { get: (own, name) => name in own ? own[name] : () => stop, set: (own, name, value) => (own[name] = value, true) });
-const api = vm.runInNewContext(setup, { window: { heroPictures: {} }, pen, devicePixelRatio: 1, innerWidth: 1400, innerHeight: 900, matchMedia: () => ({ matches: false }) });
+const api = vm.runInNewContext(setup, { window: { heroPictures: {} }, pen, performance, devicePixelRatio: 1, innerWidth: 1400, innerHeight: 900, matchMedia: () => ({ matches: false }) });
 const { game, flight, strike } = api;
 // The judge on court sees everything as it was, unless a test says otherwise (misread).
 const SIGHT = { ...api.EYE };
@@ -598,8 +598,25 @@ test('in a pause a click on Resume does what J does, and a click on Exit game le
   b.step(200);
   assert.equal(state(a.s.game), state(b.s.game), 'the match goes on as it does after J');
   const c = paused();
-  c.click('esc');
+  c.click('q');
   assert.deepEqual([c.s.left, c.s.away], [1, true]);
+  // Escape goes on too (s.go, which the page calls), once the pause is a third of a second old. It is no shot key.
+  const e = paused();
+  e.s.game.stopped = performance.now() - 200;
+  e.s.go();
+  assert.equal(e.s.away, true, 'a double tap stays paused');
+  e.s.game.stopped -= 200;
+  e.s.go();
+  assert.deepEqual([e.s.away, e.s.focused, !!e.s.next, e.s.left], [false, true, false, 0]);
+  // Q is the key of Exit game in a pause, and no key at all in play.
+  const q = s => s.d.onkeydown({ key: 'q', type: 'keydown', target: s.canvas, preventDefault() {}, stopPropagation() {} });
+  q(e);
+  assert.equal(e.s.left, 0);
+  e.s.away = true;
+  e.step(2);
+  e.s.game.stopped = performance.now() - 400;
+  q(e);
+  assert.equal(e.s.left, 1);
 });
 
 // The owner, 25 Dec 2026: "resume should have a countdown too".
@@ -2389,6 +2406,35 @@ function voiced(seed, prep = () => {}, slow = 1) {
     return s.game;
   } };
 }
+
+// Music before a match: one setting for on or off and one for how loud, and nothing on the slider is off.
+test('the music has a level of its own: kept, heard by the next frame, and as it was after off and on', () => {
+  const start = (saved = {}) => {
+    const asked = [], lone = vm.runInNewContext(setup, { window: { heroPictures: {} }, pen, matchMedia: () => ({ matches: false }), document: { hidden: false, addEventListener() {} },
+      localStorage: { getItem: k => saved[k] ?? null, setItem: (k, v) => (saved[k] = String(v)) } }), s = { warmup: 'tune.mp3', audio: { music: (...a) => asked.push(a) } };
+    return { saved, tuned: at => lone.tuned(s, at), level: () => { lone.music(s, true); return +asked.at(-1)[1].toFixed(3); } };
+  };
+  const { saved, tuned, level } = start(), usual = level();
+  assert.ok(usual > .2 && usual < .23, 'about twice the .1 it had');
+  tuned(1);
+  assert.ok(level() / usual > 1.9 && level() / usual < 2.2, 'the top is about twice the default');
+  assert.deepEqual(saved, { 'squash.music': '1', 'squash.musicvol': '1' });
+  tuned(.4);
+  const low = level();
+  assert.ok(low > 0 && low < usual / 2);
+  // Off by the slider or by the button, and on again where it was. The next visit has the same.
+  for (const off of [0, false]) {
+    tuned(off);
+    assert.deepEqual([level(), saved['squash.music'], saved['squash.musicvol']], [0, '0', '0.4']);
+    assert.equal(start({ ...saved }).level(), 0);
+    tuned(true);
+    assert.equal(level(), low);
+  }
+  assert.equal(start({ ...saved }).level(), low);
+  // Somebody who had turned it off, and levels that are none.
+  assert.equal(start({ 'squash.music': '0' }).level(), 0);
+  for (const odd of ['', 'x', '0', '-1']) assert.equal(start({ 'squash.musicvol': odd }).level(), usual, odd);
+});
 
 // The court as the page opens it, with the warm-up asked for. `until` stops it, and `at` is called on every frame.
 function warmed(level, { botFirst = false, until = () => false, at = () => {} } = {}) {

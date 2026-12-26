@@ -56,6 +56,8 @@
     const D = s.duo, I = D.rival, g = s.game, pick = shotsByKey[key], reel = s.reel;
     // After the last point V still works with the card up, on either screen: ask() takes both cards down.
     if (!g || g.card && key !== 'v') return;
+    // Escape in a pause: on with it, and no shot.
+    if (key === 'go') return s.away && D.on ? resume2(s) : undefined;
     // Once the warm-up is over the guest can end a pause, and the host starts the match. Until then the keys are the match's.
     if (g.warmup?.end) return down && s.away && D.on ? resume2(s) : undefined;
     // No key of the guest's ends a replay or a review. A court key takes the match out of a pause, as on the host.
@@ -310,7 +312,7 @@
     if (m.away) {
       const away = !!m.away[0];
       if (away !== !!s.away) s.audio?.mute(away || s.silent || !document.hasFocus());
-      if (away && !s.away) g.stopped = t;
+      if (away && !g.away) g.stopped = t;
       s.away = g.away = away;
       s.waiting = !!m.away[1];
     }

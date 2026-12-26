@@ -58,6 +58,43 @@ async function apart(page, buttons) {
   for (const [i, a] of all.entries()) for (const b of all.slice(i + 1)) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(a.r + b.r);
 }
 
+// The gain the music is played at, for the test only.
+const listen = page => page.addInitScript(() => {
+  const make = AudioContext.prototype.createMediaElementSource;
+  AudioContext.prototype.createMediaElementSource = function (el) {
+    const from = make.call(this, el), join = from.connect;
+    from.connect = function (to) { window.tuneGain = to.gain; window.tunes = (window.tunes || 0) + 1; return join.apply(from, arguments); };
+    return from;
+  };
+});
+const playedAt = page => expect.poll(() => page.evaluate(() => +(window.tuneGain?.value ?? -1).toFixed(2)));
+
+test('the music of the warm-up on a phone: a tap goes from Mid to High, Off and Low, the button says which, and it is kept', async ({ browser }) => {
+  const context = await browser.newContext({ ...PHONE, viewport: { width: 390, height: 844 } }), page = await context.newPage();
+  await listen(page);
+  const go = async () => {
+    await page.goto('/squash');
+    await expect(page.locator('#intro')).toHaveAttribute('data-arena', '');
+    await page.getByRole('button', { name: 'Play game' }).tap();
+  };
+  await go();
+  const music = page.getByRole('dialog').getByRole('button', { name: 'Music' });
+  await expect(music).toHaveAccessibleName('Music mid');
+  await playedAt(page).toBe(.22);
+  for (const [word, gain] of [['high', .44], ['off', 0], ['low', .11]]) {
+    await music.tap();
+    await expect(music).toHaveAccessibleName('Music ' + word);
+    await playedAt(page).toBe(gain);
+  }
+  const box = await music.boundingBox();
+  expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(48);
+  expect(box.x + box.width).toBeLessThanOrEqual(390);
+  await go();
+  await expect(music).toHaveAccessibleName('Music low');
+  await playedAt(page).toBe(.11);
+  await context.close();
+});
+
 test('a phone held upright plays the match: Play, a level, a serve, the stick, each shot, a dive, a pause and the next game', async ({ browser }) => {
   const { context, page, errors, finger, middle, tap, game, incoming, buttons } = await open(browser, { width: 390, height: 844 });
   await apart(page, buttons);

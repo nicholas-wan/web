@@ -2,7 +2,7 @@
 /* The hidden squash game. The field supplies its lines, its amber ball and the clock.
    Court coordinates: x across, y up, z from the glass towards the front wall.
    See docs/contracts/home.md for sources, approximations and controls. */
-window.heroPictures.version = '2.28';
+window.heroPictures.version = '2.29';
 window.heroPictures.duo = function (HERO) {
   'use strict';
   const { AMBER, COURT, PALE, SCENES, TAU, clamp, court: lens, ease, mix, rgba: ink, smooth } = HERO;
@@ -558,6 +558,8 @@ window.heroPictures.duo = function (HERO) {
   };
   try { sound.voice = localStorage.getItem('squash.voice') !== '0'; } catch { sound.voice = true; }
   try { window.heroPictures.music ??= localStorage.getItem('squash.music') !== '0'; } catch { window.heroPictures.music = true; }
+  // How loud the music is, 0 to 1 and never 0, which is off. It keeps the level while it is off.
+  try { window.heroPictures.tune ??= clamp(+localStorage.getItem('squash.musicvol')) || .7; } catch { window.heroPictures.tune = .7; }
   const heard = s => s.report && sound.voice && sound.vol !== 0 && !s.silent && !document.hidden;
   // The first of the `ways` to say it whose clips are here.
   function tell({ s, ways }) {
@@ -693,26 +695,19 @@ window.heroPictures.duo = function (HERO) {
   // hands and quietest in the smallest gallery. Four takes, each with its own level, never the same one twice
   // running. Two of them are the first seconds of the recording Pro's end of a game is cut from: not over that.
   const ROUSING = 30, VOICES = [.061, .102, .143], SHOUTS = {'cheer-a': 1, 'cheer-b': 1, 'cheer-b2': 1, 'cheer-c': .79}, PROS = ['cheer-b', 'cheer-b2'];
-  function dial(s) {
-    if (!s.mute || s.vol?.isConnected) return;
-    const v = s.vol = document.createElement('input');
+  // A slider, 0 to 1. Its styles are in squash.css: the first screen has one too.
+  function slide(name, moved) {
+    const v = document.createElement('input');
     v.type = 'range';
     v.className = 'court-vol';
     v.max = 1;
     v.step = .05;
-    v.value = sound.vol ?? .7;
-    v.title = 'Volume';
-    v.setAttribute('aria-label', v.title);
-    const fill = () => v.style.setProperty('--v', v.value);
-    fill();
+    v.title = name;
+    v.setAttribute('aria-label', name);
+    v.show = at => v.style.setProperty('--v', v.value = at);
     v.oninput = () => {
-      sound.vol = +v.value;
-      if (!sound.vol) hush();
-      fill();
-      try { localStorage.setItem('squash.vol', v.value); } catch {}
-      // Before the first key there is no sound yet: moving the slider is a key of its own.
-      if (!s.audio) (s.audio = sound()).mute(true);
-      s.audio.volume(s.away && !s.silent);
+      v.show(v.value);
+      moved(+v.value);
     };
     // A drag must not take the focus from the court, which would pause the game, so
     // the mouse moves the slider here. Tab and the arrow keys reach it as usual.
@@ -727,6 +722,38 @@ window.heroPictures.duo = function (HERO) {
       drag(e);
     };
     v.onpointermove = e => v.hasPointerCapture(e.pointerId) && drag(e);
+    return v;
+  }
+  // Makes `b` the Music button and puts its level beside it. The two show one state, and the answer shows it again.
+  function tuner(s, b, moved) {
+    const has = window.heroPictures, now = () => has.music ? has.tune : 0;
+    const v = slide('Music level', at => set(at)), tell = () => {
+      const at = now(), word = !at ? 'off' : at < .55 ? 'low' : at < .85 ? 'mid' : 'high';
+      v.show(at);
+      b.dataset.at = word;
+      b.setAttribute('aria-pressed', has.music);
+      b.setAttribute('aria-label', 'Music ' + word);
+      b.title = 'Music before the match: ' + word;
+    };
+    const set = at => { tuned(s, at); moved?.(); tell(); };
+    b.onmousedown = e => e.preventDefault();
+    // Without room for the slider the button goes round: off, low, mid and high.
+    b.onclick = () => set(v.getClientRects().length ? !has.music : [.5, .7, 1].find(at => at > now() + .01) || 0);
+    b.after(v);
+    tell();
+    return tell;
+  }
+  function dial(s) {
+    if (!s.mute || s.vol?.isConnected) return;
+    const v = s.vol = slide('Volume', at => {
+      sound.vol = at;
+      if (!at) hush();
+      try { localStorage.setItem('squash.vol', at); } catch {}
+      // Before the first key there is no sound yet: moving the slider is a key of its own.
+      if (!s.audio) (s.audio = sound()).mute(true);
+      s.audio.volume(s.away && !s.silent);
+    });
+    v.show(sound.vol ?? .7);
     const b = document.createElement('button'), show = () => { b.setAttribute('aria-pressed', sound.voice); b.title = 'Marker’s voice ' + (sound.voice ? 'on' : 'off'); };
     b.type = 'button';
     b.className = 'court-play court-voice';
@@ -741,28 +768,26 @@ window.heroPictures.duo = function (HERO) {
       if (s.game) { hail(s, s.game); ahead(s, s.game); if (sound.voice && s.audio) voice.get(s, s.duo ? WORDS.concat('ask-bot-yes', 'ask-bot-no', 'ask-bot-stroke') : WORDS); }
     };
     show();
-    // The music before a match has a button of its own, where there is any.
-    const m = document.createElement('button'), tell = () => { m.setAttribute('aria-pressed', window.heroPictures.music); m.title = 'Music before the match ' + (window.heroPictures.music ? 'on' : 'off'); };
+    // The music before a match has a button and a level of its own, where there is any. They are at the head of the row
+    // and go with the warm-up: nothing else moves then.
+    const m = document.createElement('button');
     m.type = 'button';
     m.className = 'court-play court-voice';
     m.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9.5 17.2a2.75 2.75 0 1 1-5.5 0 2.75 2.75 0 0 1 5.5 0V6L20 4v11.2a2.75 2.75 0 1 1-5.5 0 2.75 2.75 0 0 1 5.5 0"/></svg>';
-    m.setAttribute('aria-label', 'Music');
-    m.onmousedown = e => e.preventDefault();
-    m.onclick = () => {
-      tuned(s, !window.heroPictures.music);
-      tell();
-    };
-    tell();
     s.mute.addEventListener('click', hush);
-    s.mute.after(...s.warmup ? [v, b, m] : [v, b]);
-    v.closest('dialog')?.addEventListener('close', () => { hush(); v.remove(); b.remove(); m.remove(); }, { once: true });
+    s.mute.after(v, b);
+    if (s.warmup) {
+      s.mute.parentNode.prepend(m);
+      tuner(s, m);
+    }
+    v.closest('dialog')?.addEventListener('close', () => { hush(); for (const o of [v, b, m.nextSibling, m]) o?.remove(); }, { once: true });
   }
   function sound() {
-    let c, out, bus, gate, near, front, off, wound, track, was = 0, loops = {};
+    let c, out, bus, gate, near, front, off, wound, track, wish, was = 0, loops = {};
     // The same noise on every visit: SEED picks which strings and which plaster you hear.
     const SEED = 1992618669, clips = {}, used = {}, noise = () => (seed = Math.imul(seed, 69069)) / 2147483648;
     let seed = SEED, made = 0;
-    const LOUD = 3.1, loud = () => LOUD * ((sound.vol ?? .7) / .7) ** 2;
+    const LOUD = 3.1, PURE = 1.4, loud = () => LOUD * ((sound.vol ?? .7) / .7) ** 2;
     // Where each shot sits on a tap, between a touch (0) and a full swing (1),
     // how far holding the key or sheer pace takes it, and its pitch.
     const touch = { Drop: [0, .45, .94], Lob: [.1, .45, 1.16], Boast: [.25, .5, 1], [BACK]: [.45, .5, 1.02], Drive: [.2, .8, 1], Kill: [.45, .55, 1.06] };
@@ -1193,9 +1218,14 @@ window.heroPictures.duo = function (HERO) {
       // Music from the file `src`, up to `level` over `secs` once it can be heard, and at 0 down again and back to its start.
       // It may be asked for in every frame. The file is fetched here and never before. One that is missing, or that the browser
       // will not play, is silence. The track ends in a fade: it begins again under that, by its own clock, so it goes round without a gap.
+      // Another level while it plays is heard at once. Past the default volume a loud track is held at PURE, where the last curve
+      // of the way out still leaves it clean.
       music(src, level, secs) {
         if (!level) return lower(secs, true);
-        if (!out || document.hidden || track?.on || track?.el.error) return;
+        level = min(level, PURE / loud());
+        if (!out || document.hidden || track?.el.error || track?.on && level === wish) return;
+        wish = level;
+        if (track?.on) return fade(wish, .1);
         if (c.state === 'suspended') c.resume();
         const add = last => {
           const el = new Audio(src), v = track?.v || c.createGain();
@@ -1215,7 +1245,7 @@ window.heroPictures.duo = function (HERO) {
         if (!track) add();
         const now = track;
         now.on = true;
-        now.el.play().then(() => now.on && out && fade(level, secs)).catch(() => {});
+        now.el.play().then(() => now.on && out && fade(wish, secs)).catch(() => {});
       },
       decode: file => c.decodeAudioData(file),
       // Clips one after another, `rest` apart, `wait` seconds from now. The answer is how to stop.
@@ -1734,8 +1764,34 @@ window.heroPictures.duo = function (HERO) {
       s.menu ? light(s.menu.at) : canvas.focus({ preventScroll: true });
       s.game.stopped = performance.now();
     } });
+    // Q in the pause leaves, and asks first like the two above. For two it leaves: the other may go on at any moment, under a question.
+    const quit = () => {
+      const lost = !s.duo && stake(s.game);
+      if (!lost) return s.play.click();
+      open(true);
+      sure(-1, 'Exit the match', 'Exit', lost);
+    };
+    // A pause a third of a second old. Until then a key was for what came before it: a double tap on Escape stays
+    // paused, and so does the Escape that closed a box, or that took the browser out of full screen.
+    const rested = () => s.game?.away && performance.now() - s.game.stopped > 300;
+    // Escape in a pause (squash.js) goes on as J does, but it is no shot key: it neither serves nor picks one.
+    s.go = () => {
+      if (!rested() || s.duo && !s.duo.on) return;
+      canvas.focus({ preventScroll: true });
+      if (s.duo?.guest) return s.duo.key('go', true);
+      full.resume?.();
+      (s.audio ||= sound()).mute(s.silent);
+      s.away = s.idle = false;
+      s.wake?.();
+    };
     // The second click of a double click is not an answer.
-    const answer = yes => performance.now() - s.menu.asked < 400 || (yes ? anew(s.menu.ask) : close());
+    const answer = yes => {
+      const to = s.menu.ask;
+      if (performance.now() - s.menu.asked < 400) return;
+      if (yes && to >= 0) return anew(to);
+      close();
+      if (yes) s.play.click();
+    };
     function menuKey(e, key, own) {
       const m = s.menu, b = e.target.closest?.('button,input,a'), press = key === 'enter' || key === ' ', step = { a: -1, w: -1, d: 1, s: 1, tab: e.shiftKey ? -1 : 1 }[key];
       if (b && !m.panel.contains(b) && press) return;
@@ -1776,8 +1832,8 @@ window.heroPictures.duo = function (HERO) {
       if (hit?.dataset.hue) return dress(+hit.dataset.hue), light(s.menu.at);
       if (hit?.dataset.best) return size(+hit.dataset.best), light(s.menu.at);
       if (hit?.matches('[data-how]')) return learn();
-      // Exit game and Resume in the pause do what Escape and J do.
-      if (hit?.dataset.menu === 'esc') return s.play.click();
+      // Exit game in the pause leaves, and Resume does what J does.
+      if (hit?.dataset.menu === 'q') return s.play.click();
       if (/^[jy]$/.test(hit?.dataset.menu)) {
         canvas.focus({ preventScroll: true });
         return ['keydown', 'keyup'].forEach(type => d.onkeydown({ key: hit.dataset.menu, type, target: canvas, preventDefault() {}, stopPropagation() {} }));
@@ -1795,8 +1851,8 @@ window.heroPictures.duo = function (HERO) {
       if (up) s.again.click();
     };
     d.onkeydown = d.onkeyup = e => {
-      // On the volume slider the arrows set the volume. They are not the court's.
-      if (e.target === s.vol && arrows[e.key.toLowerCase()]) return;
+      // On a slider the arrows are the slider's, not the court's.
+      if (e.target?.type === 'range' && arrows[e.key.toLowerCase()]) return;
       const key = arrows[e.key.toLowerCase()] || e.key.toLowerCase(), down = e.type === 'keydown';
       if (down && (e.altKey || e.ctrlKey || e.metaKey)) return;
       const own = () => { e.preventDefault(); e.stopPropagation(); }, reel = s.reel;
@@ -1811,6 +1867,8 @@ window.heroPictures.duo = function (HERO) {
         return s.wake?.();
       }
       if (down && (key === 'c' || key === 'r' || key === 'h' && s.learn) && choosing(s)) { own(); return key === 'c' ? open(true) : key === 'r' ? restart() : e.repeat || learn(); }
+      // Wherever the pause card is up, and nowhere else.
+      if (down && key === 'q' && s.away && !s.waiting && !s.game?.over) { own(); return !e.repeat && rested() && quit(); }
       // No key ends a replay or a review, or hurries one along: each plays to its end, on both screens.
       // The guest's court keys still go to the host, who keeps track of what is held.
       if (s.duo?.guest && reel) {
@@ -1821,7 +1879,7 @@ window.heroPictures.duo = function (HERO) {
           return;
         }
       }
-      // The Escape that ended a replay, still held down, does not leave as well.
+      // An Escape held down is one press.
       if (down && key === 'escape' && e.repeat) return own();
       const press = e.target !== canvas && (key === ' ' || key === 'enter'), play = !press && (!!shotsByKey[key] || ['w', 'a', 's', 'd'].includes(key));
       // In the warm-up the court's keys are the match's own, and Y goes to the count. Once the last ball is over they only end a pause.
@@ -1860,14 +1918,6 @@ window.heroPictures.duo = function (HERO) {
         own();
         if (s.away) { full.resume?.(); s.audio?.mute(s.silent); s.away = s.idle = false; }
         if (!e.repeat) { if (s.duo?.guest) s.duo.key(key, true); else { keep(s); ask(s, key === 'v'); } }
-        return;
-      }
-      // A double tap on Escape pauses. It takes a second, separate press to leave
-      // a match that has points in it.
-      if (key === 'escape' && s.away && !s.waiting && !s.game.over && stake(s.game)
-          && (!s.game.away || performance.now() - s.game.stopped < 500)) {
-        e.preventDefault();
-        e.stopPropagation();
         return;
       }
       const pick = shotsByKey[key], aim = key === 'a' ? -1 : key === 'd' ? 1 : 0;
@@ -1980,11 +2030,11 @@ window.heroPictures.duo = function (HERO) {
     const rest = s.help.querySelector('.court-rest'), paused = s.away && !s.waiting && !g.over;
     const why = s.duo && !s.duo.on ? s.duo.why : '';
     if (rest && rest.dataset.why !== why) { rest.dataset.why = why; rest.replaceChildren(); }
-    if (rest && paused === !rest.firstChild) rest.innerHTML = paused ? '<b>Paused</b>' + (why ? '<span>' + why + '</span>' : '<button type="button" data-menu="j"><kbd>J</kbd><span>Resume</span></button>') + (choosing(s) ? '<button type="button" data-menu><kbd>C</kbd><span>Change level</span></button><button type="button" data-menu="again"><kbd>R</kbd><span>Restart</span></button>' + (s.learn ? '<button type="button" data-menu data-how><kbd>H</kbd><span>How to play</span></button>' : '') : '') + '<button type="button" data-menu="esc"><kbd>Esc</kbd><span>Exit game</span></button>' : '';
+    if (rest && paused === !rest.firstChild) rest.innerHTML = paused ? '<b>Paused</b>' + (why ? '<span>' + why + '</span>' : '<button type="button" data-menu="j"><kbd>J</kbd><kbd>Esc</kbd><span>Resume</span></button>') + (choosing(s) ? '<button type="button" data-menu><kbd>C</kbd><span>Change level</span></button><button type="button" data-menu="again"><kbd>R</kbd><span>Restart</span></button>' + (s.learn ? '<button type="button" data-menu data-how><kbd>H</kbd><span>How to play</span></button>' : '') : '') + '<button type="button" data-menu="q"><kbd>Q</kbd><span>Exit game</span></button>' : '';
     if (paused) {
       // Low on the court, on the front wall or between: the first place that covers neither the ball nor its landing ring.
       // A small court may have none: then above it, or if that has no room, clear of the ball alone.
-      const P = court(s), k = min(max(innerWidth * .54, innerWidth - 366) / 2.1, innerHeight / 2, 460), seen = list => list.filter(Boolean).map(p => P(...p)).map(([x, y]) => [(x - s.x) / s.r, (y - s.y) / s.r]), marks = seen([g.ball, g.shot?.floor?.p]), both = seen([g.you.p, g.foe.p].map(p => [p[0], .9, p[2]])), [wide, tall] = innerWidth > 640 && innerWidth < 1021 && s.learn && choosing(s) ? [170, 105] : [280, 85];
+      const P = court(s), k = min(max(innerWidth * .54, innerWidth - 366) / 2.1, innerHeight / 2, 460), seen = list => list.filter(Boolean).map(p => P(...p)).map(([x, y]) => [(x - s.x) / s.r, (y - s.y) / s.r]), marks = seen([g.ball, g.shot?.floor?.p]), both = seen([g.you.p, g.foe.p].map(p => [p[0], .9, p[2]])), [wide, tall] = innerWidth > 640 && innerWidth < 1021 && s.learn && choosing(s) ? [180, 105] : [310, 85];
       const spot = list => [.64, -.5, .1].find(y => list.every(m => abs(m[0]) > wide / k || abs(m[1] - y) > tall / k));
       rest?.style.setProperty('--y', spot([...marks, ...both]) ?? spot(marks) ?? (innerHeight / 2 - .87 * k > 285 ? -.87 - 60 / k : spot(marks.slice(0, 1)) ?? .64));
     }
@@ -3272,7 +3322,7 @@ window.heroPictures.duo = function (HERO) {
   // for two or three hits (`keep`) and crosses it. A ball that is over is only over: the next is fed to whoever missed it (`to`: you).
   // `warmup` marks it, and holds the seconds left, who feeds (`mine`), who has hit how many running (`by`, `hits`), the side you are on (`way`, changed half way) and `end` once the
   // last ball is over: the ball in play at 0:00 is finished first. Somebody who only watches (no shot asked for in WATCHED seconds) has a short one. The match is then made as it would have been without one.
-  const LASTS = [60, 60, 80, 80], PACE = [.5, .4, .3, .6], MUSIC = .1, OVERTIME = 8, WATCHED = 20;
+  const LASTS = [60, 60, 80, 80], PACE = [.5, .4, .3, .6], MUSIC = .44, OVERTIME = 8, WATCHED = 20;
   function warmUp(s, t) {
     const g = fresh(s, t), left = LASTS[s.level || 0];
     s.warmed = s.level;
@@ -3305,11 +3355,11 @@ window.heroPictures.duo = function (HERO) {
     const D = g.duo;
     if (D && !D.on) s.away = true;
     if (s.away && g.spot) {
-      if (D) D.said = ['Paused · ' + (D.on ? 'Any play key resumes · Esc exits' : D.why), false];
+      if (D) D.said = ['Paused · ' + (D.on ? 'Any play key or Esc resumes · Q exits' : D.why), false];
       if (!g.away) {
         g.away = ' ';
         g.stopped = t;
-        say(s, 'Paused · Any play key resumes · C changes level · R restarts · Esc exits');
+        say(s, 'Paused · Any play key or Esc resumes · C changes level · R restarts · Q exits');
       }
       g.dt = 0;
       return g;
@@ -3429,13 +3479,24 @@ window.heroPictures.duo = function (HERO) {
       // On the page's first screen the hall itself is silent.
       s.audio.mute(s.silent || !s.game);
     }
-    s.audio.music?.(s.warmup, MUSIC, secs);
+    s.audio.music?.(s.warmup, MUSIC * window.heroPictures.tune ** 2, secs);
   }
-  // The Music button: on or off, kept.
-  function tuned(s, on) {
-    window.heroPictures.music = on;
-    try { localStorage.setItem('squash.music', +on); } catch {}
-    if (!on) music(s, false, .25);
+  // The Music button and its level, both kept: true or false for on or off, a number for the level. 0 is off.
+  function tuned(s, at) {
+    const has = window.heroPictures;
+    has.music = !!at;
+    if (at && at !== true) has.tune = at;
+    try {
+      localStorage.setItem('squash.music', +has.music);
+      localStorage.setItem('squash.musicvol', has.tune);
+    } catch {}
+    if (!at) music(s, false, .25);
+    // In a paused warm-up it is heard for two seconds, as a knock on the wall is for the volume.
+    else if (s.away && s.game?.warmup && !s.game.warmup.end) {
+      music(s, true, .1);
+      clearTimeout(s.taste);
+      s.taste = setTimeout(() => s.away && s.game?.warmup && music(s, false), 2000);
+    }
   }
   // Behind the page's first screen two bots play on, at the level that is picked: no score, no call, no sound (s.demo). The one
   // in your place is moved as you are and chooses as the bot does. With reduced motion or behind a dialog they stand still.
@@ -3509,6 +3570,8 @@ window.heroPictures.duo = function (HERO) {
     const D = s.duo, I = D.rival, g = s.game, pick = shotsByKey[key], reel = s.reel;
     // After the last point V still works with the card up, on either screen: ask() takes both cards down.
     if (!g || g.card && key !== 'v') return;
+    // Escape in a pause: on with it, and no shot.
+    if (key === 'go') return s.away && D.on ? resume2(s) : undefined;
     // Once the warm-up is over the guest can end a pause, and the host starts the match. Until then the keys are the match's.
     if (g.warmup?.end) return down && s.away && D.on ? resume2(s) : undefined;
     // No key of the guest's ends a replay or a review. A court key takes the match out of a pause, as on the host.
@@ -3769,7 +3832,7 @@ window.heroPictures.duo = function (HERO) {
     if (m.away) {
       const away = !!m.away[0];
       if (away !== !!s.away) s.audio?.mute(away || s.silent || !document.hasFocus());
-      if (away && !s.away) g.stopped = t;
+      if (away && !g.away) g.stopped = t;
       s.away = g.away = away;
       s.waiting = !!m.away[1];
     }
@@ -3979,7 +4042,7 @@ window.heroPictures.duo = function (HERO) {
     // Frozen before the first key and whenever the court loses focus.
     if (s.away && g.spot) {
       if (D) {
-        const why = !D.on ? D.why : s.idle ? 'Nobody is playing · Any play key resumes' : 'Any play key resumes · Esc exits';
+        const why = !D.on ? D.why : s.idle ? 'Nobody is playing · Any play key or Esc resumes' : 'Any play key or Esc resumes · Q exits';
         if (g.away && s.waiting && D.on) { if (g.why2) g.away = g.why2 = ''; }
         else if (g.away && g.why2 !== why) {
           g.why2 = why;
@@ -3989,14 +4052,14 @@ window.heroPictures.duo = function (HERO) {
         if (!g.away) {
           g.why2 = '';
           D.kept = D.said;
-          D.said = [!s.waiting ? 'Paused · Any play key resumes · Esc exits' : 'You are amber · ' + (g.server ? 'Bot serves first' : 'Your serve · Press J to serve'), false];
+          D.said = [!s.waiting ? 'Paused · Any play key or Esc resumes · Q exits' : 'You are amber · ' + (g.server ? 'Bot serves first' : 'Your serve · Press J to serve'), false];
         }
       }
       if (!g.away && (!s.enter || s.duo)) {
         g.away = s.tag.dataset.call || ' ';
         g.stopped = t;
         g.ready = 0;
-        say(s, s.menu ? '' : !s.waiting ? (s.idle ? 'Paused, you were away' : 'Paused') + ' · Any play key resumes' + (s.reel || s.duo ? '' : ' · C changes level · R restarts') + ' · Esc exits'
+        say(s, s.menu ? '' : !s.waiting ? (s.idle ? 'Paused, you were away' : 'Paused') + ' · Any play key or Esc resumes' + (s.reel || s.duo ? '' : ' · C changes level · R restarts') + ' · Q exits'
           : g.server ? 'You are amber, on the right · Press J to serve' : s.duo ? 'You are amber · Bot serves first' : 'You are amber · Bot serves first · Press J to start');
       }
       g.dt = 0;
@@ -7562,9 +7625,8 @@ window.heroPictures.duo = function (HERO) {
     '#intro .court-level:not([hidden]){position:absolute;left:50%;top:12px;transform:translateX(-50%);display:flex;border-radius:18px;outline:1px solid #9df4de55;font:500 15px Display,Arial,sans-serif;color:#b9d5d9}',
     '#intro .court-level .court-play{padding:5px 14px;background:none;color:inherit!important}',
     '#intro .court-level :is([aria-pressed=true],button:enabled:hover){color:#ffca83!important}#intro .court-level [aria-pressed=true]{background:#ffca8326}',
-    '#intro .court-vol{appearance:none;width:72px;height:34px;margin:0 4px;background:linear-gradient(#9df4de 0 0) 0/calc(6px + var(--v)*60px) 2px no-repeat,linear-gradient(#9df4de4d 0 0) 50%/100% 2px no-repeat;cursor:pointer}',
-    '#intro .court-vol::-webkit-slider-thumb{appearance:none;width:12px;height:12px;border-radius:50%;background:#9df4de}#intro .court-vol::-moz-range-thumb{width:12px;height:12px;border:0;background:#9df4de}',
-    '@media(max-width:760px){#intro .court-vol{display:none}}',
+    // Music and its level are for the warm-up. The styles of a slider are in squash.css.
+    '#intro .court-focus:not(:has(small.warm)) :is([data-at],[data-at]+.court-vol){display:none}',
     '#intro :is(.court-score,.court-bot){display:grid;grid-template-columns:auto 1fr var(--g) var(--n);height:40px}#intro :is(.court-score,.court-bot)::before{content:"";width:20px;height:13px;margin:13px 10px 0 12px;border-radius:2px;background:linear-gradient(115deg,#fff5 48%,#0002 0),#ffca83}#intro .court-bot::before{background-color:#9df4de}',
     '#intro :is(.court-score,.court-bot) i{grid-column:4;order:1;font-size:34px;line-height:40px;font-style:normal;letter-spacing:0;text-align:center}#intro :is(.court-score,.court-bot)::after{content:attr(data-n);grid-column:3;font-size:20px;line-height:40px;letter-spacing:0;text-align:center}#intro [data-n="0"]::after{color:#8ba3a9}',
     '#intro :is([data-serve="1"] .court-score,[data-serve="0"] .court-bot){background:radial-gradient(circle at calc(100% - var(--g) - var(--n) - 12px) 19px,#fff 3px,#0000 3.7px)}',
@@ -7724,7 +7786,7 @@ window.heroPictures.duo = function (HERO) {
     tour, colours: COLOURS.map(([name, , hex]) => [name, hex]),
     colour(n) { if (n >= 0) { SITE.colour = n; try { localStorage.setItem(PICK, n); } catch {} } return SITE.colour; },
     best(n) { return window.heroPictures.bestOf = bestOf = n || bestOf; },
-    music, tuned, live: true, ball: true, duo: { view, rivalKey, rivalDrop, game }, keyboard, before: safe(held(glass)), after: safe(held(paint)), css, levels,
+    music, tuner, live: true, ball: true, duo: { view, rivalKey, rivalDrop, game }, keyboard, before: safe(held(glass)), after: safe(held(paint)), css, levels,
     help: '<div class="court-again"></div><div class="court-move"><kbd data-move="w">W</kbd><kbd data-move="a" data-aim="-1">A</kbd><kbd data-move="s">S</kbd><kbd data-move="d" data-aim="1">D</kbd><span>Move</span><div class="court-dive"><kbd data-dive>Space</kbd> Dive</div><span>A and D also aim</span></div><div class="court-legend"><span>Energy left</span><span>Incoming bounce</span><span>Your target</span></div><div class="court-rest"></div><div class="court-line"><div class="court-cue"></div><em class="court-tip"></em><button type="button" class="court-start" data-menu="y" tabindex="-1"><kbd>Y</kbd>Start match</button></div>'
       + ['u', 'i', 'o', 'j', 'k', 'l']
         .map(key => '<span><kbd data-shot="' + shotsByKey[key] + '">' + key.toUpperCase() + '</kbd> ' + (key === 'o' ? 'Back wall' : shotsByKey[key]) + '</span>').join('') + '<span class="court-hold">Hold for power</span>',
@@ -7830,7 +7892,7 @@ window.heroPictures.lobby = function (frame) {
     return D;
   }
   // The keys a guest may press here, and nothing else.
-  const KEYS = new Set([...'wasduiojklrv ', 'skip', 'drop', 'pause', 'again']);
+  const KEYS = new Set([...'wasduiojklrv ', 'skip', 'drop', 'pause', 'go', 'again']);
   function host(line, ended) {
     const D = common(line, ended);
     // `asked`: the guest wants the next game, and this end's card is still to come.

@@ -92,7 +92,10 @@
     settings(scene);
     select(level);
     intro.dataset.arena = '';
-    tune.hidden = !fine || !intro.dataset.warmup;
+    if (fine && intro.dataset.warmup) {
+      tune.hidden = false;
+      tell = scene.tuner(s, tune, hum);
+    }
     if (humming) hum();
   }
   function select(i) {
@@ -127,9 +130,8 @@
     s.silent = muted;
     music(s, on);
   }
-  const tell = () => tune.toggleAttribute('data-off', (tune.lastChild.data = tune.title = 'Music ' + (heroPictures.music ? 'on' : 'off')) === 'Music off');
-  tune.onmousedown = e => e.preventDefault();
-  tune.onclick = () => { SCENES.game.projects.tuned(s, !heroPictures.music); tell(); };
+  // Shows its button and its slider as they are kept.
+  let tell;
   // Not a press that opens the lessons.
   const lessons = e => /^h$/i.test(e.key) || e.target.closest?.('.how') || e.target.closest?.('.squash-learn') && /^(undefined|Enter| )$/.test(e.key);
   const touched = e => { if (!full && !e.altKey && !e.ctrlKey && !e.metaKey && !lessons(e)) hum(); };
@@ -182,9 +184,6 @@
   const HERO = { AMBER, COURT, PALE, TAU, clamp, court: lens, cx, ease, mix, rgba, smooth, trace };
   const SCENES = { game: { projects: {} }, duo: { projects: {} } };
   window.heroPictures = {};
-  // Music before a match, on or off: one setting, for this page and both kinds of match.
-  try { heroPictures.music = localStorage['squash.music'] !== '0'; } catch { heroPictures.music = true; }
-  tell();
   // The version at the foot is the loaded match's own, so a lab build says so. A click opens the list of changes.
   // A card gives the focus back to where it was as it opened. That is Play game, so that Enter starts, but for somebody who
   // came with Tab: his button has it again, and Enter is that button's. (e.detail: a click with the mouse.)
@@ -388,7 +387,7 @@
     mute.before(big);
     canvas.removeAttribute('aria-hidden');
     canvas.tabIndex = 0;
-    canvas.setAttribute('aria-label', 'Squash court. Choose a shot to play. Escape pauses, then exits.');
+    canvas.setAttribute('aria-label', 'Squash court. Choose a shot to play. Escape pauses and resumes.');
     canvas.setAttribute('aria-describedby', help.id);
     intro.append(d);
     // Restore the shot clock from the input event, excluding time spent paused.
@@ -497,22 +496,22 @@
     keys.clear();
     s.dir = null;
   }
-  // The first Escape pauses, so a slip of the hand does not throw the match
-  // away. Escape again, or on the card of a match that is over, leaves.
-  // A dialog's own cancel event can follow the key press that caused it.
+  // Escape pauses, and Escape again goes on (owner, 26 Dec 2026: "pressing esc twice should resume the game").
+  // It leaves only from the card of a match that is over: a match still on is left by Exit game, or Q in the pause.
+  // A dialog's own cancel event can follow the key press that caused it. One with no key is a phone's Back: it pauses, then leaves.
   let escaped = 0;
   function escapeCourt(key) {
     const now = performance.now(), { s } = full, over = s.game?.over;
     if (key) escaped = now;
     else if (now - escaped < 80) return;
-    if (over ? s.duo || s.game.done !== undefined : s.away && !s.waiting) return exitCourt();
+    if (over ? s.duo || s.game.done !== undefined : s.away && !s.waiting) return key && !over ? s.go() : exitCourt();
     // Between two games: on to the next one, which is paused once it is there.
     if (over) {
       level = s.level;
       s.restart();
       return setTimeout(() => full?.s === s && s.waiting && escapeCourt(true), 60);
     }
-    // Before a first serve the match stands still already, with no pause to come back from.
+    // Before a first serve the match stands still already: it is paused all the same, with the card.
     if (s.waiting) {
       s.waiting = false;
       if (s.game) s.game.away = '';
@@ -554,7 +553,7 @@
     // The level may have been changed in the match, and the music switched.
     select(level);
     humming = false;
-    tell();
+    tell?.();
     s.play.focus({ preventScroll: true });
   }
   // The court grows from its place on the page to the whole window, and then holds still.

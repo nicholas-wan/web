@@ -388,7 +388,7 @@
     // The pause.
     '#intro .court-focus.is-touch .court-rest:not(:empty){top:50%;left:50%;display:grid;grid-template-columns:1fr 1fr;gap:10px;width:min(340px,90vw);height:auto;min-height:0;margin:0;padding:22px 20px 20px;box-shadow:0 20px 60px #000a}#intro .court-focus.is-touch .court-rest b{grid-column:1/-1;margin:0 0 4px;text-align:center}',
     '#intro .court-focus.is-touch .court-rest [data-menu]{justify-content:center;min-height:56px;margin:0;border-radius:28px;box-shadow:inset 0 0 0 1.5px #9df4de80;font:600 16px/20px Display,Arial,sans-serif;color:#9df4de!important}',
-    '#intro .court-focus.is-touch .court-rest [data-menu=j]{grid-column:1/-1;background:#ffca83;box-shadow:none;font-size:19px;color:#051923!important}#intro .court-focus.is-touch .court-rest [data-menu=esc]{grid-column:1/-1;min-height:48px;box-shadow:none;color:#b9d5d9!important}',
+    '#intro .court-focus.is-touch .court-rest [data-menu=j]{grid-column:1/-1;background:#ffca83;box-shadow:none;font-size:19px;color:#051923!important}#intro .court-focus.is-touch .court-rest [data-menu=q]{grid-column:1/-1;min-height:48px;box-shadow:none;color:#b9d5d9!important}',
     // The levels, the length and the colour. The court stays where it is behind them.
     '#intro .court-focus.is-touch .hero-field{translate:none}',
     '#intro .is-touch .court-pick{inset:calc(var(--st) + 64px) 0 var(--sb)}#intro .is-touch .court-span button{min-height:48px;padding:6px 16px}#intro .is-touch .court-hues button{width:44px;height:44px}#intro .is-touch .court-go .court-play{box-sizing:border-box;min-height:52px;padding:13px 24px!important;border-radius:26px}',

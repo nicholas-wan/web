@@ -77,7 +77,7 @@ window.heroPictures.lobby = function (frame) {
     return D;
   }
   // The keys a guest may press here, and nothing else.
-  const KEYS = new Set([...'wasduiojklrv ', 'skip', 'drop', 'pause', 'again']);
+  const KEYS = new Set([...'wasduiojklrv ', 'skip', 'drop', 'pause', 'go', 'again']);
   function host(line, ended) {
     const D = common(line, ended);
     // `asked`: the guest wants the next game, and this end's card is still to come.

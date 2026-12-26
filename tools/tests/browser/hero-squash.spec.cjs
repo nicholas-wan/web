@@ -129,12 +129,21 @@ test('the squash page reaches a serve, fetches the match once and Exit returns t
   await play.click();
   await begin(page);
   await expect(tag).toHaveAttribute('data-call', /Press J/);
-  // The first Escape pauses, also before the first serve. The second leaves the court.
+  // Escape pauses, also before the first serve. Escape again goes on, to a serve that waits for its key, and with
+  // nothing on the board Q in the pause leaves the court at once.
   await page.keyboard.press('Escape');
   await expect(tag).toHaveAttribute('data-call', /^Paused/);
   await expect(dialog.locator('.court-rest')).toContainText('Resume');
-  await page.waitForTimeout(100);
+  await page.waitForTimeout(400);
   await page.keyboard.press('Escape');
+  await expect(dialog.locator('.court-rest')).toBeEmpty();
+  await page.waitForTimeout(400);
+  await expect(tag).not.toHaveAttribute('data-call', /^Paused/);
+  await expect(dialog.locator('.court-cue')).toHaveText(/J serves/);
+  await page.keyboard.press('Escape');
+  await expect(dialog.locator('.court-rest')).toContainText('Resume');
+  await page.waitForTimeout(400);
+  await page.keyboard.press('q');
   await expect(dialog).toHaveCount(0);
   await expect(page).toHaveURL(/\/squash$/);
   expect(loads.filter(file => /hero-projects/.test(file))).toHaveLength(1);
@@ -217,10 +226,10 @@ test('a paused match stops drawing and resumes on demand', async ({ page }) => {
   await page.keyboard.press('Shift+Tab');
   await page.keyboard.press('w');
   await expect.poll(async () => (await count()).court).toBeGreaterThan(paused.court);
-  // The first Escape in a live rally pauses. The second leaves the court.
+  // Escape in a live rally pauses. Exit game leaves the court.
   await page.keyboard.press('Escape');
   await expect(tag).toHaveAttribute('data-call', /Paused/);
-  await page.keyboard.press('Escape');
+  await dialog.locator('.court-rest').getByRole('button', { name: 'Exit game' }).click();
   await expect(dialog).toHaveCount(0);
 });
 
@@ -329,7 +338,7 @@ test('C in the pause changes the level, and asks first when a game would be lost
   await page.clock.runFor(700);
   await page.keyboard.press('Escape');
   await page.clock.runFor(160);
-  await expect(tag).toHaveAttribute('data-call', /^Paused · .* · C changes level · R restarts · Esc exits$/);
+  await expect(tag).toHaveAttribute('data-call', /^Paused · .* · C changes level · R restarts · Q exits$/);
   await page.keyboard.press('c');
   const levels = page.getByRole('dialog', { name: 'Choose a level' });
   await expect(levels.getByRole('button', { name: 'Club' })).toHaveAttribute('aria-pressed', 'true');
@@ -370,7 +379,7 @@ test('R in the pause restarts the match at the same level, and asks first when a
   await page.clock.runFor(700);
   await page.keyboard.press('Escape');
   await page.clock.runFor(160);
-  await expect(tag).toHaveAttribute('data-call', /^Paused · .* · C changes level · R restarts · Esc exits$/);
+  await expect(tag).toHaveAttribute('data-call', /^Paused · .* · C changes level · R restarts · Q exits$/);
   const again = dialog.getByRole('button', { name: 'Restart' });
   await expect(again).toBeVisible();
   expect(await dialog.locator('.court-rest').evaluate(box => {
@@ -525,7 +534,7 @@ test('a missed return awards one point, the bot serves, and a second miss pauses
   await advanceToCall(page, tag, 'Bot serves');
   await expect(dialog.locator('.court-score')).toHaveText('You 0');
   await expect(dialog.locator('.court-bot')).toHaveText('Bot 1');
-  const paused = 'Paused, you were away · Any play key resumes · C changes level · R restarts · Esc exits';
+  const paused = 'Paused, you were away · Any play key or Esc resumes · C changes level · R restarts · Q exits';
   await advanceToCall(page, tag, paused);
   await expect(dialog.locator('.court-bot')).toHaveText('Bot 2');
   // Outlast a full restart and another missed return (1.5 s did neither).
@@ -941,7 +950,70 @@ test('H opens How to play from a pause, and closing it goes back to the same mat
   expect(errors).toEqual([]);
 });
 
-test('Space dives, the arrows move, and Escape pauses before it exits', async ({ page }) => {
+// The owner, 26 Dec 2026: "pressing esc twice should resume the game". It threw the match away before.
+test('Escape pauses, Escape again resumes the same rally with the same score, and a held Escape does not flicker', async ({ page }) => {
+  await page.clock.install();
+  const { tag, dialog, field } = await match(page), call = () => tag.getAttribute('data-call');
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  await page.keyboard.press('j');
+  await page.clock.runFor(48);
+  await advanceToCall(page, tag, 'Two bounces · Bot +1');
+  await advanceToCall(page, tag, 'Bot serves');
+  await page.clock.runFor(1800);
+  const card = dialog.locator('.court-rest'), rally = await dialog.locator('.court-rally').textContent(), was = await call();
+  const same = async () => { await expect(dialog.locator('.court-bot')).toHaveText('Bot 1'); await expect(dialog.locator('.court-rally')).toHaveText(rally); };
+  const press = async (ms = 400) => { await page.keyboard.press('Escape'); await page.clock.runFor(ms); };
+  for (let i = 0; i < 2; i++) {
+    await press();
+    await expect(tag).toHaveAttribute('data-call', /^Paused/);
+    await expect(card).toHaveText('PausedJEscResumeCChange levelRRestartHHow to playQExit game');
+    await same();
+    // On again, after the count of three, with nobody's shot picked.
+    await press(100);
+    await expect(card).toBeEmpty();
+    expect(await call()).toBe(was);
+    await expect(field).toBeFocused();
+    await same();
+  }
+  // A double tap is one pause.
+  await press(100);
+  await press();
+  await expect(tag).toHaveAttribute('data-call', /^Paused/);
+  // Held down it is one press, in the pause and in play.
+  for (const on of [true, false]) {
+    for (let i = 0; i < 12; i++) { await page.keyboard.down('Escape'); await page.clock.runFor(100); await expect(card).toHaveText(on ? '' : /Resume/); }
+    await page.keyboard.up('Escape');
+  }
+  // How to play is not needed for this: a box over the pause takes one Escape, and the next one goes on.
+  await page.keyboard.press('c');
+  const levels = page.getByRole('dialog', { name: 'Choose a level' });
+  await expect(levels).toBeVisible();
+  await press();
+  await expect(levels).toHaveCount(0);
+  await expect(tag).toHaveAttribute('data-call', /^Paused/);
+  await press(100);
+  await expect(card).toBeEmpty();
+  await same();
+  // Q is nothing in play. In the pause it asks first, since there is a point to lose.
+  await page.keyboard.press('q');
+  await page.clock.runFor(100);
+  await expect(dialog).toBeVisible();
+  await expect(card).toBeEmpty();
+  await press();
+  await page.keyboard.press('q');
+  const sure = page.getByRole('dialog', { name: 'Exit the match?' });
+  await expect(sure).toContainText('This game ends · 0–1 is lost');
+  await press();
+  await expect(sure).toHaveCount(0);
+  await expect(tag).toHaveAttribute('data-call', /^Paused/);
+  await page.keyboard.press('q');
+  await page.clock.runFor(500);
+  await page.keyboard.press('Enter');
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Play game' })).toBeFocused();
+});
+
+test('Space dives, the arrows move, and Escape and J end a pause', async ({ page }) => {
   const { tag, dialog, field } = await match(page);
   await expect(tag).toHaveAttribute('data-call', /Press J/);
   await botHits(page, tag);
@@ -952,7 +1024,7 @@ test('Space dives, the arrows move, and Escape pauses before it exits', async ({
   await page.keyboard.press('Space');
   await expect(dialog.locator('kbd.armed[data-shot]')).toHaveText('L');
   await page.keyboard.press('Escape');
-  await expect(tag).toHaveAttribute('data-call', 'Paused · Any play key resumes · C changes level · R restarts · Esc exits');
+  await expect(tag).toHaveAttribute('data-call', 'Paused · Any play key or Esc resumes · C changes level · R restarts · Q exits');
   await expect(field).toBeFocused();
   // A click on Resume is the J key, and the keys are back on the court.
   await expect(dialog.locator('.court-rest button')).toHaveCount(5);
@@ -965,10 +1037,10 @@ test('Space dives, the arrows move, and Escape pauses before it exits', async ({
   await expect(tag).not.toHaveAttribute('data-call', /Paused/);
   await page.keyboard.press('Escape');
   await expect(tag).toHaveAttribute('data-call', /Paused/);
-  // With a point on the board a quick second tap does not leave.
-  await page.waitForTimeout(600);
+  await page.waitForTimeout(400);
   await page.keyboard.press('Escape');
-  await expect(dialog).toHaveCount(0);
+  await expect(tag).not.toHaveAttribute('data-call', /Paused/);
+  await expect(field).toBeFocused();
 });
 
 test('the laptop layout keeps the score and every key visible', async ({ page }) => {
@@ -998,7 +1070,7 @@ test('the laptop layout keeps the score and every key visible', async ({ page })
 test('the warm-up: its music starts with the first key, Play carries it on, J is a drive, Y counts it out, and Music turns it off for good', async ({ page }) => {
   const loads = matchLoads(page), music = () => loads.filter(file => /\/audio\/music\//.test(file)).length;
   const { dialog } = await court(page), tag = page.locator('.hero-find__caption'), button = dialog.getByRole('button', { name: 'Music' }), first = page.locator('.squash-music');
-  await expect(first).toHaveText('Music on');
+  await expect(first).toHaveAccessibleName('Music mid');
   expect(music()).toBe(0);
   await page.keyboard.press('1');
   await expect.poll(music).toBeGreaterThan(0);
@@ -1023,7 +1095,7 @@ test('the warm-up: its music starts with the first key, Play carries it on, J is
   await expect(dialog.locator('.court-score')).toHaveText(/0/);
   // The next visit: the switch is as it was left, and nothing is fetched.
   await page.reload();
-  await expect(first).toHaveText('Music off');
+  await expect(first).toHaveAccessibleName('Music off');
   const before = music();
   await page.keyboard.press('2');
   await page.keyboard.press('Enter');
@@ -1034,6 +1106,65 @@ test('the warm-up: its music starts with the first key, Play carries it on, J is
   await start.click();
   await expect(start).toBeHidden();
   await expect(tag).toHaveAttribute('data-call', /Press J to serve/, { timeout: 8000 });
+});
+
+// The gain the music is played at, for the test only.
+const listen = page => page.addInitScript(() => {
+  const make = AudioContext.prototype.createMediaElementSource;
+  AudioContext.prototype.createMediaElementSource = function (el) {
+    const from = make.call(this, el), join = from.connect;
+    from.connect = function (to) { window.tuneGain = to.gain; window.tunes = (window.tunes || 0) + 1; return join.apply(from, arguments); };
+    return from;
+  };
+});
+const playedAt = page => expect.poll(() => page.evaluate(() => +(window.tuneGain?.value ?? -1).toFixed(2)));
+
+test('the music before the warm-up has a level of its own: heard at once, by mouse and by keys, kept, and at nothing it is off', async ({ page }) => {
+  await listen(page);
+  const { dialog, field } = await court(page), first = page.locator('.squash-music'), level = page.locator('.squash-top').getByRole('slider', { name: 'Music level' });
+  await expect(level).toHaveValue('0.7');
+  await page.keyboard.press('1');
+  await playedAt(page).toBe(.22);
+  // The arrows on the slider are the slider's: the picked level of play stays.
+  await level.focus();
+  for (let i = 0; i < 2; i++) await page.keyboard.press('ArrowRight');
+  await playedAt(page).toBe(.28);
+  await expect(page.locator('.squash-keys [data-level]').first()).toHaveAttribute('aria-pressed', 'true');
+  // By the mouse, and it does not take the focus.
+  await page.getByRole('button', { name: 'Play game' }).focus();
+  const at = async (on, x) => { const b = await on.boundingBox(); await page.mouse.click(b.x + x * b.width, b.y + b.height / 2); };
+  await at(level, .99);
+  await playedAt(page).toBe(.44);
+  await expect(first).toHaveAccessibleName('Music high');
+  await expect(level).not.toBeFocused();
+  await at(level, .01);
+  await expect(first).toHaveAccessibleName('Music off');
+  await playedAt(page).toBe(0);
+  await first.click();
+  await expect(level).toHaveValue('1');
+  await playedAt(page).toBe(.44);
+  // Into the warm-up, on the same track.
+  await page.getByRole('button', { name: 'Play game' }).focus();
+  await page.keyboard.press('Enter');
+  const inside = dialog.getByRole('slider', { name: 'Music level' });
+  await expect(inside).toHaveValue('1');
+  await at(inside, .5);
+  await expect(inside).toHaveValue('0.5');
+  await playedAt(page).toBe(.11);
+  await expect(field).toBeFocused();
+  await expect(page.locator('.hero-find__caption')).toHaveAttribute('data-call', 'Warm-up');
+  // The arrows and A and D are the court's.
+  for (const key of ['ArrowRight', 'd', 'a']) await page.keyboard.press(key);
+  await expect(inside).toHaveValue('0.5');
+  expect(await page.evaluate(() => window.tunes)).toBe(1);
+  // It leaves with the warm-up.
+  await page.keyboard.press('y');
+  await expect(inside).toBeHidden();
+  await expect(dialog.getByRole('slider', { name: 'Volume' })).toBeVisible();
+  await page.reload();
+  await expect(level).toHaveValue('0.5');
+  await page.keyboard.press('1');
+  await playedAt(page).toBe(.11);
 });
 
 test('the marker speaks from the site’s own clips, and Voice turns it off for good', async ({ page }) => {
@@ -1205,8 +1336,8 @@ test('the first screen says how to start: Enter or P plays, and 1 to 4 pick the 
     await expect(tag).toHaveAttribute('data-call', /Press J/);
     await page.keyboard.press('Escape');
     await expect(tag).toHaveAttribute('data-call', /^Paused/);
-    await page.waitForTimeout(100);
-    await page.keyboard.press('Escape');
+    await page.waitForTimeout(400);
+    await page.keyboard.press('q');
     await expect(dialog).toHaveCount(0);
   }
   // Enter on a link in focus is the link's, and a key typed in the list of changes is not for the match.

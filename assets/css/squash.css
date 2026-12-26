@@ -28,9 +28,20 @@ html:has(> body.page-squash), .page-squash #wrapper { background: #020912; }
 #intro > .hero-find__caption small { margin-top: 9px; }
 /* Every icon: 24 units, one stroke, drawn at 20 px. Off is one rule for all of them: a bar across, and a gap in the icon beside it. */
 #intro :is(.hero-find__caption, .squash-top, .squash-home) svg { width: 20px; height: 20px; vertical-align: middle; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-:is(#intro, .how) :is([data-off], [aria-label^=Unm], .court-voice[aria-pressed=false]) { position: relative; }
-:is(#intro, .how) :is([data-off], [aria-label^=Unm], .court-voice[aria-pressed=false]) svg { opacity: .7; mask: linear-gradient(45deg, #000 calc(50% - 2px), #0000 0 calc(50% + 2px), #000 0); }
-:is(#intro, .how) :is([data-off], [aria-label^=Unm], .court-voice[aria-pressed=false])::after { content: ''; position: absolute; inset: 0; width: 22px; height: 1.5px; margin: auto; border-radius: 1px; background: currentColor; rotate: 45deg; }
+:is(#intro, .how) :is([data-at=off], [aria-label^=Unm], .court-voice[aria-pressed=false]) { position: relative; }
+:is(#intro, .how) :is([data-at=off], [aria-label^=Unm], .court-voice[aria-pressed=false]) svg { opacity: .7; mask: linear-gradient(45deg, #000 calc(50% - 2px), #0000 0 calc(50% + 2px), #000 0); }
+:is(#intro, .how) :is([data-at=off], [aria-label^=Unm], .court-voice[aria-pressed=false])::after { content: ''; position: absolute; inset: 0; width: 22px; height: 1.5px; margin: auto; border-radius: 1px; background: currentColor; rotate: 45deg; }
+/* A slider, on the first screen and in the match: --v is where it stands, 0 to 1. */
+#intro .court-vol { appearance: none; width: 72px; height: 34px; margin: 0 4px; background: linear-gradient(#9df4de 0 0) 0 / calc(6px + var(--v) * 60px) 2px no-repeat, linear-gradient(#9df4de4d 0 0) 50% / 100% 2px no-repeat; cursor: pointer; }
+#intro .court-vol::-webkit-slider-thumb { appearance: none; width: 12px; height: 12px; border-radius: 50%; background: #9df4de; }
+#intro .court-vol::-moz-range-thumb { width: 12px; height: 12px; border: 0; background: #9df4de; }
+/* No room for one, or a finger: the Music button says how loud it is, and a tap changes it. */
+@media (max-width: 760px), (hover: none), (pointer: coarse) {
+  #intro .court-vol { display: none; }
+  .page-squash #intro button[data-at][data-at] { display: inline-grid; grid-auto-flow: column; place-items: center; padding-inline: 12px !important; }
+  #intro button[data-at]::before { content: attr(data-at); order: 1; margin-left: 5px; font: 600 13px/1 var(--f); text-transform: capitalize; }
+  #intro button[data-at][data-at]::after { left: 11px; right: auto; }
+}
 #intro [title^=Full][aria-pressed=true] path { d: path('M9 4v5H4M15 4v5h5M20 15h-5v5M9 20v-5H4'); }
 #intro .court-play { all: unset; cursor: pointer; padding: 5px 12px; line-height: 24px; border-radius: 18px; background: #ffca83; color: #051923 !important; }
 #intro .court-play:hover{background:#ffdda8;color:#051923!important}
@@ -46,7 +57,7 @@ body:has(.court-focus) .how .how-play { display: none; }
 .page-squash #intro .squash-credit a:is(:hover, :focus-visible) { color: #9df4de !important; text-decoration: underline; }
 /* The version beside it, and the list of changes it opens. */
 .page-squash #intro .squash-top { position: absolute; top: 12px; right: 20px; z-index: 2; display: flex; align-items: center; gap: 8px; }
-.page-squash #intro .squash-top button { all: unset; display: block; position: relative; box-sizing: border-box; min-width: 34px; padding: 0 12px; border: 1px solid #9df4de4d; border-radius: 22px; font: 500 13.5px/32px var(--f); text-align: center; white-space: nowrap; color: #cfe9e6 !important; cursor: pointer; }
+.page-squash #intro .squash-top button { all: unset; display: block; position: relative; box-sizing: border-box; min-width: 34px; padding: 0 12px; border: 1px solid #9df4de4d; border-radius: 22px; background: #04121e; font: 500 13.5px/32px var(--f); text-align: center; white-space: nowrap; color: #cfe9e6 !important; cursor: pointer; }
 .page-squash #intro .squash-version span { font-weight: 700; color: #ffca83; }
 .page-squash #intro .squash-top button:hover { border-color: #9df4de; background: #9df4de22; }
 .page-squash #intro .squash-top :is(.squash-music, .squash-full) { padding: 0 6px; font-size: 0; }
