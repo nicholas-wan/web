@@ -19,9 +19,9 @@
     [/^J to queue a serve$/, 'Tap Serve when you are ready'],
     [/^Press J as the ball comes$/, 'Tap Drive as the ball comes'], [/^Your serve · Press J$/, 'Your serve · Tap Serve'],
     [/^Your serve · A or D picks the box · J serves$/, 'Your serve · Tap a box'], [/^Your serve · .*J serve.*/, 'Your serve ·'],
-    [/O plays it off the back wall/, 'Play it off the back wall'],
-    [/^A or D to aim · Change until contact$/, 'Slide the button to aim'],
-    [/^Dying lob · O off the back wall$/, 'Dying lob · Off the back wall'], [/Press again/, 'Tap again'],
+    [/O hits the back wall/, 'Hit the back wall'], [/U boasts it out/, 'Boast it out'],
+    [/^A or D to aim · You can still change your mind$/, 'Slide the button to aim'],
+    [/, then J or L$/, ', then Drive or Lob'], [/Press again/, 'Tap again'],
     [/^Tap J once when the bot hits/, 'Tap Drive once when the bot hits'],
     [/Space dives for those/, 'Dive for those'], [/^Recover to the T\. Release the move keys$/, 'Recover to the T. Let go of the stick'],
     [/ Let go of the move keys$/, ' Let go of the stick'],
@@ -263,7 +263,7 @@
         flag(b, 'down', h);
         flag(b, 'rest', dive && !live(g));
         // Amber: the coach's shot, the only shot left, or a ball you will not reach on foot.
-        flag(b, 'hot', dive ? beyond(g) : role[1] === 'o' || !choice && live(g) && g.tip?.[0] && role.slice(1).some(k => g.tip[0].includes(k.toUpperCase())));
+        flag(b, 'hot', dive ? beyond(g) : role[1] === 'o' || (!choice || g.glass?.kept === 1) && live(g) && g.tip?.[0] && role.slice(1).some(k => g.tip[0].includes(k.toUpperCase())));
         b.style.setProperty('--c', lit && !dive ? power.toFixed(2) : 0);
         put(to, NAMES[role[2]] || '');
         flag(left, 'on', lit && !dive && s.aim === -1);

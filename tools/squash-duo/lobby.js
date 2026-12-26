@@ -125,7 +125,7 @@ window.heroPictures.lobby = function (frame) {
         if (!(i > D.heard) || !KEYS.has(k)) continue;
         D.heard = i;
         if (k === 'drop') api.rivalDrop(s);
-        else if (k === 'pause') { if (!s.game.over && !s.away) { s.away = true; s.audio?.mute(true); } }
+        else if (k === 'pause') { if (!s.game.over && (!s.away || s.waiting)) { if (s.waiting) { s.waiting = false; s.game.away = ''; } s.away = true; s.audio?.mute(true); } }
         else if (k === 'again') { if (s.game.card) s.restart(); else asked = !!s.game.over; }
         else api.rivalKey(s, k, !!d);
       }

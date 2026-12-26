@@ -8,7 +8,7 @@ const path = require('node:path');
 const hero = name => fs.readFileSync(path.join(__dirname, '../../assets/js/hero-' + name + '.js'), 'utf8');
 const common = hero('finds');
 const source = hero('projects').replace('  SCENES.projects =', `
-  return { game, flight, strike, playerShot, COURT, R, blocks, call, restitution, place, rebound, run, scoreBar, player, court, keyboard, reply, recover, clearSpot, fold, T, REACH, slip, advise, pace, tire, plantFeet, figure, intercept, stretch, sound, volleyAt, stands, arena, hook, paint, cue, dying, wipe, gauge, counsel, clip, arrive, LAW, EYE, eye, judged, stepOff };
+  return { game, flight, strike, playerShot, COURT, R, blocks, call, restitution, place, rebound, run, scoreBar, player, court, keyboard, reply, recover, clearSpot, fold, T, REACH, slip, advise, pace, tire, plantFeet, figure, intercept, stretch, sound, volleyAt, stands, arena, hook, paint, cue, dying, wipe, gauge, counsel, clip, arrive, LAW, EYE, eye, judged, stepOff, heeded, choose, risen, veil };
   SCENES.projects =`);
 const setup = [
   common.match(/const COURT = .*;/)[0],
@@ -1843,7 +1843,7 @@ test('a chase that fails is drawn with the racket short of the ball, for you and
 test('a replay is never smaller than live play, moves in, stops at the strike, and keeps the ball and the striker in the picture', () => {
   const live = api.court({ x: 0, y: 0, r: 150, k: 1 });
   for (const [n, key] of ['j', 'l', 'l', 'k', 'i', 'u', 'l'].entries()) {
-    const o = match(908 + n), { s } = o;
+    const o = match(914 + n), { s } = o;
     o.rally(3, false);
     o.tap(key);
     for (let i = 0; i < 900 && !s.game.pause; i++) {
@@ -2792,7 +2792,85 @@ test('a swing of the bot’s that misses is its error, and no winner of your sho
   assert.deepEqual([g.called[0], g.called[1], g.shot === f], ['Two bounces', true, true]);
   assert.deepEqual([...g.stat], [was[0], was[1], was[2], was[3] + 1]);
   assert.equal(JSON.stringify(g.breakdown), shots);
+  assert.deepEqual([g.prize.word, g.called[2]], ['BOT MISSED', 'The bot swung and missed|your ' + f.name.toLowerCase()]);
+  assert.doesNotMatch(g.prize.tag, /power|volley|stretch|footed/);
   assert.ok(s.tag.dataset.call);
+});
+
+// Lab 28 (seven small faults).
+test('good length is met at the back of the service box if it bounces there, and behind it if it bounces deeper', () => {
+  let box = 0, deep = 0;
+  for (const yours of [false, true]) for (let q = .1; q < 1; q += .05) for (const from of [2, 3, 4]) {
+    const f = api.strike('Drive', [1.2, .7, from], .6, q);
+    if (f.fault || !(f.floor.p[2] < 4.26)) continue;
+    const to = api.risen({ yours }, f), after = to && to.t - f.floor.t, z = f.floor.p[2];
+    if (!to) continue;
+    // Your swing comes .055 s after that, the bot's on it: about an eighth of a second after the bounce, never on it.
+    if (z > 2.7) { box++; assert.ok(after + (yours ? 0 : .055) > .115 && after + (yours ? 0 : .055) < .14, z + ' m: ' + after); }
+    else { deep++; assert.ok(after > .1, z + ' m: ' + after); }
+  }
+  assert.ok(box > 5 && deep > 5, box + ' in the box, ' + deep + ' deeper');
+});
+
+test('at Pro and Champion the bot lets good length go by more often than below them, and a ball that lands short no more', () => {
+  const cut = (rank, name, land) => {
+    let seed = 7, n = 0;
+    const path = Array.from({ length: 190 }, (_, i) => ({ t: i / 100, p: [1.2, i < 120 ? 1.2 : .5, 9.7 - 5.5 * i / 120] })), f = { name, kmh: 60, path, wall: { t: .05, p: [1.2, 2, 9.73] }, floor: { t: 1.2, p: [1.2, 0, land] }, end: 1.95, hits: [] };
+    for (let i = 0; i < 400; i++) n += api.choose({ shot: f, foe: { p: [3.2, 0, 4.26] }, speed: 3.8, rank, ease: [0, 1, 2, 0][rank], rails: 0, random: () => (seed = seed * 16807 % 2147483647) / 2147483647 }).t < f.floor.t;
+    return n / 400;
+  };
+  const good = [0, 1, 2, 3].map(rank => cut(rank, 'Drive', 2.5)), loose = [0, 1, 2, 3].map(rank => cut(rank, 'Drive', 5));
+  assert.ok(good[0] < .5 * good[1] && good[3] < .5 * good[1] && good[1] > .1, good.join());
+  assert.ok(Math.abs(loose[0] - loose[1]) < .1 && loose[3] > loose[1] - .05, loose.join());
+});
+
+test('the coach’s key for a ball at the wall stays lit with its line while the shot picked would still be played off the wall', () => {
+  const f = {}, g = { shot: f, tip: ['U', 'Tight to the wall. Boast it'], pick: null, preview: null }, at = (pick, x, air) => api.heeded({ ...g, pick, preview: { pick, contact: { t: 1, air, p: [x, .4, 2] } } });
+  assert.equal(api.heeded(g), 0, 'no shot yet: the tip as it was');
+  assert.equal(api.heeded({ ...g, pick: 'Drive' }), 1, 'not looked at yet');
+  assert.equal(at('Drive', .05), 1);
+  assert.equal(at('Drive', 1.4), 2, 'met clear of the wall');
+  assert.equal(at('Boast', .05), 2, 'taken');
+  assert.equal(api.heeded({ ...g, pick: 'Drive', tip: ['J', 'Drive deep down the wall'] }), 0, 'the other tips as before');
+});
+
+test('at game ball the light goes half down round the court, and the last point of a match puts it out', () => {
+  const g = { points: 10, bot: 6, w: 9, pause: 0, lag: 0 }, dark = n => +api.veil({ ...g, ...n });
+  assert.equal(dark({ points: 9 }), 0);
+  assert.ok(dark() > .3 && dark() < .6);
+  const last = w => dark({ over: true, points: 11, done: 0, pause: 1, w: 1 + w });
+  assert.ok(Math.abs(last(0) - dark()) < .01 && last(.3) === 1 && last(2) === 0, [last(0), last(.3), last(2)].join());
+  assert.ok(Math.abs(dark({ over: true, points: 11, pause: 9 }) - dark()) < .01, 'no jump as a game ends');
+});
+
+test('a replay’s camera never leaves a strip of the hall down the edges of the court', () => {
+  const r = 150, half = 2.2, edge = near => { const s = { x: 0, y: 0, r, k: 1, view: [half, .72, .92], game: {}, start: true, reel: { i: 0, t: 0, parts: [{ cam: 1, near: [[3.2, 0, 4], near] }] } }; return (api.court(s)(0, 0, 0)[0] + half * r) / (half * r); };
+  let short = 0, full = 0;
+  for (let k = 1.2; k < 2.6; k += .01) { const gap = edge(k); assert.ok(gap <= 0 || gap > .044, k + ': ' + gap); gap > 0 ? short++ : full++; }
+  assert.ok(short > 5 && full > 5);
+});
+
+test('every line of the decision card fits a phone held sideways', () => {
+  const o = twoBounces(912, false, .2, 3.2), { s } = o;
+  o.step(60);
+  o.tap('v');
+  while (s.reel.i < 2 || s.reel.t < 1.4) o.step();
+  for (const [wide, high] of [[844, 390], [667, 375], [390, 844], [1366, 768]]) {
+    // A page that knows where it writes.
+    let at = { a: 1, d: 1, e: 0, f: 0 }, size = 10;
+    const kept = [], said = {}, page = {
+      canvas: { width: 0, height: high }, save: () => kept.push({ ...at }), restore() { at = kept.pop() || at; }, getTransform: () => ({ b: 0, c: 0, ...at }),
+      translate(x, y) { at.e += at.a * x; at.f += at.d * y; }, scale(x, y) { at.a *= x; at.d *= y; }, measureText: text => ({ width: .55 * +/([\d.]+)px/.exec(pen.font)[1] * String(text).length }),
+      fillText(text, x, y) { size = +/([\d.]+)px/.exec(pen.font)[1]; said[text] = [at.d * (y - .75 * size) + at.f, at.d * (y + .22 * size) + at.f]; }
+    };
+    try {
+      Object.assign(pen, page);
+      api.paint(Object.assign(s, { x: wide / 2, y: high / 2, r: Math.min(wide / 2.1, high / 1.9), k: 1 }), s.game.t);
+    } finally { for (const name in page) delete pen[name]; }
+    const lines = ['OFFICIAL DECISION', 'LET', 'Point to the bot', 'Call stands · review used', 'You were held up for 0.20 s, but 3.2 m', 'from the ball: too far to reach it anyway'].map(text => said[text]);
+    assert.ok(lines.every(Boolean), wide + ': ' + Object.keys(said).join(' / '));
+    assert.ok(lines.every(([top, low], i) => top >= 0 && low <= high - 4 && (!i || top > lines[i - 1][0])), wide + ' x ' + high + ': ' + lines.map(l => l.map(Math.round).join('-')).join(', '));
+  }
 });
 
 test('a swing that misses names its cause, and a point lost by it gives that cause', () => {
@@ -2883,7 +2961,7 @@ test('your colour is remembered, and anything kept that is not one of them is am
 
 test('all that means you is in your colour, the ball stays amber, and nothing else changes', () => {
   const drawn = n => {
-    const { own, log } = dressed(n), s = Object.assign(scene(), { seed: 1818, level: 0, botFirst: false }), d = {}, target = {};
+    const { own, log } = dressed(n), s = Object.assign(scene(), { seed: 1821, level: 0, botFirst: false }), d = {}, target = {};
     own.keyboard({ s, d, keys: new Set() }, target);
     let last, won = 0, lost = 0, was = 0;
     for (let i = 1; i < 60 * 60; i++) {
@@ -3052,7 +3130,7 @@ test('at the end of a match the two are at the T with their right hands out, and
     const { you, foe } = end;
     assert.equal(end.seen, 1, 'both in full');
     if (press) continue;
-    assert.ok(end.meet && Math.abs(Math.hypot(you.p[0] - foe.p[0], you.p[2] - foe.p[2]) - .86) < .01, 'a handshake apart');
+    assert.ok(end.clasp && !end.meet && Math.abs(Math.hypot(you.p[0] - foe.p[0], you.p[2] - foe.p[2]) - .8) < .01, 'a handshake apart');
     assert.ok(Math.abs((you.p[0] + foe.p[0]) / 2 - 3.2) < .01, 'at the T');
   }
 });
@@ -4044,16 +4122,18 @@ test('in the back corner the room behind the ball decides: a drive, a boast, or 
   assert.deepEqual(at(.08, { warmup: {} }), [0, 0]);
   assert.deepEqual(at(.08, { shot: { ...g.shot, floor: { t: 2 } } }), [0, 0]);
   // The line under the court names the shot that is on, until it is the one picked.
-  const o = match(906), m = o.rally(3, false), say = (pick, jam, stuck, only = false, told = null) => { Object.assign(m, { pick, told, time: m.shot.floor.t + .1, glass: { f: m.shot, on: true, only }, late: 0, snug: 0, hard: 0, dying: 0, preview: { pick, contact: { t: 9, p: Object.assign([.8, .4, .2], { jam, stuck }) } } }); api.counsel(m); return api.cue(o.s, false); };
+  const o = match(906), m = o.rally(3, false), say = (pick, jam, stuck, only = false, told = null) => { Object.assign(m, { pick, told, tip: null, time: m.shot.floor.t + .1, glass: { f: m.shot, on: true, only }, late: 0, snug: 0, hard: 0, dying: 0, preview: { pick, contact: { t: 9, p: Object.assign([.8, .4, .2], { jam, stuck }) } } }); api.counsel(m); return api.cue(o.s, false); };
   assert.equal(say('Drive', .9, .1), 'Too deep · U boasts it out');
-  assert.equal(say('Drive', 1, .9), 'Too deep · O off the back wall');
+  assert.equal(say('Drive', 1, .9), 'Too deep · O hits the back wall');
   assert.doesNotMatch(say('Boast', .9, .1), /^Too deep/);
   assert.doesNotMatch(say('Drive', .2, 0), /^Too deep/);
   // Held once it is given: from the boast to the back wall once, and never back.
   say('Drive', .9, .1);
   assert.equal(say('Drive', .6, 0, false, m.told), 'Too deep · U boasts it out');
-  assert.equal(say('Drive', .9, .1, true, m.told), 'Going past you · O plays it off the back wall');
-  assert.equal(say('Drive', .9, .1, false, m.told), 'Going past you · O plays it off the back wall');
+  // O is all there is, but no longer has the time to be read and pressed: its key stays lit and nothing is said.
+  assert.equal(say('Drive', .9, .1, true, m.told), '');
+  assert.equal(m.told.to, 'Back wall boast');
+  assert.equal(say('Drive', .9, .1, false, m.told), '');
   // The boast that was in time after all: nothing more is said, and O that is off is not named.
   assert.doesNotMatch(say('Boast', .9, .1, false, m.told), /back wall|boasts/);
   m.glass.on = false;

@@ -103,10 +103,12 @@ test('the guest is told of a dying ball, and gets the same advice as the host', 
   assert.match(all[7], /second\(g\)/);
   assert.match(all[8], /g\.cut/);
   assert.match(all[9], /escape\(g, true\)/);
-  const cue = await piece('function cue(s, serving) {', { mine2: s => s.game, soon: () => false, slipped: () => null, BACK: 'Back wall', escape: g => { g.told = { say: g.way }; return g.way || ''; } }, 'cue');
-  const shot = { name: 'Serve', floor: { t: 2 }, wall: { t: .4 } }, told = way => cue({ game: { points: 3, bot: 3, time: 1, shot, snug: 1, dying: way ? 1 : 0, way } });
+  const cue = await piece('function cue(s, serving) {', { mine2: s => s.game, soon: () => false, slipped: () => null, early: () => false, BACK: 'Back wall', escape: g => { g.told = { say: g.way }; return g.way || ''; } }, 'cue');
+  const shot = { name: 'Serve', floor: { t: 2 }, wall: { t: .4 } }, told = (way, on = true) => cue({ game: { points: 3, bot: 3, time: 1, shot, snug: 1, dying: way ? 1 : 0, way, glass: { f: shot, on } } });
   // The words of the advice reach the guest as they are, and come before the others.
   assert.deepEqual([told('Dying length · Boast it'), told('Too deep · O off the back wall'), told(0)], ['Dying length · Boast it', 'Too deep · O off the back wall', 'Too tight to volley · After the bounce']);
+  // 2.28: nothing is said before the ball's mark on the glass is up (the guest is sent `on`), so the line never shows a guess.
+  assert.equal(told('Dying length · Boast it', false), '');
 });
 
 test('V on a point already reviewed says the same to the guest as to the host', async () => {

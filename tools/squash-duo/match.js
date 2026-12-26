@@ -240,7 +240,7 @@
         s.next = null;
         s.aim = 0;
         s.dive = false;
-        if (g.over && !last.over) { Object.assign(g, { over: false, card: 0, stay: 0, meet: 0, seen: 1 }); s.match = { level: s.level, games: last.score[2], to: g.to, log: g.log = g.log.slice(0, -1) }; }
+        if (g.over && !last.over) { Object.assign(g, { over: false, card: 0, stay: 0, clasp: 0, seen: 1 }); s.match = { level: s.level, games: last.score[2], to: g.to, log: g.log = g.log.slice(0, -1) }; }
         // The card this screen had gone on to: the match's keys are back in its place.
         if (!last.over && s.help?.querySelector('.court-sum')) {
           s.help.innerHTML = SCENES.projects.help;

@@ -129,6 +129,11 @@ test('the squash page reaches a serve, fetches the match once and Exit returns t
   await play.click();
   await begin(page);
   await expect(tag).toHaveAttribute('data-call', /Press J/);
+  // The first Escape pauses, also before the first serve. The second leaves the court.
+  await page.keyboard.press('Escape');
+  await expect(tag).toHaveAttribute('data-call', /^Paused/);
+  await expect(dialog.locator('.court-rest')).toContainText('Resume');
+  await page.waitForTimeout(100);
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await expect(page).toHaveURL(/\/squash$/);
@@ -738,7 +743,7 @@ test('a whole game against the bot ends on the card without an error', async ({ 
     const tap = key => { for (const type of ['keydown', 'keyup']) field.dispatchEvent(new KeyboardEvent(type, { key, bubbles: true, cancelable: true })); };
     let was = '', wait = 0, n = 0, hits = 0, points = 0;
     window.asked = 0;
-    setInterval(() => {
+    window.robot = setInterval(() => {
       const call = line.dataset.call;
       if (document.querySelector('dialog .court-sum')) return;
       if (/^Your serve ·|Press J|^Paused/.test(call)) tap('j');
@@ -762,9 +767,16 @@ test('a whole game against the bot ends on the card without an error', async ({ 
   expect(Math.max(a, b)).toBeGreaterThanOrEqual(11);
   expect(Math.abs(a - b)).toBeGreaterThanOrEqual(2);
   expect(await page.evaluate(() => window.asked)).toBeGreaterThan(1);
-  // The goal is a first win at this level, then at the one above.
-  await expect(dialog.locator('.court-goal')).toHaveText('Next: win at ' + (/You win/.test(text) ? 'Competitive' : 'Club'));
+  // The match goes on, so no goal at a level is named yet.
+  await expect(dialog.locator('.court-goal')).toHaveCount(0);
   await expect(dialog.locator('.court-sum')).toContainText(/Dives\s\d+/);
+  // Escape goes on to the next game, which is paused; it does not throw the match away.
+  await page.evaluate(() => clearInterval(window.robot));
+  await page.keyboard.press('Escape');
+  await page.clock.runFor(400);
+  await expect(dialog.locator('.court-sum')).toHaveCount(0);
+  await expect(dialog.locator('.court-rest')).toContainText('Resume');
+  await expect(dialog.locator('.court-bot')).toHaveText('Bot 0');
   expect(errors).toEqual([]);
 });
 
@@ -1191,6 +1203,9 @@ test('the first screen says how to start: Enter or P plays, and 1 to 4 pick the 
     await page.keyboard.press(key);
     await begin(page);
     await expect(tag).toHaveAttribute('data-call', /Press J/);
+    await page.keyboard.press('Escape');
+    await expect(tag).toHaveAttribute('data-call', /^Paused/);
+    await page.waitForTimeout(100);
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
   }

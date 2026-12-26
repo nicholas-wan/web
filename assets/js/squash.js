@@ -497,15 +497,27 @@
     keys.clear();
     s.dir = null;
   }
-  // Escape in a live rally pauses it, so a slip of the hand does not
-  // throw the match away. Escape again, or at any other time, leaves.
+  // The first Escape pauses, so a slip of the hand does not throw the match
+  // away. Escape again, or on the card of a match that is over, leaves.
   // A dialog's own cancel event can follow the key press that caused it.
   let escaped = 0;
   function escapeCourt(key) {
-    const now = performance.now(), { s } = full;
+    const now = performance.now(), { s } = full, over = s.game?.over;
     if (key) escaped = now;
     else if (now - escaped < 80) return;
-    if (s.away || s.game?.over) return exitCourt();
+    if (over ? s.duo || s.game.done !== undefined : s.away && !s.waiting) return exitCourt();
+    // Between two games: on to the next one, which is paused once it is there.
+    if (over) {
+      level = s.level;
+      s.restart();
+      return setTimeout(() => full?.s === s && s.waiting && escapeCourt(true), 60);
+    }
+    // Before a first serve the match stands still already, with no pause to come back from.
+    if (s.waiting) {
+      s.waiting = false;
+      if (s.game) s.game.away = '';
+      setTimeout(wake, 80);
+    }
     pauseCourt();
     wake();
   }

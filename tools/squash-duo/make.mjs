@@ -43,7 +43,7 @@ const PATCHES = [
   ["      if (e.repeat || g.over) return;\n      s.help?.querySelector(key === ' '", "      if (e.repeat || g.over) return;\n      s.duo?.key(key, down);\n      s.help?.querySelector(key === ' '"],
   ["else if (pick === BACK && !back && !g.pause && !g.glass?.on) {", "else if (pick === BACK && !back && !g.pause && !mine2(s).glass?.on) {"],
   ['        s.audio.mute(s.silent);\n      }\n      s.waiting = s.away = s.idle = false;\n', '        s.audio.mute(s.silent);\n      }\n      if (!s.duo?.guest) s.waiting = s.away = s.idle = false;\n'],
-  ["    const g = s.game, tip = s.reel || ", "    const g = mine2(s), tip = s.reel || "],
+  ["    const g = s.game, kept = heeded(g), tip = s.reel || ", "    const g = mine2(s), kept = heeded(g), tip = s.reel || "],
   ["    const g = s.game, k = s.help?.querySelector('[data-dive]'), on =", "    const g = mine2(s), k = s.help?.querySelector('[data-dive]'), on ="],
   ["  function cue(s, serving) {\n    const g = s.game;", "  function cue(s, serving) {\n    const g = mine2(s);"],
   ["!s.away && s.film.length > 8;", "!s.away && s.film.length > 8 && !(s.duo && !s.case && g.replayed === g.pause);"],
@@ -102,7 +102,7 @@ const PATCHES = [
   ["dpr = min(2, devicePixelRatio || 1), tier = grade(s),", "dpr = min(2, devicePixelRatio || 1), tier = s.duo ? 2 : grade(s),"],
   ["!(s.case?.offer && g.reviews[0]) && standout(", "!(s.case?.offer && g.reviews[0]) && !(D?.claim?.offer && g.appeals[0]) && standout("],
   ["|| won && g.got && g.rally > 2);", "|| (won || g.duo) && g.got && g.rally > 2);"],
-  ["if (won && reason === 'Two bounces' && /Drive|Cross|Lob/.test(g.shot.name) && ez < .3 && min(ex, W - ex) < .8) praise(s, g, 'Dying length');", "if ((won || D) && reason === 'Two bounces' && /Drive|Cross|Lob/.test(g.shot.name) && ez < .3 && min(ex, W - ex) < .8) praise(won ? s : D.rival, g, 'Dying length', won ? g : D.rival);"],
+  ["if (won && !erred(g) && reason === 'Two bounces' && /Drive|Cross|Lob/.test(g.shot.name) && ez < .3 && min(ex, W - ex) < .8) praise(s, g, 'Dying length');", "if ((D || won && !erred(g)) && reason === 'Two bounces' && /Drive|Cross|Lob/.test(g.shot.name) && ez < .3 && min(ex, W - ex) < .8) praise(won ? s : D.rival, g, 'Dying length', won ? g : D.rival);"],
   ["praise = (s, g, text) => { if (!(s.hush > 0)) { s.hush = HUSH; g.named =", "praise = (s, g, text, to = g) => { if (!(s.hush > 0)) { s.hush = HUSH; to.named ="],
   ["if (g.yours && reason !== 'Stroke') g.breakdown[g.shot.name][won ? 1 : 2]++;", "if (g.yours && reason !== 'Stroke') g.breakdown[g.shot.name][won ? 1 : 2]++;\n      if (D && own) { if (won) missed(g, g.breakdown2); }\n      else if (D && !g.yours && reason !== 'Stroke') g.breakdown2[g.shot.name][won ? 2 : 1]++;"],
   ["score(reason + (won ? ' · You win' : ' · Bot wins'));", "score(reason + (won ? ' · You win' : ' · Bot wins'), reason + (won ? ' · Bot wins' : ' · You win'));"],
@@ -150,7 +150,7 @@ const PATCHES = [
   ["      s.cut = 0;\n", "      s.cut = 0;\n      if (D) D.rival.cut = 0;\n"],
   // The way out of a back corner: the guest is told it.
   ["    if (g.yours || f.fault || was.to === BACK) return;\n", "    if (f.fault || was.to === BACK) return;\n"],
-  ["(on || early(g) && intercept", "(on || early(g, true) && intercept"],
+  ["(on || early(g) && asked())", "(on || early(g, true) && asked())"],
   ["  const escape = g => {\n", "  const escape = (g, any) => {\n    if (g.sent) { g.told = g.way ? { f: g.shot, to: /· O /.test(g.way) ? BACK : 'Boast', say: g.way } : null; return !g.pause && g.told?.to || ''; }\n"],
   ["f !== g.shot || g.yours || g.pause || to === BACK && !g.glass?.on && !early(g)", "f !== g.shot || g.yours && !any || g.pause || to === BACK && !g.glass?.on && !early(g, any)"],
   ["      if (!yours) counsel(g);\n", "      if (D || !yours) counsel(g);\n"],
@@ -204,7 +204,7 @@ const PATCHES = [
   ]],
   // ---------- why a swing missed, for each player on their own screen ----------
   ['g.flub', [
-  ["won ? 'The bot did not reach|your ' + what", "won ? 'The bot ' + (slipped(g) ? 'missed' : 'did not reach') + '|your ' + what"],
+  ["won ? erred(g) ? 'The bot swung and missed|your ' + what : 'The bot did not reach|your ' + what", "won ? 'The bot ' + (slipped(g) ? 'missed' : 'did not reach') + '|your ' + what"],
   ["hand: (a.hand || 0) * (g.yours ?", "hand: (a.hand || 0) * (g.yours && !g.duo ?"],
   // Both people keep a straight shot on the wall as you do.
   ["(g.yours ? 1.4 : 1)", "(g.yours && !g.duo ? 1.4 : 1)"],
