@@ -8,7 +8,7 @@ const path = require('node:path');
 const hero = name => fs.readFileSync(path.join(__dirname, '../../assets/js/hero-' + name + '.js'), 'utf8');
 const common = hero('finds');
 const source = hero('projects').replace('  SCENES.projects =', `
-  return { game, flight, strike, playerShot, COURT, R, blocks, call, restitution, place, rebound, run, scoreBar, player, court, keyboard, reply, recover, clearSpot, fold, T, REACH, slip, advise, pace, tire, plantFeet, figure, intercept, stretch, sound, volleyAt, stands, arena, hook, paint, cue, dying, wipe, gauge, counsel, clip, arrive, LAW, EYE, eye, judged, stepOff, heeded, choose, risen, hunt, offWall, veil, music, tuned };
+  return { game, flight, strike, playerShot, COURT, R, blocks, call, restitution, place, rebound, run, scoreBar, player, court, keyboard, reply, recover, clearSpot, fold, T, REACH, slip, advise, pace, tire, plantFeet, figure, intercept, stretch, sound, volleyAt, stands, arena, hook, paint, cue, dying, wipe, gauge, counsel, clip, arrive, LAW, EYE, eye, judged, because, stepOff, heeded, choose, risen, hunt, offWall, veil, music, tuned };
   SCENES.projects =`);
 const setup = [
   common.match(/const COURT = .*;/)[0],
@@ -510,10 +510,14 @@ test('T recovery yields when the receiver needs the centre', () => {
   const step = api.recover(g, g.you, g.foe, aim);
   assert.ok(Math.abs(step[0] - 3.2) < .5);
   g.you.p = api.T;
-  // Straight length from a back corner: out to the half-court line first, not up the wall.
+  // Straight length from a back corner: in to the half-court line first, not up the wall, and not over that line.
   for (const side of [-1, 1]) {
     const out = api.recover(g, g.you, { p: [3.2 + 1.4 * side,0,1.5] }, [3.2 + 2.9 * side,.3,1.2]);
-    assert.ok(out[0] === 3.2 && Math.abs(out[2] - 1.5) < .5, 'side ' + side + ' ' + out);
+    assert.ok((out[0] - 3.2) * side >= 0 && Math.abs(out[0] - 3.2) < .2 && Math.abs(out[2] - 1.5) < .55, 'side ' + side + ' ' + out);
+    // Nor while he waits for the way to open, though clearSpot has picked a place in the other half.
+    const wait = api.recover({ yours: true, time: 1.1, clear: [3.2 - 1.2 * side,0,3.2], shot: { name: 'Drive', path: [{ p: [3.2 + 2.6 * side,.4,1.5] }] } },
+      { p: [3.2 + .6 * side,0,3.4] }, { p: [3.2 + .2 * side,0,2] }, [3.2 + 2.9 * side,.3,1.2]);
+    assert.ok((wait[0] - 3.2) * side >= 0 && Math.abs(wait[0] - 3.2) < .5, 'waiting, side ' + side + ' ' + wait);
   }
   g.time = 1.1;
   assert.equal(api.recover(g, g.you, g.foe, aim), g.clear);
@@ -668,8 +672,10 @@ function interference(s, offset, rally = 2) {
   assert.ok(!g.yours && !g.pause);
   g.time = g.shot.floor.t + .07;
   const [x, , z] = api.place(g.shot, g.time);
-  g.you.p = [x - .8, 0, z];
-  g.foe.p = [x + offset, 0, z - .04];
+  // A ball by the left wall is met from the open side: with his feet against the wall he steps off it before he swings (2.32).
+  const tight = x < 1.05;
+  g.you.p = [x + (tight ? .8 : -.8), 0, z];
+  g.foe.p = tight ? [x + .04, 0, z + offset] : [x + offset, 0, z - .04];
   g.pick = 'Drive';
   // The swing comes here, whether or not he would have let the ball rise.
   g.target = g.base = g.shot.floor;
@@ -1679,7 +1685,7 @@ test('a line call cannot be reviewed, a spent review is gone until ten all, and 
   assert.deepEqual([o.s.game.points, o.s.game.bot, o.s.game.lets], [5, 10, 1]);
   o.step(400);
   assert.ok(!o.s.game.over && (o.s.game.serving || !o.s.game.pause));
-  // The same game ball held up but too far away stands, and the review is spent.
+  // The same game ball held up, but out of reach of a clear run too, stands, and the review is spent.
   o = twoBounces(901, false, .2, 3.2, g => Object.assign(g, { points: 5, bot: 10 }));
   o.tap('v');
   o.reel();
@@ -1692,6 +1698,34 @@ test('a line call cannot be reviewed, a spent review is gone until ten all, and 
   assert.ok(!o.s.reel && /Nothing to review · You were not held up/.test(o.s.tag.dataset.call), o.s.tag.dataset.call);
   assert.ok(o.s.game.over);
   assert.deepEqual([o.s.game.bot, o.s.game.reviews.join()], [11, '1,0,0,0']);
+});
+
+// The owner, 26 Dec 2026: "i noticed some strokes couldnt be reviewed". The bot served 2.45 s after one, V did nothing in a pause, and a late V said nothing.
+test('a stroke against you leaves time to ask, V works in a pause, and a V too late says so', () => {
+  const stroke = prep => { const o = twoBounces(901, true, .9, 2, prep); assert.deepEqual([...o.s.game.called].slice(0, 2), ['Stroke', false]); return o; };
+  const served = o => { const g = o.s.game; let n = 0; while (g.pause && n++ < 600) o.step(); return n / 60; };
+  let o = stroke();
+  assert.ok(Math.abs(served(o) - 3.9) < .15, 'the bot waits');
+  o.tap('v');
+  assert.ok(!o.s.reel && /^Too late to review/.test(o.s.tag.dataset.call), o.s.tag.dataset.call);
+  // A return queued early goes on at the usual pace, and so does a stroke with no review left.
+  o = stroke(); o.step(60); o.tap('j');
+  assert.ok(served(o) < 1.7);
+  o = stroke(g => g.reviews = [0, 1, 0, 0]);
+  assert.ok(served(o) < 2.7);
+  o.tap('v');
+  assert.doesNotMatch(o.s.tag.dataset.call, /^Too late/);
+  // Asked for at the last moment: after a call that stands the bot still winds up before it serves.
+  o = stroke(); o.step(210); o.tap('v'); o.reel();
+  const left = served(o);
+  assert.ok(left > .3 && left < .7, 'serves after ' + left);
+  // In a pause: the review runs, and the call it was made on comes back after it.
+  o = stroke(); o.step(40); o.s.away = true; o.step(5);
+  assert.match(o.s.tag.dataset.call, /^Paused/);
+  o.tap('v');
+  assert.ok(o.s.reel && !o.s.away);
+  o.reel();
+  assert.match(o.s.tag.dataset.call, /^Stroke/);
 });
 
 // A ball of the bot's that amber misses on foot by about this many metres, with the legs given.
@@ -1941,7 +1975,7 @@ test('the decision card arrives in order, the ruling with the marker, and stays 
     };
     while (s.reel) api.paint(s, t += 1000 / 60);
   } finally { delete pen.fillText; }
-  const at = ['OFFICIAL DECISION', 'LET', 'Point to the bot', 'You were held up for 0.20 s, but 3.2 m'].map(text => first[text]);
+  const at = ['OFFICIAL DECISION', 'LET', 'Point to the bot', 'With a clear run you would still'].map(text => first[text]);
   assert.ok(at.every((n, i) => n > (i ? at[i - 1] + .15 : .1)), at.join());
   assert.ok(at[1] > .5 && at[1] < .65 && at[3] < 1.2, at.join());
   // The badge comes over it .32 s before the end.
@@ -2986,7 +3020,7 @@ test('every line of the decision card fits a phone held sideways', () => {
       Object.assign(pen, page);
       api.paint(Object.assign(s, { x: wide / 2, y: high / 2, r: Math.min(wide / 2.1, high / 1.9), k: 1 }), s.game.t);
     } finally { for (const name in page) delete pen[name]; }
-    const lines = ['OFFICIAL DECISION', 'LET', 'Point to the bot', 'Call stands · review used', 'You were held up for 0.20 s, but 3.2 m', 'from the ball: too far to reach it anyway'].map(text => said[text]);
+    const lines = ['OFFICIAL DECISION', 'LET', 'Point to the bot', 'Call stands · review used', 'With a clear run you would still', 'have been 0.6 m short of the ball'].map(text => said[text]);
     assert.ok(lines.every(Boolean), wide + ': ' + Object.keys(said).join(' / '));
     assert.ok(lines.every(([top, low], i) => top >= 0 && low <= high - 4 && (!i || top > lines[i - 1][0])), wide + ' x ' + high + ': ' + lines.map(l => l.map(Math.round).join('-')).join(', '));
   }
@@ -3080,7 +3114,7 @@ test('your colour is remembered, and anything kept that is not one of them is am
 
 test('all that means you is in your colour, the ball stays amber, and nothing else changes', () => {
   const drawn = n => {
-    const { own, log } = dressed(n), s = Object.assign(scene(), { seed: 1823, level: 0, botFirst: false }), d = {}, target = {};
+    const { own, log } = dressed(n), s = Object.assign(scene(), { seed: 1824, level: 0, botFirst: false }), d = {}, target = {};
     own.keyboard({ s, d, keys: new Set() }, target);
     let last, won = 0, lost = 0, was = 0;
     for (let i = 1; i < 60 * 60; i++) {
@@ -4247,7 +4281,7 @@ test('E volleys the ball, by a fresh press after the shot is picked, and walking
   for (const keys of ['je', 'jse', 'jwe', 'jes', 'jewsad']) { const r = played(keys); assert.ok(r.met && r.air, keys + ' ' + r.seen); }
   // From before the pick it is spent: the plain choice stands.
   assert.ok(!played('ej').air);
-  assert.match(played('js', 1.4).seen, /Letting it bounce · E volleys/);
+  assert.match(played('js', 1.4).seen, /Letting it bounce · Press E to volley/);
   assert.match(played('je', .2).seen, /Too tight to volley/);
   assert.match(played('je', 1.4).seen, /Volleying it/);
   assert.ok(![...'ws'].some(k => new RegExp('\\b' + k + ' ', 'i').test(played('je').seen + played('j').seen)), 'no line names W or S');
@@ -4391,11 +4425,55 @@ test('after a short ball the bot steps off your line sideways, not back along it
   }
 });
 
-test('a let refused says why: too far from the ball, whoever was held up', () => {
+test('a let refused says why: even a clear run would not have got there, whoever was held up', () => {
   for (const yours of [false, true]) {
     const { s } = twoBounces(3, yours, .4, 3, g => { g.able = false; });
     assert.equal(s.game.called[0], 'Two bounces');
-    assert.equal(s.game.called[2], 'No let ·|' + (yours ? 'the bot' : 'you') + ' could not have reached it');
+    assert.equal(s.game.called[2], 'No let · Even with a clear run|' + (yours ? 'the bot' : 'you') + ' could not have reached it');
+  }
+});
+
+// The owner, 26 Dec 2026: "is this official squash rule? because i was held up, tats why i was far". Rule 8.6.2 asks what he would have done without the hold-up.
+test('a let after a hold-up goes by where a clear run would have got to, never by how far away he ended', () => {
+  const { LAW, because } = api, last = g => g.spare;
+  for (const yours of [false, true]) {
+    // Both end 3 m from the ball, held up .4 s. The clear run gets there in one and is .6 m short in the other.
+    for (const [spare, call] of [[.3, 'Let'], [.01, 'Let'], [LAW.doubt - .6, 'Two bounces']]) {
+      const o = match(3);
+      o.rally(3, yours);
+      stage(o, yours, .4, 3);
+      Object.assign(o.s.game, { spare, could: +(spare > 0) });
+      o.step();
+      assert.equal(o.s.game.called[0], call, yours + ' ' + spare);
+      assert.equal(last(o.s.game), spare);
+    }
+  }
+  const k = { mine: true, held: .4, near: 9, far: 3, could: 0, spare: LAW.doubt - .6, effort: 0, line: 9 }, says = more => because({ ...k, ...more }, 'Two bounces', false);
+  assert.equal(says({}), 'With a clear run you would still|have been 0.6 m short of the ball');
+  assert.equal(says({ far: 5 }), says({}));
+  assert.equal(says({ mine: false }), 'With a clear run the bot would still|have been 0.6 m short of the ball');
+  assert.equal(says({ spare: -8 }), 'Even with a clear run|the ball was out of your reach');
+  assert.equal(says({ spare: -9 }), 'You were not going for the ball|when the bot was in the way');
+});
+
+test('steering to the ball with the bot in the way counts as going for it before a shot is picked, steering away does not', () => {
+  for (const [toward, d] of [[true, 2.2], [true, 4], [false, 2.2]]) {
+    const o = match(3), g = o.rally(3, false), f = g.shot, end = f.path[f.path.length - 1].p, to = d > 3 ? end : g.target?.p || end;
+    Object.assign(g, { pick: null, blocked: 0, spare: -9, could: 0, free: 0, went: 0 });
+    f.dead = undefined;
+    // Level with the ball and this far across the court from it, the bot against him on the side he steers to. The far one has half a second left.
+    if (d > 3) g.time = f.end - .5;
+    const side = to[0] < 3.2 ? -1 : 1, at = [to[0] - side * d, 0, to[2]], way = toward ? side : -side;
+    o.press(way > 0 ? 'd' : 'a');
+    for (let i = 0; i < 300 && !g.pause; i++) {
+      Object.assign(g.you, { p: [...at], vx: 0, vz: 0 });
+      Object.assign(g.foe, { p: [at[0] + way * .5, 0, at[2]], vx: 0, vz: 0 });
+      o.step();
+    }
+    assert.ok(g.blocked > .15 && !g.pick, 'held up ' + g.blocked);
+    if (toward && d < 3) assert.ok(g.spare > 0 && ['Let', 'Stroke'].includes(g.called[0]), g.spare + ' ' + g.called);
+    else assert.deepEqual([g.called[0], g.spare < 0, g.spare < -8.5], ['Two bounces', true, !toward]);
+    if (!toward) assert.equal(g.called[2], 'No let ·|you were not going for it');
   }
 });
 

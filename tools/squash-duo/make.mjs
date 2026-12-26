@@ -107,6 +107,8 @@ const PATCHES = [
   ["      if (s.case) s.case.offer = open(s.case);\n", "      if (s.case) s.case.offer = open(s.case);\n      if (D?.claim) D.claim.offer = open(D.claim, true);\n      if (D?.claim && !D.claim.offer) D.claim = null;\n"],
   // Two people play on the Pro court: its lights, cameraman and boards. Drawing only; the level they play at stays.
   ["dpr = min(2, devicePixelRatio || 1), tier = grade(s),", "dpr = min(2, devicePixelRatio || 1), tier = s.duo ? 2 : grade(s),"],
+  ["s.case && g.reviews[0] ? THINK : 0;", "(s.case && g.reviews[0] || D?.claim && g.appeals[0]) ? THINK : 0;"],
+  ["if (g.think && (s.next || !s.case)) g.think", "if (g.think && (D?.claim && !s.case ? D.rival.next : s.next || !s.case)) g.think"],
   ["!(s.case?.offer && g.reviews[0]) && standout(", "!(s.case?.offer && g.reviews[0]) && !(D?.claim?.offer && g.appeals[0]) && standout("],
   ["|| won && g.got && g.rally > 2);", "|| (won || g.duo) && g.got && g.rally > 2);"],
   ["if (won && !erred(g) && reason === 'Two bounces' && /Drive|Cross|Lob/.test(g.shot.name) && ez < .3 && min(ex, W - ex) < .8) praise(s, g, 'Dying length');", "if ((D || won && !erred(g)) && reason === 'Two bounces' && /Drive|Cross|Lob/.test(g.shot.name) && ez < .3 && min(ex, W - ex) < .8) praise(won ? s : D.rival, g, 'Dying length', won ? g : D.rival);"],

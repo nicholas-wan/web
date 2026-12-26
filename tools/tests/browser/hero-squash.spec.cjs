@@ -1056,11 +1056,11 @@ test('the laptop layout keeps the score and every key visible', async ({ page })
   const { tag, dialog } = await match(page);
   await expect(tag).toHaveAttribute('data-call', /Press J/);
   await page.setViewportSize({ width: 1024, height: 640 });
-  // Eleven play keys and the warm-up's Y, which is hidden in the match.
-  await expect(dialog.locator('.court-help kbd')).toHaveCount(12);
+  // Twelve play keys (E has its own since 2.32) and the warm-up's Y, which is hidden in the match.
+  await expect(dialog.locator('.court-help kbd')).toHaveCount(13);
   await expect.poll(() => dialog.evaluate(d => {
     const map = Object.fromEntries([...d.querySelectorAll('kbd')].map(k => [k.textContent, k.getBoundingClientRect()]));
-    return map.W.y < map.S.y && map.A.x < map.S.x && map.S.x < map.D.x &&
+    return map.W.y >= d.querySelector('.court-legend').getBoundingClientRect().bottom && map.Space.right < map.E.x && map.W.y < map.S.y && map.A.x < map.S.x && map.S.x < map.D.x &&
       map.U.y < map.J.y && map.I.y < map.K.y && map.J.x < map.K.x && map.K.x < map.L.x;
   })).toBe(true);
   const mute = dialog.getByRole('button', { name: 'Mute sound' });
@@ -1336,7 +1336,7 @@ test('the first screen says how to start: Enter or P plays, and 1 to 4 pick the 
   const { tag, play, dialog } = await court(page);
   const keys = page.locator('.squash-keys');
   await expect(keys).toHaveText('Choose a court 1ClubEasy2CompetitiveMedium3ProHard4ChampionVery hard');
-  await expect(page.locator('.squash-how')).toHaveText('WASDMoveJIUOKLShotsSpaceDiveEscPause');
+  await expect(page.locator('.squash-how')).toHaveText('WASDMoveJIUOKLShotsEVolleySpaceDiveEscPause');
   const popup = dialog.locator('.court-pick'), lit = name => expect(keys.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'true');
   for (const key of ['p', 'Enter']) {
     await page.locator('body').click({ position: { x: 5, y: 300 } });

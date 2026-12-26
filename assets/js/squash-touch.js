@@ -13,7 +13,7 @@
   };
   // The match's lines that name a key, said for a thumb.
   const WORDS = [
-    [/^Y · Start the match$/, 'Tap Start match when you are ready'], [/^Y starts the match$/, 'Tap Start match'], [/^Cross it over when you like · A$/, 'Cross it over when you like · Slide left'], [/^Cross it over when you like · D$/, 'Cross it over when you like · Slide right'], [/ · E volleys$/, ' · stick up to volley'], [/^Paused, you were away.*/, 'Paused, you were away'], [/^Paused · .*/, 'Paused'],
+    [/^Y · Start the match$/, 'Tap Start match when you are ready'], [/^Y starts the match$/, 'Tap Start match'], [/^Cross it over when you like · A$/, 'Cross it over when you like · Slide left'], [/^Cross it over when you like · D$/, 'Cross it over when you like · Slide right'], [/ · Press E to volley$/, ' · stick up to volley'], [/^Paused, you were away.*/, 'Paused, you were away'], [/^Paused · .*/, 'Paused'],
     [/ · Press J to serve$/, ' · Tap a box'], [/ · Press J to start$/, ' · Tap Start'],
     [/^A or D to choose your box$/, ''], [/^A\/D picks the box · J to queue a serve$/, 'Tap a box to serve from it'],
     [/^J to queue a serve$/, 'Tap Serve when you are ready'],
@@ -229,7 +229,7 @@
       raf = requestAnimationFrame(look);
       const g = s.game;
       if (!g) return;
-      const on = open(), serves = on && serving(g), offer = on && !s.waiting ? d.querySelector('.court-again')?.dataset.keys || '' : '';
+      const on = open(), serves = on && serving(g), offer = on && !s.waiting || g.over && !g.card && !s.menu && !s.reel ? d.querySelector('.court-again')?.dataset.keys || '' : '';
       flag(d, 't-play', on);
       flag(d, 't-paused', s.away && !s.waiting && !g.over && !s.menu && !s.reel);
       flag(d, 't-new', g.points + g.bot < 2 && !g.games[0] && !g.games[1]);

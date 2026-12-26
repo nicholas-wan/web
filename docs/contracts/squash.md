@@ -2,6 +2,90 @@
 
 The squash match on its own page, `/squash`: `squash.html`, `squash.css`, `squash.js` and the match in `hero-projects.js`. What the match itself does, and why, is dated in [home.md](home.md), where it lived until 25 December 2026. New decisions about the match go here.
 
+- 26 Dec 2026. **Version 2.32: a shorter way back to the T and out of the other
+  player's way, hold-ups judged by a clear run, time to review a stroke, and room
+  to swing at the side wall.** Owner's words, playing 2.31: "i noticed some
+  strokes couldnt be reviewed"; "you were held up for XXX seconds, but still too
+  far - is this official squash rule? because i was held up, tats why i was far";
+  "see if the players are clearing way too much - making it look unnatural.
+  especially from a normal drive"; "sometimes after shot, will clear wrong way,
+  and seem to block opponent for a short while"; "character feels like it's
+  hitting shots when is to o close to the side wall"; "standing unecessarily close
+  to side wall is bad, as lack or space for swing, and shot quality drop"; "what
+  does E volleys mean"; "is the instructions clear enough?"; "sometimes a kill
+  near the front court doesnt have the very hard hit effect". Rules:
+  - **Clearing after a shot.** (1) After a straight ball to the back the striker
+    comes in to just short of the half-court line, then up to the T: never sent
+    into the other half. (2) He waits as far up as leaves the other player 1.2 m
+    on his line to the ball, and gives ground only under .95 m. (3) The bot steps
+    off your line as you step off the bot's. (4) He clears to the inside, the
+    coached side; up the court on the other side only when the other player comes
+    from the far half. (5) The side is chosen again when the other player's line
+    moves by .8 m, and after any other shot the waiting place is chosen again when
+    it comes within .9 m of the line (it was chosen once, at the strike, and went
+    stale). Walked more than 30 cm past the half-court line after a straight
+    drive, a player who never touches the move keys, Club to Champion: you 55, 46,
+    43, 39% to 5, 2, 3, 2%; the bot 37, 36, 39, 36% to 1, 0, 1, 0%. Crossing it by
+    over 5 cm still happens (you at Pro 61% to 31%). NOT changed for a player who
+    holds a move key: the keys take him over the line (87, 86% to 81, 80% by over
+    30 cm, Competitive and Pro). The bot held you up over .15 s 1.0 to 1.6 times a
+    game, now .2 to .5; lets a game .24 to .36, now 0 to .12. The bot walks about
+    .4 m farther than before, since it gives ground first; the standard script at
+    Club holds the bot up more (.06 to .48 a game). Sources and cases:
+    `lab/squash-realism/reviews/clearing.md`.
+  - **Hold-ups and the clear run.** The test stays Rule 8.6.2: would he have made
+    a good return without the hold-up. How far he ended from the ball is not in
+    the rules and is no longer said: the hold-up may have put him there. The card
+    says "With a clear run you would still have been 0.6 m short of the ball",
+    "You were not going for the ball when the bot was in the way" or "Even with a
+    clear run the ball was out of your reach". Steering toward the ball while held
+    up now counts as going for it, before any shot key (amends 2.7). The clear run
+    starts where his way was first bent. `LAW.doubt = .1` m goes to the player
+    held up: THE GAME'S OWN CHOICE. The rules give a let for doubt only on whether
+    a ball was good (10.6.4, 10.6.5), not on a hold-up. Lets rise about .01 a game
+    with keys only, .13 when steering, .4 for a player who steers and presses only
+    near the ball. `reviews/toofar.md`.
+  - **Reviews of strokes.** Five faults. The bot served 2.48 s after a stroke
+    against you: it waits 3.9 s (`THINK`) while you have a review, unless you
+    queue your return. A V just after the serve says "Too late to review · Press V
+    before the serve". V works in a pause between points (not in a match for two).
+    With none left the wall says "No review left". On a phone Replay and Review
+    stay up after a game's last point at Pro and Champion. A stroke given TO you
+    still cannot be reviewed: the call is yours (42 of 51 strokes in 320 scripted
+    games). `reviews/vcheck.md`.
+  - **Standing off the side wall.** While the ball is coming your own steps stop
+    .8 m from a side wall. Cramped when the key is pressed, he steps off first and
+    then swings, if the ball will still be there; not for a volley, a dive or a
+    ball off the back wall. On a tight ball both players are drawn with the body
+    moved out toward 1.1 m, by .25 m at most, and the leading shoe at least .6 m
+    off the wall, strings still on the ball. A player who steers and presses late,
+    balls within .5 m of the wall, Club to Champion: feet under .5 m from it 24,
+    29, 28, 25% to 0; median .77 to .84 m, now 1.01 to 1.05. Guided feet and the
+    bot already stood right (1.13 to 1.16 m). That late presser gains 2 to 7
+    points of share and, at Pro and Champion, misses more swings (1.57 to 1.93 and
+    2.17 to 3.23 a game). Coaching sources give no distance in metres: ours are
+    read off the owner's match frames, good to about .2 m. The trial that made a
+    cramped swing weaker is NOT in: with the feet kept off the wall it hardly ever
+    applied. The standard scripts were measured only with it on.
+    `reviews/wallgap.md`.
+  - **E is named.** "E Volley" is in the first screen's key row and in the match's
+    key list beside Space Dive (a row of its own pushed W up under the legend in a
+    short window); the hint reads "Letting it bounce · Press E to volley".
+  - **A kill lands as a hard hit.** The front-wall flash, the glint and the
+    squashed ball needed over 100 km/h. Of 56 front-court kills measured, 49 were
+    at or under that (median 83). A kill over 60 km/h now always shows them, from
+    anywhere, for both players (`punch(f)`). Drawing only.
+  - **Size.** The limit on `hero-projects.js` goes from 372 to 377 KB (dated
+    comment in `tools/site/verify.ps1`).
+  - **Balance.** Not reset, and measured only on each trial alone, never on the
+    joined build. No share for keys-only or standard scripts moved by more than
+    the error of 50 games (3 to 6 points), which cannot show a small shift.
+  Not checked by the trials: the new hold-up card, the clearing and the kill
+  effect on a real screen; the standing-off poses in motion (19 stills at the hit
+  only); a match for two played on this build; a real phone; other browsers. The
+  players measured are scripts, not people. Waiting for the owner and NOT in 2.32:
+  How to play beside Play game. In trial for 2.33: front-court kills that tin
+  less, a reduced-graphics switch.
 - 26 Dec 2026. **Version 2.31: drives bounce before you hit them, tight balls go
   back down the wall, and some drives kick out off the side wall.** Owner's words,
   playing 2.28 to 2.30: "i still see J always hitting volleys"; "more drives need
@@ -123,7 +207,7 @@ The squash match on its own page, `/squash`: `squash.html`, `squash.css`, `squas
   - **Circulation** (owner: "the way the players are rotating are wrong. usually after the shot, it goes anticlockise. maybe except a volley. do research on this"). He was right for the commonest shot: after straight length from a back corner (39% of shots) the game turned the wrong way about three times in four. Coaching sources (Better Squash, Serious Squash, the WSF Level 1 guide) give paths, not a sense: the striker comes to the half-court line first and then up to the T, the incoming player goes down the wall side; seen from above that is anticlockwise on the left wall and clockwise on the right. Cross-court from the back is the other way and was already right (95%); a boast has little turning; a drop and a volley near the T have no fixed side and are left alone. Now 81 to 82% the coached way after straight length (26 to 28% before). The bot's extra speed to drops and boasts (`TOES`) is removed, since circling puts it nearer the middle.
   - **Balance is not settled.** At 50 paired games a cell (the owner's number) the error is over 2 points. Read: serve walk Pro +4.0 ± 2.4 to you; circulation Competitive -2.6 ± 2.4, steering at Club +2.7 and Pro +3.4. With 2.7's Pro +2.0 this may add up at Pro. It is the first item of the proper review the owner asked for once the features are done; `GIFT` and the review's stroke limit are the constants to trim.
 - 25 Dec 2026, late. **Version 2.7: lets and strokes by Rule 8** (owner: "for let and stroke - reason must be proper reason . check official squash rules", "need to review some of the frames for stroke and let and see if really accurate", "check squash rules to make it grounded", and on reviews "some balls doesnt make sense that a player can review - e.g if it is a simple miss"). Lab trial `rule8` (it brings `reviewable` in); source: World Squash Rules of Singles Squash 2025.
-  - **One reach test.** From the first hold-up the game runs the same chase unseen with nobody in the way. If that chaser reaches the ball it is a let or a stroke (8.6.5, 8.6.6); if not, no let (8.6.2). It replaces the 1.5 m margin, the 0.15 s floor and the 0.36 s limit. Got to the ball all the same: no let (8.6.4). Never pressed a shot: no let (8.8.1). A detour round the opponent is part of the test.
+  - **One reach test.** From the first hold-up the game runs the same chase unseen with nobody in the way. If that chaser reaches the ball it is a let or a stroke (8.6.5, 8.6.6); if not, no let (8.6.2). It replaces the 1.5 m margin, the 0.15 s floor and the 0.36 s limit. Got to the ball all the same: no let (8.6.4). Never pressed a shot: no let (8.8.1). (Amended in 2.32: steering toward the ball while held up also counts as going for it, and a clear run up to .1 m short counts as one that got there.) A detour round the opponent is part of the test.
   - **A prevented swing is a stroke**, wrong-footed or not (8.9.2); a review undoes it only if the two were also more than 1.1 m apart. The guide's excuse for the bot ends at 0.7 s. The 0.5, 0.4 and 0.7 s limits stand in for "not making every effort" (8.6.5): the rules give no time.
   - **A miss is judged for the interference at the swing** (owner, 25 Dec 2026: "i just missed a shot due to interference from the bot, and when i reviewed, it reviewed that my shot was just missed"; lab trial `reviewmiss`). One rule for a swing that meets the ball, misses it, or sends it down or out, the same for both players. On court, at once: the other within .72 m of the ball is a stroke, within .95 m a let, and a missed shot that would have hit him is called as if it had been struck; held up over .3 s on the way is a let. On review: the two within 1.1 m of each other, or held up over .15 s, is a let. Else it stands, and the card says how far off he was. V is offered on a miss only if the other was within 1.5 m or had held the striker up over .15 s; otherwise "You missed the ball", at no cost.
   - **A review is offered only where it could change the call.** V on a simple miss answers that there is nothing to review and costs nothing; the bot does not ask about a stroke no review can change; "Line calls stand" after a point you won is now "The call is yours".

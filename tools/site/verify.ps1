@@ -1011,7 +1011,10 @@ Assert-FileSizeBudget 'assets\js\hero-finds.js' 65
 # corner, and a bot that covers the front, steps aside and errs under pressure. 355.5 KB built, with 6 KB of room.
 # projects 362 -> 372 (26 Dec 2026, 2.27): a crowd of people with reactions (4.5 KB), the review's original decision and
 # overhead cut (2 KB), the handshake (1.3 KB), back-corner advice held, boast quality, level steps (2.6 KB).
-$pictureBudget = @{ work = 37; travel = 30; personal = 30; projects = 372 }
+# projects 372 -> 377 (26 Dec 2026, 2.32): one clearing rule for both players, chosen again as the other's line moves (2 KB),
+# a let judged by a clear run with steering counted (0.8 KB), time and words for a review after a stroke (0.9 KB), standing
+# off the side wall (1.2 KB), E named in the key list.
+$pictureBudget = @{ work = 37; travel = 30; personal = 30; projects = 377 }
 foreach ($picture in @('work', 'travel', 'personal', 'projects')) {
     Assert-FileSizeBudget "assets\js\hero-$picture.js" $pictureBudget[$picture]
     if ($picture -ne 'projects' -and -not $homeHtml.Contains("data-$picture=`"" + (Get-DistAssetRef "assets/js/hero-$picture.js") + '"')) { throw "Home must name hero-$picture.js for hero-finds.js to fetch at the first hover." }
