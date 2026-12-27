@@ -315,15 +315,106 @@ To check in Chrome, hover the upper-left amber point on Home. Keep still until t
 
 ### Homepage squash
 
+**2.39.5 · 27 Dec 2026.** The flyover starts on arrival and leaves Play available throughout. The two bots on the front screen now use match power, chase speed and shot preparation.
+
+- Reload the [local game](http://localhost:4321/squash) with normal graphics and motion enabled. Pick Competitive while the camera moves. The flight should continue into the selected arena. Click **Replay flyover** and press **Play solo** during the sweep. Warm-up should start immediately.
+- Tick **Skip flyover**, reload, then choose **Replay flyover**. This runs one pass and keeps the checkbox ticked. Low graphics and reduced motion also bypass the automatic download. Check the Network panel for `squash-opening.js`. A blocked download should still leave a working menu.
+- Check the opening serve, movement and both preparations with `node --test --test-name-pattern="first screen uses match pace|aim and re-aim" tools/tests/squash.test.cjs`. Run `node tools/squash-duo/make.mjs --check` after changing the shared game. The [release history](docs/contracts/squash.md) records the measurements and the updated browser coverage.
+
+**2.39.4 · 27 Dec 2026.** Tap U for a trickle when picking up a ball near either front corner. On the [local court](http://localhost:4321/squash), look for a short backhand finish and a first bounce just inward of the player. Holding U or playing from deep opens up the boast.
+
+- Keep a movement key down as you press U. The player should still bank off the near side. To reverse, tap U then D on the left or U then A on the right before contact. Try both players in a linked match. On touch, slide Drop up for U and slide across toward the opposite wall to reverse.
+- Open How to play → Advanced → Reverse. Tap U then D for the left feed and check the tick. Try U alone on the ordinary Boast lesson. Run `node tools/squash-lessons.cjs`, `node tools/squash-duo/make.mjs --check` and the squash unit tests matching `boast|trickle|reverse`. The [match history](docs/contracts/squash.md) records placement and verification.
+- From near the front, tap L and aim across court. Watch for the ball to meet the far wall before the floor. Compare a held L, a straight lob and a serve. A serve that touches the side wall briefly lights the contact point. An open serve leaves it dark. The floor ring marks the bounce.
+- Follow the opening past the rear stands to the normal menu. The back gallery has more people than the two sides combined. Slower devices reduce the opening resolution independently of the match.
+
+**2.39.3 · 27 Dec 2026.** The racket takes a shorter path on a balanced second attempt, and Save clip uses the download arrow beside Full screen. Verify on the [local court](http://localhost:4321/squash).
+
+- Miss a volley near the back glass while balanced and press J again. Watch the racket move into the drive without snapping back. An off-balance miss still ends the attempt. Run `node --test --test-name-pattern="a second swing near|tight volley keep|Club volley hint|a replay and a saved clip" tools/tests/squash.test.cjs` to repeat the seeded return and replay checks.
+- Finish a point in Chrome. Hover over the download arrow to see the name and X shortcut. Tab to the button to check its focus ring. Click or press X to save. Check that play pauses, progress appears and the file shows the match and 3D views together. The Chromium case “Save clip pauses the match” exercises the recording.
+
+**2.39.2 · 27 Dec 2026.** Follow a let review from both ends and choose when to refresh an older tab. Verify on the [local court](http://localhost:4321/squash).
+
+- Press V on an eligible call. Look for the original decision in the upper left through the rear and front passes. Listen for the marker as the official ruling appears. Check that a yes let replays the point and that R still shows the ordinary replay.
+- Leave a tab on this build for 15 minutes. With a newer build available, return to the visible menu or exit a match. Refresh reloads the page and Later dismisses that version for this tab. Focus changes during play must never offer or fetch an update. The browser test “the update notice checks on returning to the menu” simulates the wait and newer build.
+- The build writes `version.json` for the standalone game. Check that the file matches the menu version after packaging. Tabs loaded before 2.39.2 need one manual refresh to pick up this feature.
+
+**2.39.1 · 27 Dec 2026.** Give the receiver room to pass, stay facing the wall after a missed volley, and keep the guest’s saved match view moving. Verify on the [local court](http://localhost:4321/squash).
+
+- Hit a loose straight drive from either back corner with the receiver up by the T. The striker should give ground, pass behind and come up once. A drive back through the middle should leave the approach open.
+- At Club, queue J on a tight serve. The coach should only suggest E if the racket has room. Try E deliberately. After a miss by the wall, watch the shoulders and racket stay on that side. When “Still live” appears, try J again. “Off balance” still means the player has lost that chance.
+- Try Club with Low graphics off and on to compare the timber and plain floors. At 15 frames per second, watch the waiting player lift both feet as the other strikes. The knees should bend over the landing feet.
+- As Player 2, rejoin a match, play a complete point and save the rally. The match and 3D views should advance together while the live game stays paused. The reconnect test now plays that point explicitly so it has a recording even on a fast reconnect.
+
+Run `node tools/squash-duo/make.mjs --check`, `node tools/squash-lessons.cjs` and `node --test --test-name-pattern="loose drive|down the middle|15 fps|tight volley|Club volley hint|guest clip|Club floor" tools/tests/squash.test.cjs tools/tests/squash-duo.test.cjs`. The [match history](docs/contracts/squash.md) records the replay cases and the limits of the checks.
+
+**2.39 · 27 Dec 2026.** Clearing behind the opponent, Save clip with both views, swung volleys. On the [desktop court](http://localhost:4321/squash):
+
+- Hit a slightly loose straight drive from a back corner while the bot is up by the T. Your player should come in by the middle, behind the bot, then up to the T, not up the wall side between the bot and the ball. The same on both sides.
+- Volley near the short line with the bot behind you. Your player should stop at the nearest clear spot, not a metre past the T.
+- Watch the bot after its own straight drive. It should wait about half a metre to the ball's side of the T.
+- After a point press X. The match should pause as the save starts and stay paused. The file should be 1440 by 528 with the match on the left and the 3D view of the same frames on the right.
+- Press R, then V. The feet in the replay should be where they were in play.
+- Volley with E. There should be a backswing and a swing across that drops to the hip. A backhand drive from the back should fold over the ball.
+- After any shot from the back, the body should set off at once and build up speed, with no jump.
+
+**2.38.8 · 27 Dec 2026.** The preparation and the finish now show the shot, judged against real match footage and by blind reviewers. Only the drawing changed. On the [desktop court](http://localhost:4321/squash):
+
+- Press L for a lob, or K for a drop on a low ball behind the short line. Your racket should be held low in front, under the ball, where a drive has it up behind the head.
+- Press K on a higher ball. The backswing stays until about a quarter of a second before the ball, then the racket comes in front of the head and pushes down once.
+- Press I for a kill. The racket should be about 10 cm higher than for a drive, on the same lunge.
+- Drive, crosscourt and boast should look alike before the ball, and volleys show nothing.
+- Watch the bot at Club or above. Its preparation should match the shot it then plays about 19 times in 20, and each finish should be one slowing move: a drive up the court, a boast out to the side wall, a drop low, a lob high.
+- The picture budget for the match is 390 KB (was 388).
+
+**2.38.7 · 27 Dec 2026.** Small fixes from a played-through review of the live game. On the [desktop court](http://localhost:4321/squash):
+
+- Win a point, then press the top right **Exit game** during a rally, on pause, in a replay and between games. Each should ask "Exit the match?" as Q does, and Keep playing should return where you were. At 0–0, after a finished match and in a match for two it should leave at once.
+- Lose a match at Club. The card should say "Next: win at Club", and move up only after a match is won there. `squash.best` now keeps match wins per level in `won`.
+- On the result card the statistics should read at full strength while the card stays see-through.
+- On a phone, lose a point near the front. The reason and the tip should stay readable over the service line, and over the sponsor lettering on Pro.
+- The published copy has a `_headers` file: sounds, fonts and pictures are kept for a day, pages and scripts are checked on every visit. Not yet confirmed on Cloudflare's responses beyond the live check.
+
+**2.38.6 · 27 Dec 2026.** How the players move was redrawn against real match footage, stepped frame by frame. On the [desktop court](http://localhost:4321/squash), play a few rallies at Competitive and watch the feet.
+
+- A planted shoe should stay on its floor mark until the body has passed it, then swing to one landing spot. Just after the other player hits, both feet should land wide in a split step. After a shot the player should rise, stand tall and side-step back to the T without crossing the feet.
+- On a drive the last stride should land heel first before contact and hold while the trunk comes up. Volleys lean in and reach after the ball. A dive reaches further and the player gets up over one knee. The server stands still, steps before the ball is struck and walks to the T.
+- The cap is a dome with a curved peak drawn through the camera. Turn a player in the 3D replay to check it from every side.
+- It is drawing only. The same seed must play out shot for shot, and `node tools/squash-lessons.cjs` must name no lesson. The engine's size limit in `tools/site/verify.ps1` went from 386 to 388 KB for it.
+- Known and left for later: a dive from the front still reads as a leap, feet can stack for a frame on the way out of a volley, and drives finish with the racket high.
+
+**2.38.5 · 27 Dec 2026.** On the [desktop court](http://localhost:4321/squash), press H for How to play.
+
+- Advanced now has four rows: Volley (E), Volley drop (K E), Volley kill (I E) and Reverse (U A D). Open each, press its keys as the ball comes and check the tick. J alone, or E after the bounce, earns nothing. Hit it back no longer offers "Try a volley".
+- Make the window short. The owner saw "Advanced · Change direction" with nothing under it: under 560 px of height Reverse sat below the fold. All 14 rows should now fit from 480 px up, and under about 450 px the list should scroll with its bar beside the rows.
+- `node tools/squash-lessons.cjs` replays every lesson on the match and names any that no longer ends as recorded. Run it after any change to the play.
+
+**2.38.4 · 27 Dec 2026.** On the [desktop court](http://localhost:4321/squash), check a close call and the new reverse boast target.
+
+- Press V. A moving player used to appear stuck near the opening position in 3D. Watch both players approach and stop at the same spots on the normal court and then in diagonal 3D. Check the hold-up ring only appears when the players meet. Both passes run at one third speed. The wall coaching message stays out of the review. R keeps its diagonal view.
+- Press H → Advanced → Reverse. Try U, A, D on the left feed. The target was high. A clean tap now aims 14 cm lower on the front wall. Check the opposite side first, then the front wall above the tin. Mirror with U, D, A from the right. U alone and a single direction still give the ordinary boasts.
+
+**2.38.3 · 27 Dec 2026.** On the [desktop court](http://localhost:4321/squash), try the following checks on both sides. The live game has [its own address](https://mono-squash.pages.dev/).
+
+- On a loose straight drive, the hitter used to run into the receiver’s return angle. Watch the hitter step clear for a crosscourt reply or an early volley. A drive that stays tight enough can still allow a direct return to the T. Steering still takes priority.
+- A working or trickle boast used to be the only options on U. Choose U and switch between A and D before contact to play a reverse boast. From the right, press U, D, A and check the left wall first, then the front and a bounce on the right. Mirror with U, A, D from the left. Either switch order works. Try U alone and with just one direction to check the usual near-wall shot. Watch the landing diamond in solo and on both sides of a friendly match. On touch, slide Drop up to select Boast, then aim one way and across.
+- Press H and open **Advanced → Reverse**. Watch the feed, then tap U, A, D before contact. The lesson awards a tick for a legal boast off the opposite side wall followed by the front. Check that a single direction earns no tick and that the basic Boast lesson still accepts U alone.
+- V used to rush both angles. Review a close call and watch the same approach twice at one third speed. The decision should appear once, then play should resume. R keeps its usual speed.
+- A clean shot beside the side wall used to sound like a collision. Listen for the normal string sound on a clean return and one knock on a real clip. A guest should hear it once, including after reconnecting or starting the next point. A loose ball at the front should give the same kill opportunity to either player.
+- For a low reach, check the wider planted stance and return to ready. Press Space on a wide drive and replay the save. Watch the racket shoulder lead, the free arm trail and then brace, and the hips stay up until the reach. The strings should meet the ball, with the knees and elbows bending through landing and recovery. A fumble should finish short. These are changes to the drawing. The game still decides whether the player can reach the ball.
+
 **2.38.2 · 27 Dec 2026.** On [the desktop court](http://localhost:4321/squash), **Play solo** and **Play a friend** sit side by side. Press H for **How to play**. Pick a solo difficulty with 1–4, toggle match length with B and check the selected colour. Press Enter to play. During warm-up, confirm the level and match length on the left, change colour and press Y. The panel should disappear and the court should keep keyboard focus. Start a best-of-five match and listen for the server. After a highlight, R or V should consume the pending replay so the point plays only once.
 
-**Court movement.** On [Projects → Mono Squash](http://localhost:4321/projects#mono-squash), open **Court movement** next to Play. Its script loads on first use. Press **Play both**, pause and drag the slider. Choose **At contact** to see amber inside the shaded return angle on the left and clear on the right. Escape returns focus to the button.
+**Interactive Mono Squash project · 27 Dec 2026.** On [Projects → Mono Squash](http://localhost:4321/projects#mono-squash), choose **Volley drop**, **Boast** or **Into the nick**. Each plays part of a recorded rally at half speed and holds its last frame. Watch the contact rings on the shot path. Scrub, hide the path, change speed and choose **Full rally**. The same staged feed now runs on the Pro court. It replaces a clip with a loose central lob. The [recording notes](docs/contracts/projects.md) give the exact frames.
+
+- With reduced motion, the poster stays up until you request playback or scrub. Test scrubbing as the first interaction. The local preview server now supports MP4 byte ranges so a seek can start mid-rally. A request for `Range: bytes=0-1` on `/images/projects/squash-rally.mp4` should return HTTP 206 with two bytes.
+- Open **Court movement** next to Play. **Play both** follows a separate drive. Choose **At clearance** to see when Amber leaves the return angle, then **At contact** to compare 175 ms later. Escape returns focus to the button.
 
 **Fast desktop check.** After building the site, run `npm run test:squash:menu` in `tools/tests/browser` for six single-worker checks covering the opening screen, shortcuts, version list, credits and multiplayer entry. Run the relevant gameplay tests separately for changes to the match.
 
 **2.38.1 · 27 Dec 2026.** On [the local court](http://localhost:4321/squash), open **How to play** and finish **Hit it back**, then choose **Try a volley**. On the same incoming drive, J waits for the bounce and E alone asks for a soft volley drive. Try K before and after E. Both should produce a volley drop when the ball is in reach. On a phone during solo play, pick a shot first, then push the stick up afresh. Watch a drive near the T to check that the player who hit it uses the ball’s position to clear the receiver’s line.
 
-**Replay and clips.** R uses a fixed diagonal 3D view. V shows the same contact from a wide view and overhead before the decision. Automatic highlights keep the regular camera. On a review, the racket trail estimates clearance from the recorded swing and player positions. It does not decide the call. Check a hold-up with no swing and a close swing. Use **3D replay** from solo pause for free rotation. After a point, press X or choose **Save clip** in the header during play, pause or review. X ignores typed messages, other dialogs, repeats and modified keys. Play the download and check the last six seconds or the whole point if shorter. The 720 × 528 video targets 24 fps at 720 kbps, with the version, elapsed time and wall or bounce labels. It prefers H.264 MP4 when supported and can save WebM. It uses no audio or microphone.
+**Replay and clips.** R uses a fixed diagonal 3D view. V shows the contact on the normal court and then in diagonal 3D before the decision. Automatic highlights keep the regular camera. On a review, the racket trail estimates clearance from the recorded swing and player positions. It does not decide the call. Check a hold-up with no swing and a close swing. Use **3D replay** from solo pause for free rotation. After a point, press X or choose **Save clip** in the header during play, pause or review. X ignores typed messages, other dialogs, repeats and modified keys. Play the download and check the last six seconds or the whole point if shorter. The 720 × 528 video targets 24 fps at 720 kbps, with the version, elapsed time and wall or bounce labels. It prefers H.264 MP4 when supported and can save WebM. It uses no audio or microphone.
 
 **Desktop multiplayer.** Choose **Play a friend → Host a match → Play while waiting**. Exit solo to recover the same invite, or use **Stop hosting** to keep playing solo. Repeat and open the invite in a second tab. The two-player court should replace solo automatically. Send a reaction during a rally and check the rival’s popup after the point. Click it to reply, type digits, then mute and check that new messages stay hidden. Open **What’s new** for the short list, **Developer notes** for details and **Credits** for the combined audio credits.
 
@@ -343,7 +434,7 @@ To verify, try a deep serve from either side, a refused slide then release, Resu
 
 The build combines `assets/js/squash-replay/{camera,film,evidence,paint,save,match,controls}.js` into one versioned module. Edit those sources. Run `node --test-name-pattern="3D replay" tools/tests/squash.test.cjs` for the focused probes and `powershell.exe -NoProfile -File tools/site.ps1 check` to build and verify. The stand-alone packager copies the module. Run `node tools/squash-duo/make.mjs` after changing the shared match painter, lobby or chat to refresh the generated game.
 
-**An address of its own, 25 Dec 2026, evening.** The match is published at [mono-squash.pages.dev](https://mono-squash.pages.dev/) from `dist-squash/` (`node tools/squash-pages/make.mjs`, then a Cloudflare Pages deploy by hand); the site's `/squash` forwards there (`tools/squash-pages/away.mjs`, run by the workflow before the upload). Locally and in the tests `/squash` is still the real page. The [squash contract](docs/contracts/squash.md) has the decision.
+**An address of its own, 25 Dec 2026, evening.** The match is published at [mono-squash.pages.dev](https://mono-squash.pages.dev/) from `dist-squash/` (`node tools/squash-pages/make.mjs`, then a Cloudflare Pages deploy by hand); the site's `/squash` forwards there (`tools/squash-pages/away.mjs`, run by the workflow before the upload). Locally and in the tests `/squash` is still the real page. The copy's `_headers` file (written by `make.mjs`) lets browsers keep sounds, fonts and pictures for a day. The page, scripts, styles and lessons are asked about on every visit, because their file names do not change with a release (only the `?v=` does, which a `_headers` rule cannot see): never give them a long or `immutable` life. A changed sound, font or picture can take a day to reach a returning player, unless it gets a new name. The [squash contract](docs/contracts/squash.md) has the decision.
 
 **A page of its own, 25 Dec 2026, night.** The match was at /squash on this site until that evening. To check in desktop Chrome, hover the lower-right point on the homepage, then click **Play game**: it opens `/squash` in the same tab. In the Network panel, no `hero-projects.js`, `squash.js` or `.mp3` appears on the homepage. The old [/#squash](https://nicholaswan.me/#squash) link lands on the same page. Since 25 Dec 2026 Projects lists it too, with its own logo (`images/projects/icon-squash.svg`): last in the Projects menu, and in a band under the demos on [Projects](https://nicholaswan.me/projects). Both open `/squash`; the [Projects contract](docs/contracts/projects.md) says why it is not a fifth demo. The [Squash contract](docs/contracts/squash.md) has the decisions.
 
@@ -396,21 +487,26 @@ The previous pointer gestures could turn several different shots into drops and 
 
 | Keys | Action |
 | --- | --- |
+| 1–4 / B / H before play | Pick the level, change match length or open How to play |
+| F / Y | Toggle full screen / skip warm-up |
 | J / K / L | Drive / drop / lob |
-| U / I | Boast / kill |
+| U | Tap in a front corner for a trickle. Hold for a working boast. After U, tap D from the left or A from the right for a reverse before contact. |
+| I | Kill |
 | J / L / I on your serve | Safe length serve / lob serve / hard serve. The lob faults less often than the hard serve. |
 | E before the first bounce | Try a volley. E alone taps a drive. A shot chosen before or after E keeps its own power. Change it until contact. E cannot start a serve, interrupt a dive or replace a back-wall boast. |
 | Hold a shot key | More pace, less control. A tap is soft and tight. The ring under amber fills and turns red past two thirds |
 | Space | Dive for a ball you cannot run to. It costs half the legs and about a second and a half. A shot key picks the shot. Space alone lobs. |
 | O | Back wall boast, when the key is lit |
 | Arrow keys | Move like WASD |
-| R / V between points | Replay the point / have the call reviewed |
+| R / V between points | Replay the point / review the call from two angles at 0.33× |
+| X | Save up to six seconds of the last point as a silent clip |
 | T in a two-player match | Open chat when play stops. Enter sends and Escape keeps the draft. Numbers type normally in the field. |
 | 1 / 2 / 3 / 4 outside the chat field | 👋 / 👏 / 🔥 / 😅 in a two-player match. The four reaction buttons do the same. |
 | Shift + 1–4 / 5–8 | Send the eight quick phrases. The chat panel lists them all. |
 | A / D | Aim any shot left / right. Aim J across the court for a crosscourt. |
 | WASD | Move early to set up the return or recover. A or D picks the service box, once, when you win the serve back |
 | Escape | Pause the match. Press again to resume. The Resume button also resumes without selecting a shot. |
+| C / R during solo pause | Change level / restart |
 | Q while paused | Exit the match. Confirm the loss of a solo score before leaving. |
 | 3D replay while paused | Revisit the last completed solo point. Escape returns to pause. |
 | H / N while paused | Open How to play / the version notes. Escape closes the card. |

@@ -969,10 +969,20 @@ document.querySelectorAll('.app-more').forEach(s => {
 	const clip = document.querySelector('.pj-game__clip video');
 	if (!clip) return;
 	const map = document.querySelector('.pj-game__map');
-	let near = false, on = false, diagram;
+	let near = false, on = false, diagram, review, loading;
+	const wrap = clip.closest('.pj-review');
+	const visible = () => on && !diagram?.open && !document.hidden;
+	function controls() {
+		if (!loading) loading = import(new URL(wrap.dataset.module, document.baseURI)).then(module => {
+			review = module.default(clip, visible);
+			review.sync();
+		}).catch(() => { loading = null; });
+	}
 	const run = () => {
 		if (near && !clip.poster) clip.poster = clip.dataset.poster;
-		if (on && !pjStill.matches && !diagram?.open) {
+		if (on) controls();
+		if (review) return review.sync();
+		if (visible() && !pjStill.matches) {
 			if (!clip.src) clip.src = clip.dataset.src + '#t=.35';
 			const playing = clip.play();
 			if (playing) playing.catch(() => {});
@@ -1003,8 +1013,9 @@ document.querySelectorAll('.app-more').forEach(s => {
 		}
 	};
 	new IntersectionObserver(entries => { near = near || entries.some(entry => entry.isIntersecting); run(); }, { rootMargin: '600px' }).observe(clip);
-	new IntersectionObserver(entries => { on = entries[entries.length - 1].isIntersecting; run(); }, { threshold: .35 }).observe(clip);
+	new IntersectionObserver(entries => { on = entries[entries.length - 1].intersectionRatio >= .35; run(); }, { threshold: .35 }).observe(clip);
 	pjStill.addEventListener('change', run);
+	document.addEventListener('visibilitychange', run);
 	const ready = () => { near = true; run(); };
 	addEventListener('beforeprint', ready);
 	if (matchMedia('(min-width: 981px)').matches) document.readyState === 'complete' ? ready() : addEventListener('load', ready);

@@ -91,6 +91,57 @@ for (const width of [375, 1366]) test('Mono Squash is a project of its own, with
   expect(errors).toEqual([]);
 });
 
+test('Mono Squash lets the viewer replay a shot and scrub its path over the rally', CHROMIUM_ONLY, async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/projects#mono-squash');
+  const card = page.locator('#mono-squash'), clip = card.locator('video');
+  const choose = name => card.getByRole('button', { name, exact: true }).click();
+  const slider = card.getByRole('slider', { name: 'Scrub the rally' });
+  await expect(slider).toBeVisible();
+  expect(await clip.evaluate(v => v.paused && !v.currentSrc)).toBe(true);
+  await slider.press('End');
+  await expect.poll(() => clip.evaluate(v => v.paused && !v.seeking && v.readyState >= 2 && Math.floor(v.currentTime * 24))).toBe(239);
+  for (const [shot, from, end] of [['Volley drop',93,125], ['Boast',154,182], ['Into the nick',197,230]]) {
+    await choose(shot);
+    await expect(slider).toHaveAttribute('min', String(from));
+    await expect(slider).toHaveAttribute('max', String(end));
+    await expect.poll(() => clip.evaluate(v => !v.paused && v.playbackRate === .5)).toBe(true);
+    await expect(slider).toHaveValue(String(end), { timeout: 8000 });
+    await expect.poll(() => clip.evaluate(v => v.paused)).toBe(true);
+    await slider.press('Home');
+    await expect.poll(() => clip.evaluate(v => Math.floor(v.currentTime * 24))).toBe(from);
+  }
+  await slider.press('End');
+  const path = () => card.locator('.pj-review canvas').evaluate(c => c.getContext('2d').getImageData(70,430,10,12).data.some(v => v));
+  await expect.poll(path).toBe(true);
+  await choose('Show shot path');
+  await expect.poll(path).toBe(false);
+  await choose('Full rally');
+  await expect.poll(() => clip.evaluate(v => v.loop && !v.paused && v.playbackRate === 1)).toBe(true);
+  await choose('Pause replay');
+  await expect.poll(() => clip.evaluate(v => v.paused)).toBe(true);
+});
+
+test('Mono Squash shows the same drive at clearance and contact and resumes the rally on close', CHROMIUM_ONLY, async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/projects#mono-squash');
+  const clip = page.locator('.pj-game__clip video'), paused = () => clip.evaluate(video => video.paused);
+  await expect.poll(paused).toBe(false);
+  const trigger = page.getByRole('button', { name: 'Court movement' });
+  await trigger.click();
+  const move = page.getByRole('dialog', { name: 'Clearing a drive near the T' });
+  await expect(move).toBeVisible();
+  await expect.poll(paused).toBe(true);
+  const slider = move.getByRole('slider');
+  await move.getByRole('button', { name: 'At clearance' }).click();
+  await expect(slider).toHaveValue('141');
+  await move.getByRole('button', { name: 'At contact' }).click();
+  await expect(slider).toHaveValue('162');
+  await move.getByRole('button', { name: 'Close' }).click();
+  await expect(trigger).toBeFocused();
+  await expect.poll(paused).toBe(false);
+});
+
 // The rally costs nothing until its card shows: no file at the top of the page, one once the card is on screen, a
 // pause when it leaves, and with reduced motion the still alone. Chromium only: it is the script's choices that are
 // checked, and Playwright's WebKit on Windows cannot decode the file.

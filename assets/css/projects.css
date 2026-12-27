@@ -505,6 +505,33 @@ to{box-shadow:0 0 0 12px transparent}
 .page-projects .pj-game__map[hidden]{display:none}
 .page-projects .app-card--game .pj-game__map{color:#eef5f8!important;background-color:transparent}
 .page-projects .app-card--game .pj-game__map::before{content:"";width:16px;height:12px;border:1px solid var(--app);background:linear-gradient(var(--app),var(--app)) 43% 0/1px 100% no-repeat,linear-gradient(var(--app),var(--app)) left center/43% 1px no-repeat}
+.page-projects .pj-review{margin-top:.9rem;overflow:hidden;width:100%;max-width:640px;box-shadow:0 0 0 1px #233545;border-radius:14px;background:#07141e;box-sizing:border-box}
+.page-projects .pj-review .pj-game__clip{position:relative;margin:0;border-radius:0;box-shadow:none}
+.pj-review canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.pj-review output{position:absolute;inset:4% auto auto 3%;display:grid;font:600 clamp(12px,1.1vw,15px)/1.5 Archivo,sans-serif;color:#ffca83;background:#04101e;padding:.3em .7em;border-radius:6px}
+.pj-review output b{color:#f7fafc;font:inherit;font-variant-numeric:tabular-nums}
+.pj-controls,.pj-shots>div,.pj-shots header{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.pj-controls{padding:5px 9px;border-top:1px solid #18303c;color:#cbe0e6;font:500 13px/1.25 Archivo,sans-serif;font-variant-numeric:tabular-nums}
+.pj-controls input{all:revert;min-width:0;flex:1;accent-color:#ffbf64;cursor:pointer;height:32px}
+.page-projects :is(.pj-shots,.pj-controls) button{all:unset;display:flex;align-items:center;justify-content:center;border-radius:8px;cursor:pointer;box-sizing:border-box;font:600 14px/1.25 Archivo,sans-serif;color:#e2eef2!important;padding:5px;min-height:36px}
+.page-projects .pj-controls button{min-width:38px}
+.page-projects :is(.pj-shots,.pj-controls) button:hover{background:#ffffff13}
+.page-projects :is(.pj-shots,.pj-controls) :focus-visible{outline:2px solid #ffca83;outline-offset:2px}
+.page-projects .pj-shots{margin-top:.8rem}
+.pj-shots header{font:650 17px/1.2 Archivo,sans-serif;color:#f4f7fb}
+.page-projects .pj-shots header button{font-size:13px;min-height:32px;gap:5px}
+.page-projects .pj-shots>div button{flex:1;flex-direction:column;gap:7px;min-width:0;padding:9px 1px;white-space:nowrap;border:1px solid #ffffff1f;background-color:#191e23;font-size:clamp(12px,1.08vw,15px)}
+.pj-shots svg{display:block;width:56px;height:36px}
+.page-projects .pj-shots [aria-pressed=true]{color:#ffca83!important}
+.page-projects .pj-shots>div [aria-pressed=true]{border-color:#ffbd63;background-color:#2a2117}
+.page-projects .pj-shots p{margin:.7em 0 0;min-height:3em;font:450 clamp(14px,1.1vw,17px)/1.5 Archivo,sans-serif;color:#c0d2d9;text-align:left;text-wrap:pretty}
+.page-projects .app-card--game .pj-game__go{color:#1b1510!important;background:#ffca83;border-color:#ffca83}
+@media(max-width:980px){
+.page-projects .app-card--game .app-card__body{display:flex;flex-direction:column}
+.page-projects .app-card--game .pj-shots{order:-1;margin-top:0}
+.page-projects .pj-shots>div button{font-size:clamp(12px,3.35vw,16px)}
+}
+
 .pj-clear{width:min(1040px,96vw);max-width:none;max-height:94vh;max-height:94dvh;margin:auto;padding:clamp(12px,2.5vw,28px);border:1px solid #37505d;border-radius:18px;background:#07131c;color:#f3f7f5;font:400 15px/1.45 Archivo,system-ui,sans-serif;overscroll-behavior:contain}
 .pj-clear::backdrop{background:#010712db}
 .pj-clear :is(.pc-top,.pc-bar,.pc-controls){display:flex;align-items:center;justify-content:space-between;gap:10px}
@@ -525,7 +552,13 @@ to{box-shadow:0 0 0 12px transparent}
 .pj-clear .pc-controls{flex-wrap:wrap;background:#07131c}
 .pj-clear input[type=range]{flex:1;min-width:100px;cursor:pointer;accent-color:#91eed5;height:30px;margin:0}
 .pj-clear .pc-controls span{font-variant-numeric:tabular-nums}
+.pj-clear circle.pc-safe{stroke:#91eed5;stroke-width:8}
+.pj-clear .pc-result{display:flex;align-items:center;gap:14px;padding-top:14px;border-top:1px solid #274352;font-size:14px;text-align:left}
+.pj-clear .pc-result button{flex:none}
+.pj-clear .pc-result strong{color:#91eed5}
 @media(max-width:680px){
+.pj-clear .pc-result{display:block}
+.pj-clear .pc-result button{display:block;margin:0 0 8px}
 .pj-clear .pc-pair{grid-template-columns:1fr;gap:10px;margin:12px 0 0}
 .pj-clear .pc-top,.pj-clear .pc-controls{position:sticky;background:#07131c;z-index:1}
 .pj-clear .pc-top{top:-17px;padding:6px 0}
@@ -579,8 +612,12 @@ to{box-shadow:0 0 0 12px transparent}
 /* The game's card: the clip takes the phone's and the companion's columns, and the card is as tall as a phone,
    so the words sit where they do on the other four. Only the template changes: [hidden] must still hide it. */
 @media(min-width:981px){
-.page-projects .app-card--game{grid-template-areas:". d d" "i d d" "w d d" "t d d" "h d d" ". d d";min-height:calc(658px*var(--ps))}
-.page-projects .app-card--game .pj-game__clip{grid-area:d;align-self:center;justify-self:center;margin:0}
+.page-projects .app-card--game{grid-template-areas:". d d" "i d d" "w d d" "t d d" "h d d" ". d d" "f f f";min-height:calc(658px*var(--ps))}
+.page-projects .app-card--game .pj-review{grid-area:d;align-self:center;justify-self:center;margin:0;max-width:clamp(485px,100svh - 151px,640px)}
+.page-projects .app-card--game .app-why{min-height:0;margin-top:.65rem}
+.page-projects .app-card--game .app-card__foot{margin-top:1.2rem;padding-top:1rem}
+.page-projects .app-card--game .app-card__proof{margin-top:.9rem}
+.page-projects .pj-shots{grid-area:t}
 }
 @media(min-width:981px) and (max-width:1099px){
 .page-projects .app-card--game{grid-template-columns:40% minmax(0,1fr) 0;gap:0 5%}

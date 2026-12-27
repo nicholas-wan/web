@@ -226,15 +226,15 @@
 					<header class="app-card__intro">
 						<img class="app-card__icon" src="images/projects/icon-squash.svg" alt="Mono Squash logo: an M with a ball in its fold" width="56" height="56" loading="lazy" decoding="async"><p class="app-card__kind">Browser game &middot; since Dec 2026</p>
 						<h2 id="squash-title" tabindex="-1">Mono Squash</h2>
-						<p class="app-card__proof"><b>4</b> levels<i aria-hidden="true">&middot;</i><b>1 or 2</b> players</p>
+						<p class="app-card__proof"><b>4</b> bot levels<i aria-hidden="true">&middot;</i><b>1 or 2</b> players</p>
 					</header>
 					<figure class="app-card__demo">
-						<a class="pj-game__clip" href="https://mono-squash.pages.dev/" tabindex="-1" aria-hidden="true"><video muted loop playsinline preload="none" width="640" height="538" data-poster="images/projects/squash-rally-poster.webp" data-src="images/projects/squash-rally.mp4"></video></a>
+						<div class="pj-review" data-module="./assets/js/projects-shots.js"><a class="pj-game__clip" href="https://mono-squash.pages.dev/" tabindex="-1" aria-hidden="true"><video muted loop playsinline preload="none" width="640" height="538" data-poster="images/projects/squash-rally-poster.webp" data-src="images/projects/squash-rally.mp4"></video></a></div>
 						<div class="app-card__foot"><a class="pj-game__go" href="https://mono-squash.pages.dev/">Play</a><button class="pj-game__map" type="button" hidden data-module="./assets/js/projects-clear.js">Court movement</button></div>
 					</figure>
 					<div class="app-card__body">
-						<p class="app-why" id="squash-why" tabindex="-1">A full squash match in the browser, against a bot at four levels or a friend who opens your link. A marker calls the score, and a let can go to a review.</p>
-						<p class="app-card__facts">Canvas, plain JavaScript, Cloudflare Pages and Workers</p>
+						<p class="app-why" id="squash-why" tabindex="-1">I built a squash game you can play against a bot or a friend. I replay shots frame by frame to tune the angles, pace and bounce I’d expect on court.</p>
+						<div class="pj-shots" aria-label="Shot replays" role="group"></div>
 					</div>
 					<a class="pj-up" href="#side-projects">← All projects</a>
 				</article>

@@ -1054,7 +1054,7 @@ if ($pageTransitionsJs -match '</script') { throw 'Unsafe inline page transition
 # Publish only runtime assets used by the generated Pages site; each ships
 # without its whole-line comments (Remove-JsCommentLines, common.ps1).
 $runtimeJs = @('game.js', 'listing-effects.js', 'journal-progress.js', 'gallery.js', 'gallery-viewer.js', 'travel-nav.js', 'travel-map.js', 'travel-discovery.js', 'personal-timeline.js', 'scramble-reveal.js', 'photo-search.js', 'anomaly-peek.js', 'internship-peek.js', 'work-hunt.js', 'travel-shortcuts.js', 'travel-rail.js', 'travel-effects.js', 'travel-chronology.js', 'projects.js', 'projects-packing.js', 'projects-finance.js', 'projects-laptop.js', 'projects-companions.js', 'place-card.js', 'place-tag.js')
-$runtimeJs += 'nav-shortcuts.js', 'projects-clear.js'
+$runtimeJs += 'nav-shortcuts.js', 'projects-clear.js', 'projects-shots.js'
 # The pinned journal map (16 Dec 2026), fetched after load by travel-nav.js on journals with route data.
 $runtimeJs += 'journal-map.js'
 # The homepage's hidden pictures (22 Dec 2026), fetched after load by canvas-background.js.
@@ -1079,6 +1079,9 @@ foreach ($file in $runtimeJs) {
     $runtimeJsText[$file] = Remove-JsCommentLines (Read-SourceText (Join-Path $root "assets\js\$file"))
     $assetVersions["assets/js/$file"] = Get-ContentVersion $runtimeJsText[$file]
 }
+# The squash home screen can check for a newer match without fetching the game again.
+$squashVersion = [regex]::Match($runtimeJsText['hero-projects.js'], "(?m)^window\.heroPictures\.version = '(\d+\.\d+(?:\.\d+)?)';\r?$").Groups[1].Value
+if (-not $squashVersion) { throw 'The built squash match must declare its version.' }
 # One content-addressed import for instant replays and clip export after play starts.
 $replayParts = foreach ($part in 'camera', 'film', 'evidence', 'paint', 'save', 'match', 'controls') {
     Remove-JsCommentLines (Read-SourceText (Join-Path $root "assets\js\squash-replay\$part.js"))
@@ -1086,6 +1089,13 @@ $replayParts = foreach ($part in 'camera', 'film', 'evidence', 'paint', 'save', 
 $runtimeJs += 'squash-replay.js'
 $runtimeJsText['squash-replay.js'] = $replayParts -join "`n"
 $assetVersions['assets/js/squash-replay.js'] = Get-ContentVersion $runtimeJsText['squash-replay.js']
+# The opening uses the replay projection without downloading the replay controls or encoder.
+$openingParts = foreach ($part in 'squash-replay/camera', 'squash-opening/surface', 'squash-opening/stadium', 'squash-opening/rig', 'squash-opening/opening') {
+    Remove-JsCommentLines (Read-SourceText (Join-Path $root "assets/js/$part.js"))
+}
+$runtimeJs += 'squash-opening.js'
+$runtimeJsText['squash-opening.js'] = $openingParts -join "`n"
+$assetVersions['assets/js/squash-opening.js'] = Get-ContentVersion $runtimeJsText['squash-opening.js']
 $assetVersions['assets/css/custom.css'] = Get-ContentVersion $sharedCustomCss
 foreach ($bundle in $routeCssBundles.Keys) {
     $assetVersions["assets/css/$bundle"] = Get-ContentVersion $routeCssBundles[$bundle]
@@ -1478,6 +1488,7 @@ foreach ($page in $pages) {
     if ($slug -eq 'projects') {
         $main = Replace-Marker $main 'data-module="./assets/js/projects-finance.js"' ("data-module=`"$(Get-AssetRef 'assets/js/projects-finance.js')`"") $slug
         $main = Replace-Marker $main 'data-module="./assets/js/projects-clear.js"' ("data-module=`"$(Get-AssetRef 'assets/js/projects-clear.js')`"") $slug
+        $main = Replace-Marker $main 'data-module="./assets/js/projects-shots.js"' ("data-module=`"$(Get-AssetRef 'assets/js/projects-shots.js')`"") $slug
         $main = Replace-Marker $main 'data-module="./assets/js/projects-packing.js"' ("data-module=`"$(Get-AssetRef 'assets/js/projects-packing.js')`"") $slug
         $main = Replace-Marker $main 'data-style="./assets/css/projects-packing.css"' ("data-style=`"$(Get-AssetRef 'assets/css/projects-packing.css')`"") $slug
         # Travel Packing's laptop script is not a <script src>: the page sits at its 80 KB
@@ -1491,6 +1502,7 @@ foreach ($page in $pages) {
         $main = Replace-Marker $main 'data-duo="assets/js/squash-duo.js"' ("data-duo=`"$(Get-AssetRef 'assets/js/squash-duo.js')`"") $slug
         $main = Replace-Marker $main 'data-touch="assets/js/squash-touch.js"' ("data-touch=`"$(Get-AssetRef 'assets/js/squash-touch.js')`"") $slug
         $main = Replace-Marker $main 'data-replay="assets/js/squash-replay.js"' ("data-replay=`"$(Get-AssetRef 'assets/js/squash-replay.js')`"") $slug
+        $main = Replace-Marker $main 'data-opening="assets/js/squash-opening.js"' ("data-opening=`"$(Get-AssetRef 'assets/js/squash-opening.js')`"") $slug
         $main = Replace-Marker $main 'data-how="assets/js/squash-tutorial.js"' ("data-how=`"$(Get-AssetRef 'assets/js/squash-tutorial.js')`"") $slug
         $main = Replace-Marker $main 'data-warmup="assets/audio/music/signal-pursuit.mp3"' ("data-warmup=`"$(Get-AssetRef 'assets/audio/music/signal-pursuit.mp3')`"") $slug
         $main = Replace-Marker $main 'data-lessons="assets/data/squash-lessons.json"' ("data-lessons=`"$(Get-AssetRef 'assets/data/squash-lessons.json')`"") $slug }
@@ -1841,6 +1853,7 @@ Write-Utf8 (Join-Path $out 'assets\js\canvas-background.js') $canvasJs
 foreach ($file in $runtimeJs) {
     Write-Utf8 (Join-Path $out "assets\js\$file") $runtimeJsText[$file]
 }
+Write-Utf8 (Join-Path $out 'version.json') (ConvertTo-Json -InputObject @{ version = $squashVersion } -Compress)
 New-Item -ItemType Directory -Path (Join-Path $out "assets\data") -Force | Out-Null
 Write-Utf8 (Join-Path $out 'assets\data\photo-index.json') $photoIndexJson
 Write-Utf8 (Join-Path $out 'assets\data\travel-scenes.svg') $travelScenesSvg

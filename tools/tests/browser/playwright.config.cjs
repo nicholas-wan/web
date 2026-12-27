@@ -30,7 +30,9 @@ module.exports = defineConfig({
   // The run is bound by processor time, not waiting (23 Dec 2026, 6 cores and 12 threads, 503 tests): 175 s with
   // four workers, 137 s with six, 127-131 s with eight and 128 s with twelve. Six leaves room for whatever else the
   // machine is doing; PW_WORKERS overrides it. CI's runners have four processors, so they keep four.
-  workers: Number(process.env.PW_WORKERS) || (process.env.CI ? 4 : 6),
+  // A squash pair draws two live courts. Keep at most two pairs on the four-core
+  // hosted runner so one page does not miss a serve while waiting for a frame.
+  workers: Number(process.env.PW_WORKERS) || (split === 'd' ? 2 : process.env.CI ? 4 : 6),
   // Every test opens its own page and shares no state, so tests of one file can
   // run on different workers. Serial files left one worker running projects.spec
   // (23 tests, about 90 s in WebKit) after the other three had finished.

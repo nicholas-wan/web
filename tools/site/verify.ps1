@@ -755,6 +755,7 @@ Assert-FileSizeBudget 'assets\js\projects.js' 55
 Assert-FileSizeBudget 'assets\js\projects-finance.js' 26
 # The final demo loads only near its section or after selection.
 Assert-FileSizeBudget 'assets\js\projects-clear.js' 18
+Assert-FileSizeBudget 'assets\js\projects-shots.js' 18
 Assert-FileSizeBudget 'assets\js\projects-packing.js' 13
 Assert-FileSizeBudget 'assets\css\projects-packing.css' 17
 # projects-laptop.js is injected on wide screens by projects.js (Travel Packing's laptop, 9 Nov 2026),
@@ -1022,7 +1023,11 @@ Assert-FileSizeBudget 'assets\js\hero-finds.js' 65
 # lob serve that can be hit (0.5 KB), room at the side wall (0.4 KB), the nick in tiers and the back wall's bang (0.3 KB),
 # Low graphics as the court alone (0.5 KB). 380.5 KB built.
 # 2.38 adds the replay drawing adapter, protected frame restoration, lane checks and ordered controls.
-$pictureBudget = @{ work = 37; travel = 30; personal = 30; projects = 386 }
+# 386 -> 388 (27 Dec 2026): planted feet, the heel-first last stride and the cap drawn through the camera (1.5 KB, after folding the typeface).
+# 388 -> 390 (27 Dec 2026): the tell of each shot in the preparation and the finish (1.4 KB, after folding the figure's always-on flags and a doubled drive finish).
+# 390 -> 394 (27 Dec 2026, 2.39): the route behind the opponent and the bot's waiting side (1.6 KB), the swung volley and backhand drive (1.3 KB), both views in a saved clip and the body leaving a shot (0.6 KB). 393.5 KB built.
+# 394 -> 395 (27 Dec 2026, 2.39.1): clear the receiver's run, hold the volley side, check advice and cache the Club floor. 394.9 KiB built.
+$pictureBudget = @{ work = 37; travel = 30; personal = 30; projects = 395 }
 foreach ($picture in @('work', 'travel', 'personal', 'projects')) {
     Assert-FileSizeBudget "assets\js\hero-$picture.js" $pictureBudget[$picture]
     if ($picture -ne 'projects' -and -not $homeHtml.Contains("data-$picture=`"" + (Get-DistAssetRef "assets/js/hero-$picture.js") + '"')) { throw "Home must name hero-$picture.js for hero-finds.js to fetch at the first hover." }
@@ -1031,7 +1036,7 @@ $heroFindsJs = Get-Content -LiteralPath (Join-Path $dist 'assets\js\hero-finds.j
 # The squash match has its own page (25 Dec 2026). Only that page may name the match, and old links to it are sent on.
 $squashHtml = Read-PageMarkup 'squash.html'
 if (-not $squashHtml.Contains('data-game="' + (Get-DistAssetRef 'assets/js/hero-projects.js') + '"') -or -not $squashHtml.Contains('<script src="' + (Get-DistAssetRef 'assets/js/squash.js') + '">')) { throw 'Squash must load squash.js and name hero-projects.js for it.' }
-foreach ($page in $pages) { if ($page.Name -ne 'squash.html' -and (Read-PageMarkup $page.Name) -match 'hero-projects\.js|squash(?:-duo|-touch)?\.js|audio/(?:marker|crowd|music|court)') { throw "$($page.Name) must not name the squash match or its voice." } }
+foreach ($page in $pages) { if ($page.Name -ne 'squash.html' -and (Read-PageMarkup $page.Name) -match 'hero-projects\.js|squash(?:-duo|-touch|-opening)?\.js|audio/(?:marker|crowd|music|court)') { throw "$($page.Name) must not name the squash match or its voice." } }
 if ($homeHtml -notmatch "location\.hash==='#squash'" -or $homeHtml -notmatch "location\.replace\('squash'\)" -or $heroFindsJs -notmatch "s\.play\.href = 'squash'") { throw 'Home must link to /squash and send its old #squash links there.' }
 # 13 -> 14 (25 Dec 2026): the two-player row on the level popup, the match link and the way in to the second file.
 # 14 -> 15 (25 Dec 2026, afternoon): the version at the foot of the first screen and the list of changes it opens.
@@ -1041,10 +1046,14 @@ if ($homeHtml -notmatch "location\.hash==='#squash'" -or $homeHtml -notmatch "lo
 # 18 -> 20 (26 Dec 2026): the first screen as the arena, and the music that starts on it. About 19.3 KB built.
 # 20 -> 21 (26 Dec 2026, 2.34): the list of changes opened from a pause, on the developer notes. About 20.2 KB built.
 # 2.38 adds cancellable loads, failure handling, settings sync and a pause button. The replay stays separate.
-Assert-FileSizeBudget 'assets\js\squash.js' 29
+# 2.39.2 checks for updates only when returning to the menu, with an explicit reload.
+Assert-FileSizeBudget 'assets\js\squash.js' 31
 # 2.38.1 adds the fixed camera, video encoder and swing estimates outside the initial page load.
 Assert-FileSizeBudget 'assets\js\squash-replay.js' 28
 if (-not $squashHtml.Contains('data-replay="' + (Get-DistAssetRef 'assets/js/squash-replay.js') + '"') -or $squashHtml -match '<(?:script|link)[^>]*squash-replay') { throw 'The optional 3D replay must be versioned and loaded only on request.' }
+# A separate opening lets low graphics and reduced motion skip its download.
+Assert-FileSizeBudget 'assets\js\squash-opening.js' 32
+if (-not $squashHtml.Contains('data-opening="' + (Get-DistAssetRef 'assets/js/squash-opening.js') + '"') -or $squashHtml -match '<(?:script|link)[^>]*squash-opening') { throw 'The optional arena opening must be versioned and loaded only by squash.js.' }
 # The match by touch (26 Dec 2026): the stick, the buttons and their styles, for a touch screen only, so that a
 # keyboard never pays for them. 24.2 KB built, about 8.2 KB gzipped.
 # 25 -> 27 (26 Dec 2026, 2.24): the stick's push up to volley and down to wait (0.4 KB) and the warm-up's Start match
@@ -1058,7 +1067,7 @@ if (-not $squashHtml.Contains('data-touch="' + (Get-DistAssetRef 'assets/js/squa
 # 25 -> 29 (25 Dec 2026, late): the first view is a list in three groups beside one court that plays the row pointed at,
 # with how much is done; a step says its group and place, is shown once and then handed over, and can be shown again.
 # About 28.1 KB built.
-# 2.38 verifies the downloaded lessons, resets input and offers a volley exercise.
+# 2.38 verifies the downloaded lessons and resets input. 27 Dec 2026: three volley lessons in Advanced, about 31.7 KB built.
 Assert-FileSizeBudget 'assets\js\squash-tutorial.js' 35
 if (-not $squashHtml.Contains('data-how="' + (Get-DistAssetRef 'assets/js/squash-tutorial.js') + '"') -or -not $squashHtml.Contains('data-lessons="' + (Get-DistAssetRef 'assets/data/squash-lessons.json') + '"') -or $squashHtml -match '<(?:script|link)[^>]*squash-(?:tutorial|lessons)') { throw 'Squash must name squash-tutorial.js and its lessons for squash.js, and never load them by itself.' }
 # The match for two (25 Dec 2026): the released game with a second player in place of the bot, the lobby and the
@@ -1081,7 +1090,7 @@ if ($squashHtml -notmatch ' data-relay="(?:wss://[a-z0-9.-]+)?"') { throw 'data-
 # 18 -> 20 (26 Dec 2026, 2.29): the music level's slider on the first screen, and the dark backing of its top buttons.
 # 20 -> 21 (26 Dec 2026, 2.36): How to play beside Play game on the first screen, and its line on a phone. 20,847 bytes built.
 # 2.38 adds a retry button and the replay control. The dialog styles stay in the lazy module.
-Assert-FileSizeBudget 'assets\css\squash.css' 32
+Assert-FileSizeBudget 'assets\css\squash.css' 33
 if (-not $homeHtml.Contains('data-finds="' + (Get-DistAssetRef 'assets/js/hero-finds.js') + '"') -or $canvasJs -notmatch "getAttribute\('data-finds'\)") { throw 'Home must fetch hero-finds.js after load from the canvas script''s data-finds.' }
 foreach ($find in [regex]::Matches($heroFindsJs, "sub: '[^']+', href: '([a-z]+)(?:#([a-z-]+))?'")) {
     $findPage = Join-Path $dist ($find.Groups[1].Value + '.html')

@@ -54,11 +54,32 @@ createServer(async (request, response) => {
   }
   try {
     const info = await stat(file);
-    response.writeHead(200, {
-      'Content-Type': types[extname(file).toLowerCase()] || 'application/octet-stream',
-      'Content-Length': info.size
+    const type = types[extname(file).toLowerCase()] || 'application/octet-stream';
+    let range;
+    if (type === 'video/mp4') {
+      // Browsers seek by requesting a single byte range, including an open end or a suffix.
+      response.setHeader('Accept-Ranges', 'bytes');
+      const match = request.method === 'GET' && !request.headers['if-range'] &&
+        /^bytes=(\d*)-(\d*)$/i.exec(request.headers.range || '');
+      if (match && (match[1] || match[2])) {
+        const start = match[1] ? Number(match[1]) : Math.max(0, info.size - Number(match[2]));
+        const end = match[1] && match[2] ? Math.min(Number(match[2]), info.size - 1) : info.size - 1;
+        if (start > end) {
+          response.writeHead(416, { 'Content-Range': `bytes */${info.size}`, 'Content-Length': 0 }).end();
+          return;
+        }
+        range = { start, end };
+        response.setHeader('Content-Range', `bytes ${start}-${end}/${info.size}`);
+      }
+    }
+    response.writeHead(range ? 206 : 200, {
+      'Content-Type': type,
+      'Content-Length': range ? range.end - range.start + 1 : info.size
     });
-    createReadStream(file).on('error', () => response.destroy()).pipe(response);
+    if (request.method === 'HEAD') return response.end();
+    const stream = createReadStream(file, range);
+    response.on('close', () => stream.destroy());
+    stream.on('error', () => response.destroy()).pipe(response);
   } catch {
     const notFound = join(root, '404.html');
     response.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' });

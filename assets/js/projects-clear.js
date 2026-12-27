@@ -15,17 +15,17 @@ export default function clearance() {
  dialog.setAttribute('aria-labelledby','drive-title');
  dialog.innerHTML = `
   <div class="pc-top"><h2 id="drive-title">Clearing a drive near the T</h2><button type="button">Close</button></div>
-  <p>Follow <b>amber</b> after the drive. <b>Mint</b> moves back to return the white ball. The shaded triangle shows the return angle from the expected contact point to the front wall on the right.</p>
+  <p>I replayed the same drive at half speed with two routes for <b>amber</b>. Watch where <b>mint</b> can hit the white ball. The shaded triangle runs from the point of contact to the front wall on the right.</p>
   <div class="pc-pair"></div>
   <div class="pc-controls">
    <button type="button">Play both</button><button type="button">At contact</button>
    <input type="range" min="0" step="1" aria-label="Scrub both drives"><span></span>
   </div>
-  <p>Half speed · One staged drive using the game’s physics. The dashed edges allow 31 cm on either side. The second route clears this margin at 1.18 s. This measures position only. A referee considers more than the angle.</p>`;
+  <p class="pc-result"><button type="button">At clearance</button><span>On this drive, amber clears the dashed 31 cm margin at 1.175 s, <strong>175 ms before contact</strong>. This measures position only. A referee considers more than the angle.</span></p>`;
  const pair = dialog.querySelector('.pc-pair');
- const [close, play, contact] = dialog.querySelectorAll('button');
+ const [close, play, contact, cleared] = dialog.querySelectorAll('button');
  const slider = dialog.querySelector('input'), time = dialog.querySelector('.pc-controls span');
- const last = tracks[0].length / 2 - 1;
+ const last = tracks[0].length / 2 - 1, exit = 141;
  slider.max = last;
 
  // Front wall at z = 975 cm. Trim the margin where it meets the side walls.
@@ -39,6 +39,7 @@ export default function clearance() {
     <rect width="975" height="640" fill="#102c3c" stroke="#809fac" stroke-width="3"/>
     <path d="M426 0V640M0 320H426M266 0V160H426M266 640V480H426" stroke="#648997" stroke-width="3" fill="none"/>
     <text x="438" y="303" fill="#b1c8d0" font-size="38">T</text>
+    <text x="945" y="320" transform="rotate(-90 945 320)" text-anchor="middle" fill="#b1c8d0" font-size="29" letter-spacing="5">FRONT WALL</text>
     <path d="M${x} ${y}L975 0V640Z" stroke="#9bd3ff" stroke-width="3" fill="#90c7fa" fill-opacity=".16"/>
     <path d="M${edge(y)} 0L${x} ${y-margin}v62L${edge(640-y)} 640" stroke="#9bd3ff" stroke-width="2" stroke-dasharray="8 8" fill="none"/>
     <circle cx="${x}" cy="${y}" r="17" fill="#061725" stroke="white" stroke-width="4"/>
@@ -59,23 +60,24 @@ export default function clearance() {
    return Array.from({ length:last+1 }, (_,i) => a[2*i+1] + ',' + a[2*i]);
   });
   return i => {
-   const clear = first === 3 && i >= 141;
+   const clear = first === 3 && i >= exit;
    state.textContent = clear ? 'Amber clear' : 'Amber in angle';
    state.classList.toggle('pc-safe', clear);
+   dots[1].classList.toggle('pc-safe', clear);
    paths.forEach((path,k) => {
     lines[k].setAttribute('points',path.slice(0,i+1).join(' '));
     dots[k].setAttribute('transform','translate(' + path[i] + ')');
    });
   };
  }
- const before = court('Before',1,'Returning towards the T puts the hitter inside the return angle.');
- const after = court('After',3,'Turning away earlier gives the receiver room to hit the ball.');
+ const before = court('Before',1,'The direct run back to the T leaves me in the way at contact.');
+ const after = court('After',3,'By turning away earlier, I leave both front corners open.');
  let raf = 0, start, from;
  function show(i) {
   before(i);
   after(i);
   slider.value = i;
-  time.textContent = (i/120).toFixed(2) + ' / 1.35 s';
+  time.textContent = (i/120).toFixed(3) + ' / 1.350 s';
   slider.setAttribute('aria-valuetext',time.textContent);
  }
  function pause() {
@@ -100,6 +102,7 @@ export default function clearance() {
  slider.onpointerdown = pause;
  slider.oninput = () => { pause(); show(slider.valueAsNumber); };
  contact.onclick = () => { pause(); show(last); };
+ cleared.onclick = () => { pause(); show(exit); };
  close.onclick = () => dialog.close();
  dialog.onclose = pause;
  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
