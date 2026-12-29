@@ -65,7 +65,7 @@ function ConvertTo-InlineCss([string]$Css, [string]$Prefix) {
 # every comment. The one gap: a multi-line template literal with a line starting
 # // or /* would lose that line; the only one (26 Nov 2026) is a CSS comment in
 # the style template of projects-laptop.js, which is safe to drop.
-function Remove-JsCommentLines([string]$Js) {
+function Remove-JsCommentLines([string]$Js, [string]$FileName = '') {
     $kept = New-Object System.Text.StringBuilder
     $inBlock = $false
     foreach ($line in [regex]::Split($Js, '(?<=\n)')) {

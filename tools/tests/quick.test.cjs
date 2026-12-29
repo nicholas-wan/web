@@ -4,21 +4,8 @@ const { builtFile, canvasOnly, checkOptions, checkCoverage, resourceTable, ruleF
 
 const selects = (source, pathname) => ruleFor(source, null, true).match(builtFile(pathname));
 
-test('squash bundle inputs include the court even if the lazy script was never requested', () => {
-  for (const [folder, names, bundle] of [
-    ['assets/js/squash-replay/', ['camera.js', 'controls.js', 'evidence.js', 'film.js', 'match.js', 'paint.js', 'save.js'], 'squash-replay.js'],
-    ['tools/squash-duo/', ['chat.js', 'lobby.js', 'match.js', 'make.mjs'], 'squash-duo.js']
-  ]) {
-    for (const name of names) {
-      const rule = ruleFor(folder + name, null, true);
-      assert.equal(rule.unused, 'all');
-      assert.ok(rule.match(builtFile('/squash')), name);
-      assert.ok(rule.match('/assets/js/' + bundle), name);
-      assert.equal(rule.match('/travel.html'), false);
-    }
-  }
-  for (const source of ['assets/js/squash-replay/renamed.js', 'tools/squash-duo/new.js',
-    'tools/squash-relay/worker.js', 'tools/site/build.ps1']) assert.ok(ruleFor(source, null, true).all, source);
+test('build tooling requires all browser tests', () => {
+  assert.ok(ruleFor('tools/site/build.ps1', null, true).all);
 });
 
 test('recordings keep stable resource IDs while adding and retiring photo folders', () => {

@@ -4,9 +4,6 @@
     "test": "playwright test",
     "quick": "node quick.cjs",
     "quick:record": "node quick.cjs --record",
-    "test:squash:menu": "playwright test --project=chromium --workers=1 hero-squash.spec.cjs squash-duo.spec.cjs --grep \"the first screen picks the arena|the first screen names the version|the first screen says how to start|the first screen has one link|without a relay address|a match against the bot fetches nothing\"",
-    "test:unit:quick": "node ../quick-units.cjs",
-    "test:squash:smoke": "node --test-name-pattern=\"a great rally replays|3D replay\" ../squash.test.cjs --replay-smoke",
     "test:unit": "node --test \"../*.test.cjs\""
   },
   "devDependencies": { "@playwright/test": "1.64.0" }

@@ -254,21 +254,6 @@ function ruleFor(file, base, explicit) {
   if (/^tools\/tests\/browser\/[^/]+\.spec\.cjs$/.test(file)) return { spec: name };
   if (/^tools\/tests\/[^/]+\.test\.cjs$/.test(file)) return { none: 'a unit test, which always runs' };
   if (/^(docs|\.claude|\.github)\//.test(file) || /\.(md|txt)$/i.test(file) || /^\.[a-z]+$/.test(file) || file === 'CNAME') return { none: 'not part of the built pages' };
-  // These inputs are bundled, so a browser never requests the source name.
-  // Select the whole court even if nobody opened the lazy module while recording.
-  const replay = /^assets\/js\/squash-replay\/(camera|controls|evidence|film|match|paint|save)\.js$/.test(file);
-  const opening = file === 'assets/js/squash-replay/camera.js' || /^assets\/js\/squash-opening\/(surface|stadium|rig|opening)\.js$/.test(file);
-  const duo = /^tools\/squash-duo\/(chat\.js|lobby\.js|match\.js|make\.mjs)$/.test(file);
-  if (replay || opening || duo) {
-    if (!fs.existsSync(path.join(root, file))) return { all: 'removed squash bundle input' };
-    const targets = ['/squash.html'];
-    if (replay) targets.push('/assets/js/squash-replay.js');
-    if (opening) targets.push('/assets/js/squash-opening.js');
-    if (duo) targets.push('/assets/js/squash-duo.js');
-    return { match: withNamingPages(targets), why: 'the squash page and its generated scripts', unused: 'all' };
-  }
-  if (file.startsWith('assets/js/squash-opening/')) return { all: 'unknown opening input' };
-  if (file.startsWith('assets/js/squash-replay/')) return { all: 'unknown replay input' };
   if (file.startsWith('tools/')) return { all: 'build, check or test tooling' };
   if (file === 'journals/_template.html') return { none: 'the template is not built' };
   if (INLINED[file]) return { match: INLINED[file], why: 'the pages it is written into', unused: 'all' };

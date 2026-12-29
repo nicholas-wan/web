@@ -29,8 +29,7 @@ function Invoke-SiteTests([bool]$UseClean, [string]$BrowserCommand) {
         Set-Location $root
         & $verify
         Set-Location $browserDir
-        if ($testMode -eq 'quick') { npm run test:unit:quick }
-        else { npm run test:unit }
+        npm run test:unit
         if ($LASTEXITCODE -ne 0) { throw 'Unit tests failed.' }
     } -ArgumentList (Split-Path $PSScriptRoot -Parent), $verifyScript, $browserDir, $BrowserCommand
     $browserFailed = $false

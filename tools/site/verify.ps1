@@ -116,7 +116,7 @@ function Assert-DistMatchesSource([string]$RelativePath) {
     $distContent = (Get-Content -LiteralPath $distPath -Raw -Encoding UTF8).Replace("`r`n", "`n")
     $sourceContent = (Get-Content -LiteralPath $sourcePath -Raw -Encoding UTF8).Replace("`r`n", "`n")
     if ($RelativePath -like '*.css') { $sourceContent = Remove-CssComments $sourceContent }
-    if ($RelativePath -like '*.js') { $sourceContent = Remove-JsCommentLines $sourceContent }
+    if ($RelativePath -like '*.js') { $sourceContent = Remove-JsCommentLines $sourceContent ([IO.Path]::GetFileName($RelativePath)) }
     if ($distContent -ne $sourceContent) { throw "dist is stale: $RelativePath differs from its source. Rebuild with tools/site.ps1 build." }
 }
 
@@ -225,13 +225,19 @@ foreach ($journal in $modularJournals) {
     $journalSource = Get-Content -LiteralPath $journalSourcePath -Raw -Encoding UTF8
     if ($journalSource -match '<(?:!DOCTYPE|html|head|body)\b|<div id="main"|<footer id="footer"') { throw "$($journal.source) must contain journal content only, without a document shell." }
 }
-$pages = Get-ChildItem -LiteralPath $dist -Filter *.html -File | Where-Object { $_.Name -notin @('skills.html', 'experience.html') }
+$pages = Get-ChildItem -LiteralPath $dist -Filter *.html -File | Where-Object { $_.Name -notin @('skills.html', 'experience.html', 'squash.html') }
+$gameRedirect = Get-Content -LiteralPath (Join-Path $dist 'squash.html') -Raw -Encoding UTF8
+if (-not $gameRedirect.Contains('location.replace("https://mono-squash.pages.dev/" + location.hash)')) { throw 'Squash invitations must keep their fragment.' }
+if ((Get-Content -LiteralPath (Join-Path $dist 'sitemap.xml') -Raw -Encoding UTF8) -match '/squash(?:\.html)?</loc>') { throw 'Keep the game redirect out of the sitemap.' }
+foreach ($file in 'assets/js/squash.js','assets/js/hero-projects.js','assets/css/squash.css','assets/data/squash-lessons.json') {
+    if (Test-Path -LiteralPath (Join-Path $dist $file)) { throw "Unexpected game file in dist: $file" }
+}
 $workRedirect = Get-Content -LiteralPath (Join-Path $dist 'experience.html') -Raw -Encoding UTF8
 if ($workRedirect -notmatch 'location\.replace\(' -or $workRedirect -notmatch '<meta http-equiv="refresh" content="0; url=work">' -or $workRedirect -notmatch '<a href="work">') { throw 'Keep old Work bookmarks and the no-script fallback.' }
 $skillsRedirect = Get-Content -LiteralPath (Join-Path $dist 'skills.html') -Raw -Encoding UTF8
 if ($skillsRedirect -notmatch '<meta http-equiv="refresh" content="0; url=projects">' -or $skillsRedirect -notmatch '<a href="projects">' -or $skillsRedirect -match 'education-grid|toolkit-card|skills-page.css') { throw 'The archived Skills URL must point to Projects, with a normal fallback link.' }
 if ((Get-Content -LiteralPath (Join-Path $dist 'sitemap.xml') -Raw -Encoding UTF8) -match '/skills(?:\.html)?</loc>') { throw 'The archived Skills URL is still in the sitemap.' }
-if ($pages.Count -ne 19) { throw "Expected 19 generated pages, found $($pages.Count)." }
+if ($pages.Count -ne 18) { throw "Expected 18 generated pages, found $($pages.Count)." }
 $retiredPaths = @(
     'assets\css\skills-page.css',
     'league.html',
@@ -267,7 +273,6 @@ $routeCssOwners = @{
     'journal-paper.css' = @($journalManifest | Where-Object { $_.theme.surface -or $_.theme.seal } | ForEach-Object { "$($_.slug).html" })
     'experience-page.css' = @('work.html')
     'projects.css' = @('projects.html')
-    'squash.css' = @('squash.html')
     'personal-page.css' = @('personal.html')
     'residence.css' = @('house.html')
     'prewed.css' = @('prewed.html')
@@ -594,7 +599,7 @@ foreach ($card in @{ house = $house; prewed = $prewed }.GetEnumerator()) {
 # Byte-copied runtime assets must match their sources, or dist predates the
 # working tree and every self-consistent hash check below would tell us nothing.
 foreach ($copiedAsset in @('assets/css/icons.css', 'assets/css/main.css', 'assets/css/noscript.css',
-        'assets/js/game.js', 'assets/js/hero-finds.js', 'assets/js/hero-work.js', 'assets/js/hero-travel.js', 'assets/js/hero-personal.js', 'assets/js/hero-projects.js', 'assets/js/squash.js', 'assets/js/squash-duo.js', 'assets/js/squash-touch.js', 'assets/css/squash.css', 'assets/js/listing-effects.js', 'assets/js/journal-progress.js',
+        'assets/js/game.js', 'assets/js/hero-finds.js', 'assets/js/hero-work.js', 'assets/js/hero-travel.js', 'assets/js/hero-personal.js', 'assets/js/listing-effects.js', 'assets/js/journal-progress.js',
         'assets/js/gallery.js', 'assets/js/gallery-viewer.js', 'assets/js/prewed-lean.js', 'assets/js/travel-nav.js', 'assets/js/travel-map.js',
         'assets/js/personal-timeline.js', 'assets/icons/phosphor.svg', 'assets/js/scramble-reveal.js',
         'assets/js/travel-discovery.js', 'assets/js/photo-search.js',
@@ -971,126 +976,14 @@ Assert-FileSizeBudget 'assets\js\hero-finds.js' 65
 # work 30 -> 34 (23 Dec 2026): after the find the hunt goes on (linked entries, threads from other screens, the chain,
 # the verdict), and two look-alikes can be ruled out. Fetched at the first hover, about 10 KB gzipped.
 # work 34 -> 36 (23 Dec 2026): each hunt asks a question, marks what to check, can come back clean, and hands over.
-# projects 30 -> 50 (23 Dec 2026): the squash match gained a choice of serve and box, held power, legs, a Club coach,
-# bot errors, an end card and its own styles (3 KB moved out of home.css). Only Play game fetches it, about 16 KB gzipped.
-# projects 50 -> 53 (23 Dec 2026): players and rackets redrawn from match photographs, and the floating T.
 # work 36 -> 37 (23 Dec 2026): a phone's wall has its own grid of six larger screens.
-# projects 53 -> 57 (23 Dec 2026): both players are right-handed. Each is a jointed body that turns to the side
-# wall for a backhand or a forehand, with arms and legs solved in the court's own space. About 20 KB gzipped.
-# projects 57 -> 129 (24 Dec 2026): the match the owner played all day in the lab and asked to ship ("Raise it", to
-# raising this limit to fit the full build): calls and reasons on the wall, power in every shot, sound with a master
-# stage and a volume slider, out balls, point and game endings, the nick, replay and player review, the keyframed
-# figure. 125.8 KB built, about 44 KB gzipped, in one file that only Play game fetches.
-# projects 129 -> 167 (25 Dec 2026): 125.9 KB built before, 164.2 KB now (about 56 KB gzipped). Space dives, the sound
-# is built from measured recordings, spectators sit in stands, the review ends on a decision card, and the panels are
-# redrawn. Still one file that only Play game fetches.
-# projects 167 -> 232 (25 Dec 2026, night): 164.2 KB built before, 229.3 KB now (about 77 KB gzipped). The marker's voice
-# (its clips are separate files), the level popup, the back wall boast, tight balls, a bot that dives and asks for
-# reviews, doubtful pick-ups, and new poses. Limits are the built size plus 2 KB, set by the lab's ship.py.
-# projects 232 -> 244 (25 Dec 2026, afternoon): 242.6 KB built (about 81 KB gzipped). A restart in the pause, serve poses, a
-# follow-through, the receiver further back, the last pose held after a point, a dive that costs, safer lobs, a lit crowd and the result card.
-# projects 244 -> 246 (25 Dec 2026, afternoon): 243.3 KB built (about 81 KB gzipped). Version 1.6 and 1.7: the version, a serve seldom
-# swung at and missed, steering counted by time held, a truthful "Press again", and four cheers that rotate.
-# projects 246 -> 252 (25 Dec 2026, evening): a court for each level (house lights, spotlights, a cameraman, boards), 2.9 KB built,
-# with room for the movement fixes that follow. Owner: "maybe pro can have camera man and sponsor logo, etc?", "or spotlight?".
-# projects 252 -> 258 (25 Dec 2026, late): version 2.6. The badge wipe on replays and reviews (1.5 KB), a review's reasons by
-# Rule 8 (2 KB), the lofty ball that is no kill, the serve stance; with room for the power gauge that follows.
-# projects 258 -> 264 (25 Dec 2026, late): version 2.9, a match of best of three or five chosen with the level (2.8 KB),
-# with room for the between-games score bar that follows (about 2.5 KB). Owner: "maybe have an option for 3 or 5 games".
-# projects 264 -> 268 (25 Dec 2026, night): versions 2.14 and 2.15. The Champion level (1.5 KB), How to play opened from
-# the pause card and the level popup (1.4 KB) and two more Rule 8 rulings (0.9 KB).
-# projects 268 -> 288 (26 Dec 2026): the polish pass the owner asked for ("review for polish and visual impressiveness").
-# 2.16's fixes (1.5 KB) and 2.17's end-of-match sequence (3.9 KB), with room for the rest of the pass that follows:
-# the replay camera and wipe, the live score's plate, the front wall and the light pools, a choice of colour.
-# projects 288 -> 320 (26 Dec 2026): 2.20 left 3 KB. What the owner asked for next and its measured lab cost: a missed
-# swing that says why and a review that judges interference (4.3 KB), the first screen as an arena preview (16 KB), a
-# warm-up with music (12 KB), the show-court dressing (10 KB) and the break between games (10.6 KB), before minifying.
-# projects 320 -> 352 (26 Dec 2026, 2.23): the break as a cut, the warm-up played on the match's own engine, tight
-# walls with the choice of volley or bounce and the wall knock, and the mishit drive came to 7.4 KB built and left 1.3 KB.
-# The room is for the court's look the owner is choosing in the lab (dressing, back glass wall, clothes, sponsor marks,
-# event names and halls: about 22 KB before minifying). The match is fetched on its own page only, after Play.
-# projects 352 -> 362 (26 Dec 2026, 2.26): tighter drives and length let go by, higher lobs and the way out of a dead back
-# corner, and a bot that covers the front, steps aside and errs under pressure. 355.5 KB built, with 6 KB of room.
-# projects 362 -> 372 (26 Dec 2026, 2.27): a crowd of people with reactions (4.5 KB), the review's original decision and
-# overhead cut (2 KB), the handshake (1.3 KB), back-corner advice held, boast quality, level steps (2.6 KB).
-# projects 372 -> 377 (26 Dec 2026, 2.32): one clearing rule for both players, chosen again as the other's line moves (2 KB),
-# a let judged by a clear run with steering counted (0.8 KB), time and words for a review after a stroke (0.9 KB), standing
-# off the side wall (1.2 KB), E named in the key list.
-# projects 377 -> 379 (26 Dec 2026, 2.33): the warm-up's hint to share the ball and the walked change of sides (1.5 KB), one
-# change of box a serve with time for the receiver (1 KB), a stretch that costs a front kill less and a nick only from a
-# good position (0.3 KB), Low graphics, which draws the still parts of the court once (1.3 KB). 377.9 KB built.
-# projects 379 -> 381 (26 Dec 2026, 2.34): the version and notes in the pause card (0.9 KB), a held drop that finds the nick and a
-# lob serve that can be hit (0.5 KB), room at the side wall (0.4 KB), the nick in tiers and the back wall's bang (0.3 KB),
-# Low graphics as the court alone (0.5 KB). 380.5 KB built.
-# 2.38 adds the replay drawing adapter, protected frame restoration, lane checks and ordered controls.
-# 386 -> 388 (27 Dec 2026): planted feet, the heel-first last stride and the cap drawn through the camera (1.5 KB, after folding the typeface).
-# 388 -> 390 (27 Dec 2026): the tell of each shot in the preparation and the finish (1.4 KB, after folding the figure's always-on flags and a doubled drive finish).
-# 390 -> 394 (27 Dec 2026, 2.39): the route behind the opponent and the bot's waiting side (1.6 KB), the swung volley and backhand drive (1.3 KB), both views in a saved clip and the body leaving a shot (0.6 KB). 393.5 KB built.
-# 394 -> 395 (27 Dec 2026, 2.39.1): clear the receiver's run, hold the volley side, check advice and cache the Club floor. 394.9 KiB built.
-$pictureBudget = @{ work = 37; travel = 30; personal = 30; projects = 395 }
-foreach ($picture in @('work', 'travel', 'personal', 'projects')) {
+$pictureBudget = @{ work = 37; travel = 30; personal = 30 }
+foreach ($picture in @('work', 'travel', 'personal')) {
     Assert-FileSizeBudget "assets\js\hero-$picture.js" $pictureBudget[$picture]
-    if ($picture -ne 'projects' -and -not $homeHtml.Contains("data-$picture=`"" + (Get-DistAssetRef "assets/js/hero-$picture.js") + '"')) { throw "Home must name hero-$picture.js for hero-finds.js to fetch at the first hover." }
+    if (-not $homeHtml.Contains("data-$picture=`"" + (Get-DistAssetRef "assets/js/hero-$picture.js") + '"')) { throw "Home must name hero-$picture.js for hero-finds.js to fetch at the first hover." }
 }
 $heroFindsJs = Get-Content -LiteralPath (Join-Path $dist 'assets\js\hero-finds.js') -Raw -Encoding UTF8
-# The squash match has its own page (25 Dec 2026). Only that page may name the match, and old links to it are sent on.
-$squashHtml = Read-PageMarkup 'squash.html'
-if (-not $squashHtml.Contains('data-game="' + (Get-DistAssetRef 'assets/js/hero-projects.js') + '"') -or -not $squashHtml.Contains('<script src="' + (Get-DistAssetRef 'assets/js/squash.js') + '">')) { throw 'Squash must load squash.js and name hero-projects.js for it.' }
-foreach ($page in $pages) { if ($page.Name -ne 'squash.html' -and (Read-PageMarkup $page.Name) -match 'hero-projects\.js|squash(?:-duo|-touch|-opening)?\.js|audio/(?:marker|crowd|music|court)') { throw "$($page.Name) must not name the squash match or its voice." } }
 if ($homeHtml -notmatch "location\.hash==='#squash'" -or $homeHtml -notmatch "location\.replace\('squash'\)" -or $heroFindsJs -notmatch "s\.play\.href = 'squash'") { throw 'Home must link to /squash and send its old #squash links there.' }
-# 13 -> 14 (25 Dec 2026): the two-player row on the level popup, the match link and the way in to the second file.
-# 14 -> 15 (25 Dec 2026, afternoon): the version at the foot of the first screen and the list of changes it opens.
-# 15 -> 16 (25 Dec 2026, afternoon): the first screen's keys, Enter or P to play and a digit for a level.
-# 16 -> 17 (25 Dec 2026, afternoon): full screen, by F or a button on the first screen and in the match.
-# 17 -> 18 (25 Dec 2026, evening): How to play, its card's button, its ticks and the H key.
-# 18 -> 20 (26 Dec 2026): the first screen as the arena, and the music that starts on it. About 19.3 KB built.
-# 20 -> 21 (26 Dec 2026, 2.34): the list of changes opened from a pause, on the developer notes. About 20.2 KB built.
-# 2.38 adds cancellable loads, failure handling, settings sync and a pause button. The replay stays separate.
-# 2.39.2 checks for updates only when returning to the menu, with an explicit reload.
-Assert-FileSizeBudget 'assets\js\squash.js' 31
-# 2.38.1 adds the fixed camera, video encoder and swing estimates outside the initial page load.
-Assert-FileSizeBudget 'assets\js\squash-replay.js' 28
-if (-not $squashHtml.Contains('data-replay="' + (Get-DistAssetRef 'assets/js/squash-replay.js') + '"') -or $squashHtml -match '<(?:script|link)[^>]*squash-replay') { throw 'The optional 3D replay must be versioned and loaded only on request.' }
-# A separate opening lets low graphics and reduced motion skip its download.
-Assert-FileSizeBudget 'assets\js\squash-opening.js' 32
-if (-not $squashHtml.Contains('data-opening="' + (Get-DistAssetRef 'assets/js/squash-opening.js') + '"') -or $squashHtml -match '<(?:script|link)[^>]*squash-opening') { throw 'The optional arena opening must be versioned and loaded only by squash.js.' }
-# The match by touch (26 Dec 2026): the stick, the buttons and their styles, for a touch screen only, so that a
-# keyboard never pays for them. 24.2 KB built, about 8.2 KB gzipped.
-# 25 -> 27 (26 Dec 2026, 2.24): the stick's push up to volley and down to wait (0.4 KB) and the warm-up's Start match
-# pill and hint (0.2 KB) took it to 25.5 KB. It is fetched on touch screens only.
-# 2.38 handles cancelled slides, final frame updates and the Stats target.
-Assert-FileSizeBudget 'assets\js\squash-touch.js' 30
-if (-not $squashHtml.Contains('data-touch="' + (Get-DistAssetRef 'assets/js/squash-touch.js') + '"') -or $squashHtml -match '<(?:script|link)[^>]*squash-touch') { throw 'Squash must name squash-touch.js for squash.js, and never load it by itself.' }
-# How to play: fetched only when opened, with its lessons.
-# 18 -> 25 (25 Dec 2026, night): it opens on a grid of small replays to pick from, a step names its technique apart
-# from its keys, and a step has the court's own sounds. About 24 KB built.
-# 25 -> 29 (25 Dec 2026, late): the first view is a list in three groups beside one court that plays the row pointed at,
-# with how much is done; a step says its group and place, is shown once and then handed over, and can be shown again.
-# About 28.1 KB built.
-# 2.38 verifies the downloaded lessons and resets input. 27 Dec 2026: three volley lessons in Advanced, about 31.7 KB built.
-Assert-FileSizeBudget 'assets\js\squash-tutorial.js' 35
-if (-not $squashHtml.Contains('data-how="' + (Get-DistAssetRef 'assets/js/squash-tutorial.js') + '"') -or -not $squashHtml.Contains('data-lessons="' + (Get-DistAssetRef 'assets/data/squash-lessons.json') + '"') -or $squashHtml -match '<(?:script|link)[^>]*squash-(?:tutorial|lessons)') { throw 'Squash must name squash-tutorial.js and its lessons for squash.js, and never load them by itself.' }
-# The match for two (25 Dec 2026): the released game with a second player in place of the bot, the lobby and the
-# connection. Nobody fetches it before hosting, joining or opening a match link. 303 KB built, about 95 KB gzipped.
-# It follows hero-projects.js, so its limit is that file's plus 65.
-# + 65 -> + 75 (26 Dec 2026, 2.23): the second player's warm-up strokes and the break for two.
-# + 75 -> + 78 (26 Dec 2026, 2.31): the guest's E to volley, the warm-up side and the review tag named for each screen, the volley count.
-Assert-FileSizeBudget 'assets\js\squash-duo.js' ($pictureBudget.projects + 78)
-if (-not $squashHtml.Contains('data-duo="' + (Get-DistAssetRef 'assets/js/squash-duo.js') + '"') -or $squashHtml -match '<(?:script|link)[^>]*squash-duo') { throw 'Squash must name squash-duo.js for squash.js, and never load it by itself.' }
-if ($squashHtml -notmatch ' data-relay="(?:wss://[a-z0-9.-]+)?"') { throw 'data-relay in squash.html is empty (no two-player option) or the wss:// address of the relay, with nothing after the host.' }
-# 6 -> 7 (25 Dec 2026, afternoon): the same list's box.
-# 7 -> 8 (25 Dec 2026, afternoon): the three levels by their keys under the Play button.
-# 8 -> 9 (25 Dec 2026, evening): no site bar on the page, the way home, full screen and the version at the top.
-# 9 -> 10 (25 Dec 2026, evening): the list of changes laid out as release notes.
-# 10 -> 11 (25 Dec 2026, evening): the first screen as a game's menu (level cards, the keys of the match).
-# 11 -> 12 (25 Dec 2026, evening): the list of changes with the newest release as a card.
-# 12 -> 15 (25 Dec 2026, evening): the How to play card beside the court and its folded form.
-# 15 -> 16 (26 Dec 2026): the layout fixes of 2.16 for windows of 820 px and narrower.
-# 16 -> 18 (26 Dec 2026): the first screen as the arena, with its settings row. About 17.6 KB built.
-# 18 -> 20 (26 Dec 2026, 2.29): the music level's slider on the first screen, and the dark backing of its top buttons.
-# 20 -> 21 (26 Dec 2026, 2.36): How to play beside Play game on the first screen, and its line on a phone. 20,847 bytes built.
-# 2.38 adds a retry button and the replay control. The dialog styles stay in the lazy module.
-Assert-FileSizeBudget 'assets\css\squash.css' 33
 if (-not $homeHtml.Contains('data-finds="' + (Get-DistAssetRef 'assets/js/hero-finds.js') + '"') -or $canvasJs -notmatch "getAttribute\('data-finds'\)") { throw 'Home must fetch hero-finds.js after load from the canvas script''s data-finds.' }
 foreach ($find in [regex]::Matches($heroFindsJs, "sub: '[^']+', href: '([a-z]+)(?:#([a-z-]+))?'")) {
     $findPage = Join-Path $dist ($find.Groups[1].Value + '.html')
@@ -1701,7 +1594,7 @@ if ($projectPicker -match '<img\b') { throw 'Load phone shortcut artwork only on
 $projectTargets = @([regex]::Matches($projectPicker, 'href="#([^"]+)"') | ForEach-Object { $_.Groups[1].Value })
 $projectTabs = @([regex]::Matches($projectsHtml, 'class="app-rail__tab"[^>]*aria-controls="([^"]+)"') | ForEach-Object { $_.Groups[1].Value })
 if ($projectTabs.Count -ne 5 -or $projectTabs[0] -ne 'squashbot' -or $projectTabs[4] -ne 'mono-squash' -or ($projectTargets -join ' ') -ne ($projectTabs[1..4] -join ' ')) { throw 'Phone shortcuts should skip the first visible demo and match the other four tabs, with Mono Squash last.' }
-# Squash has an address of its own (25 Dec 2026, evening: tools/squash-pages). Since 26 Dec 2026 it is the fifth project (owner: "mono squash should be a new side project and not hidden under squash bot"):
+# Squash has an address of its own (25 Dec 2026, evening). Since 26 Dec 2026 it is the fifth project (owner: "mono squash should be a new side project and not hidden under squash bot"):
 # the last card, with a clip for a stage and one link to that address. It has no phone demo, and the strip it had under the demos is gone.
 $projectGame = [regex]::Match($projectsHtml, '(?s)<article class="app-card app-card--game" id="mono-squash".*?</article>').Value
 if ($projectGame -notmatch '<a class="pj-game__go" href="https://mono-squash\.pages\.dev/">' -or $projectGame -match 'data-demo=|class="app-phone"|<video[^>]*\s(?:src|poster|autoplay)\b' -or $projectsHtml -match '<aside class="pj-game"' -or $projectsHtml.IndexOf('id="mono-squash"') -lt $projectsHtml.IndexOf('id="travel-packing"')) { throw 'Mono Squash should be the last project card: a clip that loads late, one link to the match and no phone demo.' }
@@ -1928,21 +1821,6 @@ if (-not $travel.Contains('href="play/"') -or -not $travel.Contains('href="play/
 if (-not $playIndex.Contains('/play/detective.js?v=' + (Get-ContentVersion $gameJs))) { throw 'Photo Detective script version is stale.' }
 if ($gameJs -match 'gameReview|localhost|/coverage|/review\?' -or $playIndex -match '\{\{[A-Z_]+\}\}') { throw 'Game contains a local preview reference or unfilled placeholder.' }
 Assert-FileSizeBudget 'play\detective.js' 80
-# The squash marker's clips, one MP3 a phrase, and the credit their licence asks for.
-$markerClips = @(Get-ChildItem -LiteralPath (Join-Path $root 'assets\audio\marker') -Filter '*.mp3')
-if ($markerClips.Count -lt 1 -or -not [IO.File]::Exists((Join-Path $dist 'assets\audio\marker\LICENSE.txt'))) { throw 'The squash marker needs its clips and their LICENSE.txt.' }
-foreach ($clip in $markerClips) {
-    if (-not [IO.File]::Exists((Join-Path $dist "assets\audio\marker\$($clip.Name)"))) { throw "Missing marker clip $($clip.Name)" }
-}
-# The music of the warm-up (CC0), streamed when a match opens and never with the page. 751 KB: 64 s at 96 kbit/s.
-Assert-FileSizeBudget 'assets\audio\music\signal-pursuit.mp3' 760
-if (-not [IO.File]::Exists((Join-Path $dist 'assets\audio\music\LICENSE.txt'))) { throw 'The warm-up music needs its LICENSE.txt.' }
-# The applause and the cheers (CC0), and which recording each was cut from.
-if (-not [IO.File]::Exists((Join-Path $dist 'assets\audio\crowd\LICENSE.txt'))) { throw 'The applause needs its LICENSE.txt.' }
-# The bang of the back wall (26 Dec 2026, 2.34), fetched in a match with the sound on. One of its three recordings is CC BY 4.0. 2.9 KB.
-Assert-FileSizeBudget 'assets\audio\court\back-wall.mp3' 4
-if (-not [IO.File]::Exists((Join-Path $dist 'assets\audio\court\LICENSE.txt'))) { throw 'The back wall clip needs its LICENSE.txt.' }
-if (-not $squashHtml.Contains('data-warmup="' + (Get-DistAssetRef 'assets/audio/music/signal-pursuit.mp3') + '"') -or $squashHtml -match '<(?:audio|source|link)[^>]*audio/music') { throw 'Squash must name the warm-up music for the match, and never load it by itself.' }
 foreach ($media in 'earth.svg','contours.svg','airport-lounge.mp3') {
     if (-not [IO.File]::Exists((Join-Path $dist "play\$media"))) { throw "Missing game asset $media" }
 }
